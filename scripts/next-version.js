@@ -23,17 +23,18 @@ export function nextVersion(last, bump) {
   return `${maj}.${min}.${pat + 1}`;
 }
 
-const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+export function computeNext(cwd) {
+  const git = (...args) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const hasTag = git("tag", "--list", "--merged", "HEAD", "v[0-9]*") !== "";
+  const lastTag = hasTag ? git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*") : "";
+  const last = lastTag ? lastTag.slice(1) : "0.0.0";
+  const log = git("log", lastTag ? `${lastTag}..HEAD` : "HEAD", "--format=%B%x00");
+  const messages = log.split("\0").map((m) => m.trim()).filter(Boolean);
+  return nextVersion(last, bumpFor(messages));
+}
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  let lastTag = "";
-  try {
-    lastTag = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*");
-  } catch {}
-  const last = lastTag ? lastTag.slice(1) : "0.0.0";
-  const range = lastTag ? `${lastTag}..HEAD` : "HEAD";
-  const log = git("log", range, "--format=%B%x00");
-  const messages = log.split("\0").map((m) => m.trim()).filter(Boolean);
-  const version = nextVersion(last, bumpFor(messages));
+  const version = computeNext(process.cwd());
   if (version) console.log(version);
 }

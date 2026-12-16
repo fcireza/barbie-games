@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bumpFor, nextVersion } from "../scripts/next-version.js";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { bumpFor, computeNext, nextVersion } from "../scripts/next-version.js";
 
 test("feat bumps minor, fix bumps patch, feat wins over fix", () => {
   assert.equal(bumpFor(["fix: a"]), "patch");
@@ -27,4 +31,31 @@ test("nextVersion applies the bump", () => {
 test("nextVersion fails loudly on a tag that is not MAJOR.MINOR.PATCH", () => {
   assert.throws(() => nextVersion("1.2.3-rc", "patch"), /not MAJOR\.MINOR\.PATCH/);
   assert.throws(() => nextVersion("1.2", "minor"), /not MAJOR\.MINOR\.PATCH/);
+});
+
+test("computeNext reads tags and commits from a git repository", () => {
+  const dir = mkdtempSync(join(tmpdir(), "next-version-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, stdio: "pipe" });
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "feat: first game");
+    assert.equal(computeNext(dir), "0.1.0");
+    git("tag", "v0.1.0");
+    git("commit", "-q", "--allow-empty", "-m", "docs: notes");
+    assert.equal(computeNext(dir), null);
+    git("commit", "-q", "--allow-empty", "-m", "fix: typo");
+    assert.equal(computeNext(dir), "0.1.1");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("computeNext fails loudly outside a git repository", () => {
+  const dir = mkdtempSync(join(tmpdir(), "next-version-"));
+  try {
+    assert.throws(() => computeNext(dir), /git/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
