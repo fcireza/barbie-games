@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - id: version
+        run: |
+          next=$(node scripts/next-version.js)
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.next != ''
+        run: |
+          pnpm build
+          (cd dist && zip -qr ../barbie-games-site.zip .)
+      - if: steps.version.outputs.next != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: v${{ steps.version.outputs.next }}
+        run: |
+          gh release create "$VERSION" barbie-games-site.zip \
+            --target "$GITHUB_SHA" --title "$VERSION" --generate-notes

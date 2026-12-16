@@ -40,8 +40,15 @@ characters, art or music. `pnpm build` copies `src/game/*.js` to `dist/game/`.
 
 ## Publishing
 
-`.github/workflows/pages.yml` tests, builds and deploys `dist/` to GitHub Pages on every
-push to `main`. In the repository settings, set **Pages → Source** to **GitHub Actions**.
+`.github/workflows/release.yml` runs on every push to `main`. It tests, picks the next version
+from the Conventional Commits since the last `vX.Y.Z` tag (`feat` → minor; `fix`, `perf` or `revert` →
+patch; `!` or `BREAKING CHANGE` → major; `docs`, `ci` or `chore` alone release nothing), then creates the
+tag and a GitHub Release with generated notes and the built site as `barbie-games-site.zip`.
+
+`.github/workflows/pages.yml` deploys `dist/` to GitHub Pages, but only when run by hand
+(`workflow_dispatch`): on a private repository, Pages and branch protection need GitHub Pro. To deploy
+on every push again, restore its `push` trigger and set **Pages → Source** to **GitHub Actions**.
+
 Run `pnpm collect` and commit `data/games.json` to refresh the catalog.
 
 ## Requirements
