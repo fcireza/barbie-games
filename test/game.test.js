@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createGame, step, selectCharacter, nextLevel,
-  COLORS, MAX_LEVEL, MAX_HEARTS, LEVEL_SPEEDS, DOG_Y, DOG_RADIUS, DOG_EDGE_MARGIN, SPEED_X, POINTS,
+  COLORS, MAX_LEVEL, MAX_HEARTS, LEVEL_SPEEDS, LEVELS, WIND_PERIOD, BOUNCE_SPEED_X, DOG_Y, DOG_RADIUS, DOG_EDGE_MARGIN, SPEED_X, POINTS,
 } from '../src/game/logic.js';
 
 const W = 960;
@@ -16,11 +16,106 @@ const crystalOnDog = (state, color) => ({
   crystals: [{ id: 1, x: state.dog.x, y: DOG_Y, r: 14, color }],
 });
 
-test('constants: 7 rainbow colors, 3 levels, 3 hearts, rising fall speed', () => {
+test('constants: 7 rainbow colors, 5 levels, 3 hearts, rising fall speed', () => {
   assert.deepEqual(COLORS, ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet']);
-  assert.equal(MAX_LEVEL, 3);
+  assert.equal(MAX_LEVEL, 5);
   assert.equal(MAX_HEARTS, 3);
-  assert.ok(LEVEL_SPEEDS[0] < LEVEL_SPEEDS[1] && LEVEL_SPEEDS[1] < LEVEL_SPEEDS[2]);
+  for (let i = 1; i < LEVEL_SPEEDS.length; i++) assert.ok(LEVEL_SPEEDS[i - 1] < LEVEL_SPEEDS[i]);
+});
+
+test('LEVELS lists the 5 themed levels in order and LEVEL_SPEEDS follows it', () => {
+  assert.deepEqual(LEVELS, [
+    { theme: 'meadow', speed: 150, wind: 0, bounce: false, cloudEvery: 1.6 },
+    { theme: 'clouds', speed: 180, wind: 120, bounce: false, cloudEvery: 1.5 },
+    { theme: 'sunset', speed: 210, wind: 0, bounce: true, cloudEvery: 1.4 },
+    { theme: 'night', speed: 240, wind: 150, bounce: false, cloudEvery: 1.2 },
+    { theme: 'aurora', speed: 270, wind: 150, bounce: true, cloudEvery: 1.2 },
+  ]);
+  assert.equal(MAX_LEVEL, LEVELS.length);
+  assert.deepEqual(LEVEL_SPEEDS, [150, 180, 210, 240, 270]);
+  assert.equal(WIND_PERIOD, 3);
+  assert.equal(BOUNCE_SPEED_X, 90);
+});
+
+const atLevel = (level, random = () => 0.5) => {
+  let s = { ...createGame({ character: 'barbie', random, width: W, height: H }), status: 'levelComplete' };
+  for (let i = 1; i < level; i++) s = { ...nextLevel({ ...s, status: 'levelComplete' }) };
+  return s;
+};
+
+test('wind starts at +wind on a windy level and flips sign every WIND_PERIOD seconds', () => {
+  let s = quiet({ ...atLevel(2), status: 'playing' });
+  assert.equal(s.wind, 120);
+  assert.equal(s.windIn, WIND_PERIOD);
+  s = quiet(step(s, none, WIND_PERIOD - 0.5));
+  assert.equal(s.wind, 120);
+  s = quiet(step(s, none, 0.6));
+  assert.equal(s.wind, -120);
+  s = quiet(step(s, none, WIND_PERIOD));
+  assert.equal(s.wind, 120);
+});
+
+test('wind pushes the dog without input and it stays inside the edges', () => {
+  const s = quiet({ ...atLevel(2), status: 'playing' });
+  assert.equal(step(s, none, 0.1).dog.x, s.dog.x + 120 * 0.1);
+  assert.equal(step(s, { ...none, right: true }, 0.1).dog.x, s.dog.x + (SPEED_X + 120) * 0.1);
+  const edge = { ...s, dog: { ...s.dog, x: W - DOG_EDGE_MARGIN } };
+  assert.equal(step(edge, none, 0.1).dog.x, W - DOG_EDGE_MARGIN);
+  const left = { ...s, wind: -120, dog: { ...s.dog, x: DOG_EDGE_MARGIN } };
+  assert.equal(step(left, none, 0.1).dog.x, DOG_EDGE_MARGIN);
+});
+
+test('meadow and sunset have no wind: the dog stays still and wind stays 0', () => {
+  for (const level of [1, 3]) {
+    let s = quiet({ ...atLevel(level), status: 'playing' });
+    assert.equal(s.wind, 0);
+    const x = s.dog.x;
+    s = step(s, none, WIND_PERIOD + 1);
+    assert.equal(s.dog.x, x);
+    assert.equal(s.wind, 0);
+  }
+});
+
+test('crystals get vx of +-BOUNCE_SPEED_X on bounce levels (both signs) and 0 elsewhere', () => {
+  const spawn = (level, rnd) => step({ ...atLevel(level, rnd), status: 'playing', spawnCrystalIn: 0, spawnCloudIn: 1e9 }, none, 0.01).crystals[0];
+  for (const level of [3, 5]) {
+    assert.equal(spawn(level, () => 0.2).vx, -BOUNCE_SPEED_X);
+    assert.equal(spawn(level, () => 0.8).vx, BOUNCE_SPEED_X);
+  }
+  for (const level of [1, 2, 4]) assert.equal(spawn(level, () => 0.2).vx, 0);
+});
+
+test('a bouncing crystal reflects off the left and right walls', () => {
+  const s0 = quiet({ ...atLevel(3), status: 'playing' });
+  const left = step({ ...s0, crystals: [{ id: 1, x: 17, y: 50, r: 16, vx: -90, color: 'red' }] }, none, 0.1);
+  assert.equal(left.crystals[0].x, 16);
+  assert.equal(left.crystals[0].vx, 90);
+  const right = step({ ...s0, crystals: [{ id: 1, x: W - 17, y: 50, r: 16, vx: 90, color: 'red' }] }, none, 0.1);
+  assert.equal(right.crystals[0].x, W - 16);
+  assert.equal(right.crystals[0].vx, -90);
+  const free = step({ ...s0, crystals: [{ id: 1, x: 500, y: 50, r: 16, vx: 90, color: 'red' }] }, none, 0.1);
+  assert.equal(free.crystals[0].x, 509);
+});
+
+test('nextLevel and selectCharacter reset wind and windIn for the level', () => {
+  let s = { ...atLevel(1), status: 'playing', windIn: 1 };
+  s = nextLevel({ ...s, status: 'levelComplete' });
+  assert.equal(s.level, 2);
+  assert.equal(s.wind, 120);
+  assert.equal(s.windIn, WIND_PERIOD);
+  const flipped = { ...s, wind: -120, windIn: 0.5, status: 'levelComplete' };
+  assert.equal(nextLevel(flipped).wind, 0, 'level 3 has no wind');
+  const fresh = selectCharacter({ ...flipped, status: 'playing' }, 'lula');
+  assert.equal(fresh.level, 1);
+  assert.equal(fresh.wind, 0);
+  assert.equal(fresh.windIn, WIND_PERIOD);
+});
+
+test('each level spawns storm clouds at its own cloudEvery', () => {
+  for (let level = 1; level <= MAX_LEVEL; level++) {
+    const s0 = { ...atLevel(level), status: 'playing', spawnCrystalIn: 1e9, spawnCloudIn: 0 };
+    assert.equal(step(s0, none, 0.01).spawnCloudIn, LEVELS[level - 1].cloudEvery);
+  }
 });
 
 test('createGame without a character starts on the select screen; selectCharacter starts play', () => {
@@ -172,15 +267,15 @@ test('nextLevel only applies to a completed level', () => {
   assert.equal(nextLevel(s), s);
 });
 
-test('completing level 3 wins the game and nextLevel does nothing after', () => {
-  const s0 = { ...game(), level: 3, collected: COLORS.filter((c) => c !== 'red') };
+test('completing level 5 wins the game and nextLevel does nothing after', () => {
+  const s0 = { ...game(), level: 5, collected: COLORS.filter((c) => c !== 'red') };
   const s = step(crystalOnDog(s0, 'red'), none, 0.01);
   assert.equal(s.status, 'won');
   assert.equal(nextLevel(s), s);
 });
 
-test('completing level 2 is a level complete, not a win', () => {
-  const s0 = { ...game(), level: 2, collected: COLORS.filter((c) => c !== 'red') };
+test('completing level 4 is a level complete, not a win', () => {
+  const s0 = { ...game(), level: 4, collected: COLORS.filter((c) => c !== 'red') };
   assert.equal(step(crystalOnDog(s0, 'red'), none, 0.01).status, 'levelComplete');
 });
 

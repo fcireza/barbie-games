@@ -30,7 +30,9 @@ DVD images that need Windows, so they cannot run in the browser.
 An original browser game ("Patitas del Arcoíris" in Spanish) lives at `/play/` and `/en/play/`.
 You fly a fairy dog, either Barbie (white Maltese) or Lula (black-haired Maltese-like), left and right
 to catch rainbow crystals falling from the sky and dodge storm clouds. Collect one crystal of each of the
-7 colors to finish a level; there are 3 levels and 3 hearts. Controls: ← → or A/D (or hold the left/right
+7 colors to finish a level; there are 5 levels and 3 hearts. Each level has its own theme: Clover Meadow,
+Sea of Clouds, Candy Sunset, Starry Night and Aurora Sky. Later levels add wind that pushes the dog
+(and flips direction every few seconds) and crystals that bounce sideways off the walls. Controls: ← → or A/D (or hold the left/right
 side of the screen), P or Esc to pause, Enter or a tap to continue.
 
 The rules are a pure module (`src/game/logic.js`, tested in `test/game.test.js`); `src/game/main.js` draws

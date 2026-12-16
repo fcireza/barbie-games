@@ -152,6 +152,14 @@ test('play pages have no inline script and pass the game strings as escaped data
     const strings = JSON.parse(raw.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
     for (const key of ['title', 'choose', 'barbie', 'lula', 'paused', 'gameover', 'won', 'levelComplete']) assert.ok(strings[key], key);
     assert.equal(Object.keys(strings.colors).length, 7);
+    const es = path === 'play/index.html';
+    assert.deepEqual(strings.levels, es
+      ? { meadow: 'Pradera de Tréboles', clouds: 'Mar de Nubes', sunset: 'Atardecer de Caramelo', night: 'Noche de Estrellas', aurora: 'Aurora Boreal' }
+      : { meadow: 'Clover Meadow', clouds: 'Sea of Clouds', sunset: 'Candy Sunset', night: 'Starry Night', aurora: 'Aurora Sky' });
+    assert.deepEqual(strings.hints, es
+      ? { clouds: '¡Cuidado con el viento!', sunset: '¡Los cristales rebotan!', night: 'Viento y más tormentas', aurora: 'Viento y cristales que rebotan' }
+      : { clouds: 'Watch out for the wind!', sunset: 'Crystals bounce!', night: 'Wind and more storms', aurora: 'Wind and bouncing crystals' });
+    assert.match(html, es ? /5 niveles/ : /5 levels/);
   }
 });
 

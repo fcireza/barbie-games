@@ -4,9 +4,19 @@
 
 export const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
 export const CHARACTERS = ['barbie', 'lula'];
-export const MAX_LEVEL = 3;
+// Level contract: wind is px/s (0 = none), bounce makes crystals drift sideways, cloudEvery is seconds.
+export const LEVELS = [
+  { theme: 'meadow', speed: 150, wind: 0, bounce: false, cloudEvery: 1.6 },
+  { theme: 'clouds', speed: 180, wind: 120, bounce: false, cloudEvery: 1.5 },
+  { theme: 'sunset', speed: 210, wind: 0, bounce: true, cloudEvery: 1.4 },
+  { theme: 'night', speed: 240, wind: 150, bounce: false, cloudEvery: 1.2 },
+  { theme: 'aurora', speed: 270, wind: 150, bounce: true, cloudEvery: 1.2 },
+];
+export const MAX_LEVEL = LEVELS.length;
 export const MAX_HEARTS = 3;
-export const LEVEL_SPEEDS = [150, 210, 280]; // fall speed in px/s per level
+export const LEVEL_SPEEDS = LEVELS.map((l) => l.speed); // fall speed in px/s per level
+export const WIND_PERIOD = 3; // seconds between wind direction flips
+export const BOUNCE_SPEED_X = 90; // sideways crystal speed in px/s on bounce levels
 export const SPEED_X = 380; // dog speed in px/s
 export const DOG_RADIUS = 30;
 // Half the drawn width of the dog with its wings: keeps the whole drawing on screen.
@@ -17,7 +27,6 @@ export const INVULNERABLE_SECONDS = 1.5;
 const CRYSTAL_RADIUS = 16;
 const CLOUD_RADIUS = 34;
 const CRYSTAL_EVERY = 0.9;
-const CLOUD_EVERY = 1.6;
 
 const hit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r;
 
@@ -36,7 +45,9 @@ export function createGame({ character, random = Math.random, width = 960, heigh
     crystals: [],
     clouds: [],
     spawnCrystalIn: 0.5,
-    spawnCloudIn: CLOUD_EVERY,
+    spawnCloudIn: LEVELS[0].cloudEvery,
+    wind: LEVELS[0].wind,
+    windIn: WIND_PERIOD,
     invulnerable: 0,
     nextId: 1,
   };
@@ -58,7 +69,9 @@ export function nextLevel(state) {
     crystals: [],
     clouds: [],
     spawnCrystalIn: 0.5,
-    spawnCloudIn: CLOUD_EVERY,
+    spawnCloudIn: LEVELS[state.level].cloudEvery,
+    wind: LEVELS[state.level].wind,
+    windIn: WIND_PERIOD,
   };
 }
 
@@ -76,7 +89,15 @@ export function step(state, input, dt) {
 
   const s = { ...state, dog: { ...state.dog }, collected: [...state.collected] };
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  s.dog.x = Math.min(s.width - DOG_EDGE_MARGIN, Math.max(DOG_EDGE_MARGIN, s.dog.x + dir * SPEED_X * dt));
+  const level = LEVELS[s.level - 1];
+  if (level.wind !== 0) {
+    s.windIn -= dt;
+    if (s.windIn <= 0) {
+      s.wind = -s.wind;
+      s.windIn += WIND_PERIOD;
+    }
+  }
+  s.dog.x = Math.min(s.width - DOG_EDGE_MARGIN, Math.max(DOG_EDGE_MARGIN, s.dog.x + dir * SPEED_X * dt + s.wind * dt));
   s.invulnerable = Math.max(0, s.invulnerable - dt);
 
   // Spawn at the top edge, anywhere across the width.
@@ -86,19 +107,28 @@ export function step(state, input, dt) {
   s.spawnCloudIn -= dt;
   const spawnX = (r) => r + s.random() * (s.width - 2 * r);
   if (s.spawnCrystalIn <= 0) {
-    s.crystals.push({ id: s.nextId++, x: spawnX(CRYSTAL_RADIUS), y: -CRYSTAL_RADIUS, r: CRYSTAL_RADIUS, color: pickColor(s) });
+    const x = spawnX(CRYSTAL_RADIUS);
+    const color = pickColor(s);
+    const vx = level.bounce ? (s.random() < 0.5 ? -1 : 1) * BOUNCE_SPEED_X : 0;
+    s.crystals.push({ id: s.nextId++, x, y: -CRYSTAL_RADIUS, r: CRYSTAL_RADIUS, vx, color });
     s.spawnCrystalIn = CRYSTAL_EVERY;
   }
   if (s.spawnCloudIn <= 0) {
     s.clouds.push({ id: s.nextId++, x: spawnX(CLOUD_RADIUS), y: -CLOUD_RADIUS, r: CLOUD_RADIUS });
-    s.spawnCloudIn = CLOUD_EVERY;
+    s.spawnCloudIn = level.cloudEvery;
   }
 
   // Fall, then drop what left the bottom.
-  const fall = LEVEL_SPEEDS[s.level - 1] * dt;
+  const fall = level.speed * dt;
   const move = (o) => ({ ...o, y: o.y + fall });
   const onScreen = (o) => o.y - o.r <= s.height + 100;
-  s.crystals = s.crystals.map(move).filter(onScreen);
+  const drift = (c) => {
+    const x = c.x + (c.vx ?? 0) * dt;
+    if (x < c.r) return { ...c, x: c.r, vx: -c.vx };
+    if (x > s.width - c.r) return { ...c, x: s.width - c.r, vx: -c.vx };
+    return { ...c, x };
+  };
+  s.crystals = s.crystals.map(move).map(drift).filter(onScreen);
   s.clouds = s.clouds.map(move).filter(onScreen);
 
   // Storm clouds: each touch removes the cloud; it costs a heart unless the dog is invulnerable.
