@@ -144,3 +144,45 @@ test('step ignores states that are not playing and does not mutate its input', (
   assert.equal(JSON.stringify(s), copy);
   assert.equal(W, 960);
 });
+
+const GAP_HITBOX = 0.8;
+
+test('any dog the factory knows is accepted; unknown ids fall back to Barbie', () => {
+  const s = createGame({ random: () => 0.5 });
+  for (const id of ['barbie', 'lula', 'milo']) assert.equal(startGame(s, id).dog, id);
+  assert.equal(startGame(s, 'rufo').dog, 'barbie', 'creatures are not dogs');
+});
+
+test('Milo flies with a double radius and a taller gap with the same clearance as the small dogs', () => {
+  const gapOf = (dog) => {
+    let s = startGame(createGame({ random: () => 0.5 }), dog);
+    for (let i = 0; i < 40; i++) s = step({ ...s, y: 270, vy: 0 }, none, 0.05);
+    return s.columns[0];
+  };
+  const milo = gapOf('milo');
+  assert.equal(milo.gapH, GAP + 2 * DOG_R * GAP_HITBOX);
+  assert.ok(milo.gapY - milo.gapH / 2 > 0 && milo.gapY + milo.gapH / 2 < H);
+  assert.equal(gapOf('barbie').gapH, GAP);
+  assert.equal(gapOf('lula').gapH, GAP);
+  const clearance = (gapH, r) => gapH - 2 * r * GAP_HITBOX;
+  assert.ok(Math.abs(clearance(milo.gapH, DOG_R * 2) - clearance(GAP, DOG_R)) < 1e-9);
+});
+
+test('Milo hits the column and the screen edges with the scaled radius', () => {
+  const miloAt = (over) => ({ ...startGame(createGame({ random: () => 0.5 }), 'milo'), ...over });
+  const R = DOG_R * 2;
+  let s = step(miloAt({ y: R - 5, vy: -100 }), none, 0.01);
+  assert.equal(s.hearts, 2);
+  assert.ok(s.y >= R);
+  s = step(miloAt({ y: H - R + 5, vy: 100 }), none, 0.01);
+  assert.equal(s.hearts, 2);
+  assert.ok(s.y <= H - R);
+  // Between Barbie's limit and Milo's the small dog is free and Milo is not.
+  assert.equal(step(playing({ y: DOG_R + 5, vy: 0 }), none, 0.001).hearts, 3);
+  assert.equal(step(miloAt({ y: DOG_R + 5, vy: 0 }), none, 0.001).hearts, 2);
+  // A column edge 40px beyond Barbie's hitbox still touches Milo's.
+  const col = { id: 1, x: DOG_X - COL_W / 2, gapY: 270, gapH: GAP, star: { taken: true } };
+  const edge = 270 + GAP / 2 - DOG_R * GAP_HITBOX - 10;
+  assert.equal(step(playing({ y: edge, vy: 0, columns: [col], nextId: 2 }), none, 0.001).hearts, 3);
+  assert.equal(step(miloAt({ y: edge, vy: 0, columns: [col], nextId: 2 }), none, 0.001).hearts, 2);
+});

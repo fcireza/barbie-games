@@ -345,3 +345,34 @@ test('characters.draw draws Milo at twice the radius and drawDog uses the radius
   assert.equal(record((ctx) => characters.draw(ctx, 'barbie', 100, 100, 40, 1.5)), record((ctx) => drawDog(ctx, 'barbie', 100, 100, 40, 1.5)));
   assert.notEqual(record((ctx) => drawDog(ctx, 'milo', 100, 100, 40, 1.5)), record((ctx) => drawDog(ctx, 'barbie', 100, 100, 40, 1.5)));
 });
+
+test('the playable characters come from the factory: selectCharacter accepts every player, Milo included', async () => {
+  const logic = await import('../src/game/logic.js');
+  const { characters } = await import('../src/game/characters/index.js');
+  assert.equal('CHARACTERS' in logic, false);
+  const ids = characters.list({ role: 'player' }).map((c) => c.id);
+  assert.deepEqual(ids, ['barbie', 'lula', 'milo']);
+  for (const id of ids) assert.equal(selectCharacter(createGame({ random: () => 0.5, width: W, height: H }), id).character, id);
+  assert.throws(() => selectCharacter(createGame({ random: () => 0.5, width: W, height: H }), 'rufo'), /unknown character: rufo/);
+});
+
+test('Milo plays with a radius and an edge margin twice the small dogs; Barbie and Lula keep theirs', () => {
+  const milo = selectCharacter(createGame({ random: () => 0.5, width: W, height: H }), 'milo');
+  assert.equal(milo.dog.r, DOG_RADIUS * 2);
+  assert.equal(game().dog.r, DOG_RADIUS);
+  assert.equal(step(quiet({ ...milo, dog: { ...milo.dog, x: 5 } }), { ...none, left: true }, 0.01).dog.x, DOG_EDGE_MARGIN * 2);
+  assert.equal(step(quiet({ ...milo, dog: { ...milo.dog, x: W - 5 } }), { ...none, right: true }, 0.01).dog.x, W - DOG_EDGE_MARGIN * 2);
+  assert.equal(step(quiet({ ...game(), dog: { ...game().dog, x: 5 } }), { ...none, left: true }, 0.01).dog.x, DOG_EDGE_MARGIN);
+});
+
+test('a crystal and a cloud that Barbie misses are reached by Milo (the larger hitbox)', () => {
+  const place = (state, object) => ({ ...quiet(state), ...object });
+  const crystal = (s) => ({ crystals: [{ id: 1, x: s.dog.x + 60, y: DOG_Y, r: 14, color: 'green' }] });
+  const cloud = (s) => ({ clouds: [{ id: 2, x: s.dog.x + 80, y: DOG_Y, r: 30 }] });
+  const barbie = game();
+  const milo = selectCharacter(barbie, 'milo');
+  assert.equal(step(place(barbie, crystal(barbie)), none, 0.01).score, 0);
+  assert.equal(step(place(milo, crystal(milo)), none, 0.01).score, POINTS);
+  assert.equal(step(place(barbie, cloud(barbie)), none, 0.01).hearts, 3);
+  assert.equal(step(place(milo, cloud(milo)), none, 0.01).hearts, 2);
+});

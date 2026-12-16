@@ -3,7 +3,9 @@
 // All art is original canvas code: no image files, no web fonts, no network.
 import { createGame, step, selectCharacter, nextLevel, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
 import { drawDog, heart, mix, circle, ellipse, stops, glow, sparkle } from './dog.js';
-import { getStorage, loadLook } from './look.js';
+import { getStorage, loadLooks } from './look.js';
+import { characters } from './characters/index.js';
+import { pickLayout } from './characters/pick.js';
 
 export { drawDog };
 
@@ -11,10 +13,11 @@ const W = 960;
 const H = 540;
 const MAX_DT = 0.05; // clamp so a background tab does not teleport objects
 const HEX = { red: '#ef3b4b', orange: '#ff9330', yellow: '#ffd92e', green: '#3fc95a', blue: '#3a8bff', indigo: '#5a3fd0', violet: '#b45ae8' };
-const CARDS = [
-  { id: 'barbie', x: 150, y: 150, w: 300, h: 300 },
-  { id: 'lula', x: 510, y: 150, w: 300, h: 300 },
-];
+// One card per player (S6): the characters fill the top of each card, their name and description sit below.
+const PLAYERS = characters.list({ role: 'player' });
+const CARD_TEXT = 90; // card height below the character area
+const CARDS = pickLayout(PLAYERS, { x: 60, y: 150, w: 840, h: 210, gap: 24 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
+const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 const INK = '#2b1b25';
 // Saved looks, read once at start (S3); empty means the classic dogs.
 let looks = {};
@@ -433,9 +436,11 @@ function drawSelect(ctx, strings, chosen, time) {
       ctx.lineWidth = 5;
       ctx.stroke();
     }
-    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 120, 85, time + i, looks[card.id]);
-    text(ctx, strings[card.id], card.x + card.w / 2, card.y + 250, 30);
-    text(ctx, strings[`${card.id}Desc`], card.x + card.w / 2, card.y + 282, 16, 'center', INK, card.w - 32);
+    const player = characters.get(card.id);
+    // pickLayout's r already includes the scale and characters.draw applies it again: pass the base radius.
+    characters.draw(ctx, card.id, card.cx, card.cy, card.r / player.scale, time + i, looks[card.id]);
+    text(ctx, player.name[lang()], card.cx, card.y + card.h - 56, 30, 'center', INK, card.w - 32);
+    text(ctx, player.description[lang()], card.cx, card.y + card.h - 26, 16, 'center', INK, card.w - 32);
   });
 }
 
@@ -446,7 +451,7 @@ export function render(ctx, s, strings, chosen, time) {
   drawWind(ctx, s.wind || 0, time);
   s.clouds.forEach((c) => drawStorm(ctx, c, time));
   s.crystals.forEach((c) => drawCrystal(ctx, c, time));
-  if (s.invulnerable <= 0 || Math.floor(time * 12) % 2 === 0) drawDog(ctx, s.character, s.dog.x, s.dog.y - 20, 40, time, looks[s.character]);
+  if (s.invulnerable <= 0 || Math.floor(time * 12) % 2 === 0) characters.draw(ctx, s.character, s.dog.x, s.dog.y - 20 * characters.get(s.character).scale, 40, time, looks[s.character]);
   drawHud(ctx, s, strings, theme);
   if (s.status === 'paused') overlay(ctx, [[strings.paused, 48], [strings.resume, 22]]);
   if (s.status === 'levelComplete') {
@@ -469,7 +474,7 @@ function start() {
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
-  looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  looks = loadLooks(storage);
   let state = createGame({ random: Math.random, width: W, height: H });
   let chosen = 0;
   const keys = new Set();
@@ -493,8 +498,8 @@ function start() {
     if (['arrowleft', 'arrowright', 'a', 'd', 'p', 'escape', 'enter', ' '].includes(k)) e.preventDefault();
     if (k === 'p' || k === 'escape') pausePressed = true;
     else if (k === 'enter') confirm();
-    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = 0;
-    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = 1;
+    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = mod(chosen - 1, CARDS.length);
+    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = mod(chosen + 1, CARDS.length);
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));

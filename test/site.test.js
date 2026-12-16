@@ -154,7 +154,8 @@ test('play pages have no inline script and pass the game strings as escaped data
     const raw = html.match(/data-strings="([^"]*)"/)?.[1];
     assert.ok(raw, 'data-strings missing');
     const strings = JSON.parse(raw.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
-    for (const key of ['title', 'choose', 'barbie', 'lula', 'paused', 'gameover', 'won', 'levelComplete']) assert.ok(strings[key], key);
+    for (const key of ['title', 'choose', 'paused', 'gameover', 'won', 'levelComplete']) assert.ok(strings[key], key);
+    for (const key of ['barbie', 'lula', 'barbieDesc', 'lulaDesc']) assert.equal(key in strings, false, `${key} is read from the character definitions`);
     assert.equal(Object.keys(strings.colors).length, 7);
     const es = path === 'play/index.html';
     assert.deepEqual(strings.levels, es
@@ -167,10 +168,15 @@ test('play pages have no inline script and pass the game strings as escaped data
   }
 });
 
+test('Cloud Glide strings no longer carry per-dog names', () => {
+  for (const { game } of [cloudEs, cloudEn]) assert.deepEqual(['barbie', 'lula'].filter((k) => k in game), []);
+});
+
 test('both home pages link to the game first in the featured section', () => {
   for (const [path, label] of [['index.html', 'Jugá Patitas del Arcoíris'], ['en/index.html', 'Play Rainbow Paws']]) {
     const featured = site().get(path).match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
     assert.match(featured, new RegExp(`<a href="play/"><span class="title">${label}</span>`));
+    assert.match(featured, path === 'index.html' ? /Barbie, Lula y Milo/ : /Barbie, Lula and Milo/);
     assert.ok(featured.indexOf('href="play/"') < featured.indexOf('href="games/'));
   }
 });

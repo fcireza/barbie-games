@@ -2,8 +2,9 @@
 // The dog flies left/right along the lower sky; crystals and storm clouds fall from the top.
 // Statuses: 'select' | 'playing' | 'paused' | 'levelComplete' | 'won' | 'gameover'.
 
+import { characters } from './characters/index.js';
+
 export const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
-export const CHARACTERS = ['barbie', 'lula'];
 // Level contract: wind is px/s (0 = none), bounce makes crystals drift sideways, cloudEvery is seconds.
 export const LEVELS = [
   { theme: 'meadow', speed: 150, wind: 0, bounce: false, cloudEvery: 1.6 },
@@ -28,6 +29,7 @@ const CRYSTAL_RADIUS = 16;
 const CLOUD_RADIUS = 34;
 const CRYSTAL_EVERY = 0.9;
 
+const scaleOf = (id) => characters.get(id).scale;
 const hit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r;
 
 export function createGame({ character, random = Math.random, width = 960, height = 540 } = {}) {
@@ -41,7 +43,7 @@ export function createGame({ character, random = Math.random, width = 960, heigh
     hearts: MAX_HEARTS,
     score: 0,
     collected: [],
-    dog: { x: width / 2, y: DOG_Y, r: DOG_RADIUS },
+    dog: { x: width / 2, y: DOG_Y, r: DOG_RADIUS * (character ? scaleOf(character) : 1) },
     crystals: [],
     clouds: [],
     spawnCrystalIn: 0.5,
@@ -54,7 +56,7 @@ export function createGame({ character, random = Math.random, width = 960, heigh
 }
 
 export function selectCharacter(state, character) {
-  if (!CHARACTERS.includes(character)) throw new Error(`unknown character: ${character}`);
+  if (!characters.list({ role: 'player' }).some((c) => c.id === character)) throw new Error(`unknown character: ${character}`);
   return { ...createGame({ character, random: state.random, width: state.width, height: state.height }) };
 }
 
@@ -97,7 +99,8 @@ export function step(state, input, dt) {
       s.windIn += WIND_PERIOD;
     }
   }
-  s.dog.x = Math.min(s.width - DOG_EDGE_MARGIN, Math.max(DOG_EDGE_MARGIN, s.dog.x + dir * SPEED_X * dt + s.wind * dt));
+  const margin = DOG_EDGE_MARGIN * scaleOf(s.character);
+  s.dog.x = Math.min(s.width - margin, Math.max(margin, s.dog.x + dir * SPEED_X * dt + s.wind * dt));
   s.invulnerable = Math.max(0, s.invulnerable - dt);
 
   // Spawn at the top edge, anywhere across the width.

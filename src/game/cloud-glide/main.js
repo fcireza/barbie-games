@@ -1,6 +1,8 @@
 // Cloud Glide: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
-import { drawDog, mix, circle, stops, glow, sparkle, heart } from '../dog.js';
-import { getStorage, loadLook, loadDog, saveDog, DOGS } from '../look.js';
+import { mix, circle, stops, glow, sparkle, heart } from '../dog.js';
+import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
+import { characters } from '../characters/index.js';
+import { pickLayout } from '../characters/pick.js';
 import {
   W, H, DOG_X, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, createGame, startGame, nextStage, step,
 } from './logic.js';
@@ -14,10 +16,10 @@ const SKIES = {
   afternoon: ['#7ccbff', '#bfe9ff', '#fff3d6'],
   night: ['#1d1b4d', '#4a3a86', '#a56cc1'],
 };
-const CARDS = [
-  { id: 'barbie', x: 150, y: 150, w: 300, h: 300 },
-  { id: 'lula', x: 510, y: 150, w: 300, h: 300 },
-];
+// One card per player (S6): the characters fill the top of each card, their name and description sit below.
+const CARD_TEXT = 90; // card height below the character area
+const CARDS = pickLayout(characters.list({ role: 'player' }), { x: 60, y: 150, w: 840, h: 210, gap: 24 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
+const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
 export function readBest(storage) {
   try {
@@ -148,8 +150,11 @@ function drawSelect(ctx, strings, chosen, time, looks) {
       ctx.roundRect(card.x, card.y, card.w, card.h, 22);
       ctx.stroke();
     }
-    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 130, 85, time + i, looks[card.id]);
-    text(ctx, strings[card.id], card.x + card.w / 2, card.y + 270, 30, on ? PINK : INK, 'center', card.w - 30);
+    const player = characters.get(card.id);
+    // pickLayout's r already includes the scale and characters.draw applies it again: pass the base radius.
+    characters.draw(ctx, card.id, card.cx, card.cy, card.r / player.scale, time + i, looks[card.id]);
+    text(ctx, player.name[lang()], card.cx, card.y + card.h - 56, 30, on ? PINK : INK, 'center', card.w - 30);
+    text(ctx, player.description[lang()], card.cx, card.y + card.h - 26, 16, INK, 'center', card.w - 30);
   });
   text(ctx, strings.pickHint, W / 2, 500, 22, INK);
 }
@@ -165,7 +170,7 @@ export function render(ctx, s, strings, chosen, time, looks) {
   ctx.save();
   ctx.globalAlpha = s.invuln > 0 && Math.floor(time * 10) % 2 === 0 ? 0.45 : 1;
   glow(ctx, DOG_X, s.y, 80, '255,255,255', 0.45);
-  drawDog(ctx, s.dog, DOG_X, s.y, 36, time, looks[s.dog]);
+  characters.draw(ctx, s.dog, DOG_X, s.y, 36, time, looks[s.dog]);
   ctx.restore();
   drawHud(ctx, s, strings);
   if (s.status === 'paused') overlay(ctx, strings.paused, [strings.pausedHint], strings.resumeHint);
@@ -182,7 +187,7 @@ function start() {
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
-  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  const looks = loadLooks(storage);
   let savedBest = readBest(storage);
   let state = createGame({ random: Math.random, best: savedBest });
   let chosen = Math.max(0, DOGS.indexOf(loadDog(storage)));
@@ -213,8 +218,8 @@ function start() {
     const live = state.status === 'playing' || state.status === 'paused';
     if (k === 'p' || k === 'escape') {
       if (live) pausePressed = true;
-    } else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = 0;
-    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = 1;
+    } else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = (chosen + CARDS.length - 1) % CARDS.length;
+    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = (chosen + 1) % CARDS.length;
     else if (k === 'enter' || (k === ' ' && !live)) confirm();
     else if (state.status === 'paused') pausePressed = true;
     else if (RISE_KEYS.includes(k)) keys.add(k);

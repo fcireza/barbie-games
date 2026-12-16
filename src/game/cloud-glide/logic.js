@@ -1,4 +1,6 @@
 // Cloud Glide rules: pure, no DOM. `random` is injected through createGame.
+import { characters } from '../characters/index.js';
+
 export const W = 960;
 export const H = 540;
 export const DOG_X = 200;
@@ -30,7 +32,8 @@ export function createGame({ random = Math.random, best = 0 } = {}) {
 }
 
 export function startGame(state, dog) {
-  return { ...createGame({ random: state.random, best: state.best }), status: 'playing', dog: dog === 'lula' ? 'lula' : 'barbie' };
+  const known = characters.list({ role: 'player' }).some((c) => c.id === dog);
+  return { ...createGame({ random: state.random, best: state.best }), status: 'playing', dog: known ? dog : 'barbie' };
 }
 
 export function nextStage(state) {
@@ -38,8 +41,12 @@ export function nextStage(state) {
   return { ...state, status: 'playing', stage: state.stage + 1, distance: 0, columns: [], y: H / 2, vy: 0 };
 }
 
-function hitsColumn(y, col) {
-  const r = DOG_R * HITBOX;
+const radiusOf = (dog) => DOG_R * characters.get(dog).scale;
+// The gap grows with the dog so every dog keeps the clearance Barbie has (S6).
+const gapFor = (dog) => GAP + 2 * DOG_R * HITBOX * (characters.get(dog).scale - 1);
+
+function hitsColumn(y, col, dog) {
+  const r = radiusOf(dog) * HITBOX;
   if (DOG_X + r <= col.x || DOG_X - r >= col.x + COL_W) return false;
   return y - r < col.gapY - col.gapH / 2 || y + r > col.gapY + col.gapH / 2;
 }
@@ -64,25 +71,27 @@ export function step(state, input, dt) {
     .filter((c) => c.x + COL_W > 0);
   const last = columns[columns.length - 1];
   if (!last || last.x <= W - COL_SPACING) {
-    const span = H - 2 * GAP_MARGIN - GAP;
-    const gapY = GAP_MARGIN + GAP / 2 + Math.round(s.random() * span);
-    columns.push({ id: s.nextId, x: W, gapY, gapH: GAP, star: { taken: false } });
+    const gapH = gapFor(s.dog);
+    const span = H - 2 * GAP_MARGIN - gapH;
+    const gapY = GAP_MARGIN + gapH / 2 + Math.round(s.random() * span);
+    columns.push({ id: s.nextId, x: W, gapY, gapH, star: { taken: false } });
     s.nextId += 1;
   }
 
+  const dogR = radiusOf(s.dog);
   for (const c of columns) {
     if (c.star.taken) continue;
     const dx = c.x + COL_W / 2 - DOG_X;
-    if (Math.hypot(dx, c.gapY - s.y) < STAR_R + DOG_R) {
+    if (Math.hypot(dx, c.gapY - s.y) < STAR_R + dogR) {
       c.star.taken = true;
       s.score += STAR_POINTS;
     }
   }
   s.columns = columns;
 
-  let hit = columns.some((c) => hitsColumn(s.y, c));
-  if (s.y - DOG_R <= 0) { s.y = DOG_R + 2; s.vy = Math.max(0, s.vy); hit = true; }
-  else if (s.y + DOG_R >= H) { s.y = H - DOG_R - 2; s.vy = Math.min(0, s.vy); hit = true; }
+  let hit = columns.some((c) => hitsColumn(s.y, c, s.dog));
+  if (s.y - dogR <= 0) { s.y = dogR + 2; s.vy = Math.max(0, s.vy); hit = true; }
+  else if (s.y + dogR >= H) { s.y = H - dogR - 2; s.vy = Math.min(0, s.vy); hit = true; }
   if (hit && s.invuln === 0) {
     s.hearts -= 1;
     s.invuln = INVULN;
