@@ -1,0 +1,88 @@
+// Crystal Memory rules. Pure: no DOM; shuffling uses the injected `random`.
+export const BOARDS = [
+  { cols: 4, rows: 3, pairs: 6 },
+  { cols: 4, rows: 4, pairs: 8 },
+  { cols: 6, rows: 4, pairs: 12 },
+];
+
+// 7 rainbow gems, the two dog portraits and 3 charms (the biggest board needs 12 different pairs).
+export const GEMS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+export const FACES = [...GEMS, 'barbie', 'lula', 'star', 'heart', 'moon'];
+
+export const FLIP_BACK_DELAY = 0.8;
+// Moves allowed for 3 stars and for 2 stars, per board; more moves give 1 star.
+export const STAR_LIMITS = [[9, 13], [12, 18], [20, 28]];
+
+export function shuffle(list, random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+export function createBoard(index, random) {
+  const { cols, rows, pairs } = BOARDS[index];
+  const faces = shuffle(FACES, random).slice(0, pairs);
+  return { cols, rows, cards: shuffle([...faces, ...faces], random) };
+}
+
+function startBoard(index, random, stars) {
+  const board = createBoard(index, random);
+  return {
+    status: 'playing',
+    boardIndex: index,
+    cols: board.cols,
+    rows: board.rows,
+    cards: board.cards.map((face) => ({ face, state: 'down' })),
+    open: [],
+    moves: 0,
+    wait: 0,
+    cursor: 0,
+    stars,
+  };
+}
+
+export function createGame({ random }) {
+  return startBoard(0, random, []);
+}
+
+export function starsFor(boardIndex, moves) {
+  const [three, two] = STAR_LIMITS[boardIndex];
+  return moves <= three ? 3 : moves <= two ? 2 : 1;
+}
+
+export function flip(state, index) {
+  const card = state.cards[index];
+  if (state.status !== 'playing' || !card || card.state !== 'down' || state.open.length >= 2) return state;
+  const cards = state.cards.map((c, i) => (i === index ? { ...c, state: 'open' } : c));
+  const open = [...state.open, index];
+  if (open.length === 1) return { ...state, cards, open };
+  const moves = state.moves + 1;
+  if (cards[open[0]].face !== cards[open[1]].face) return { ...state, cards, open, moves, wait: FLIP_BACK_DELAY };
+  for (const i of open) cards[i] = { ...cards[i], state: 'matched' };
+  const next = { ...state, cards, open: [], moves };
+  if (!cards.every((c) => c.state === 'matched')) return next;
+  const stars = [...state.stars, starsFor(state.boardIndex, moves)];
+  return { ...next, stars, status: state.boardIndex === BOARDS.length - 1 ? 'won' : 'boardDone' };
+}
+
+export function tick(state, dt) {
+  if (state.open.length < 2) return state;
+  const wait = state.wait - dt;
+  if (wait > 0) return { ...state, wait };
+  const cards = state.cards.map((c, i) => (state.open.includes(i) ? { ...c, state: 'down' } : c));
+  return { ...state, cards, open: [], wait: 0 };
+}
+
+export function nextBoard(state, random) {
+  if (state.status !== 'boardDone') return state;
+  return startBoard(state.boardIndex + 1, random, state.stars);
+}
+
+export function moveCursor(state, dx, dy) {
+  const col = Math.min(state.cols - 1, Math.max(0, (state.cursor % state.cols) + dx));
+  const row = Math.min(state.rows - 1, Math.max(0, Math.floor(state.cursor / state.cols) + dy));
+  return { ...state, cursor: row * state.cols + col };
+}

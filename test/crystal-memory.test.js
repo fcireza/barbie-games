@@ -1,0 +1,151 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BOARDS, FACES, FLIP_BACK_DELAY, shuffle, createBoard, createGame, flip, tick, nextBoard, moveCursor, starsFor } from '../src/game/crystal-memory/logic.js';
+
+const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const fresh = (seed) => createGame({ random: seeded(seed) });
+const faceOf = (s, i) => s.cards[i].face;
+const pairOf = (s, i) => s.cards.findIndex((c, j) => j !== i && c.face === s.cards[i].face);
+const mismatchOf = (s, i) => s.cards.findIndex((c, j) => j !== i && c.face !== s.cards[i].face && c.state === 'down');
+const solve = (s) => {
+  while (s.status === 'playing') {
+    const i = s.cards.findIndex((c) => c.state === 'down');
+    s = flip(flip(s, i), pairOf(s, i));
+  }
+  return s;
+};
+
+test('boards are 4x3, 4x4 and 6x4 with 6, 8 and 12 pairs', () => {
+  assert.deepEqual(BOARDS.map((b) => [b.cols, b.rows, b.pairs]), [[4, 3, 6], [4, 4, 8], [6, 4, 12]]);
+  BOARDS.forEach((b, i) => assert.equal(createBoard(i, seeded()).cards.length, b.cols * b.rows));
+  assert.ok(FACES.length >= 12);
+});
+
+test('each face appears exactly twice on every board', () => {
+  BOARDS.forEach((b, i) => {
+    const counts = new Map();
+    for (const f of createBoard(i, seeded(i + 3)).cards) counts.set(f, (counts.get(f) ?? 0) + 1);
+    assert.equal(counts.size, b.pairs);
+    assert.ok([...counts.values()].every((n) => n === 2));
+  });
+});
+
+test('faces are the 7 rainbow gems plus both portraits', () => {
+  for (const f of ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet', 'barbie', 'lula']) assert.ok(FACES.includes(f));
+});
+
+test('shuffling uses the injected random deterministically', () => {
+  const list = [1, 2, 3, 4, 5, 6, 7, 8];
+  assert.deepEqual(shuffle(list, seeded(5)), shuffle(list, seeded(5)));
+  assert.notDeepEqual(shuffle(list, seeded(5)), shuffle(list, seeded(6)));
+  assert.deepEqual(list, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(createBoard(1, seeded(4)), createBoard(1, seeded(4)));
+});
+
+test('flipping two equal cards keeps them face up and counts one move', () => {
+  let s = fresh();
+  const j = pairOf(s, 0);
+  s = flip(flip(s, 0), j);
+  assert.equal(s.cards[0].state, 'matched');
+  assert.equal(s.cards[j].state, 'matched');
+  assert.equal(s.moves, 1);
+  assert.deepEqual(s.open, []);
+});
+
+test('two different cards flip back after the delay', () => {
+  let s = fresh();
+  const j = mismatchOf(s, 0);
+  s = flip(flip(s, 0), j);
+  assert.equal(s.moves, 1);
+  assert.equal(s.cards[0].state, 'open');
+  s = tick(s, FLIP_BACK_DELAY / 2);
+  assert.equal(s.cards[0].state, 'open');
+  s = tick(s, FLIP_BACK_DELAY);
+  assert.equal(s.cards[0].state, 'down');
+  assert.equal(s.cards[j].state, 'down');
+  assert.deepEqual(s.open, []);
+});
+
+test('a third flip is ignored while two cards are open', () => {
+  let s = fresh();
+  const j = mismatchOf(s, 0);
+  s = flip(flip(s, 0), j);
+  const k = s.cards.findIndex((c) => c.state === 'down');
+  const after = flip(s, k);
+  assert.equal(after.cards[k].state, 'down');
+  assert.equal(after.moves, 1);
+  assert.deepEqual(after.open, s.open);
+});
+
+test('flipping an open or matched card is ignored', () => {
+  let s = flip(fresh(), 0);
+  assert.deepEqual(flip(s, 0).open, [0]);
+  assert.equal(flip(s, 0).moves, 0);
+  const j = pairOf(s, 0);
+  s = flip(s, j);
+  const again = flip(s, 0);
+  assert.equal(again.moves, 1);
+  assert.equal(again.cards[0].state, 'matched');
+});
+
+test('moves count each pair of flips, matched or not', () => {
+  let s = fresh();
+  s = flip(flip(s, 0), mismatchOf(s, 0));
+  s = tick(s, 5);
+  const i = s.cards.findIndex((c) => c.state === 'down');
+  s = flip(flip(s, i), pairOf(s, i));
+  assert.equal(s.moves, 2);
+});
+
+test('completing a board stops it, and nextBoard advances to the next size', () => {
+  let s = solve(fresh());
+  assert.equal(s.status, 'boardDone');
+  assert.equal(s.stars.length, 1);
+  s = nextBoard(s, seeded(2));
+  assert.equal(s.status, 'playing');
+  assert.equal(s.boardIndex, 1);
+  assert.equal(s.cards.length, 16);
+  assert.equal(s.moves, 0);
+  assert.equal(s.stars.length, 1);
+});
+
+test('nextBoard does nothing while a board is still being played', () => {
+  const s = fresh();
+  assert.equal(nextBoard(s, seeded(2)), s);
+});
+
+test('finishing board 3 wins the game', () => {
+  let s = fresh();
+  for (let i = 0; i < 3; i += 1) {
+    s = solve(s);
+    if (i < 2) s = nextBoard(s, seeded(i + 1));
+  }
+  assert.equal(s.status, 'won');
+  assert.equal(s.boardIndex, 2);
+  assert.equal(s.stars.length, 3);
+});
+
+test('stars depend on moves per board', () => {
+  assert.equal(starsFor(0, 6), 3);
+  assert.equal(starsFor(0, 9), 3);
+  assert.equal(starsFor(0, 10), 2);
+  assert.equal(starsFor(0, 13), 2);
+  assert.equal(starsFor(0, 14), 1);
+  assert.equal(starsFor(1, 12), 3);
+  assert.equal(starsFor(1, 18), 2);
+  assert.equal(starsFor(2, 20), 3);
+  assert.equal(starsFor(2, 29), 1);
+});
+
+test('the cursor moves with the arrows and stays on the board', () => {
+  let s = fresh();
+  assert.equal(s.cursor, 0);
+  s = moveCursor(s, 1, 0);
+  assert.equal(s.cursor, 1);
+  s = moveCursor(s, 0, 1);
+  assert.equal(s.cursor, 5);
+  s = moveCursor(moveCursor(s, -1, 0), -1, 0);
+  assert.equal(s.cursor, 4);
+  assert.equal(moveCursor(fresh(), 0, -1).cursor, 0);
+  assert.equal(moveCursor({ ...fresh(), cursor: 11 }, 0, 1).cursor, 11);
+});

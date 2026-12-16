@@ -6,7 +6,17 @@ export const es = {
   howTo: 'Date vuelta dos cartas: si son la misma gema quedan a la vista, y si no, se tapan de nuevo. Encontrá todos los pares en tres tableros cada vez más grandes; mientras menos movimientos, más estrellas.',
   controls: 'Controles: flechas para mover el cursor y Enter o Espacio para dar vuelta una carta, o tocá una carta.',
   canvasLabel: 'Juego Memoria de Cristales',
-  game: { title: 'Memoria de Cristales' },
+  game: {
+    title: 'Memoria de Cristales',
+    pickTitle: 'Elegí quién juega',
+    pickHint: '← → para elegir, Enter o tocá para empezar',
+    barbie: 'Barbie', lula: 'Lula',
+    board: 'Tablero', moves: 'Movimientos', pairs: 'Pares',
+    boardDone: '¡Tablero completo!', won: '¡Encontraste todos los cristales!',
+    next: 'Enter, Espacio o tocá para seguir', again: 'Enter, Espacio o tocá para volver a jugar',
+    red: 'Rojo', orange: 'Naranja', yellow: 'Amarillo', green: 'Verde', blue: 'Azul', indigo: 'Índigo', violet: 'Violeta',
+    star: 'Estrella', heart: 'Corazón', moon: 'Luna',
+  },
 };
 
 export const en = {
@@ -15,5 +25,15 @@ export const en = {
   howTo: 'Flip two cards: if they show the same gem they stay face up, and if not they flip back. Find every pair on three boards that get bigger each time; the fewer moves, the more stars.',
   controls: 'Controls: arrow keys move the cursor and Enter or Space flips a card, or tap a card.',
   canvasLabel: 'Crystal Memory game',
-  game: { title: 'Crystal Memory' },
+  game: {
+    title: 'Crystal Memory',
+    pickTitle: 'Choose who plays',
+    pickHint: '← → to choose, Enter or tap to start',
+    barbie: 'Barbie', lula: 'Lula',
+    board: 'Board', moves: 'Moves', pairs: 'Pairs',
+    boardDone: 'Board complete!', won: 'You found every crystal!',
+    next: 'Enter, Space or tap to continue', again: 'Enter, Space or tap to play again',
+    red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', blue: 'Blue', indigo: 'Indigo', violet: 'Violet',
+    star: 'Star', heart: 'Heart', moon: 'Moon',
+  },
 };
