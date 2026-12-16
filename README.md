@@ -20,6 +20,8 @@ for Flash, DOSBox, or console emulators); the site embeds
 `https://archive.org/embed/<identifier>`, and the Archive serves the file. Archived
 items without an emulator are listed as links only.
 
+The home page features the *Barbie: Fairytopia* games first.
+
 Some PC games, like *Barbie: Fairytopia Rainbow Adventure* (2006), are preserved only as
 DVD images that need Windows, so they cannot run in the browser.
 
