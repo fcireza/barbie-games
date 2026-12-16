@@ -37,7 +37,7 @@ test("computeNext reads tags and commits from a git repository", () => {
   const dir = mkdtempSync(join(tmpdir(), "next-version-"));
   try {
     const git = (...args) =>
-      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, stdio: "pipe" });
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" });
     git("init", "-q");
     git("commit", "-q", "--allow-empty", "-m", "feat: first game");
     assert.equal(computeNext(dir), "0.1.0");
