@@ -3,6 +3,8 @@
 // drawDog(ctx, kind, x, y, r, time, look): without `look` it draws the classic Rainbow Paws dog;
 // `look` is a look.js look ({ bow, wings, collar, accessory } ids).
 
+import { characters } from './characters/definitions.js';
+
 // Lighten (t > 0) or darken (t < 0) a #rrggbb colour; returns an rgba() string.
 export function mix(hex, t, a = 1) {
   const n = parseInt(hex.slice(1), 16);
@@ -49,13 +51,7 @@ export function sparkle(ctx, x, y, size, fill) {
   ctx.fill();
 }
 
-// ---- Dogs (original fluffy Maltese fairies, drawn with canvas paths) ----
-const FUR = {
-  barbie: { fur: '#fffdfa', hi: '#ffffff', shade: '#e6dff0', ear: '#f6f0fb', earShade: '#d9cfe8', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' },
-  lula: { fur: '#2c2933', hi: '#5b6288', shade: '#16141b', ear: '#1d1b24', earShade: '#0f0e13', bow: '#b45ae8', eye: '#5a4a86', blush: '255,130,190', glow: '190,150,255', rim: 'rgba(120,130,190,0.6)' },
-};
-
-
+// ---- Dogs (original fluffy fairy pups, drawn with canvas paths; palettes and parts come from the character) ----
 // Drawing colours for the ids in look.js (LOOK_OPTIONS).
 const BOW = { pink: '#ff5fa8', violet: '#b45ae8', sky: '#4aa8ff', mint: '#3fd6a0', gold: '#ffc83a' };
 const WINGS = {
@@ -123,8 +119,32 @@ function drawBow(ctx, x, y, r, color) {
   ctx.restore();
 }
 
-export function drawDog(ctx, kind, x, y, r, time = 0, look) {
-  const c = FUR[kind] || FUR.barbie;
+function drawBowTie(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  const g = ctx.createLinearGradient(-r * 0.3, -r * 0.1, r * 0.3, r * 0.1);
+  stops(g, [[0, mix(color, 0.4)], [0.5, color], [1, mix(color, -0.25)]]);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(side * r * 0.04, 0);
+    ctx.quadraticCurveTo(side * r * 0.16, -r * 0.16, side * r * 0.3, -r * 0.12);
+    ctx.quadraticCurveTo(side * r * 0.35, 0, side * r * 0.3, r * 0.12);
+    ctx.quadraticCurveTo(side * r * 0.16, r * 0.16, side * r * 0.04, 0);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = mix(color, -0.3, 0.8);
+    ctx.lineWidth = Math.max(1, r * 0.015);
+    ctx.stroke();
+  }
+  circle(ctx, 0, 0, r * 0.07, mix(color, -0.15));
+  circle(ctx, -r * 0.02, -r * 0.02, r * 0.025, 'rgba(255,255,255,0.6)');
+  ctx.restore();
+}
+
+// Draws the dog `character` (palette and parts come from its definition) at radius r.
+export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
+  const c = character.palette;
   const bow = look ? BOW[look.bow] || c.bow : c.bow;
   const wings = WINGS[look?.wings] || WINGS.rainbow;
   const flap = Math.sin(time * 10);
@@ -221,14 +241,30 @@ export function drawDog(ctx, kind, x, y, r, time = 0, look) {
   ctx.stroke();
   if (look?.accessory === 'glasses') drawGlasses(ctx, r, lw);
   if (look?.accessory === 'flowerCrown') drawFlowerCrown(ctx, r);
-  // top-knot with a bow
-  fluff(ctx, -r * 0.04, -r * 0.88, r * 0.2, c);
-  fluff(ctx, r * 0.08, -r * 0.96, r * 0.15, c);
-  drawBow(ctx, r * 0.14, -r * 0.86, r, bow);
+  if (character.parts.bow === 'tie') {
+    // fluffy quiff on top; the bow tie sits at the neck
+    fluff(ctx, -r * 0.12, -r * 0.86, r * 0.2, c);
+    fluff(ctx, r * 0.1, -r * 0.92, r * 0.17, c);
+    fluff(ctx, -r * 0.02, -r * 0.94, r * 0.14, c);
+  } else {
+    // top-knot with a bow
+    fluff(ctx, -r * 0.04, -r * 0.88, r * 0.2, c);
+    fluff(ctx, r * 0.08, -r * 0.96, r * 0.15, c);
+    drawBow(ctx, r * 0.14, -r * 0.86, r, bow);
+  }
   if (look?.accessory === 'starClip') drawStarClip(ctx, r);
   if (look?.collar) drawCollar(ctx, r, look.collar);
+  if (character.parts.bow === 'tie') drawBowTie(ctx, 0, r * 0.4, r, bow);
   if (look?.accessory === 'scarf') drawScarf(ctx, r, time);
   ctx.restore();
+}
+
+// The classic entry point: `kind` is a player id; an unknown kind draws Barbie. Draws at radius r as given
+// (use characters.draw to apply the character's scale).
+export function drawDog(ctx, kind, x, y, r, time = 0, look) {
+  let character = characters.list({ role: 'player' }).find((c) => c.id === kind);
+  character ??= characters.get('barbie');
+  drawDogCharacter(ctx, character, x, y, r, time, look);
 }
 
 function drawGlasses(ctx, r, lw) {

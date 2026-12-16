@@ -1,6 +1,8 @@
 // The dogs' wardrobe look and the chosen dog, shared by every original game (S3).
 // Pure: storage is injected (localStorage in the browser); drawing colours live in dog.js.
 
+import { characters } from './characters/index.js';
+
 export const LOOK_OPTIONS = {
   bow: ['pink', 'violet', 'sky', 'mint', 'gold'],
   wings: ['rainbow', 'sky', 'rose', 'gold'],
@@ -8,13 +10,15 @@ export const LOOK_OPTIONS = {
   accessory: ['none', 'flowerCrown', 'starClip', 'scarf', 'glasses'],
 };
 
-export const DOGS = ['barbie', 'lula'];
+export const DOGS = characters.list({ role: 'player' }).map((c) => c.id);
 
 const DOG_KEY = 'rainbow-paws-dog';
 const lookKey = (kind) => `rainbow-paws-look-${kind}`;
 
+// A fresh copy of the character's own default look; an unknown kind gets Barbie's.
 export function defaultLook(kind) {
-  return { bow: kind === 'lula' ? 'violet' : 'pink', wings: 'rainbow', collar: 'none', accessory: 'none' };
+  const id = DOGS.includes(kind) ? kind : 'barbie';
+  return { ...characters.get(id).defaultLook };
 }
 
 // Accepts an object or a JSON string; every invalid or missing field falls back to the default.
@@ -43,6 +47,10 @@ export function getStorage() {
   } catch {
     return null;
   }
+}
+
+export function loadLooks(storage) {
+  return Object.fromEntries(DOGS.map((id) => [id, loadLook(storage, id)]));
 }
 
 export function loadLook(storage, kind) {

@@ -327,3 +327,21 @@ test('drawDog draws every wardrobe option, and each look differs from the classi
     }
   }
 });
+
+test('characters.draw draws Milo at twice the radius and drawDog uses the radius as given', async () => {
+  const { drawDog } = await import('../src/game/main.js');
+  const { characters } = await import('../src/game/characters/index.js');
+  const record = (fn) => {
+    const calls = [];
+    const grad = { addColorStop: (...a) => calls.push(['stop', ...a]) };
+    const ctx = new Proxy({}, {
+      get: (_, p) => (...a) => { calls.push([p, ...a]); return /^create/.test(p) ? grad : undefined; },
+      set: (_, p, v) => { calls.push(['set', p, typeof v === 'object' ? 'gradient' : v]); return true; },
+    });
+    fn(ctx);
+    return JSON.stringify(calls);
+  };
+  assert.equal(record((ctx) => characters.draw(ctx, 'milo', 100, 100, 40, 1.5)), record((ctx) => drawDog(ctx, 'milo', 100, 100, 80, 1.5)));
+  assert.equal(record((ctx) => characters.draw(ctx, 'barbie', 100, 100, 40, 1.5)), record((ctx) => drawDog(ctx, 'barbie', 100, 100, 40, 1.5)));
+  assert.notEqual(record((ctx) => drawDog(ctx, 'milo', 100, 100, 40, 1.5)), record((ctx) => drawDog(ctx, 'barbie', 100, 100, 40, 1.5)));
+});

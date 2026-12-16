@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getStorage, LOOK_OPTIONS, defaultLook, parseLook, loadLook, saveLook, loadDog, saveDog } from '../src/game/look.js';
+import { getStorage, LOOK_OPTIONS, DOGS, defaultLook, parseLook, loadLook, loadLooks, saveLook, loadDog, saveDog } from '../src/game/look.js';
+import { characters } from '../src/game/characters/index.js';
 
 const fakeStorage = () => {
   const data = new Map();
@@ -21,6 +22,28 @@ test('defaultLook gives each dog its own bow', () => {
   assert.deepEqual(defaultLook('barbie'), { bow: 'pink', wings: 'rainbow', collar: 'none', accessory: 'none' });
   assert.deepEqual(defaultLook('lula'), { bow: 'violet', wings: 'rainbow', collar: 'none', accessory: 'none' });
   assert.deepEqual(defaultLook('other'), defaultLook('barbie'));
+});
+
+test('DOGS and defaultLook come from the character definitions', () => {
+  assert.deepEqual(DOGS, ['barbie', 'lula', 'milo']);
+  assert.deepEqual(DOGS, characters.list({ role: 'player' }).map((c) => c.id));
+  for (const id of DOGS) assert.deepEqual(defaultLook(id), characters.get(id).defaultLook);
+  assert.equal(defaultLook('milo').bow, 'sky');
+  const look = defaultLook('milo');
+  look.bow = 'gold';
+  assert.equal(defaultLook('milo').bow, 'sky', 'each call returns a fresh object');
+});
+
+test('loadLooks returns the validated look of every player, and Milo is saved like the others', () => {
+  const s = fakeStorage();
+  assert.deepEqual(loadLooks(s), { barbie: defaultLook('barbie'), lula: defaultLook('lula'), milo: defaultLook('milo') });
+  const look = { bow: 'gold', wings: 'rose', collar: 'hearts', accessory: 'scarf' };
+  assert.equal(saveLook(s, 'milo', look), true);
+  assert.deepEqual([...s.data.keys()], ['rainbow-paws-look-milo']);
+  assert.deepEqual(loadLooks(s).milo, look);
+  assert.equal(saveDog(s, 'milo'), true);
+  assert.equal(loadDog(s), 'milo');
+  assert.deepEqual(loadLooks(throwing), { barbie: defaultLook('barbie'), lula: defaultLook('lula'), milo: defaultLook('milo') });
 });
 
 test('parseLook keeps a valid look, from an object or from JSON', () => {

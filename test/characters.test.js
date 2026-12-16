@@ -1,0 +1,119 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { characterBuilder } from '../src/game/characters/builder.js';
+import { createCharacterFactory } from '../src/game/characters/factory.js';
+import { characters } from '../src/game/characters/index.js';
+import { pickLayout } from '../src/game/characters/pick.js';
+
+const base = (id = 'milo') => characterBuilder(id).role('player').species('dog').name({ es: 'Milo', en: 'Milo' });
+const deepFrozen = (o) => Object.isFrozen(o) && Object.values(o).every((v) => typeof v !== 'object' || v === null || deepFrozen(v));
+
+test('builder returns a deep-frozen character with scale 1 by default', () => {
+  const c = base().description({ es: 'd', en: 'd' }).palette({ fur: '#fff' }).parts({ bow: 'tie' }).defaultLook({ bow: 'sky' }).build();
+  assert.deepEqual(c, { id: 'milo', role: 'player', species: 'dog', name: { es: 'Milo', en: 'Milo' }, description: { es: 'd', en: 'd' }, palette: { fur: '#fff' }, parts: { bow: 'tie' }, scale: 1, defaultLook: { bow: 'sky' } });
+  assert.ok(deepFrozen(c));
+  assert.equal(base().scale(2).build().scale, 2);
+});
+
+test('builder does not let later mutation of its inputs change a built character', () => {
+  const pal = { fur: '#fff' };
+  const c = base().palette(pal).build();
+  pal.fur = '#000';
+  assert.equal(c.palette.fur, '#fff');
+});
+
+test('builder rejects invalid fields with a message naming character and field', () => {
+  const msg = (fn) => {
+    try { fn(); } catch (e) { assert.ok(e instanceof Error); return e.message; }
+    return assert.fail('expected a throw');
+  };
+  assert.equal(msg(() => characterBuilder('Bad Id').role('player').species('dog').name({ es: 'a', en: 'a' }).build()), 'character "Bad Id": id is invalid');
+  assert.equal(msg(() => characterBuilder('milo').species('dog').name({ es: 'a', en: 'a' }).build()), 'character "milo": role must be "player" or "creature"');
+  assert.equal(msg(() => base().role('boss').build()), 'character "milo": role must be "player" or "creature"');
+  assert.equal(msg(() => base().species('').build()), 'character "milo": species is required');
+  assert.equal(msg(() => characterBuilder('milo').role('player').species('dog').name({ es: 'Milo' }).build()), 'character "milo": name.en is required');
+  assert.equal(msg(() => characterBuilder('milo').role('player').species('dog').name({ en: 'Milo' }).build()), 'character "milo": name.es is required');
+  for (const s of [0, -1, NaN, Infinity, '2']) assert.equal(msg(() => base().scale(s).build()), 'character "milo": scale must be a finite number above 0');
+});
+
+const rec = () => {
+  const calls = [];
+  return { calls, fn: (...args) => calls.push(args) };
+};
+
+test('factory registers built characters only, rejects duplicates, lists in order and by role', () => {
+  const f = createCharacterFactory();
+  const a = base('aa').build();
+  const b = characterBuilder('bb').role('creature').species('owl').name({ es: 'B', en: 'B' }).build();
+  f.register(a);
+  f.register(b);
+  assert.throws(() => f.register(a), /duplicate/);
+  assert.throws(() => f.register({ ...a, id: 'cc' }), Error, 'an unfrozen object is not a built character');
+  assert.throws(() => f.register(null), Error);
+  assert.throws(() => f.register(Object.freeze({ id: 'dd' })), Error);
+  assert.equal(f.get('aa'), a);
+  assert.throws(() => f.get('zz'), { message: 'unknown character "zz"' });
+  assert.deepEqual(f.list(), [a, b]);
+  assert.deepEqual(f.list({ role: 'creature' }), [b]);
+  assert.deepEqual(f.list({ role: 'player' }), [a]);
+  assert.throws(() => f.get('cc'), /unknown character/);
+});
+
+test('factory draw calls the species renderer with r * scale and throws without one', () => {
+  const f = createCharacterFactory();
+  const big = base('big').scale(2).build();
+  f.register(big);
+  assert.throws(() => f.draw({}, 'big', 1, 2, 10, 0), /no renderer for species "dog"/);
+  const r = rec();
+  f.registerRenderer('dog', r.fn);
+  const ctx = {};
+  const look = { bow: 'sky' };
+  f.draw(ctx, 'big', 5, 6, 10, 0.5, look);
+  assert.deepEqual(r.calls, [[ctx, big, 5, 6, 20, 0.5, look]]);
+  assert.throws(() => f.draw(ctx, 'nope', 0, 0, 1, 0), { message: 'unknown character "nope"' });
+});
+
+test('default characters: three players then five creatures with the S4 data', () => {
+  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.id), ['barbie', 'lula', 'milo']);
+  assert.deepEqual(characters.list({ role: 'creature' }).map((c) => c.id), ['rufo', 'tina', 'lumi', 'coco', 'olmo']);
+  assert.deepEqual(characters.list().map((c) => c.id), ['barbie', 'lula', 'milo', 'rufo', 'tina', 'lumi', 'coco', 'olmo']);
+  const milo = characters.get('milo');
+  assert.equal(milo.scale, 2);
+  assert.equal(milo.parts.bow, 'tie');
+  assert.equal(milo.defaultLook.bow, 'sky');
+  assert.deepEqual(milo.description, { es: 'Perrito rubio y grandote, el doble de grande', en: 'Big blond pup, twice the size' });
+  assert.deepEqual(characters.get('barbie').description, { es: 'Maltés blanca y esponjosa', en: 'White, fluffy Maltese' });
+  assert.deepEqual(characters.get('lula').description, { es: 'Parecida a una maltés, de pelo negro', en: 'Maltese-like, with black hair' });
+  assert.equal(characters.get('barbie').parts.bow, 'topknot');
+  assert.equal(characters.get('lula').defaultLook.bow, 'violet');
+  assert.deepEqual(characters.get('rufo').name, { es: 'Rufo', en: 'Rufo' });
+  assert.deepEqual(characters.get('olmo').description, { es: 'búho bibliotecario', en: 'owl librarian' });
+  assert.deepEqual(characters.get('lumi').description, { es: 'luciérnaga', en: 'firefly' });
+  for (const c of characters.list({ role: 'creature' })) assert.equal(c.scale, 1);
+});
+
+test('every default character draws through its registered renderer', () => {
+  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'canvas' ? {} : () => ({ addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) });
+  for (const c of characters.list()) assert.doesNotThrow(() => characters.draw(ctx, c.id, 100, 100, 40, 0.3));
+});
+
+test('pickLayout gives one card per player inside the area, radius = base x scale', () => {
+  const area = { x: 100, y: 100, w: 800, h: 300, gap: 20 };
+  for (const ids of [['barbie', 'lula'], ['barbie', 'lula', 'milo']]) {
+    const players = ids.map((id) => characters.get(id));
+    const cards = pickLayout(players, area);
+    assert.deepEqual(cards.map((c) => c.id), ids);
+    cards.forEach((c, i) => {
+      assert.ok(c.x >= area.x && c.x + c.w <= area.x + area.w + 1e-9 && c.y >= area.y && c.y + c.h <= area.y + area.h + 1e-9);
+      assert.equal(c.cx, c.x + c.w / 2);
+      assert.equal(c.r, cards[0].r * players[i].scale / players[0].scale);
+      if (i) assert.ok(c.x >= cards[i - 1].x + cards[i - 1].w + area.gap - 1e-9, 'cards do not overlap');
+      assert.ok(c.r > 0);
+    });
+    const big = Math.max(...players.map((p) => p.scale));
+    const bigCard = cards.find((c) => c.r === Math.max(...cards.map((k) => k.r)));
+    assert.ok(bigCard.r * 2.4 <= Math.min(bigCard.w, bigCard.h) + 1e-9, `largest dog fits its card (scale ${big})`);
+  }
+  const trio = pickLayout(['barbie', 'lula', 'milo'].map((id) => characters.get(id)), area);
+  assert.equal(trio[2].r, trio[0].r * 2, 'Milo is drawn at twice Barbie');
+});
