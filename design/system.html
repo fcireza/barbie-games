@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Barbie Games — design system</title>
+<style>
+  :root { --pink: #e0218a; --pink-light: #fde4f2; --ink: #2b1b25; font-family: system-ui, sans-serif; color: var(--ink); background: #fff7fb; }
+  body { margin: 0 auto; width: 1440px; padding: 2rem; box-sizing: border-box; }
+  h1 { color: var(--pink); font-size: 2.5rem; margin: 0 0 0.25rem; }
+  h2 { color: var(--pink); margin: 2rem 0 0.75rem; }
+  .lede { margin: 0; opacity: 0.75; font-size: 0.85rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+  .swatch { width: 200px; border-radius: 12px; background: #fff; border: 1px solid var(--pink-light); overflow: hidden; }
+  .swatch .chip { height: 80px; }
+  .swatch div:last-child { padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+  .swatch code { display: block; font-weight: 600; }
+  .type > * { margin: 0.25rem 0; }
+  .space { display: flex; align-items: flex-end; gap: 1rem; }
+  .space div { background: var(--pink); }
+  .space figure { margin: 0; text-align: center; font-size: 0.85rem; }
+  .radius div { width: 120px; height: 80px; background: var(--pink-light); border: 2px solid var(--pink); display: grid; place-items: center; font-size: 0.85rem; }
+  a { color: var(--pink); }
+  a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .filters input, .filters select { padding: 0.5rem; border: 2px solid var(--pink); border-radius: 999px; background: #fff; font: inherit; }
+  .games { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 240px); gap: 0.75rem; margin: 0; }
+  .game a { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem; border-radius: 12px; background: #fff; border: 1px solid var(--pink-light); text-decoration: none; color: inherit; }
+  .game a:hover, .game a:focus { border-color: var(--pink); }
+  .play-card a { border-color: var(--pink); background: linear-gradient(135deg, #fff, #f3e6ff); }
+  .title { font-weight: 600; }
+  .meta { font-size: 0.85rem; opacity: 0.75; }
+  .featured { background: var(--pink-light); border-radius: 16px; padding: 1rem; width: 1010px; }
+  .featured h3 { margin-top: 0; color: var(--pink); }
+  .notice { background: var(--pink-light); padding: 0.75rem; border-radius: 8px; width: 600px; }
+  .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+  .details dt { font-weight: 600; }
+  .frame { width: 480px; aspect-ratio: 16 / 9; border-radius: 16px; border: 3px solid var(--pink); background: #8fd3ff; display: grid; place-items: center; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Barbie Games — design system</h1>
+  <p class="lede">Tokens and components synced from <code>src/assets/style.css</code>. No values were invented.</p>
+</header>
+<main>
+  <section aria-labelledby="colors">
+    <h2 id="colors">Colors</h2>
+    <div class="row">
+      <div class="swatch"><div class="chip" style="background:#e0218a"></div><div><code>--pink</code>#e0218a · brand</div></div>
+      <div class="swatch"><div class="chip" style="background:#fde4f2"></div><div><code>--pink-light</code>#fde4f2 · soft surface</div></div>
+      <div class="swatch"><div class="chip" style="background:#2b1b25"></div><div><code>--ink</code>#2b1b25 · text</div></div>
+      <div class="swatch"><div class="chip" style="background:#fff7fb"></div><div><code>page</code>#fff7fb · background</div></div>
+      <div class="swatch"><div class="chip" style="background:#8fd3ff"></div><div><code>game frame</code>#8fd3ff</div></div>
+      <div class="swatch"><div class="chip" style="background:linear-gradient(135deg,#fff,#f3e6ff)"></div><div><code>play card</code>#fff → #f3e6ff</div></div>
+    </div>
+  </section>
+  <section aria-labelledby="type">
+    <h2 id="type">Typography — system-ui, sans-serif</h2>
+    <div class="type">
+      <p style="color:var(--pink);font-size:2.5rem;font-weight:700">Juegos de Barbie</p>
+      <p class="title">Barbie Fashion Designer</p>
+      <p>Body text in --ink on the page background.</p>
+      <p class="meta">1996 · PC · Digital Domain</p>
+    </div>
+  </section>
+  <section aria-labelledby="space">
+    <h2 id="space">Spacing</h2>
+    <div class="space">
+      <figure><div style="width:4px;height:4px"></div>0.25rem</figure>
+      <figure><div style="width:8px;height:8px"></div>0.5rem</figure>
+      <figure><div style="width:12px;height:12px"></div>0.75rem</figure>
+      <figure><div style="width:16px;height:16px"></div>1rem</figure>
+      <figure><div style="width:24px;height:24px"></div>1.5rem</figure>
+      <figure><div style="width:32px;height:32px"></div>2rem</figure>
+    </div>
+  </section>
+  <section aria-labelledby="radius">
+    <h2 id="radius">Radius</h2>
+    <div class="row radius">
+      <div style="border-radius:8px">8px notice</div>
+      <div style="border-radius:12px">12px card</div>
+      <div style="border-radius:16px">16px section</div>
+      <div style="border-radius:999px">999px pill</div>
+    </div>
+  </section>
+  <section aria-labelledby="components">
+    <h2 id="components">Components</h2>
+    <div class="row" style="flex-direction:column">
+      <form class="filters" aria-label="Filters" onsubmit="return false">
+        <label for="q">Buscar</label><input id="q" type="search" placeholder="Fairytopia">
+        <label for="p">Plataforma</label><select id="p"><option>Todas</option><option>PC</option><option>Game Boy Advance</option></select>
+      </form>
+      <section class="featured" aria-labelledby="feat">
+        <h3 id="feat">Destacados</h3>
+        <ul class="games">
+          <li class="game play-card"><a href="#"><span class="title">Patitas del Arcoíris</span><span class="meta">Juego original · Navegador</span></a></li>
+          <li class="game"><a href="#"><span class="title">Barbie: Fairytopia</span><span class="meta">2005 · Game Boy Advance</span></a></li>
+          <li class="game"><a href="#"><span class="title">Barbie Horse Adventures</span><span class="meta">2003 · PC</span></a></li>
+          <li class="game"><a href="#"><span class="title">Barbie Race &amp; Ride</span><span class="meta">1999 · PC</span></a></li>
+        </ul>
+      </section>
+      <dl class="details"><dt>Año</dt><dd>1999</dd><dt>Plataformas</dt><dd>PC</dd></dl>
+      <p class="notice">Este sitio no aloja archivos de juegos: el Internet Archive los ejecuta en el navegador.</p>
+      <div class="frame">Game frame · 16:9 · 3px --pink border</div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

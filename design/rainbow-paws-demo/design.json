@@ -1,0 +1,10 @@
+{
+  "title": "Patitas del Arcoíris: demo",
+  "brief": "Cuando termines todo, hacete una Demo en design. Demo del juego original Patitas del Arcoíris (Rainbow Paws): las perritas hada Barbie y Lula y sus 5 niveles originales, con el código real del juego (commit 0c63901).",
+  "feature": "odd/tasks/rainbow-paws-art-levels.md",
+  "artboards": [
+    { "file": "01-galeria-de-niveles.html", "title": "Galería de niveles", "tradeoff": "Vista general y comparación de los 5 niveles a la vez, con escenas en vivo; no se juega", "width": 1440, "height": 900 },
+    { "file": "02-demo-jugable.html", "title": "Demo jugable", "tradeoff": "Sensación real del juego, con teclado y toque como en el sitio; una sola vista a la vez", "width": 1440, "height": 900 },
+    { "file": "03-ficha-de-personajes.html", "title": "Ficha de personajes", "tradeoff": "Celebra el arte de Barbie, Lula, los cristales y la tormenta; sin juego", "width": 1440, "height": 900 }
+  ]
+}
