@@ -1,0 +1,76 @@
+// Site strings in es/en (including Rainbow Paws' page and game strings) and the page text of each original game.
+import * as cloudGlide from '../game/cloud-glide/strings.js';
+import * as colorWorkshop from '../game/color-workshop/strings.js';
+import * as rainbowBeat from '../game/rainbow-beat/strings.js';
+import * as crystalMemory from '../game/crystal-memory/strings.js';
+import * as pawValley from '../game/paw-valley/strings.js';
+import * as pawWardrobe from '../game/paw-wardrobe/strings.js';
+
+// Page text of each original game, by slug (the order of GAMES decides the home list).
+export const GAME_STRINGS = {
+  'cloud-glide': cloudGlide,
+  'color-workshop': colorWorkshop,
+  'rainbow-beat': rainbowBeat,
+  'crystal-memory': crystalMemory,
+  'paw-valley': pawValley,
+  'paw-wardrobe': pawWardrobe,
+};
+
+export const STRINGS = {
+  es: {
+    lang: 'es', switchLabel: 'Español', siteTitle: 'Juegos de Barbie',
+    summary: '{n} juegos para jugar en el navegador.',
+    featured: 'Destacado: Barbie: Fairytopia',
+    decade: 'Década de {d}', count: '{shown} de {total} juegos',
+    back: 'Todos los juegos de Barbie',
+    year: 'Año', platforms: 'Plataformas', publisher: 'Editora', developer: 'Desarrolladora', unknown: 'Desconocido',
+    archived: 'Copias archivadas', sources: 'Fuentes',
+    search: 'Buscar un título', platform: 'Plataforma', decadeLabel: 'Década',
+    allPlatforms: 'Todas las plataformas', allDecades: 'Todas las décadas',
+    emulator: 'Corre en el emulador de Internet Archive ({e}).', open: 'Abrir en archive.org',
+    footer: 'Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.',
+    playCard: 'Jugá Patitas del Arcoíris', playCardMeta: 'Juego original · Barbie y Lula · en el navegador',
+    playTitle: 'Patitas del Arcoíris', playBack: 'Volver a Juegos de Barbie',
+    howTo: 'Volá a izquierda y derecha para atrapar los cristales de los 7 colores del arcoíris y esquivá las nubes de tormenta. Juntá un cristal de cada color para pasar de nivel; tenés 3 corazones y 5 niveles.',
+    controls: 'Controles: flechas ← → o A/D, o mantené apretado el lado izquierdo/derecho de la pantalla. P o Esc pausan.',
+    canvasLabel: 'Juego Patitas del Arcoíris',
+    game: {
+      title: 'Patitas del Arcoíris', choose: 'Elegí tu perrita', barbie: 'Barbie', lula: 'Lula',
+      barbieDesc: 'Maltés blanca y esponjosa', lulaDesc: 'Parecida a una maltés, de pelo negro',
+      level: 'Nivel', score: 'Puntos', paused: 'Pausa', resume: 'P o Esc para seguir',
+      levelComplete: '¡Nivel completo!', next: 'Enter o toque para el siguiente nivel',
+      won: '¡Ganaste! Juntaste todo el arcoíris', gameover: 'Fin del juego', restart: 'Enter o toque para jugar de nuevo',
+      levels: { meadow: 'Pradera de Tréboles', clouds: 'Mar de Nubes', sunset: 'Atardecer de Caramelo', night: 'Noche de Estrellas', aurora: 'Aurora Boreal' },
+      hints: { clouds: '¡Cuidado con el viento!', sunset: '¡Los cristales rebotan!', night: 'Viento y más tormentas', aurora: 'Viento y cristales que rebotan' },
+      colors: { red: 'rojo', orange: 'naranja', yellow: 'amarillo', green: 'verde', blue: 'azul', indigo: 'índigo', violet: 'violeta' },
+    },
+  },
+  en: {
+    lang: 'en', switchLabel: 'English', siteTitle: 'Barbie Games',
+    summary: '{n} games playable in the browser.',
+    featured: 'Featured: Barbie: Fairytopia',
+    decade: '{d}s', count: '{shown} of {total} games',
+    back: 'All Barbie games',
+    year: 'Year', platforms: 'Platforms', publisher: 'Publisher', developer: 'Developer', unknown: 'Unknown',
+    archived: 'Archived copies', sources: 'Sources',
+    search: 'Search a title', platform: 'Platform', decadeLabel: 'Decade',
+    allPlatforms: 'All platforms', allDecades: 'All decades',
+    emulator: 'Runs in the Internet Archive emulator ({e}).', open: 'Open on archive.org',
+    footer: 'Games run on the Internet Archive; this site hosts no game files. Barbie is a trademark of Mattel.',
+    playCard: 'Play Rainbow Paws', playCardMeta: 'Original game · Barbie and Lula · in the browser',
+    playTitle: 'Rainbow Paws', playBack: 'Back to Barbie Games',
+    howTo: 'Fly left and right to catch crystals in the 7 colors of the rainbow and dodge the storm clouds. Collect one crystal of every color to finish a level; you have 3 hearts and 5 levels.',
+    controls: 'Controls: ← → arrows or A/D, or hold the left/right side of the screen. P or Esc pauses.',
+    canvasLabel: 'Rainbow Paws game',
+    game: {
+      title: 'Rainbow Paws', choose: 'Choose your pup', barbie: 'Barbie', lula: 'Lula',
+      barbieDesc: 'White, fluffy Maltese', lulaDesc: 'Maltese-like, with black hair',
+      level: 'Level', score: 'Score', paused: 'Paused', resume: 'P or Esc to resume',
+      levelComplete: 'Level complete!', next: 'Enter or tap for the next level',
+      won: 'You win! You collected the whole rainbow', gameover: 'Game over', restart: 'Enter or tap to play again',
+      levels: { meadow: 'Clover Meadow', clouds: 'Sea of Clouds', sunset: 'Candy Sunset', night: 'Starry Night', aurora: 'Aurora Sky' },
+      hints: { clouds: 'Watch out for the wind!', sunset: 'Crystals bounce!', night: 'Wind and more storms', aurora: 'Wind and bouncing crystals' },
+      colors: { red: 'red', orange: 'orange', yellow: 'yellow', green: 'green', blue: 'blue', indigo: 'indigo', violet: 'violet' },
+    },
+  },
+};
