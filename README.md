@@ -1,0 +1,28 @@
+# Barbie Games
+
+A catalog of every Barbie video game, from the 1984 Commodore 64 game to today's mobile
+apps, plus a static site where you can play the ones that run in the browser.
+
+## How it works
+
+1. **Collect** (`pnpm collect`): fetches public sources and writes `data/games.json`.
+   - Wikipedia: [List of Barbie video games](https://en.wikipedia.org/wiki/List_of_Barbie_video_games)
+   - Internet Archive: search API for Barbie software items
+   - Wikidata: video games in the Barbie franchise
+2. **Build** (`pnpm build`): generates the static site in `dist/` from `data/games.json`.
+3. **Test** (`pnpm test`).
+
+## Playing in the browser
+
+This repository and the site **never host game files** (ROMs, ISOs, SWFs). A game is
+playable only when the Internet Archive runs it with an in-browser emulator (Ruffle
+for Flash, DOSBox, or console emulators); the site embeds
+`https://archive.org/embed/<identifier>`, and the Archive serves the file. Archived
+items without an emulator are listed as links only.
+
+Some PC games, like *Barbie: Fairytopia Rainbow Adventure* (2006), are preserved only as
+DVD images that need Windows, so they cannot run in the browser.
+
+## Requirements
+
+Node.js 22 or newer and pnpm.

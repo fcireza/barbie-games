@@ -1,0 +1,18 @@
+{
+  "name": "barbie-games",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Catalog of every Barbie video game, with a static site to play them in the browser through Internet Archive embeds.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "collect": "node scripts/collect.js",
+    "build": "node scripts/build.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "node-html-parser": "^9.0.22"
+  }
+}
