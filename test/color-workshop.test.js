@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  RECIPES, STRIPE_ORDER, STRIPES, createGame, addDrop, mixBowl, emptyBowl, matchRecipe, mixedColor, starsFor, currentTarget,
+} from '../src/game/color-workshop/logic.js';
+
+const pour = (state, pots) => pots.reduce((s, p) => addDrop(s, p), state);
+const orders = (list) => {
+  if (list.length <= 1) return [list];
+  const out = [];
+  list.forEach((x, i) => {
+    for (const rest of orders([...list.slice(0, i), ...list.slice(i + 1)])) out.push([x, ...rest]);
+  });
+  return out;
+};
+
+test('recipes are the seven rainbow colors in order', () => {
+  assert.deepEqual(STRIPE_ORDER, ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet']);
+  assert.equal(STRIPES, 7);
+  assert.deepEqual(RECIPES, {
+    red: { red: 1 },
+    orange: { red: 1, yellow: 1 },
+    yellow: { yellow: 1 },
+    green: { yellow: 1, blue: 1 },
+    blue: { blue: 1 },
+    indigo: { blue: 2, red: 1 },
+    violet: { red: 1, blue: 1 },
+  });
+});
+
+test('every recipe matches in any drop order', () => {
+  for (const [id, recipe] of Object.entries(RECIPES)) {
+    const drops = Object.entries(recipe).flatMap(([pot, n]) => Array(n).fill(pot));
+    for (const order of orders(drops)) {
+      assert.equal(matchRecipe(pour(createGame(), order).bowl), id, `${id} via ${order}`);
+    }
+  }
+});
+
+test('extra or missing drops do not match', () => {
+  assert.equal(matchRecipe(pour(createGame(), ['red', 'red']).bowl), null);
+  assert.equal(matchRecipe(pour(createGame(), ['blue', 'red', 'red']).bowl), null);
+  assert.equal(matchRecipe(pour(createGame(), ['blue']).bowl), 'blue');
+  assert.equal(matchRecipe(pour(createGame(), ['blue', 'blue']).bowl), null);
+  assert.equal(matchRecipe(createGame().bowl), null);
+});
+
+test('targets follow rainbow order and a match adds the next stripe', () => {
+  let s = createGame();
+  for (const id of STRIPE_ORDER.slice(0, 6)) {
+    assert.equal(currentTarget(s), id);
+    const drops = Object.entries(RECIPES[id]).flatMap(([pot, n]) => Array(n).fill(pot));
+    s = mixBowl(pour(s, drops));
+    assert.equal(s.lastResult, 'match');
+    assert.deepEqual(s.bowl, { red: 0, yellow: 0, blue: 0 });
+  }
+  assert.equal(s.stripes, 6);
+  assert.equal(s.status, 'playing');
+  assert.equal(currentTarget(s), 'violet');
+});
+
+test('a recipe that is not the current target is a mismatch', () => {
+  const s = mixBowl(pour(createGame(), ['yellow']));
+  assert.equal(s.lastResult, 'mismatch');
+  assert.equal(s.stripes, 0);
+});
+
+test('mismatch empties the bowl and counts a mistake', () => {
+  const s = mixBowl(pour(createGame(), ['blue', 'blue']));
+  assert.equal(s.lastResult, 'mismatch');
+  assert.equal(s.mistakes, 1);
+  assert.deepEqual(s.bowl, { red: 0, yellow: 0, blue: 0 });
+  assert.equal(s.stripes, 0);
+});
+
+test('empty clears the bowl without a mistake', () => {
+  const s = emptyBowl(pour(createGame(), ['red', 'blue']));
+  assert.deepEqual(s.bowl, { red: 0, yellow: 0, blue: 0 });
+  assert.equal(s.mistakes, 0);
+});
+
+test('mixing an empty bowl does nothing', () => {
+  const s = createGame();
+  assert.deepEqual(mixBowl(s), s);
+});
+
+test('seven stripes win and further input is ignored', () => {
+  let s = createGame();
+  for (const id of STRIPE_ORDER) {
+    s = mixBowl(pour(s, Object.entries(RECIPES[id]).flatMap(([pot, n]) => Array(n).fill(pot))));
+  }
+  assert.equal(s.stripes, 7);
+  assert.equal(s.status, 'won');
+  assert.equal(currentTarget(s), null);
+  assert.deepEqual(addDrop(s, 'red'), s);
+});
+
+test('stars: 3 for 0 mistakes, 2 for 1-2, 1 for more', () => {
+  assert.deepEqual([0, 1, 2, 3, 9].map(starsFor), [3, 2, 2, 1, 1]);
+});
+
+test('bowl color is the recipe color for a recipe and a blend otherwise', () => {
+  assert.equal(mixedColor(createGame().bowl), null);
+  const red = mixedColor(pour(createGame(), ['red']).bowl);
+  const violet = mixedColor(pour(createGame(), ['red', 'blue']).bowl);
+  const yellow = mixedColor(pour(createGame(), ['yellow']).bowl);
+  assert.match(red, /^#[0-9a-f]{6}$/i);
+  assert.notEqual(red, violet);
+  assert.notEqual(red, yellow);
+  const odd = mixedColor(pour(createGame(), ['red', 'red']).bowl);
+  assert.match(odd, /^#[0-9a-f]{6}$/i);
+});
+
+test('drops are capped and unknown pots ignored', () => {
+  let s = pour(createGame(), Array(20).fill('red'));
+  assert.ok(s.bowl.red < 20);
+  assert.deepEqual(addDrop(createGame(), 'green'), createGame());
+});
