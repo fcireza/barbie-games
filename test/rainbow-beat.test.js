@@ -1,0 +1,167 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  LANES, GOOD_WINDOW, PERFECT_WINDOW, PASS_RATIO, LANE_KEYS, SONGS,
+  laneForKey, judgeDelta, createRun, pressLane, advance, isFinished, meter, summary,
+} from '../src/game/rainbow-beat/logic.js';
+
+const mini = (times) => ({
+  id: 't', bpm: 120, notes: times.map(([time, lane]) => ({ time, lane, pitch: 60 })),
+});
+
+test('lane keys map to lanes: D F J K and arrows, case-insensitive; others are null', () => {
+  assert.equal(LANES, 4);
+  assert.deepEqual(['d', 'f', 'j', 'k'].map(laneForKey), [0, 1, 2, 3]);
+  assert.deepEqual(['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'].map(laneForKey), [0, 1, 2, 3]);
+  assert.equal(laneForKey('D'), 0);
+  assert.equal(laneForKey('x'), null);
+  assert.equal(laneForKey(' '), null);
+  assert.ok(Object.keys(LANE_KEYS).length >= 8);
+});
+
+test('timing windows: perfect inside 50 ms, good inside 120 ms, miss beyond (boundaries inclusive)', () => {
+  assert.equal(PERFECT_WINDOW, 0.05);
+  assert.equal(GOOD_WINDOW, 0.12);
+  assert.equal(judgeDelta(0), 'perfect');
+  assert.equal(judgeDelta(PERFECT_WINDOW), 'perfect');
+  assert.equal(judgeDelta(-PERFECT_WINDOW), 'perfect');
+  assert.equal(judgeDelta(PERFECT_WINDOW + 0.001), 'good');
+  assert.equal(judgeDelta(-GOOD_WINDOW), 'good');
+  assert.equal(judgeDelta(GOOD_WINDOW), 'good');
+  assert.equal(judgeDelta(GOOD_WINDOW + 0.001), 'miss');
+  assert.equal(judgeDelta(-GOOD_WINDOW - 0.001), 'miss');
+});
+
+test('pressing a lane judges the note; a stray press changes nothing', () => {
+  const run = createRun(mini([[1, 2]]));
+  const stray = pressLane(run, 2, 0.5);
+  assert.equal(stray.judgement, null);
+  assert.equal(stray.run.score, 0);
+  assert.equal(stray.run.combo, 0);
+  const wrongLane = pressLane(run, 1, 1);
+  assert.equal(wrongLane.judgement, null);
+  const hit = pressLane(run, 2, 1.03);
+  assert.equal(hit.judgement, 'perfect');
+  assert.equal(hit.run.perfect, 1);
+  assert.equal(pressLane(run, 2, 1.1).judgement, 'good');
+  assert.equal(run.notes[0].result, null, 'input run is not mutated');
+});
+
+test('a note can be hit only once', () => {
+  let run = createRun(mini([[1, 0]]));
+  run = pressLane(run, 0, 1).run;
+  const again = pressLane(run, 0, 1.01);
+  assert.equal(again.judgement, null);
+  assert.equal(again.run.score, run.score);
+  assert.equal(again.run.combo, 1);
+});
+
+test('the earliest pending note in the lane is the one judged', () => {
+  let run = createRun(mini([[1, 0], [1.1, 0]]));
+  run = pressLane(run, 0, 1.08).run;
+  assert.equal(run.notes[0].result, 'good');
+  assert.equal(run.notes[1].result, null);
+});
+
+test('missed notes count once they pass the good window and reset the combo', () => {
+  let run = createRun(mini([[1, 0], [2, 1]]));
+  run = pressLane(run, 0, 1).run;
+  assert.equal(run.combo, 1);
+  run = advance(run, 2 + GOOD_WINDOW);
+  assert.equal(run.miss, 0, 'still hittable at the window edge');
+  run = advance(run, 2 + GOOD_WINDOW + 0.001);
+  assert.equal(run.miss, 1);
+  assert.equal(run.combo, 0);
+  assert.equal(run.maxCombo, 1);
+  assert.equal(run.notes[1].result, 'miss');
+  assert.equal(pressLane(run, 1, 2.2).judgement, null, 'a missed note cannot be hit later');
+  assert.equal(advance(run, 9).miss, 1, 'advancing again does not double-count');
+});
+
+test('combo grows with consecutive hits and tracks the best', () => {
+  let run = createRun(mini([[1, 0], [2, 1], [3, 2], [4, 3]]));
+  const combos = [];
+  for (const [t, lane] of [[1, 0], [2, 1], [3, 2]]) { run = pressLane(run, lane, t).run; combos.push(run.combo); }
+  assert.deepEqual(combos, [1, 2, 3]);
+  run = advance(run, 5);
+  assert.equal(run.combo, 0);
+  assert.equal(run.maxCombo, 3);
+});
+
+test('score: 100 per perfect, 50 per good, times a combo multiplier of +1 per 10 hits up to x4', () => {
+  let run = createRun(mini([[1, 0], [2, 0]]));
+  run = pressLane(run, 0, 1).run;
+  assert.equal(run.score, 100);
+  run = pressLane(run, 0, 2.1).run;
+  assert.equal(run.score, 150);
+  const times = Array.from({ length: 40 }, (_, i) => [i + 1, 0]);
+  let long = createRun(mini(times));
+  const gains = [];
+  for (const [t] of times) { const before = long.score; long = pressLane(long, 0, t).run; gains.push(long.score - before); }
+  assert.equal(gains[0], 100);
+  assert.equal(gains[8], 100);
+  assert.equal(gains[9], 200, 'tenth hit reaches x2');
+  assert.equal(gains[19], 300);
+  assert.equal(gains[29], 400);
+  assert.equal(gains[39], 400, 'multiplier is capped at x4');
+});
+
+test('rainbow meter fills with each hit, from 0 to 1', () => {
+  let run = createRun(mini([[1, 0], [2, 1], [3, 2], [4, 3]]));
+  assert.equal(meter(run), 0);
+  run = pressLane(run, 0, 1).run;
+  assert.equal(meter(run), 0.25);
+  run = pressLane(run, 1, 2.1).run;
+  assert.equal(meter(run), 0.5);
+  run = advance(run, 3.5);
+  assert.equal(meter(run), 0.5, 'a miss does not fill it');
+  run = pressLane(run, 3, 4).run;
+  assert.equal(meter(run), 0.75);
+});
+
+test('a song passes with at least 70% of notes hit', () => {
+  assert.equal(PASS_RATIO, 0.7);
+  const run10 = (hits) => {
+    const times = Array.from({ length: 10 }, (_, i) => [i + 1, 0]);
+    let r = createRun(mini(times));
+    for (let i = 0; i < hits; i++) r = pressLane(r, 0, i + 1).run;
+    return advance(r, 99);
+  };
+  assert.equal(isFinished(run10(7)), true);
+  assert.deepEqual([summary(run10(7)).passed, summary(run10(6)).passed], [true, false]);
+  assert.equal(summary(run10(7)).hits, 7);
+  assert.equal(summary(run10(7)).total, 10);
+  assert.equal(summary(run10(10)).stars, 3);
+  assert.equal(summary(run10(7)).stars, 1);
+  assert.equal(summary(run10(6)).stars, 0);
+});
+
+test('a run is not finished while notes are pending', () => {
+  const run = createRun(mini([[1, 0]]));
+  assert.equal(isFinished(run), false);
+  assert.equal(isFinished(advance(run, 5)), true);
+});
+
+test('three original songs with rising note density', () => {
+  assert.equal(SONGS.length, 3);
+  assert.deepEqual(SONGS.map((s) => s.id), ['nube', 'brisa', 'aurora']);
+  const density = SONGS.map((s) => s.notes.length / s.notes.at(-1).time);
+  assert.ok(density[0] < density[1] && density[1] < density[2], `density ${density}`);
+  assert.ok(SONGS[0].notes.length < SONGS[1].notes.length && SONGS[1].notes.length < SONGS[2].notes.length);
+  assert.ok(SONGS[0].bpm < SONGS[1].bpm && SONGS[1].bpm < SONGS[2].bpm);
+});
+
+test('charts are valid: sorted times, lanes 0-3, a pitch per note, deterministic', () => {
+  for (const s of SONGS) {
+    let prev = -1;
+    for (const n of s.notes) {
+      assert.ok(n.time > prev, 'strictly increasing times');
+      prev = n.time;
+      assert.ok(Number.isInteger(n.lane) && n.lane >= 0 && n.lane < LANES);
+      assert.ok(Number.isInteger(n.pitch) && n.pitch >= 48 && n.pitch <= 96);
+    }
+    assert.ok(s.notes[0].time >= 1.5, 'lead-in before the first note');
+    assert.ok(new Set(s.notes.map((n) => n.lane)).size === 4, 'every lane is used');
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(SONGS)), SONGS);
+});

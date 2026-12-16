@@ -1,0 +1,124 @@
+// Rainbow Beat rules: pure, no DOM and no audio. Songs are deterministic note charts
+// (time in seconds, lane 0-3, MIDI pitch) composed for this game; main.js plays them.
+
+export const LANES = 4;
+export const PERFECT_WINDOW = 0.05; // seconds either side of the note
+export const GOOD_WINDOW = 0.12;
+export const PASS_RATIO = 0.7;
+export const POINTS = { perfect: 100, good: 50 };
+export const MAX_MULTIPLIER = 4;
+const EPS = 1e-9;
+
+export const LANE_KEYS = {
+  d: 0, f: 1, j: 2, k: 3,
+  arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3,
+};
+
+export function laneForKey(key) {
+  const lane = LANE_KEYS[String(key).toLowerCase()];
+  return lane === undefined ? null : lane;
+}
+
+// delta = press time - note time (seconds).
+export function judgeDelta(delta) {
+  const d = Math.abs(delta);
+  if (d <= PERFECT_WINDOW + EPS) return 'perfect';
+  if (d <= GOOD_WINDOW + EPS) return 'good';
+  return 'miss';
+}
+
+// --- Songs -----------------------------------------------------------------
+// Melodies are written as "Note:beats" tokens on a C major pentatonic scale ("R" is a rest).
+const SEMITONE = { C: 0, D: 2, E: 4, G: 7, A: 9 };
+const DEGREE = { C: 0, D: 1, E: 2, G: 3, A: 4 };
+const LEAD_IN = 2; // seconds of silence before the first note
+
+function compose(id, bpm, melody) {
+  const notes = [];
+  let beat = 0;
+  for (const token of melody.trim().split(/\s+/)) {
+    const [name, len] = token.split(':');
+    if (name !== 'R') {
+      const octave = Number(name.slice(1));
+      const pitch = 12 * (octave + 1) + SEMITONE[name[0]];
+      const degree = DEGREE[name[0]] + 5 * octave;
+      notes.push({ time: Math.round((LEAD_IN + (beat * 60) / bpm) * 1000) / 1000, lane: degree % LANES, pitch });
+    }
+    beat += Number(len);
+  }
+  return { id, bpm, notes };
+}
+
+// "Nube de algodón": slow, one note per beat.
+const NUBE_A = 'C4:1 D4:1 E4:1 G4:1 E4:1 D4:1 C4:2';
+const NUBE_B = 'E4:1 G4:1 A4:1 G4:1 E4:1 D4:1 C4:2';
+const NUBE_C = 'G4:1 A4:1 C5:1 A4:1 G4:1 E4:1 D4:2';
+// "Brisa de colores": medium, mixed beats and half-beats.
+const BRISA_A = 'C4:.5 E4:.5 G4:1 A4:.5 G4:.5 E4:1 D4:.5 E4:.5 G4:.5 A4:.5 C5:1';
+const BRISA_B = 'A4:.5 G4:.5 E4:.5 G4:.5 A4:1 C5:.5 A4:.5 G4:1 E4:.5 D4:.5 C4:1';
+// "Aurora": fast, runs of half-beats.
+const AURORA_A = 'C4:.5 D4:.5 E4:.5 G4:.5 A4:.5 G4:.5 E4:.5 D4:.5 C4:.5 E4:.5 G4:.5 C5:.5 A4:.5 G4:.5 E4:1';
+const AURORA_B = 'A4:.5 C5:.5 D5:.5 C5:.5 A4:.5 G4:.5 E4:.5 G4:.5 A4:.5 G4:.5 E4:.5 D4:.5 C4:1 R:.5 E4:.5';
+
+export const SONGS = [
+  compose('nube', 84, [NUBE_A, NUBE_B, NUBE_A, NUBE_C, NUBE_B, 'C5:2'].join(' ')),
+  compose('brisa', 108, [BRISA_A, BRISA_B, BRISA_A, BRISA_B, BRISA_A, 'C5:2'].join(' ')),
+  compose('aurora', 132, [AURORA_A, AURORA_B, AURORA_A, AURORA_B, AURORA_A, AURORA_B, 'C5:2'].join(' ')),
+];
+
+// --- Run state (immutable updates) -------------------------------------------
+export function createRun(song) {
+  return {
+    songId: song.id,
+    notes: song.notes.map((n) => ({ ...n, result: null })),
+    score: 0, combo: 0, maxCombo: 0, perfect: 0, good: 0, miss: 0,
+  };
+}
+
+const multiplier = (combo) => Math.min(MAX_MULTIPLIER, 1 + Math.floor(combo / 10));
+
+// Returns { run, judgement }: judgement is 'perfect' | 'good' or null when nothing was hit.
+export function pressLane(run, lane, time) {
+  const i = run.notes.findIndex((n) => n.result === null && n.lane === lane && Math.abs(time - n.time) <= GOOD_WINDOW + EPS);
+  if (i < 0) return { run, judgement: null };
+  const judgement = judgeDelta(time - run.notes[i].time);
+  const combo = run.combo + 1;
+  const notes = run.notes.slice();
+  notes[i] = { ...notes[i], result: judgement };
+  return {
+    judgement,
+    run: {
+      ...run,
+      notes,
+      combo,
+      maxCombo: Math.max(run.maxCombo, combo),
+      score: run.score + POINTS[judgement] * multiplier(combo),
+      [judgement]: run[judgement] + 1,
+    },
+  };
+}
+
+// Marks pending notes that passed their good window as missed.
+export function advance(run, time) {
+  if (!run.notes.some((n) => n.result === null && time - n.time > GOOD_WINDOW + EPS)) return run;
+  let missed = 0;
+  const notes = run.notes.map((n) => {
+    if (n.result === null && time - n.time > GOOD_WINDOW + EPS) { missed += 1; return { ...n, result: 'miss' }; }
+    return n;
+  });
+  return { ...run, notes, miss: run.miss + missed, combo: 0 };
+}
+
+export const isFinished = (run) => run.notes.every((n) => n.result !== null);
+
+// Rainbow meter 0..1: the share of the song's notes hit so far.
+export const meter = (run) => (run.perfect + run.good) / run.notes.length;
+
+export function summary(run) {
+  const total = run.notes.length;
+  const hits = run.perfect + run.good;
+  const ratio = hits / total;
+  const passed = ratio >= PASS_RATIO - EPS;
+  const stars = !passed ? 0 : run.miss === 0 ? 3 : ratio >= 0.85 ? 2 : 1;
+  return { hits, total, ratio, passed, stars, score: run.score, maxCombo: run.maxCombo };
+}
