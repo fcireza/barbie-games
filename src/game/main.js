@@ -239,8 +239,9 @@ function start() {
   };
 
   window.addEventListener('keydown', (e) => {
-    if (e.repeat) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
     if (['arrowleft', 'arrowright', 'a', 'd', 'p', 'escape', 'enter', ' '].includes(k)) e.preventDefault();
     if (k === 'p' || k === 'escape') pausePressed = true;
     else if (k === 'enter') confirm();
