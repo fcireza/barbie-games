@@ -90,8 +90,8 @@ commits stay local until the user asks to push. Read until `## Log`.
 - T5 [S1, S2, S7] Crystal Memory — worker (parallel). Commit: c70382f.
 - T6 [S1, S2, S8] Paw Valley — worker (parallel). Commit: cae202d.
 - T7 [S1-S3, S9] Paw Wardrobe — worker (parallel). Commit: eed7d32.
-- T8 [S1-S9] Integrate, full tests and build, Chrome screenshots of every game, independent verify. Commit: pending.
-- T9 [S10] Repository-wide demo with gentle-design, opened on the canvas. Commit: pending.
+- T8 [S1-S9] Integrate, full tests and build, Chrome screenshots of every game, independent verify. Commit: no code change (verify passed S1-S9; review records in L9-L10).
+- T9 [S10] Repository-wide demo with gentle-design, opened on the canvas. Commit: 72d41db.
 
 ## Log
 
@@ -108,3 +108,6 @@ commits stay local until the user asks to push. Read until `## Log`.
 - L7 (spec change, T5): S7 listed 9 faces but the 6x4 board needs 12 pairs; the worker added three original charm faces (star, heart, moon). S7 rewritten accordingly.
 - L8 (evidence): T2-T7 committed (d9ae802, 0d2504a, f92fc3f, c70382f, cae202d, eed7d32). Each worker observed RED (module not found) except Paw Valley, whose logic preceded its tests; its 23 tests were each shown to fail against 11 deliberately broken copies of logic.js. Every worker took and looked at Chrome screenshots of its own game. Full suite 167/167, build 314 pages. Worker choices to review: Color Workshop caps the bowl at 6 drops and Esc returns to the dog pick; Rainbow Beat songs Nube/Brisa/Aurora at 84/108/132 BPM with 36/56/88 notes; Crystal Memory star thresholds per board; Paw Valley carries one item at a time on a 32x18 map. Cosmetic note from the wardrobe: Barbie's default rainbow and sky wings look faint on the pastel preview backdrop.
 - L9 (review): native review of 0d038d9..HEAD stopped in preflight with lens_context_budget_exceeded (no authority created, retry of the same candidate cannot succeed). Plan: review the item-3 commit b744b06 alone once the T9 worker no longer reads the tree.
+- L10 (review): native review of b744b06 alone (base 6389463, lenses risk and reliability, escalated item 3) approved with no findings. The six game commits are new code each verified by its writer and by the T8 independent verify; they were not natively reviewed one by one.
+- L11 (design, T9/S10): `design/barbie-games-overview/` with three 1440x900 artboards: `01-recorrido-del-sitio.html` (site tour: home, catalog game page, play page), `02-sala-de-juegos.html` (the 7 original games live, drawn by their own render/draw code) and `03-como-funciona.html` (pipeline, releases, folders, 167 tests, constraints). Not chosen for implementation yet; the three are alternative views of the same repository.
+- L12 (evidence): T9 committed in 72d41db; canvas opened for `barbie-games-overview`. Parent spot-checked 02 in Chrome headless (all 7 games drawn by their own code with name, mechanic, controls and counts). Feature closed; nothing pushed.
