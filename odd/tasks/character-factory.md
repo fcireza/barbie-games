@@ -83,12 +83,13 @@ local until the user asks to push. Read until `## Log`.
 
 - T1 [S1-S5] Character builder, factory, definitions, renderers (Milo art), looks — worker A, parallel with T2. Commit: c19a002.
 - T2 [S1, S7] Catalog entry factory, shell, strings and facade; byte-identical site — worker B, parallel with T1. Commit: ec95e26.
-- T1b [S2-S4] Builder/factory validate the fields each renderer needs at registration (named errors), renderers registered by species explicitly, no duplicated layout constant in tests — worker (with T2b). Commit: pending.
-- T2b [S7] Facade open to new entry kinds, no index coupling, no empty-slug sentinel; output still byte-identical — worker. Commit: pending.
-- T3 [S4-S6, S8] Rainbow Paws and Cloud Glide adopt the factory, scaled hitboxes — worker C (after T1, T2). Commit: pending.
-- T4 [S4-S6, S8] Paw Valley adopts the factory (creatures, big-dog collision, map) — worker D (after T1). Commit: pending.
-- T5 [S4-S6, S8] Color Workshop, Rainbow Beat, Crystal Memory, Paw Wardrobe adopt the factory — worker E (after T1). Commit: pending.
-- T6 [S8] README architecture section — parent. Commit: pending.
+- T1b [S2-S4] Builder/factory validate the fields each renderer needs at registration (named errors), renderers registered by species explicitly, no duplicated layout constant in tests — worker (with T2b). Commit: bdf2e81.
+- T2b [S7] Facade open to new entry kinds, no index coupling, no empty-slug sentinel; output still byte-identical — worker. Commit: 1b45fa3.
+- T3 [S4-S6, S8] Rainbow Paws and Cloud Glide adopt the factory, scaled hitboxes — worker C (after T1, T2). Commit: 9b8db17.
+- T4 [S4-S6, S8] Paw Valley adopts the factory (creatures, big-dog collision, map) — worker D (after T1). Commit: bc52719.
+- T5 [S4-S6, S8] Color Workshop, Rainbow Beat, Crystal Memory, Paw Wardrobe adopt the factory — worker E (after T1). Commit: 2f6de2b.
+- T5b [S3, S6, S8] `pickLayout` cards expose `base` and the factory gets `drawFitted` so no caller divides by scale; neutral pick titles — worker (with T6). Commit: pending.
+- T6 [S8] README architecture section — worker (with T5b). Commit: pending.
 - T7 [S1-S9] Integration: full tests and build, screenshots, independent verify, native reviews. Commit: pending.
 
 ## Log
@@ -106,3 +107,5 @@ local until the user asks to push. Read until `## Log`.
 - L5 (evidence): T2 in ec95e26 — RED module not found; 21/21 site+catalog tests; `diff -r` of the full build against a build of 5a28dba: identical outside dist/game/ (316 files each). Native review approved with three readability advisories: the factory comment and the custom-kind test claim the facade is open to new kinds but `createCatalog` hardcodes its groups; the featured filter couples entry and data arrays by index; Rainbow Paws uses an empty-slug sentinel with branches. Follow-up T2b fixes them.
 - L6 (evidence): T1 in c19a002 — RED module not found / missing `loadLooks`; 54/54 focused, full suite 183/183, build copies src/game/characters/. Barbie and Lula drawings identical to before (180 recorded-call comparisons, 0 differences). `drawDog` keeps its signature; only `characters.draw` applies the scale. `definitions.js` breaks an import cycle. Known intermediate state until T3-T5: pick screens still show two dogs and Crystal Memory's pick screen throws with three players.
 - L7 (review): T1 (c19a002) native review approved with three advisories: creature species silently equals the id and the comment names the wrong file for renderers; a test repeats pick.js's 2.4 fit constant; build()/register() do not check the palette/parts a dog renderer needs, so a bad definition fails only at draw time. Follow-up T1b.
+- L8 (evidence): T1b bdf2e81 and T2b 1b45fa3 — renderer field requirements checked at registration in either order (named errors), creature species explicit, FIT exported; the facade composes entries from `{ kind, data }` sources with entry groups, Rainbow Paws is its own `rainbow-paws` kind (a third kind beyond S7's two), featured selection from each entry's own data; all 314 HTML pages identical to 27094b8 (only dist/game/characters/*.js copies differ). Recorded-call comparison vs c19a002: 0 differences.
+- L9 (evidence): T3 9b8db17 (Rainbow Paws + Cloud Glide; Milo radius and margin ×2, Cloud Glide gap GAP + 2·DOG_R·0.8·(scale−1)); T4 bc52719 (Paw Valley: grid-sampled collision every ≤ TILE/2, ranges + extra radius, three trees removed at (12,3), (19,3), (19,9) so Milo reaches the book, a seed and the east side; reachability flood at r 9 and 18); T5 2f6de2b (four games; Crystal Memory has 13 faces with Milo's portrait). Full suite 208/208, build 314 pages. Every worker observed RED first and looked at Chrome screenshots. Design smell found by three workers: `pickLayout` returns the scaled radius and `characters.draw` scales again, so every caller divides by the scale (one first drew Milo 4x); some Spanish pick titles still say "perrita". Follow-up T5b.
