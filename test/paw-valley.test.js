@@ -385,11 +385,11 @@ test('the win text names the chosen dog from its definition', () => {
   }
 });
 
-test('the pick screen shows every player and the texts list the three dogs', () => {
+test('the pick screen shows every player and its title names no dog', () => {
   const players = characters.list({ role: 'player' });
   assert.deepEqual(players.map((c) => c.id), ['barbie', 'lula', 'milo']);
-  for (const [lang, strings, list] of [['es', es.game, 'Barbie, Lula y Milo'], ['en', en.game, 'Barbie, Lula and Milo']]) {
-    assert.ok(strings.pickTitle.includes(list), lang);
+  for (const [lang, strings, title] of [['es', es.game, 'Elegí con quién jugar'], ['en', en.game, 'Choose who to play']]) {
+    assert.equal(strings.pickTitle, title, lang);
     const texts = [];
     render(fakeCtx(texts), viewFor('barbie', createGame(), { screen: 'select', lang }), strings, 0);
     for (const c of players) assert.ok(texts.includes(c.name[lang]), `${lang} ${c.id}`);

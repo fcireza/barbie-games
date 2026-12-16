@@ -21,7 +21,8 @@ const BTN_MIX = { x: 100, y: 464, w: 180, h: 50 };
 const BTN_EMPTY = { x: 300, y: 464, w: 180, h: 50 };
 const PLAYERS = characters.list({ role: 'player' });
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
-const CARDS = pickLayout(PLAYERS, { x: 60, y: 135, w: 840, h: 340, gap: 30 });
+const CARD_TEXT = 90; // card height below the character area
+const CARDS = pickLayout(PLAYERS, { x: 60, y: 135, w: 840, h: 250, gap: 30 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
 const RESULT_DOGS = pickLayout(PLAYERS, { x: 90, y: 345, w: 780, h: 140, gap: 0 });
 const BRIDGE = { x: 755, y: 250, outer: 160, band: 14 };
 
@@ -248,9 +249,9 @@ function drawSelect(ctx, strings, chosen, time, looks) {
       ctx.stroke();
     }
     const c = characters.get(card.id);
-    characters.draw(ctx, card.id, card.cx, card.y + card.h * 0.4, card.base, time + i, looks[card.id]);
-    text(ctx, c.name[lang], card.cx, card.y + card.h - 48, 30, 'center', INK, card.w - 20);
-    text(ctx, c.description[lang], card.cx, card.y + card.h - 22, 14, 'center', INK, card.w - 20);
+    characters.draw(ctx, card.id, card.cx, card.cy, card.base, time + i, looks[card.id]);
+    text(ctx, c.name[lang], card.cx, card.y + card.h - 56, 30, 'center', INK, card.w - 20);
+    text(ctx, c.description[lang], card.cx, card.y + card.h - 26, 14, 'center', INK, card.w - 20);
   });
   text(ctx, strings.pickHint, W / 2, 495, 20, 'center', INK, 860);
 }

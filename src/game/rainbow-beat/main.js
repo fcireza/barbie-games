@@ -20,7 +20,8 @@ const JUDGE_COLORS = { perfect: '#e0218a', good: '#1c9a6b', miss: '#6b5b7b' };
 
 const PLAYERS = characters.list({ role: 'player' });
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
-const DOG_CARDS = pickLayout(PLAYERS, { x: 60, y: 145, w: 840, h: 340, gap: 30 });
+const CARD_TEXT = 90; // card height below the character area
+const DOG_CARDS = pickLayout(PLAYERS, { x: 60, y: 145, w: 840, h: 250, gap: 30 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
 
 // Base radius (before scale, as characters.draw takes it) for a character drawn alone in a `cell`: every
 // player shares one base radius that fits Milo (the largest) in the cell, so Milo is drawn bigger.
@@ -89,9 +90,9 @@ function drawDogPick(ctx, ui, strings, looks, time) {
       ctx.stroke();
     }
     const c = characters.get(card.id);
-    characters.draw(ctx, card.id, card.cx, card.y + card.h * 0.4, card.base, time + i, looks[card.id]);
-    text(ctx, c.name[lang], card.cx, card.y + card.h - 48, 30, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 30);
-    text(ctx, c.description[lang], card.cx, card.y + card.h - 22, 14, 'center', '#6b4a6b', card.w - 30);
+    characters.draw(ctx, card.id, card.cx, card.cy, card.base, time + i, looks[card.id]);
+    text(ctx, c.name[lang], card.cx, card.y + card.h - 56, 30, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 30);
+    text(ctx, c.description[lang], card.cx, card.y + card.h - 26, 14, 'center', '#6b4a6b', card.w - 30);
   });
 }
 

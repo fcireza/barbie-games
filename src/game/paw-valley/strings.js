@@ -8,7 +8,7 @@ export const es = {
   canvasLabel: 'Juego Valle de las Patitas',
   game: {
     title: 'Valle de las Patitas',
-    pickTitle: 'Elegí con quién jugar: Barbie, Lula y Milo',
+    pickTitle: 'Elegí con quién jugar',
     pickHint: '← → para elegir · Enter para empezar',
     quests: {
       rufo: 'Rufo: la cuchara perdida',
@@ -79,7 +79,7 @@ export const en = {
   canvasLabel: 'Paw Valley game',
   game: {
     title: 'Paw Valley',
-    pickTitle: 'Choose who to play: Barbie, Lula and Milo',
+    pickTitle: 'Choose who to play',
     pickHint: '← → to choose · Enter to start',
     quests: {
       rufo: 'Rufo: the lost spoon',
