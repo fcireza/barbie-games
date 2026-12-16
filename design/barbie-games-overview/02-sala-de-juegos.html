@@ -1,0 +1,4273 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barbie Games: sala de juegos</title>
+<meta name="description" content="Los 7 juegos originales dibujados en vivo con su propio código.">
+<style>
+:root { --pink: #e0218a; --pink-light: #fde4f2; --ink: #2b1b25; }
+* { box-sizing: border-box; }
+html { background: #fff7fb; }
+body { margin: 0; font-family: system-ui, sans-serif; color: var(--ink); background: #fff7fb; line-height: 1.45; }
+h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.skip { position: absolute; left: 1rem; top: -4rem; padding: 0.5rem 0.75rem; background: #fff; border: 2px solid var(--pink); border-radius: 8px; z-index: 5; }
+.skip:focus { top: 0.5rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.page { max-width: 1440px; margin: 0 auto; padding: 0.75rem 1.5rem 0.5rem; }
+h1 { font-size: 2.5rem; line-height: 1.1; color: var(--pink); }
+.meta { font-size: 0.85rem; opacity: 0.8; }
+.chip { display: inline-block; padding: 0.1rem 0.6rem; border: 1px solid var(--pink); border-radius: 999px; background: var(--pink-light); font-size: 0.85rem; font-weight: 600; }
+code { font-family: ui-monospace, monospace; font-size: 0.92em; background: var(--pink-light); padding: 0 0.25rem; border-radius: 4px; }
+footer.foot { padding-top: 0.5rem; }
+canvas { display: block; }
+header.top { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 2rem; align-items: end; padding: 0.25rem 0 0.75rem; }
+header.top p { max-width: 80ch; }
+
+
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.g { display: flex; flex-direction: column; height: 100%; border-radius: 12px; background: #fff; border: 1px solid var(--pink-light); overflow: hidden; }
+.g canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; background: #8fd3ff; }
+.gb { padding: 0.55rem 0.75rem 0.65rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.gb h3 { font-size: 1.15rem; line-height: 1.2; }
+.mech { font-size: 0.9rem; font-weight: 600; }
+.ctrl { font-size: 0.85rem; }
+.cnt { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.1rem; }
+.info section { height: 100%; padding: 0.75rem; border-radius: 12px; background: var(--pink-light); border: 1px solid var(--pink); display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.9rem; }
+.info { display: flex; }
+.info section { flex: 1; }
+.info h3 { font-size: 1.15rem; }
+#motion { align-self: flex-start; min-height: 44px; padding: 0.4rem 1.1rem; border: 2px solid var(--pink); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+#motion:disabled { cursor: default; border-style: dashed; }
+@media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<div class="page">
+<header class="top">
+<h1>Sala de juegos</h1>
+<p>Los 7 juegos originales de Barbie y Lula, cada uno dibujado en vivo por su propio código. Un piloto automático avanza las reglas y la escena es la que dibuja el juego.</p>
+</header>
+<main id="main">
+<h2 class="sr">Los 7 juegos originales</h2>
+<ul class="grid">
+<li><article class="g" aria-labelledby="t-rp">
+<canvas data-game="rp" width="480" height="270" role="img" aria-label="Patitas del Arcoíris: Barbie vuela sobre una pradera entre cristales de colores que caen y nubes de tormenta, con corazones y puntos arriba."></canvas>
+<div class="gb">
+<h3 id="t-rp">Patitas del Arcoíris</h3>
+<p class="mech">Volar de lado a lado para juntar los 7 cristales del arcoíris y esquivar tormentas.</p>
+<p class="ctrl"><strong>Controles:</strong> flechas ← → o A/D, o mantener apretado el lado izquierdo o derecho de la pantalla. P o Esc pausan.</p>
+<p class="cnt"><span class="chip">5 niveles</span> <span class="meta">De la pradera a la aurora</span></p>
+</div></article></li>
+<li><article class="g" aria-labelledby="t-cg">
+<canvas data-game="cg" width="480" height="270" role="img" aria-label="Vuelo entre Nubes: Barbie vuela por un cielo con columnas de nubes de tormenta que tienen un hueco, y estrellas en los huecos."></canvas>
+<div class="gb">
+<h3 id="t-cg">Vuelo entre Nubes</h3>
+<p class="mech">Volar esquivando columnas de nubes de tormenta y juntando estrellas en los huecos.</p>
+<p class="ctrl"><strong>Controles:</strong> mantené apretado ↑, W o Espacio, o presioná la pantalla, para subir; soltá para bajar. P o Esc pausan.</p>
+<p class="cnt"><span class="chip">3 etapas</span> <span class="meta">Del amanecer a la noche</span></p>
+</div></article></li>
+<li><article class="g" aria-labelledby="t-cw">
+<canvas data-game="cw" width="480" height="270" role="img" aria-label="Taller de Colores: tres pintas de pintura, un cuenco con la mezcla, botones Mezclar y Vaciar, y un puente de arcoíris que se arma franja por franja."></canvas>
+<div class="gb">
+<h3 id="t-cw">Taller de Colores</h3>
+<p class="mech">Mezclar gotas de pintura roja, amarilla y azul para armar el puente del arcoíris.</p>
+<p class="ctrl"><strong>Controles:</strong> elegí una pintura con el mouse, un toque o las teclas 1, 2 y 3; Mezclar para probar, Vaciar para empezar de nuevo.</p>
+<p class="cnt"><span class="chip">7 franjas</span> <span class="meta">3 pinturas, 7 recetas</span></p>
+</div></article></li>
+<li><article class="g" aria-labelledby="t-rb">
+<canvas data-game="rb" width="480" height="270" role="img" aria-label="Ritmo del Arcoíris: notas de colores que caen por cuatro carriles hacia una línea, con puntaje, combo, medidor de arcoíris y Barbie bailando al costado."></canvas>
+<div class="gb">
+<h3 id="t-rb">Ritmo del Arcoíris</h3>
+<p class="mech">Ritmo: tocar las notas que caen por cuatro carriles justo en la línea.</p>
+<p class="ctrl"><strong>Controles:</strong> D F J K o ← ↓ ↑ →, o tocá un carril. M silencia el sonido. P o Esc pausan.</p>
+<p class="cnt"><span class="chip">3 canciones</span> <span class="meta">36, 56, 88 notas</span></p>
+</div></article></li>
+<li><article class="g" aria-labelledby="t-cm">
+<canvas data-game="cm" width="480" height="270" role="img" aria-label="Memoria de Cristales: un tablero de cartas boca abajo y algunas dadas vuelta con gemas y figuras, con movimientos y pares arriba."></canvas>
+<div class="gb">
+<h3 id="t-cm">Memoria de Cristales</h3>
+<p class="mech">Memoria: dar vuelta cartas de a dos y encontrar todos los pares de gemas.</p>
+<p class="ctrl"><strong>Controles:</strong> flechas para mover el cursor y Enter o Espacio para dar vuelta una carta, o tocá una carta.</p>
+<p class="cnt"><span class="chip">3 tableros</span> <span class="meta">4×3, 4×4, 6×4 cartas</span></p>
+</div></article></li>
+<li><article class="g" aria-labelledby="t-pv">
+<canvas data-game="pv" width="480" height="270" role="img" aria-label="Valle de las Patitas: vista desde arriba de un valle con árboles, agua y criaturas; Barbie camina hacia ellas y las partes ayudadas recuperan el color."></canvas>
+<div class="gb">
+<h3 id="t-pv">Valle de las Patitas</h3>
+<p class="mech">Explorar el valle y ayudar a 5 criaturas con sus pedidos; cada uno devuelve color.</p>
+<p class="ctrl"><strong>Controles:</strong> flechas o WASD para caminar, o tocá un lugar del valle. E, Enter o un toque para hablar con una criatura cercana.</p>
+<p class="cnt"><span class="chip">5 misiones</span> <span class="meta">Rufo, Tina, Lumi, Coco y Olmo</span></p>
+</div></article></li>
+<li><article class="g" aria-labelledby="t-pw">
+<canvas data-game="pw" width="480" height="270" role="img" aria-label="Vestidor de Patitas: una perrita grande con un arcoíris detrás que cambia de moño, alas, collar y accesorio."></canvas>
+<div class="gb">
+<h3 id="t-pw">Vestidor de Patitas</h3>
+<p class="mech">Vestir y personalizar a Barbie o Lula; el look guardado se usa en todos los juegos.</p>
+<p class="ctrl"><strong>Controles:</strong> elegí cada opción con el mouse, un toque o las flechas y el teclado. Guardar conserva el look y Restablecer vuelve al original.</p>
+<p class="cnt"><span class="chip">4 grupos</span> <span class="meta">19 opciones</span></p>
+</div></article></li>
+<li class="info"><section aria-labelledby="t-info"><h3 id="t-info">Código real, sin redibujar</h3>
+<p>Cada tarjeta empaqueta <code>src/game/dog.js</code>, <code>look.js</code> y el <code>logic.js</code> y <code>main.js</code> de su juego, y llama a sus funciones de dibujo.</p>
+<p><strong>Todos los juegos se manejan con su propio código.</strong> Lo único propio de la demo es el piloto automático que avanza el tiempo.</p>
+<p class="meta">Se pausa al ocultarse la pestaña o salir de pantalla, y muestra un solo cuadro con «reducir movimiento».</p>
+<button id="motion" type="button" aria-pressed="false">Pausar animación</button></section></li>
+</ul>
+</main>
+<footer class="foot meta"><p>Las escenas son dibujadas por las funciones render/draw de cada main.js. Contenido tomado del repositorio en el commit a1867f1.</p></footer>
+</div>
+<script>
+// ---- src/game/dog.js ----
+const M_src_game_dog_js = (() => {
+// Fairy-dog art shared by every original game (Rainbow Paws and the six mini-games).
+// All art is original canvas code: no image files, no web fonts, no network.
+// drawDog(ctx, kind, x, y, r, time, look): without `look` it draws the classic Rainbow Paws dog;
+// `look` is a look.js look ({ bow, wings, collar, accessory } ids).
+
+// Lighten (t > 0) or darken (t < 0) a #rrggbb colour; returns an rgba() string.
+function mix(hex, t, a = 1) {
+  const n = parseInt(hex.slice(1), 16);
+  const target = t >= 0 ? 255 : 0;
+  const p = Math.abs(t);
+  const ch = (v) => Math.round(v + (target - v) * p);
+  return `rgba(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)},${a})`;
+}
+
+function circle(ctx, x, y, r, fill) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function ellipse(ctx, x, y, rx, ry, fill, rot = 0) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function stops(g, list) {
+  for (const [o, col] of list) g.addColorStop(o, col);
+  return g;
+}
+
+function glow(ctx, x, y, r, rgb, alpha) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  stops(g, [[0, `rgba(${rgb},${alpha})`], [1, `rgba(${rgb},0)`]]);
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+function sparkle(ctx, x, y, size, fill) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - size);
+  ctx.quadraticCurveTo(x, y, x + size, y);
+  ctx.quadraticCurveTo(x, y, x, y + size);
+  ctx.quadraticCurveTo(x, y, x - size, y);
+  ctx.quadraticCurveTo(x, y, x, y - size);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+// ---- Dogs (original fluffy Maltese fairies, drawn with canvas paths) ----
+const FUR = {
+  barbie: { fur: '#fffdfa', hi: '#ffffff', shade: '#e6dff0', ear: '#f6f0fb', earShade: '#d9cfe8', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' },
+  lula: { fur: '#2c2933', hi: '#5b6288', shade: '#16141b', ear: '#1d1b24', earShade: '#0f0e13', bow: '#b45ae8', eye: '#5a4a86', blush: '255,130,190', glow: '190,150,255', rim: 'rgba(120,130,190,0.6)' },
+};
+
+
+// Drawing colours for the ids in look.js (LOOK_OPTIONS).
+const BOW = { pink: '#ff5fa8', violet: '#b45ae8', sky: '#4aa8ff', mint: '#3fd6a0', gold: '#ffc83a' };
+const WINGS = {
+  rainbow: [[0, 'rgba(255,255,255,0.7)'], [0.4, 'rgba(255,170,230,0.45)'], [0.7, 'rgba(150,220,255,0.42)'], [1, 'rgba(190,150,255,0.45)']],
+  sky: [[0, 'rgba(255,255,255,0.75)'], [0.4, 'rgba(160,220,255,0.55)'], [0.7, 'rgba(110,180,255,0.5)'], [1, 'rgba(150,170,255,0.5)']],
+  rose: [[0, 'rgba(255,255,255,0.75)'], [0.4, 'rgba(255,190,215,0.55)'], [0.7, 'rgba(255,140,185,0.5)'], [1, 'rgba(230,130,220,0.5)']],
+  gold: [[0, 'rgba(255,255,255,0.75)'], [0.4, 'rgba(255,240,170,0.58)'], [0.7, 'rgba(255,205,110,0.52)'], [1, 'rgba(255,170,120,0.5)']],
+};
+const COLLAR_BAND = { pearls: '#f3d9ee', hearts: '#ff8fb8', stars: '#7a6ad8', bell: '#e0407a' };
+
+function fluff(ctx, x, y, rad, c) {
+  const g = ctx.createRadialGradient(x - rad * 0.3, y - rad * 0.35, rad * 0.1, x, y, rad);
+  stops(g, [[0, c.hi], [0.55, c.fur], [1, c.shade]]);
+  ctx.beginPath();
+  ctx.arc(x, y, rad, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+}
+
+function drawWing(ctx, x, y, len, wid, side, angle, lw, palette) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(side, 1);
+  ctx.rotate(angle);
+  const g = ctx.createLinearGradient(0, 0, len, -wid);
+  stops(g, palette);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(len * 0.2, -wid * 1.1, len * 0.9, -wid * 1.0, len, -wid * 0.1);
+  ctx.bezierCurveTo(len * 0.85, wid * 0.7, len * 0.3, wid * 0.6, 0, 0);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = lw;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = lw * 0.6;
+  ctx.beginPath();
+  for (const [ex, ey] of [[0.7, -0.75], [0.8, -0.3], [0.65, 0.2]]) {
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * ex * 0.5, wid * ey * 0.9, len * ex, wid * ey * 0.8);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBow(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  const g = ctx.createLinearGradient(-r * 0.3, -r * 0.15, r * 0.3, r * 0.15);
+  stops(g, [[0, mix(color, 0.45)], [0.5, color], [1, mix(color, -0.25)]]);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.rotate(-0.3);
+    ellipse(ctx, r * 0.17, 0, r * 0.19, r * 0.11, g);
+    ctx.strokeStyle = mix(color, -0.3, 0.8);
+    ctx.lineWidth = Math.max(1, r * 0.015);
+    ctx.stroke();
+    ellipse(ctx, r * 0.2, -r * 0.03, r * 0.1, r * 0.04, 'rgba(255,255,255,0.45)');
+    ctx.restore();
+  }
+  circle(ctx, 0, 0, r * 0.075, mix(color, -0.15));
+  circle(ctx, -r * 0.02, -r * 0.02, r * 0.03, 'rgba(255,255,255,0.6)');
+  ctx.restore();
+}
+
+function drawDog(ctx, kind, x, y, r, time = 0, look) {
+  const c = FUR[kind] || FUR.barbie;
+  const bow = look ? BOW[look.bow] || c.bow : c.bow;
+  const wings = WINGS[look?.wings] || WINGS.rainbow;
+  const flap = Math.sin(time * 10);
+  const bob = Math.sin(time * 4) * r * 0.05;
+  const lw = Math.max(1, r * 0.025);
+  ctx.save();
+  ctx.translate(x, y + bob);
+  // soft glow
+  glow(ctx, 0, r * 0.1, r * 1.5, c.glow, 0.38);
+  // two pairs of translucent iridescent wings
+  for (const side of [-1, 1]) {
+    drawWing(ctx, side * r * 0.22, r * 0.12, r * 0.8, r * 0.34, side, 0.35 - flap * 0.22, lw, wings);
+    drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75 + flap * 0.3, lw, wings);
+  }
+  // plume tail curling over the back
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6;
+    const wag = Math.sin(time * 5 - t * 2) * r * 0.04 * t;
+    fluff(ctx, r * (0.38 + 0.5 * Math.sin(t * 1.8)) + wag, r * (0.85 - 1.0 * t), r * (0.2 + 0.1 * Math.sin(t * 3.1)), c);
+  }
+  // fluffy layered body
+  fluff(ctx, 0, r * 0.62, r * 0.5, c);
+  fluff(ctx, -r * 0.3, r * 0.68, r * 0.3, c);
+  fluff(ctx, r * 0.3, r * 0.68, r * 0.3, c);
+  fluff(ctx, 0, r * 0.88, r * 0.28, c);
+  fluff(ctx, 0, r * 0.42, r * 0.3, c);
+  // tiny paws
+  for (const side of [-1, 1]) {
+    ellipse(ctx, side * r * 0.2, r * 1.04, r * 0.15, r * 0.1, c.fur);
+    ctx.strokeStyle = c.rim;
+    ctx.lineWidth = lw * 0.8;
+    ctx.beginPath();
+    ctx.arc(side * r * 0.2, r * 1.04, r * 0.15, 0.1, Math.PI - 0.1);
+    ctx.moveTo(side * r * 0.2 - r * 0.04, r * 1.06);
+    ctx.lineTo(side * r * 0.2 - r * 0.04, r * 1.13);
+    ctx.moveTo(side * r * 0.2 + r * 0.04, r * 1.06);
+    ctx.lineTo(side * r * 0.2 + r * 0.04, r * 1.13);
+    ctx.stroke();
+  }
+  // long silky ears
+  for (const side of [-1, 1]) {
+    const sway = Math.sin(time * 3 + side) * r * 0.04;
+    const g = ctx.createLinearGradient(side * r * 0.4, -r * 0.6, side * r * 0.8, r * 0.4);
+    stops(g, [[0, c.ear], [1, c.earShade]]);
+    ctx.beginPath();
+    ctx.moveTo(side * r * 0.4, -r * 0.7);
+    ctx.bezierCurveTo(side * r * 0.95, -r * 0.55, side * r * 0.95 + sway, r * 0.1, side * r * 0.72 + sway, r * 0.5);
+    ctx.bezierCurveTo(side * r * 0.5 + sway, r * 0.3, side * r * 0.4, -r * 0.1, side * r * 0.35, -r * 0.3);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = c.rim;
+    ctx.lineWidth = lw * 0.7;
+    ctx.beginPath();
+    for (const k of [0.1, 0.3, 0.5]) {
+      ctx.moveTo(side * r * (0.5 + k * 0.4), -r * 0.45);
+      ctx.quadraticCurveTo(side * r * (0.8 + k * 0.1) + sway, r * 0.0, side * r * (0.62 + k * 0.1) + sway, r * 0.4);
+    }
+    ctx.stroke();
+  }
+  // head: big fluffy circle with cheek tufts and chin
+  fluff(ctx, -r * 0.5, -r * 0.1, r * 0.27, c);
+  fluff(ctx, r * 0.5, -r * 0.1, r * 0.27, c);
+  fluff(ctx, 0, r * 0.08, r * 0.3, c);
+  fluff(ctx, 0, -r * 0.28, r * 0.62, c);
+  fluff(ctx, 0, -r * 0.06, r * 0.22, c);
+  // blush
+  ellipse(ctx, -r * 0.38, -r * 0.12, r * 0.11, r * 0.065, `rgba(${c.blush},0.4)`);
+  ellipse(ctx, r * 0.38, -r * 0.12, r * 0.11, r * 0.065, `rgba(${c.blush},0.4)`);
+  // big glossy eyes
+  for (const side of [-1, 1]) {
+    const ex = side * r * 0.24;
+    const ey = -r * 0.3;
+    ellipse(ctx, ex, ey, r * 0.11, r * 0.14, '#100c16');
+    const ig = ctx.createRadialGradient(ex, ey + r * 0.03, 0, ex, ey + r * 0.03, r * 0.11);
+    stops(ig, [[0, mix(c.eye, 0.25)], [1, 'rgba(16,12,22,0)']]);
+    ctx.fillStyle = ig;
+    ctx.fillRect(ex - r * 0.12, ey - r * 0.1, r * 0.24, r * 0.26);
+    circle(ctx, ex - r * 0.035, ey - r * 0.05, r * 0.045, 'rgba(255,255,255,0.95)');
+    circle(ctx, ex + r * 0.04, ey + r * 0.05, r * 0.022, 'rgba(255,255,255,0.8)');
+  }
+  // nose and mouth
+  ellipse(ctx, 0, -r * 0.14, r * 0.085, r * 0.06, '#0c0a10');
+  ellipse(ctx, -r * 0.025, -r * 0.16, r * 0.03, r * 0.015, 'rgba(255,255,255,0.7)');
+  ctx.strokeStyle = '#2a1a24';
+  ctx.lineWidth = Math.max(1, r * 0.025);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.08);
+  ctx.lineTo(0, -r * 0.04);
+  ctx.arc(-r * 0.05, -r * 0.04, r * 0.05, 0, Math.PI * 0.8);
+  ctx.moveTo(0, -r * 0.04);
+  ctx.arc(r * 0.05, -r * 0.04, r * 0.05, Math.PI * 0.2, Math.PI);
+  ctx.stroke();
+  if (look?.accessory === 'glasses') drawGlasses(ctx, r, lw);
+  if (look?.accessory === 'flowerCrown') drawFlowerCrown(ctx, r);
+  // top-knot with a bow
+  fluff(ctx, -r * 0.04, -r * 0.88, r * 0.2, c);
+  fluff(ctx, r * 0.08, -r * 0.96, r * 0.15, c);
+  drawBow(ctx, r * 0.14, -r * 0.86, r, bow);
+  if (look?.accessory === 'starClip') drawStarClip(ctx, r);
+  if (look?.collar) drawCollar(ctx, r, look.collar);
+  if (look?.accessory === 'scarf') drawScarf(ctx, r, time);
+  ctx.restore();
+}
+
+function drawGlasses(ctx, r, lw) {
+  ctx.strokeStyle = '#3a2a4a';
+  ctx.lineWidth = Math.max(1.5, r * 0.035);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(side * r * 0.24, -r * 0.3, r * 0.17, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(190,230,255,0.25)';
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.lineWidth = lw * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.07, -r * 0.32);
+  ctx.quadraticCurveTo(0, -r * 0.38, r * 0.07, -r * 0.32);
+  ctx.stroke();
+}
+
+function drawFlowerCrown(ctx, r) {
+  const petals = ['#ff7eb6', '#ffd23f', '#ffffff', '#b45ae8', '#7fd6ff'];
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI * (1.12 + (i / 6) * 0.76);
+    const fx = Math.cos(a) * r * 0.6;
+    const fy = -r * 0.28 + Math.sin(a) * r * 0.6;
+    const pc = petals[i % petals.length];
+    for (let k = 0; k < 5; k++) circle(ctx, fx + Math.cos((k / 5) * 6.28) * r * 0.05, fy + Math.sin((k / 5) * 6.28) * r * 0.05, r * 0.04, pc);
+    circle(ctx, fx, fy, r * 0.035, '#ffb400');
+  }
+}
+
+function drawStarClip(ctx, r) {
+  sparkle(ctx, -r * 0.42, -r * 0.78, r * 0.2, '#ffd23f');
+  sparkle(ctx, -r * 0.42, -r * 0.78, r * 0.09, '#fffbe0');
+  circle(ctx, -r * 0.42, -r * 0.78, r * 0.025, '#fff');
+}
+
+function drawCollar(ctx, r, id) {
+  if (id === 'none' || !COLLAR_BAND[id]) return;
+  const band = COLLAR_BAND[id];
+  const pts = (n) => Array.from({ length: n }, (_, i) => {
+    const t = (i + 0.5) / n; // along the curve from left to right
+    return [(t - 0.5) * r * 0.62, r * 0.3 + Math.sin(t * Math.PI) * r * 0.12];
+  });
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = band;
+  ctx.lineWidth = Math.max(2, r * 0.07);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.31, r * 0.3);
+  ctx.quadraticCurveTo(0, r * 0.54, r * 0.31, r * 0.3);
+  ctx.stroke();
+  if (id === 'pearls') for (const [x, y] of pts(7)) { circle(ctx, x, y, r * 0.05, '#fffafc'); circle(ctx, x - r * 0.015, y - r * 0.015, r * 0.015, '#fff'); }
+  if (id === 'hearts') for (const [x, y] of pts(3)) heart(ctx, x, y, r * 0.075, '#ff3b7f');
+  if (id === 'stars') for (const [x, y] of pts(3)) sparkle(ctx, x, y, r * 0.09, '#ffd23f');
+  if (id === 'bell') {
+    const y = r * 0.43;
+    circle(ctx, 0, y, r * 0.07, '#ffc83a');
+    ctx.strokeStyle = '#b8860b';
+    ctx.lineWidth = Math.max(1, r * 0.012);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.06, y + r * 0.015);
+    ctx.lineTo(r * 0.06, y + r * 0.015);
+    ctx.stroke();
+    circle(ctx, 0, y + r * 0.04, r * 0.015, '#8a5a00');
+  }
+}
+
+function heart(ctx, x, y, size, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.35);
+  ctx.bezierCurveTo(-size, -size * 0.3, -size * 0.4, -size, 0, -size * 0.4);
+  ctx.bezierCurveTo(size * 0.4, -size, size, -size * 0.3, 0, size * 0.35);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawScarf(ctx, r, time) {
+  const sway = Math.sin(time * 4) * r * 0.03;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.34, r * 0.26);
+  ctx.quadraticCurveTo(0, r * 0.6, r * 0.34, r * 0.26);
+  ctx.lineTo(r * 0.32, r * 0.38);
+  ctx.quadraticCurveTo(0, r * 0.7, -r * 0.32, r * 0.38);
+  ctx.closePath();
+  ctx.fillStyle = '#ff6f91';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(r * 0.14, r * 0.52);
+  ctx.lineTo(r * 0.3 + sway, r * 0.9);
+  ctx.lineTo(r * 0.14 + sway, r * 0.93);
+  ctx.lineTo(r * 0.04, r * 0.56);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#ffe3ec';
+  ctx.lineWidth = Math.max(1, r * 0.025);
+  ctx.beginPath();
+  for (const t of [0.25, 0.5, 0.75]) {
+    ctx.moveTo((t - 0.5) * r * 0.62, r * 0.32 + Math.sin(t * Math.PI) * r * 0.1);
+    ctx.lineTo((t - 0.5) * r * 0.62, r * 0.44 + Math.sin(t * Math.PI) * r * 0.12);
+  }
+  ctx.stroke();
+}
+
+
+return { mix, circle, ellipse, stops, glow, sparkle, FUR, BOW, WINGS, COLLAR_BAND, fluff, drawWing, drawBow, drawDog, drawGlasses, drawFlowerCrown, drawStarClip, drawCollar, heart, drawScarf };
+})();
+
+// ---- src/game/look.js ----
+const M_src_game_look_js = (() => {
+// The dogs' wardrobe look and the chosen dog, shared by every original game (S3).
+// Pure: storage is injected (localStorage in the browser); drawing colours live in dog.js.
+
+const LOOK_OPTIONS = {
+  bow: ['pink', 'violet', 'sky', 'mint', 'gold'],
+  wings: ['rainbow', 'sky', 'rose', 'gold'],
+  collar: ['none', 'pearls', 'hearts', 'stars', 'bell'],
+  accessory: ['none', 'flowerCrown', 'starClip', 'scarf', 'glasses'],
+};
+
+const DOGS = ['barbie', 'lula'];
+
+const DOG_KEY = 'rainbow-paws-dog';
+const lookKey = (kind) => `rainbow-paws-look-${kind}`;
+
+function defaultLook(kind) {
+  return { bow: kind === 'lula' ? 'violet' : 'pink', wings: 'rainbow', collar: 'none', accessory: 'none' };
+}
+
+// Accepts an object or a JSON string; every invalid or missing field falls back to the default.
+function parseLook(value, kind) {
+  const base = defaultLook(kind);
+  let data = value;
+  if (typeof data === 'string') {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return base;
+    }
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return base;
+  for (const key of Object.keys(LOOK_OPTIONS)) {
+    const v = Object.hasOwn(data, key) ? data[key] : undefined;
+    if (typeof v === 'string' && LOOK_OPTIONS[key].includes(v)) base[key] = v;
+  }
+  return base;
+}
+
+// Reading window.localStorage itself throws (SecurityError) when the browser blocks storage for the site.
+function getStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function loadLook(storage, kind) {
+  try {
+    return parseLook(storage.getItem(lookKey(kind)), kind);
+  } catch {
+    return defaultLook(kind);
+  }
+}
+
+// Writes only a validated look; returns whether it was stored.
+function saveLook(storage, kind, look) {
+  if (!DOGS.includes(kind)) return false;
+  try {
+    storage.setItem(lookKey(kind), JSON.stringify(parseLook(look, kind)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function loadDog(storage) {
+  try {
+    const kind = storage.getItem(DOG_KEY);
+    return DOGS.includes(kind) ? kind : 'barbie';
+  } catch {
+    return 'barbie';
+  }
+}
+
+function saveDog(storage, kind) {
+  if (!DOGS.includes(kind)) return false;
+  try {
+    storage.setItem(DOG_KEY, kind);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+return { LOOK_OPTIONS, DOGS, DOG_KEY, lookKey, defaultLook, parseLook, getStorage, loadLook, saveLook, loadDog, saveDog };
+})();
+
+// ---- src/game/logic.js ----
+const M_src_game_logic_js = (() => {
+// Pure game rules for Rainbow Paws: no DOM, no clock, no Math.random (a random function is injected).
+// The dog flies left/right along the lower sky; crystals and storm clouds fall from the top.
+// Statuses: 'select' | 'playing' | 'paused' | 'levelComplete' | 'won' | 'gameover'.
+
+const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+const CHARACTERS = ['barbie', 'lula'];
+// Level contract: wind is px/s (0 = none), bounce makes crystals drift sideways, cloudEvery is seconds.
+const LEVELS = [
+  { theme: 'meadow', speed: 150, wind: 0, bounce: false, cloudEvery: 1.6 },
+  { theme: 'clouds', speed: 180, wind: 120, bounce: false, cloudEvery: 1.5 },
+  { theme: 'sunset', speed: 210, wind: 0, bounce: true, cloudEvery: 1.4 },
+  { theme: 'night', speed: 240, wind: 150, bounce: false, cloudEvery: 1.2 },
+  { theme: 'aurora', speed: 270, wind: 150, bounce: true, cloudEvery: 1.2 },
+];
+const MAX_LEVEL = LEVELS.length;
+const MAX_HEARTS = 3;
+const LEVEL_SPEEDS = LEVELS.map((l) => l.speed); // fall speed in px/s per level
+const WIND_PERIOD = 3; // seconds between wind direction flips
+const BOUNCE_SPEED_X = 90; // sideways crystal speed in px/s on bounce levels
+const SPEED_X = 380; // dog speed in px/s
+const DOG_RADIUS = 30;
+// Half the drawn width of the dog with its wings: keeps the whole drawing on screen.
+const DOG_EDGE_MARGIN = 64;
+const DOG_Y = 450; // dog row for the default 540px height
+const POINTS = 10;
+const INVULNERABLE_SECONDS = 1.5;
+const CRYSTAL_RADIUS = 16;
+const CLOUD_RADIUS = 34;
+const CRYSTAL_EVERY = 0.9;
+
+const hit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r;
+
+function createGame({ character, random = Math.random, width = 960, height = 540 } = {}) {
+  return {
+    status: character ? 'playing' : 'select',
+    character: character ?? null,
+    random,
+    width,
+    height,
+    level: 1,
+    hearts: MAX_HEARTS,
+    score: 0,
+    collected: [],
+    dog: { x: width / 2, y: DOG_Y, r: DOG_RADIUS },
+    crystals: [],
+    clouds: [],
+    spawnCrystalIn: 0.5,
+    spawnCloudIn: LEVELS[0].cloudEvery,
+    wind: LEVELS[0].wind,
+    windIn: WIND_PERIOD,
+    invulnerable: 0,
+    nextId: 1,
+  };
+}
+
+function selectCharacter(state, character) {
+  if (!CHARACTERS.includes(character)) throw new Error(`unknown character: ${character}`);
+  return { ...createGame({ character, random: state.random, width: state.width, height: state.height }) };
+}
+
+// Moves a completed level on to the next one; any other state is returned untouched.
+function nextLevel(state) {
+  if (state.status !== 'levelComplete') return state;
+  return {
+    ...state,
+    status: 'playing',
+    level: state.level + 1,
+    collected: [],
+    crystals: [],
+    clouds: [],
+    spawnCrystalIn: 0.5,
+    spawnCloudIn: LEVELS[state.level].cloudEvery,
+    wind: LEVELS[state.level].wind,
+    windIn: WIND_PERIOD,
+  };
+}
+
+function pickColor(state) {
+  const missing = COLORS.filter((c) => !state.collected.includes(c));
+  const pool = missing.length && state.random() < 0.7 ? missing : COLORS;
+  return pool[Math.floor(state.random() * pool.length) % pool.length];
+}
+
+function step(state, input, dt) {
+  if (input.pause && (state.status === 'playing' || state.status === 'paused')) {
+    return { ...state, status: state.status === 'playing' ? 'paused' : 'playing' };
+  }
+  if (state.status !== 'playing') return state;
+
+  const s = { ...state, dog: { ...state.dog }, collected: [...state.collected] };
+  const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const level = LEVELS[s.level - 1];
+  if (level.wind !== 0) {
+    s.windIn -= dt;
+    if (s.windIn <= 0) {
+      s.wind = -s.wind;
+      s.windIn += WIND_PERIOD;
+    }
+  }
+  s.dog.x = Math.min(s.width - DOG_EDGE_MARGIN, Math.max(DOG_EDGE_MARGIN, s.dog.x + dir * SPEED_X * dt + s.wind * dt));
+  s.invulnerable = Math.max(0, s.invulnerable - dt);
+
+  // Spawn at the top edge, anywhere across the width.
+  s.crystals = [...s.crystals];
+  s.clouds = [...s.clouds];
+  s.spawnCrystalIn -= dt;
+  s.spawnCloudIn -= dt;
+  const spawnX = (r) => r + s.random() * (s.width - 2 * r);
+  if (s.spawnCrystalIn <= 0) {
+    const x = spawnX(CRYSTAL_RADIUS);
+    const color = pickColor(s);
+    const vx = level.bounce ? (s.random() < 0.5 ? -1 : 1) * BOUNCE_SPEED_X : 0;
+    s.crystals.push({ id: s.nextId++, x, y: -CRYSTAL_RADIUS, r: CRYSTAL_RADIUS, vx, color });
+    s.spawnCrystalIn = CRYSTAL_EVERY;
+  }
+  if (s.spawnCloudIn <= 0) {
+    s.clouds.push({ id: s.nextId++, x: spawnX(CLOUD_RADIUS), y: -CLOUD_RADIUS, r: CLOUD_RADIUS });
+    s.spawnCloudIn = level.cloudEvery;
+  }
+
+  // Fall, then drop what left the bottom.
+  const fall = level.speed * dt;
+  const move = (o) => ({ ...o, y: o.y + fall });
+  const onScreen = (o) => o.y - o.r <= s.height + 100;
+  const drift = (c) => {
+    const x = c.x + (c.vx ?? 0) * dt;
+    if (x < c.r) return { ...c, x: c.r, vx: -c.vx };
+    if (x > s.width - c.r) return { ...c, x: s.width - c.r, vx: -c.vx };
+    return { ...c, x };
+  };
+  s.crystals = s.crystals.map(move).map(drift).filter(onScreen);
+  s.clouds = s.clouds.map(move).filter(onScreen);
+
+  // Storm clouds: each touch removes the cloud; it costs a heart unless the dog is invulnerable.
+  const touchedClouds = s.clouds.filter((c) => hit(s.dog, c));
+  if (touchedClouds.length) {
+    s.clouds = s.clouds.filter((c) => !touchedClouds.includes(c));
+    if (s.invulnerable <= 0) {
+      s.hearts -= 1;
+      s.invulnerable = INVULNERABLE_SECONDS;
+      if (s.hearts <= 0) {
+        s.status = 'gameover';
+        return s;
+      }
+    }
+  }
+
+  // Crystals: points, and the color counts toward the level.
+  const touched = s.crystals.filter((c) => hit(s.dog, c));
+  if (touched.length) {
+    s.crystals = s.crystals.filter((c) => !touched.includes(c));
+    for (const c of touched) {
+      s.score += POINTS;
+      if (!s.collected.includes(c.color)) s.collected.push(c.color);
+    }
+    if (COLORS.every((c) => s.collected.includes(c))) s.status = s.level >= MAX_LEVEL ? 'won' : 'levelComplete';
+  }
+  return s;
+}
+
+return { COLORS, CHARACTERS, LEVELS, MAX_LEVEL, MAX_HEARTS, LEVEL_SPEEDS, WIND_PERIOD, BOUNCE_SPEED_X, SPEED_X, DOG_RADIUS, DOG_EDGE_MARGIN, DOG_Y, POINTS, INVULNERABLE_SECONDS, CRYSTAL_RADIUS, CLOUD_RADIUS, CRYSTAL_EVERY, hit, createGame, selectCharacter, nextLevel, pickColor, step };
+})();
+
+// ---- src/game/main.js ----
+const M_src_game_main_js = (() => {
+// Browser side of Rainbow Paws: canvas rendering and input. The rules live in logic.js.
+// UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
+// All art is original canvas code: no image files, no web fonts, no network.
+const { createGame, step, selectCharacter, nextLevel, COLORS, MAX_HEARTS, LEVELS } = M_src_game_logic_js;
+const { drawDog, heart, mix, circle, ellipse, stops, glow, sparkle } = M_src_game_dog_js;
+const { getStorage, loadLook } = M_src_game_look_js;
+
+
+
+const W = 960;
+const H = 540;
+const MAX_DT = 0.05; // clamp so a background tab does not teleport objects
+const HEX = { red: '#ef3b4b', orange: '#ff9330', yellow: '#ffd92e', green: '#3fc95a', blue: '#3a8bff', indigo: '#5a3fd0', violet: '#b45ae8' };
+const CARDS = [
+  { id: 'barbie', x: 150, y: 150, w: 300, h: 300 },
+  { id: 'lula', x: 510, y: 150, w: 300, h: 300 },
+];
+const INK = '#2b1b25';
+// Saved looks, read once at start (S3); empty means the classic dogs.
+let looks = {};
+const FLASH_PERIOD = 2.2; // seconds between lightning flickers: well under 3 per second
+const FLASH_LENGTH = 0.14;
+
+// ---- Small helpers ----
+const mod = (a, n) => ((a % n) + n) % n;
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function panel(ctx, x, y, w, h, radius, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+// Offscreen cache for static layers, so a frame only blits them.
+const layers = new Map();
+function layer(key, w, h, paint) {
+  let c = layers.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    paint(c.getContext('2d'));
+    layers.set(key, c);
+  }
+  return c;
+}
+
+// ---- Crystals ----
+function drawCrystal(ctx, c, time) {
+  const hex = HEX[c.color] || '#ffffff';
+  const r = c.r;
+  const id = Number(c.id) || 0;
+  if (c.vx) {
+    const dir = Math.sign(c.vx);
+    for (let i = 4; i >= 1; i--) {
+      ctx.globalAlpha = 0.07 * (5 - i);
+      ellipse(ctx, c.x - dir * i * r * 0.55, c.y, r * (0.8 - i * 0.1), r * (0.55 - i * 0.07), hex);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(Math.sin(time * 3 + id) * 0.2);
+  glow(ctx, 0, 0, r * 2.4, rgbOf(hex), 0.5);
+  const pts = { tl: [-0.42, -1.0], tr: [0.42, -1.0], l: [-0.9, -0.3], rt: [0.9, -0.3], b: [0, 1.2], m: [0, -0.3] };
+  const facet = (names, fill) => {
+    ctx.beginPath();
+    names.forEach((n, i) => ctx[i ? 'lineTo' : 'moveTo'](pts[n][0] * r, pts[n][1] * r));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  facet(['l', 'b', 'm'], mix(hex, -0.3));
+  facet(['rt', 'b', 'm'], mix(hex, -0.5));
+  facet(['tl', 'l', 'm'], mix(hex, 0.15));
+  facet(['tr', 'rt', 'm'], mix(hex, 0.35));
+  facet(['tl', 'tr', 'm'], mix(hex, 0.6));
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ['tl', 'tr', 'rt', 'b', 'l'].forEach((n, i) => ctx[i ? 'lineTo' : 'moveTo'](pts[n][0] * r, pts[n][1] * r));
+  ctx.closePath();
+  ctx.moveTo(pts.l[0] * r, pts.l[1] * r);
+  ctx.lineTo(pts.rt[0] * r, pts.rt[1] * r);
+  ctx.stroke();
+  const tw = Math.max(0, Math.sin(time * 5 + id * 1.7));
+  if (tw > 0.05) sparkle(ctx, -r * 0.35, -r * 0.65, r * (0.2 + 0.5 * tw), `rgba(255,255,255,${0.4 + 0.6 * tw})`);
+  ctx.restore();
+}
+
+function rgbOf(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+}
+
+// ---- Storm clouds ----
+function drawStorm(ctx, c, time) {
+  const r = c.r;
+  const seed = (Number(c.id) || 0) * 0.77;
+  const phase = mod(time + seed, FLASH_PERIOD);
+  const flash = phase < FLASH_LENGTH ? 1 - phase / FLASH_LENGTH : 0;
+  glow(ctx, c.x, c.y + r * 0.2, r * 2, '120,90,170', 0.25);
+  const puff = (dx, dy, k, light, dark) => {
+    const px = c.x + dx * r;
+    const py = c.y + dy * r;
+    const pr = k * r;
+    const g = ctx.createRadialGradient(px - pr * 0.3, py - pr * 0.4, pr * 0.1, px, py, pr);
+    stops(g, [[0, light], [1, dark]]);
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+  };
+  for (const [dx, dy, k] of [[-0.7, 0.2, 0.55], [0.75, 0.2, 0.55], [0, -0.35, 0.7]]) puff(dx, dy, k, '#4c4666', '#26213a');
+  for (const [dx, dy, k] of [[-0.5, 0.1, 0.62], [0.55, 0.1, 0.6], [0.05, -0.2, 0.75], [0, 0.35, 0.6]]) puff(dx, dy, k, flash ? mix('#7a7396', flash * 0.5) : '#7a7396', '#38314f');
+  const bx = c.x;
+  const by = c.y + r * 0.5;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(bx + 5, by);
+  ctx.lineTo(bx - 6, by + r * 0.4);
+  ctx.lineTo(bx + 2, by + r * 0.4);
+  ctx.lineTo(bx - 9, by + r * 0.85);
+  ctx.strokeStyle = `rgba(255,224,90,${0.35 + 0.65 * flash})`;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  if (flash) glow(ctx, bx - 3, by + r * 0.4, r * 1.2, '255,240,160', 0.5 * flash);
+}
+
+// ---- Backgrounds ----
+function hillsLayer(key, base, amp, freq, phase, c1, c2) {
+  return layer(key, W + 120, H, (g) => {
+    g.beginPath();
+    g.moveTo(0, H);
+    for (let x = 0; x <= W + 120; x += 8) g.lineTo(x, base + Math.sin(x * freq + phase) * amp + Math.sin(x * freq * 2.3 + phase * 1.7) * amp * 0.4);
+    g.lineTo(W + 120, H);
+    g.closePath();
+    g.fillStyle = stops(g.createLinearGradient(0, base - amp, 0, H), [[0, c1], [1, c2]]);
+    g.fill();
+  });
+}
+
+function skyLayer(key, list, extra) {
+  return layer(key, W, H, (g) => {
+    g.fillStyle = stops(g.createLinearGradient(0, 0, 0, H), list);
+    g.fillRect(0, 0, W, H);
+    if (extra) extra(g);
+  });
+}
+
+function cloudSprite(hex) {
+  return layer(`cloud${hex}`, 240, 110, (g) => {
+    for (const [px, py, pr] of [[0.2, 0.68, 0.2], [0.4, 0.45, 0.27], [0.62, 0.5, 0.28], [0.82, 0.68, 0.2], [0.5, 0.72, 0.26]]) {
+      const x = px * 240;
+      const y = py * 110;
+      const rad = pr * 240 * 0.6;
+      g.beginPath();
+      g.arc(x, y, rad, 0, Math.PI * 2);
+      g.fillStyle = stops(g.createRadialGradient(x - rad * 0.2, y - rad * 0.4, rad * 0.1, x, y, rad), [[0, mix(hex, 0.7)], [1, hex]]);
+      g.fill();
+    }
+  });
+}
+
+function cloudRow(ctx, time, hex, y, scale, speed, n, alpha) {
+  const span = W + 300;
+  ctx.globalAlpha = alpha;
+  for (let i = 0; i < n; i++) {
+    const x = mod((i * span) / n + time * speed, span) - 270;
+    ctx.drawImage(cloudSprite(hex), x, y + Math.sin(time * 0.3 + i * 2) * 4 + (i % 2) * 22 * scale, 240 * scale, 110 * scale);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawHillSet(ctx, time, sets) {
+  sets.forEach(([key, base, amp, freq, phase, c1, c2, sway]) => {
+    ctx.drawImage(hillsLayer(key, base, amp, freq, phase, c1, c2), -60 + Math.sin(time * 0.12 + phase) * sway, 0);
+  });
+}
+
+function starField(n, seed, maxY) {
+  const rnd = rng(seed);
+  return Array.from({ length: n }, () => ({ x: rnd() * W, y: rnd() * maxY, s: 0.6 + rnd() * 1.6, p: rnd() * 6.28 }));
+}
+const starCache = {};
+function drawStars(ctx, time, name, n, seed, maxY, drift) {
+  const stars = (starCache[name] ||= starField(n, seed, maxY));
+  for (const s of stars) {
+    const a = 0.45 + 0.45 * Math.sin(time * 1.3 + s.p); // slow twinkle
+    const x = mod(s.x + time * drift, W);
+    circle(ctx, x, s.y, s.s, `rgba(255,252,235,${a})`);
+    if (s.s > 1.8) sparkle(ctx, x, s.y, s.s * 3.2, `rgba(255,255,255,${a * 0.6})`);
+  }
+}
+
+function drawMeadow(ctx, time) {
+  ctx.drawImage(skyLayer('meadow-sky', [[0, '#6ec6ff'], [0.6, '#bfe9ff'], [1, '#fff3d4']], (g) => {
+    glow(g, 800, 90, 190, '255,236,150', 0.7);
+    circle(g, 800, 90, 46, '#fff4b0');
+    circle(g, 800, 90, 36, '#ffe46a');
+  }), 0, 0);
+  cloudRow(ctx, time, '#ffffff', 40, 0.7, 10, 4, 0.8);
+  drawHillSet(ctx, time, [
+    ['meadow-h1', 380, 26, 0.006, 0.5, '#8fdc8a', '#5cb86a', 18],
+    ['meadow-h2', 430, 22, 0.009, 2.1, '#62c46a', '#3d9a52', 30],
+    ['meadow-h3', 485, 14, 0.012, 4.0, '#46ae58', '#2d8645', 44],
+  ]);
+  ctx.drawImage(layer('meadow-front', W + 120, H, (g) => {
+    const rnd = rng(11);
+    g.lineCap = 'round';
+    for (let i = 0; i < 260; i++) {
+      const x = rnd() * (W + 120);
+      const y = 470 + rnd() * 70;
+      g.strokeStyle = rnd() < 0.5 ? '#2f8a47' : '#4cb35c';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + (rnd() - 0.5) * 8, y - 9, x + (rnd() - 0.5) * 12, y - 16 - rnd() * 8);
+      g.stroke();
+    }
+    const petals = ['#ff7eb6', '#ffd23f', '#ffffff', '#b45ae8'];
+    for (let i = 0; i < 38; i++) {
+      const x = rnd() * (W + 120);
+      const y = 480 + rnd() * 55;
+      const pc = petals[i % petals.length];
+      g.strokeStyle = '#2f8a47';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x, y + 12);
+      g.lineTo(x, y);
+      g.stroke();
+      for (let k = 0; k < 5; k++) circle(g, x + Math.cos((k / 5) * 6.28) * 5, y + Math.sin((k / 5) * 6.28) * 5, 3.6, pc);
+      circle(g, x, y, 3, '#ffb400');
+    }
+  }), -60 + Math.sin(time * 0.12 + 5) * 52, 0);
+}
+
+function drawCloudsLevel(ctx, time) {
+  ctx.drawImage(skyLayer('clouds-sky', [[0, '#9ad8ff'], [0.55, '#d5e6ff'], [1, '#ffe3f3']], (g) => glow(g, 480, 80, 330, '255,255,255', 0.45)), 0, 0);
+  cloudRow(ctx, time, '#f1e6ff', 60, 1.5, 6, 3, 0.7);
+  cloudRow(ctx, time, '#ffffff', 190, 1.1, 14, 4, 0.85);
+  cloudRow(ctx, time, '#ffe8f6', 330, 1.7, 24, 3, 0.9);
+  cloudRow(ctx, time, '#ffffff', 440, 2.2, 36, 3, 0.95);
+}
+
+function drawSunset(ctx, time) {
+  ctx.drawImage(skyLayer('sunset-sky', [[0, '#d65fb0'], [0.45, '#ff8fa6'], [0.8, '#ffb878'], [1, '#ffe2a0']], (g) => {
+    glow(g, 650, 340, 300, '255,230,160', 0.7);
+    circle(g, 650, 340, 78, '#fff0b8');
+    circle(g, 650, 340, 66, '#ffcf6a');
+  }), 0, 0);
+  cloudRow(ctx, time, '#ff9ccf', 70, 1.1, 8, 3, 0.85);
+  cloudRow(ctx, time, '#ffd0a6', 150, 0.9, 14, 3, 0.85);
+  cloudRow(ctx, time, '#c9f2e0', 230, 0.8, 20, 3, 0.8);
+  drawHillSet(ctx, time, [
+    ['sunset-h1', 380, 30, 0.005, 1.0, '#c0457f', '#8a2f78', 16],
+    ['sunset-h2', 430, 26, 0.008, 3.0, '#8a2f78', '#5a2368', 28],
+    ['sunset-h3', 485, 16, 0.011, 5.0, '#4d1e5e', '#2f1445', 42],
+  ]);
+}
+
+function drawNight(ctx, time) {
+  ctx.drawImage(skyLayer('night-sky', [[0, '#040a2a'], [0.6, '#16246a'], [1, '#3a3f92']], (g) => {
+    glow(g, 790, 100, 170, '200,215,255', 0.4);
+    circle(g, 790, 100, 44, '#f6f1d8');
+    circle(g, 775, 88, 8, 'rgba(200,196,170,0.5)');
+    circle(g, 806, 114, 6, 'rgba(200,196,170,0.5)');
+    circle(g, 802, 80, 4, 'rgba(200,196,170,0.5)');
+  }), 0, 0);
+  drawStars(ctx, time, 'night', 90, 7, 360, 2);
+  drawHillSet(ctx, time, [
+    ['night-h1', 420, 26, 0.006, 0.8, '#1a2470', '#0e1550', 16],
+    ['night-h2', 470, 20, 0.01, 2.6, '#101a58', '#070d38', 34],
+  ]);
+}
+
+function drawAurora(ctx, time) {
+  ctx.drawImage(skyLayer('aurora-sky', [[0, '#020816'], [0.6, '#0a2236'], [1, '#12204a']]), 0, 0);
+  drawStars(ctx, time, 'aurora', 60, 21, 300, 1);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 3; k++) {
+    const base = 130 + k * 55;
+    const top = (x) => base + Math.sin(x * 0.008 + time * 0.35 + k * 2) * 42 + Math.sin(x * 0.02 - time * 0.25 + k) * 14;
+    const depth = 130 + 30 * Math.sin(time * 0.4 + k);
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 16) ctx[x ? 'lineTo' : 'moveTo'](x, top(x));
+    for (let x = W; x >= 0; x -= 16) ctx.lineTo(x, top(x) + depth * (0.7 + 0.3 * Math.sin(x * 0.01 + time * 0.5)));
+    ctx.closePath();
+    ctx.fillStyle = stops(ctx.createLinearGradient(0, base - 60, 0, base + depth + 40), [
+      [0, 'rgba(160,90,255,0)'], [0.3, `rgba(160,90,255,${0.28 - k * 0.04})`], [0.65, `rgba(70,255,170,${0.4 - k * 0.07})`], [1, 'rgba(70,255,170,0)'],
+    ]);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.drawImage(layer('aurora-peaks', W + 120, H, (g) => {
+    const rnd = rng(5);
+    for (const [base, hgt, shade, snow] of [[420, 150, '#14284a', '#9fb8d8'], [480, 120, '#0b1a38', '#e8f2ff']]) {
+      const xs = [];
+      for (let x = -40; x < W + 160; x += 70 + rnd() * 50) xs.push([x, base - hgt * (0.5 + rnd() * 0.5)]);
+      g.beginPath();
+      g.moveTo(-40, H);
+      xs.forEach(([x, y], i) => {
+        g.lineTo(x, y);
+        g.lineTo(x + 35, base + 10 - (i % 2) * 14);
+      });
+      g.lineTo(W + 160, H);
+      g.closePath();
+      g.fillStyle = shade;
+      g.fill();
+      for (const [x, y] of xs) {
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x - 16, y + 26);
+        g.lineTo(x - 5, y + 21);
+        g.lineTo(x + 2, y + 30);
+        g.lineTo(x + 10, y + 21);
+        g.lineTo(x + 18, y + 26);
+        g.closePath();
+        g.fillStyle = snow;
+        g.fill();
+      }
+    }
+  }), -60 + Math.sin(time * 0.1) * 30, 0);
+}
+
+const SCENES = { meadow: drawMeadow, clouds: drawCloudsLevel, sunset: drawSunset, night: drawNight, aurora: drawAurora };
+
+function drawBackground(ctx, theme, time) {
+  (SCENES[theme] || drawMeadow)(ctx, time);
+}
+
+// Wind streaks travel in the wind's direction; the offset accumulates so a sign flip never teleports them.
+let windShift = 0;
+let lastTime = null;
+function drawWind(ctx, wind, time) {
+  const dt = lastTime === null ? 0 : Math.min(0.1, Math.max(0, time - lastTime));
+  lastTime = time;
+  if (!wind) return;
+  windShift += wind * dt * 2;
+  const dir = Math.sign(wind);
+  const alpha = Math.min(1, Math.abs(wind) / 150) * 0.55;
+  const rnd = rng(3);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 16; i++) {
+    const y = 40 + rnd() * (H - 80);
+    const len = 40 + rnd() * 60;
+    const x = mod(rnd() * (W + 200) + windShift * (0.7 + rnd() * 0.6), W + 200) - 100;
+    ctx.strokeStyle = `rgba(255,255,255,${alpha * (0.5 + rnd() * 0.5)})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x - dir * len * 0.5, y + Math.sin(i + time) * 5, x - dir * len, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---- HUD, text and overlays ----
+// maxWidth shrinks the font until the line fits, so long or translated strings stay inside their panel.
+function text(ctx, str, x, y, size, align = 'center', fill = INK, maxWidth = Infinity) {
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  while (size > 10 && ctx.measureText(str).width > maxWidth) {
+    size -= 1;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+  }
+  ctx.textAlign = align;
+  ctx.fillStyle = fill;
+  ctx.fillText(str, x, y);
+}
+
+const levelName = (strings, theme) => strings.levels?.[theme] ?? '';
+const levelHint = (strings, theme) => strings.hints?.[theme] ?? '';
+
+function overlay(ctx, lines) {
+  ctx.fillStyle = 'rgba(30,16,50,0.55)';
+  ctx.fillRect(0, 0, W, H);
+  const h = 70 + lines.length * 46;
+  const y = H / 2 - h / 2;
+  panel(ctx, W / 2 - 320, y, 640, h, 32, stops(ctx.createLinearGradient(0, y, 0, y + h), [[0, 'rgba(120,70,170,0.92)'], [1, 'rgba(60,30,100,0.92)']]), 'rgba(255,255,255,0.55)');
+  lines.forEach(([str, size], i) => text(ctx, str, W / 2, y + 64 + i * 46, size, 'center', '#fff', 640 - 64));
+}
+
+function drawHud(ctx, s, strings, theme) {
+  panel(ctx, 12, 10, W - 24, 78, 26, 'rgba(255,255,255,0.86)', 'rgba(255,255,255,0.95)');
+  for (let i = 0; i < MAX_HEARTS; i++) heart(ctx, 46 + i * 40, 46, 16, i < s.hearts ? '#ff3b7f' : 'rgba(120,90,130,0.3)');
+  const name = levelName(strings, theme);
+  text(ctx, `${strings.level} ${s.level}/${LEVELS.length}${name ? ` · ${name}` : ''}`, W / 2, 40, 22);
+  text(ctx, `${strings.score}: ${s.score}`, W - 36, 46, 24, 'right');
+  COLORS.forEach((color, i) => {
+    const x = W / 2 - 105 + i * 35;
+    const got = s.collected.includes(color);
+    const g = ctx.createRadialGradient(x - 3, 64, 1, x, 68, 11);
+    stops(g, [[0, mix(HEX[color], 0.6)], [1, HEX[color]]]);
+    ctx.beginPath();
+    ctx.arc(x, 68, 10, 0, Math.PI * 2);
+    ctx.fillStyle = got ? g : 'rgba(255,255,255,0.45)';
+    ctx.fill();
+    ctx.strokeStyle = HEX[color];
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
+function drawSelect(ctx, strings, chosen, time) {
+  drawBackground(ctx, 'meadow', time);
+  panel(ctx, W / 2 - 250, 22, 500, 108, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.title, W / 2, 76, 44, 'center', '#e0218a');
+  text(ctx, strings.choose, W / 2, 112, 22);
+  CARDS.forEach((card, i) => {
+    const on = i === chosen;
+    if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
+    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? '#e0218a' : 'rgba(224,33,138,0.25)');
+    if (on) {
+      ctx.strokeStyle = '#e0218a';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 120, 85, time + i, looks[card.id]);
+    text(ctx, strings[card.id], card.x + card.w / 2, card.y + 250, 30);
+    text(ctx, strings[`${card.id}Desc`], card.x + card.w / 2, card.y + 282, 16, 'center', INK, card.w - 32);
+  });
+}
+
+function render(ctx, s, strings, chosen, time) {
+  if (s.status === 'select') return drawSelect(ctx, strings, chosen, time);
+  const theme = LEVELS[s.level - 1]?.theme ?? 'meadow';
+  drawBackground(ctx, theme, time);
+  drawWind(ctx, s.wind || 0, time);
+  s.clouds.forEach((c) => drawStorm(ctx, c, time));
+  s.crystals.forEach((c) => drawCrystal(ctx, c, time));
+  if (s.invulnerable <= 0 || Math.floor(time * 12) % 2 === 0) drawDog(ctx, s.character, s.dog.x, s.dog.y - 20, 40, time, looks[s.character]);
+  drawHud(ctx, s, strings, theme);
+  if (s.status === 'paused') overlay(ctx, [[strings.paused, 48], [strings.resume, 22]]);
+  if (s.status === 'levelComplete') {
+    const nextTheme = LEVELS[s.level]?.theme;
+    const lines = [[strings.levelComplete, 48]];
+    if (nextTheme && levelName(strings, nextTheme)) lines.push([levelName(strings, nextTheme), 30]);
+    if (nextTheme && levelHint(strings, nextTheme)) lines.push([levelHint(strings, nextTheme), 20]);
+    lines.push([strings.next, 22]);
+    overlay(ctx, lines);
+  }
+  if (s.status === 'won') overlay(ctx, [[strings.won, 40], [`${strings.score}: ${s.score}`, 28], [strings.restart, 22]]);
+  if (s.status === 'gameover') overlay(ctx, [[strings.gameover, 48], [`${strings.score}: ${s.score}`, 28], [strings.restart, 22]]);
+}
+
+// ---- Boot ----
+function start() {
+  const root = document.getElementById('game');
+  const canvas = document.getElementById('game-canvas');
+  if (!root || !canvas) return;
+  const strings = JSON.parse(root.dataset.strings);
+  const ctx = canvas.getContext('2d');
+  const storage = getStorage();
+  looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  let state = createGame({ random: Math.random, width: W, height: H });
+  let chosen = 0;
+  const keys = new Set();
+  let pointerSide = 0; // -1 left, 1 right, 0 none
+  let pausePressed = false;
+
+  const confirm = () => {
+    if (state.status === 'select') state = selectCharacter(state, CARDS[chosen].id);
+    else if (state.status === 'levelComplete') state = nextLevel(state);
+    else if (state.status === 'won' || state.status === 'gameover') state = selectCharacter(state, state.character);
+  };
+  const toCanvas = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
+    if (['arrowleft', 'arrowright', 'a', 'd', 'p', 'escape', 'enter', ' '].includes(k)) e.preventDefault();
+    if (k === 'p' || k === 'escape') pausePressed = true;
+    else if (k === 'enter') confirm();
+    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = 0;
+    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = 1;
+    keys.add(k);
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => { keys.clear(); pointerSide = 0; });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = toCanvas(e);
+    if (state.status === 'select') {
+      const i = CARDS.findIndex((c) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h);
+      if (i >= 0) { chosen = i; confirm(); }
+    } else if (state.status === 'playing') {
+      pointerSide = p.x < W / 2 ? -1 : 1;
+      canvas.setPointerCapture?.(e.pointerId);
+    } else if (state.status === 'paused') pausePressed = true;
+    else confirm();
+  });
+  canvas.addEventListener('pointermove', (e) => { if (pointerSide) pointerSide = toCanvas(e).x < W / 2 ? -1 : 1; });
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { pointerSide = 0; });
+
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(MAX_DT, (now - last) / 1000);
+    last = now;
+    const input = {
+      left: keys.has('arrowleft') || keys.has('a') || pointerSide < 0,
+      right: keys.has('arrowright') || keys.has('d') || pointerSide > 0,
+      pause: pausePressed,
+    };
+    pausePressed = false;
+    state = step(state, input, dt);
+    render(ctx, state, strings, chosen, now / 1000);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// auto start() dropped by the scratch bundler
+
+return { W, H, MAX_DT, HEX, CARDS, INK, looks, FLASH_PERIOD, FLASH_LENGTH, mod, rng, panel, layers, layer, drawCrystal, rgbOf, drawStorm, hillsLayer, skyLayer, cloudSprite, cloudRow, drawHillSet, starField, starCache, drawStars, drawMeadow, drawCloudsLevel, drawSunset, drawNight, drawAurora, SCENES, drawBackground, windShift, lastTime, drawWind, text, levelName, levelHint, overlay, drawHud, drawSelect, render, start, drawDog };
+})();
+
+// ---- src/game/cloud-glide/logic.js ----
+const M_src_game_cloud_glide_logic_js = (() => {
+// Cloud Glide rules: pure, no DOM. `random` is injected through createGame.
+const W = 960;
+const H = 540;
+const DOG_X = 200;
+const DOG_R = 22;
+const GAP = 170;
+const COL_W = 76;
+const COL_SPACING = 340;
+const GAP_MARGIN = 40;
+const MAX_HEARTS = 3;
+const INVULN = 1.5;
+const STAR_POINTS = 10;
+const STAR_R = 16;
+const STAGE_LENGTH = 3200;
+const STAGES = [
+  { id: 'dawn', speed: 170 },
+  { id: 'afternoon', speed: 230 },
+  { id: 'night', speed: 290 },
+];
+const RISE_ACCEL = -1500;
+const SINK_ACCEL = 1000;
+const MAX_VY = 380;
+const HITBOX = 0.8;
+
+function createGame({ random = Math.random, best = 0 } = {}) {
+  return {
+    status: 'select', random, dog: 'barbie', stage: 0, distance: 0, y: H / 2, vy: 0,
+    hearts: MAX_HEARTS, invuln: 0, score: 0, best, columns: [], nextId: 1,
+  };
+}
+
+function startGame(state, dog) {
+  return { ...createGame({ random: state.random, best: state.best }), status: 'playing', dog: dog === 'lula' ? 'lula' : 'barbie' };
+}
+
+function nextStage(state) {
+  if (state.status !== 'stageComplete') return state;
+  return { ...state, status: 'playing', stage: state.stage + 1, distance: 0, columns: [], y: H / 2, vy: 0 };
+}
+
+function hitsColumn(y, col) {
+  const r = DOG_R * HITBOX;
+  if (DOG_X + r <= col.x || DOG_X - r >= col.x + COL_W) return false;
+  return y - r < col.gapY - col.gapH / 2 || y + r > col.gapY + col.gapH / 2;
+}
+
+function withBest(s) {
+  return s.score > s.best ? { ...s, best: s.score } : s;
+}
+
+function step(state, input, dt) {
+  if (state.status === 'paused') return input.pause ? { ...state, status: 'playing' } : state;
+  if (state.status !== 'playing') return state;
+  if (input.pause) return { ...state, status: 'paused' };
+
+  const speed = STAGES[state.stage].speed;
+  let s = { ...state };
+  s.vy = Math.max(-MAX_VY, Math.min(MAX_VY, s.vy + (input.rise ? RISE_ACCEL : SINK_ACCEL) * dt));
+  s.y += s.vy * dt;
+  s.distance += speed * dt;
+  s.invuln = Math.max(0, s.invuln - dt);
+
+  let columns = s.columns.map((c) => ({ ...c, x: c.x - speed * dt, star: { ...c.star } }))
+    .filter((c) => c.x + COL_W > 0);
+  const last = columns[columns.length - 1];
+  if (!last || last.x <= W - COL_SPACING) {
+    const span = H - 2 * GAP_MARGIN - GAP;
+    const gapY = GAP_MARGIN + GAP / 2 + Math.round(s.random() * span);
+    columns.push({ id: s.nextId, x: W, gapY, gapH: GAP, star: { taken: false } });
+    s.nextId += 1;
+  }
+
+  for (const c of columns) {
+    if (c.star.taken) continue;
+    const dx = c.x + COL_W / 2 - DOG_X;
+    if (Math.hypot(dx, c.gapY - s.y) < STAR_R + DOG_R) {
+      c.star.taken = true;
+      s.score += STAR_POINTS;
+    }
+  }
+  s.columns = columns;
+
+  let hit = columns.some((c) => hitsColumn(s.y, c));
+  if (s.y - DOG_R <= 0) { s.y = DOG_R + 2; s.vy = Math.max(0, s.vy); hit = true; }
+  else if (s.y + DOG_R >= H) { s.y = H - DOG_R - 2; s.vy = Math.min(0, s.vy); hit = true; }
+  if (hit && s.invuln === 0) {
+    s.hearts -= 1;
+    s.invuln = INVULN;
+  }
+
+  if (s.hearts <= 0) return withBest({ ...s, status: 'gameover' });
+  if (s.distance >= STAGE_LENGTH) {
+    if (s.stage >= STAGES.length - 1) return withBest({ ...s, status: 'won' });
+    return withBest({ ...s, status: 'stageComplete' });
+  }
+  return withBest(s);
+}
+
+return { W, H, DOG_X, DOG_R, GAP, COL_W, COL_SPACING, GAP_MARGIN, MAX_HEARTS, INVULN, STAR_POINTS, STAR_R, STAGE_LENGTH, STAGES, RISE_ACCEL, SINK_ACCEL, MAX_VY, HITBOX, createGame, startGame, nextStage, hitsColumn, withBest, step };
+})();
+
+// ---- src/game/cloud-glide/main.js ----
+const M_src_game_cloud_glide_main_js = (() => {
+// Cloud Glide: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
+const { drawDog, mix, circle, stops, glow, sparkle, heart } = M_src_game_dog_js;
+const { getStorage, loadLook, loadDog, saveDog, DOGS } = M_src_game_look_js;
+const { W, H, DOG_X, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, createGame, startGame, nextStage, step } = M_src_game_cloud_glide_logic_js;
+
+const MAX_DT = 0.05;
+const BEST_KEY = 'cloud-glide-best';
+const INK = '#2b1b25';
+const PINK = '#e0218a';
+const SKIES = {
+  dawn: ['#ffd0e6', '#ffe9c9', '#bfe3ff'],
+  afternoon: ['#7ccbff', '#bfe9ff', '#fff3d6'],
+  night: ['#1d1b4d', '#4a3a86', '#a56cc1'],
+};
+const CARDS = [
+  { id: 'barbie', x: 150, y: 150, w: 300, h: 300 },
+  { id: 'lula', x: 510, y: 150, w: 300, h: 300 },
+];
+
+function readBest(storage) {
+  try {
+    const raw = storage?.getItem(BEST_KEY);
+    return /^\d+$/.test(raw ?? '') ? Number(raw) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeBest(storage, best) {
+  try {
+    storage?.setItem(BEST_KEY, String(best));
+  } catch {
+    // Storage may be blocked; the best score then lasts for this visit only.
+  }
+}
+
+function panel(ctx, x, y, w, h, fill = 'rgba(255,255,255,0.82)') {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 22);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function text(ctx, str, x, y, size, fill = INK, align = 'center', maxW = W - 80) {
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = fill;
+  ctx.fillText(str, x, y, maxW);
+}
+
+function puff(ctx, x, y, r, fill) {
+  circle(ctx, x, y, r, fill);
+  circle(ctx, x - r * 0.9, y + r * 0.25, r * 0.7, fill);
+  circle(ctx, x + r * 0.9, y + r * 0.25, r * 0.7, fill);
+}
+
+function drawSky(ctx, stageId, distance, time) {
+  const [a, b, c] = SKIES[stageId];
+  ctx.fillStyle = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, a], [0.6, b], [1, c]]);
+  ctx.fillRect(0, 0, W, H);
+  if (stageId === 'night') {
+    for (let i = 0; i < 40; i++) {
+      const tw = 0.5 + 0.5 * Math.sin(time * 1.5 + i);
+      sparkle(ctx, (i * 197) % W, (i * 71) % (H - 120), 2 + tw * 2, `rgba(255,255,255,${0.4 + tw * 0.4})`);
+    }
+    glow(ctx, 500, 130, 90, '255,245,200', 0.7);
+    circle(ctx, 500, 130, 32, '#fff6cf');
+  } else {
+    glow(ctx, stageId === 'dawn' ? 140 : 780, stageId === 'dawn' ? 420 : 90, 150, '255,240,190', 0.8);
+  }
+  const tint = stageId === 'night' ? 'rgba(210,190,255,0.35)' : 'rgba(255,255,255,0.7)';
+  const span = W + 300;
+  for (let i = 0; i < 6; i++) {
+    const x = ((((i * 260 - distance * (0.15 + (i % 3) * 0.08)) % span) + span) % span) - 150;
+    puff(ctx, x, 70 + ((i * 83) % 360), 30 + (i % 3) * 12, tint);
+  }
+}
+
+function drawColumn(ctx, c, night) {
+  const top = c.gapY - c.gapH / 2;
+  const bottom = c.gapY + c.gapH / 2;
+  const base = night ? '#4b4466' : '#6c6b8c';
+  const fill = stops(ctx.createLinearGradient(c.x, 0, c.x + COL_W, 0), [[0, mix(base, 0.15)], [0.5, base], [1, mix(base, -0.25)]]);
+  ctx.fillStyle = fill;
+  ctx.fillRect(c.x, 0, COL_W, top);
+  ctx.fillRect(c.x, bottom, COL_W, H - bottom);
+  const cx = c.x + COL_W / 2;
+  puff(ctx, cx, top - 6, 28, fill);
+  puff(ctx, cx, bottom + 6, 28, fill);
+  // Rain streaks hint at the storm; nothing flashes.
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const x = c.x + 12 + i * 17;
+    ctx.beginPath();
+    ctx.moveTo(x, 10);
+    ctx.lineTo(x - 5, Math.max(20, top - 30));
+    ctx.stroke();
+  }
+}
+
+function drawStar(ctx, x, y, time) {
+  glow(ctx, x, y, 34, '255,230,120', 0.8);
+  sparkle(ctx, x, y, 18 + Math.sin(time * 4) * 2, '#ffd23f');
+  sparkle(ctx, x, y, 8, '#fff6c2');
+}
+
+function drawHud(ctx, s, strings) {
+  panel(ctx, 16, 14, 330, 66, 'rgba(255,255,255,0.72)');
+  for (let i = 0; i < MAX_HEARTS; i++) heart(ctx, 50 + i * 44, 46, 17, i < s.hearts ? PINK : 'rgba(120,100,115,0.35)');
+  text(ctx, `${strings.score}: ${s.score}`, 180, 40, 22, INK, 'left', 160);
+  text(ctx, `${strings.best}: ${s.best}`, 180, 66, 18, '#7a4f68', 'left', 160);
+  panel(ctx, W - 296, 14, 280, 66, 'rgba(255,255,255,0.72)');
+  text(ctx, `${strings.stage} ${s.stage + 1}/${STAGES.length} · ${strings.stageNames[STAGES[s.stage].id]}`, W - 156, 40, 20, INK, 'center', 250);
+  ctx.beginPath();
+  ctx.roundRect(W - 280, 54, 248, 10, 5);
+  ctx.fillStyle = 'rgba(43,27,37,0.15)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(W - 280, 54, Math.max(10, 248 * Math.min(1, s.distance / STAGE_LENGTH)), 10, 5);
+  ctx.fillStyle = PINK;
+  ctx.fill();
+}
+
+function overlay(ctx, title, lines, hint) {
+  ctx.fillStyle = 'rgba(30,15,40,0.35)';
+  ctx.fillRect(0, 0, W, H);
+  panel(ctx, 180, 130, 600, 280, 'rgba(255,255,255,0.92)');
+  text(ctx, title, W / 2, 205, 46, PINK, 'center', 540);
+  lines.forEach((l, i) => text(ctx, l, W / 2, 262 + i * 38, 26, INK, 'center', 540));
+  text(ctx, hint, W / 2, 380, 20, '#7a4f68', 'center', 540);
+}
+
+function drawSelect(ctx, strings, chosen, time, looks) {
+  drawSky(ctx, 'dawn', time * 60, time);
+  text(ctx, strings.title, W / 2, 80, 52, PINK);
+  text(ctx, strings.pickTitle, W / 2, 124, 24, INK);
+  CARDS.forEach((card, i) => {
+    const on = i === chosen;
+    panel(ctx, card.x, card.y, card.w, card.h, on ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.6)');
+    if (on) {
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = PINK;
+      ctx.beginPath();
+      ctx.roundRect(card.x, card.y, card.w, card.h, 22);
+      ctx.stroke();
+    }
+    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 130, 85, time + i, looks[card.id]);
+    text(ctx, strings[card.id], card.x + card.w / 2, card.y + 270, 30, on ? PINK : INK, 'center', card.w - 30);
+  });
+  text(ctx, strings.pickHint, W / 2, 500, 22, INK);
+}
+
+function render(ctx, s, strings, chosen, time, looks) {
+  if (s.status === 'select') return drawSelect(ctx, strings, chosen, time, looks);
+  const stage = STAGES[s.stage];
+  drawSky(ctx, stage.id, s.distance, time);
+  for (const c of s.columns) {
+    drawColumn(ctx, c, stage.id === 'night');
+    if (!c.star.taken) drawStar(ctx, c.x + COL_W / 2, c.gapY, time);
+  }
+  ctx.save();
+  ctx.globalAlpha = s.invuln > 0 && Math.floor(time * 10) % 2 === 0 ? 0.45 : 1;
+  glow(ctx, DOG_X, s.y, 80, '255,255,255', 0.45);
+  drawDog(ctx, s.dog, DOG_X, s.y, 36, time, looks[s.dog]);
+  ctx.restore();
+  drawHud(ctx, s, strings);
+  if (s.status === 'paused') overlay(ctx, strings.paused, [strings.pausedHint], strings.resumeHint);
+  else if (s.status === 'stageComplete') overlay(ctx, strings.stageComplete, [`${strings.score}: ${s.score}`], strings.nextHint);
+  else if (s.status === 'won') overlay(ctx, strings.won, [`${strings.score}: ${s.score}`, `${strings.best}: ${s.best}`], strings.againHint);
+  else if (s.status === 'gameover') overlay(ctx, strings.gameOver, [`${strings.score}: ${s.score}`, `${strings.best}: ${s.best}`], strings.againHint);
+  else if (s.distance < 400 && s.stage === 0) text(ctx, strings.riseHint, W / 2, H - 28, 22, INK);
+}
+
+function start() {
+  const root = document.getElementById('game');
+  const canvas = document.getElementById('game-canvas');
+  if (!root || !canvas) return;
+  const strings = JSON.parse(root.dataset.strings);
+  const ctx = canvas.getContext('2d');
+  const storage = getStorage();
+  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  let savedBest = readBest(storage);
+  let state = createGame({ random: Math.random, best: savedBest });
+  let chosen = Math.max(0, DOGS.indexOf(loadDog(storage)));
+  const keys = new Set();
+  let pointerDown = false;
+  let pausePressed = false;
+  const RISE_KEYS = ['arrowup', 'w', ' '];
+
+  const begin = () => {
+    saveDog(storage, CARDS[chosen].id);
+    state = startGame(state, CARDS[chosen].id);
+  };
+  const confirm = () => {
+    if (state.status === 'select' || state.status === 'won' || state.status === 'gameover') begin();
+    else if (state.status === 'stageComplete') state = nextStage(state);
+  };
+  const toCanvas = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
+    if (!['arrowleft', 'arrowright', 'a', 'd', 'p', 'escape', 'enter', ...RISE_KEYS].includes(k)) return;
+    e.preventDefault();
+    const live = state.status === 'playing' || state.status === 'paused';
+    if (k === 'p' || k === 'escape') {
+      if (live) pausePressed = true;
+    } else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = 0;
+    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = 1;
+    else if (k === 'enter' || (k === ' ' && !live)) confirm();
+    else if (state.status === 'paused') pausePressed = true;
+    else if (RISE_KEYS.includes(k)) keys.add(k);
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => { keys.clear(); pointerDown = false; });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = toCanvas(e);
+    if (state.status === 'select') {
+      const i = CARDS.findIndex((c) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h);
+      if (i >= 0) { chosen = i; confirm(); }
+    } else if (state.status === 'playing') {
+      pointerDown = true;
+      canvas.setPointerCapture?.(e.pointerId);
+    } else if (state.status === 'paused') pausePressed = true;
+    else confirm();
+  });
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { pointerDown = false; });
+
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(MAX_DT, (now - last) / 1000);
+    last = now;
+    state = step(state, { rise: pointerDown || RISE_KEYS.some((k) => keys.has(k)), pause: pausePressed }, dt);
+    pausePressed = false;
+    if (state.best > savedBest) {
+      savedBest = state.best;
+      writeBest(storage, savedBest);
+    }
+    render(ctx, state, strings, chosen, now / 1000, looks);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// auto start() dropped by the scratch bundler
+
+return { MAX_DT, BEST_KEY, INK, PINK, SKIES, CARDS, readBest, writeBest, panel, text, puff, drawSky, drawColumn, drawStar, drawHud, overlay, drawSelect, render, start };
+})();
+
+// ---- src/game/color-workshop/logic.js ----
+const M_src_game_color_workshop_logic_js = (() => {
+// Color Workshop rules: pure, no DOM. Mix paint drops in a bowl to make each rainbow color in order.
+const POTS = ['red', 'yellow', 'blue'];
+const STRIPE_ORDER = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+const STRIPES = STRIPE_ORDER.length;
+const MAX_DROPS = 6;
+
+// Counts of drops per pot; drop order never matters.
+const RECIPES = {
+  red: { red: 1 },
+  orange: { red: 1, yellow: 1 },
+  yellow: { yellow: 1 },
+  green: { yellow: 1, blue: 1 },
+  blue: { blue: 1 },
+  indigo: { blue: 2, red: 1 },
+  violet: { red: 1, blue: 1 },
+};
+
+const POT_COLORS = { red: '#e63946', yellow: '#ffd23f', blue: '#2f6fe0' };
+const STRIPE_COLORS = {
+  red: '#e63946', orange: '#ff8c1a', yellow: '#ffd23f', green: '#3cc46a', blue: '#2f6fe0', indigo: '#4b3bb0', violet: '#a24bd6',
+};
+
+const emptyBowlCounts = () => ({ red: 0, yellow: 0, blue: 0 });
+
+function createGame() {
+  return { status: 'playing', bowl: emptyBowlCounts(), stripes: 0, mistakes: 0, lastResult: null };
+}
+
+function currentTarget(state) {
+  return STRIPE_ORDER[state.stripes] ?? null;
+}
+
+// Id of the recipe the bowl exactly matches, or null.
+function matchRecipe(bowl) {
+  return STRIPE_ORDER.find((id) => POTS.every((p) => (RECIPES[id][p] ?? 0) === bowl[p])) ?? null;
+}
+
+function addDrop(state, pot) {
+  if (state.status !== 'playing' || !POTS.includes(pot)) return state;
+  const total = POTS.reduce((n, p) => n + state.bowl[p], 0);
+  if (total >= MAX_DROPS) return state;
+  return { ...state, bowl: { ...state.bowl, [pot]: state.bowl[pot] + 1 }, lastResult: null };
+}
+
+function emptyBowl(state) {
+  if (state.status !== 'playing') return state;
+  return { ...state, bowl: emptyBowlCounts(), lastResult: null };
+}
+
+// Checks the bowl against the current target: a match adds a stripe, anything else empties the bowl and counts a mistake.
+function mixBowl(state) {
+  if (state.status !== 'playing' || POTS.every((p) => state.bowl[p] === 0)) return state;
+  if (matchRecipe(state.bowl) === currentTarget(state)) {
+    const stripes = state.stripes + 1;
+    return { ...state, bowl: emptyBowlCounts(), stripes, status: stripes >= STRIPES ? 'won' : 'playing', lastResult: 'match' };
+  }
+  return { ...state, bowl: emptyBowlCounts(), mistakes: state.mistakes + 1, lastResult: 'mismatch' };
+}
+
+function starsFor(mistakes) {
+  return mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+}
+
+// Color shown in the bowl: the recipe color for an exact recipe, otherwise a blend of the dropped paints; null when empty.
+function mixedColor(bowl) {
+  const id = matchRecipe(bowl);
+  if (id) return STRIPE_COLORS[id];
+  const total = POTS.reduce((n, p) => n + bowl[p], 0);
+  if (!total) return null;
+  const ch = (shift) => Math.round(POTS.reduce((sum, p) => sum + ((parseInt(POT_COLORS[p].slice(1), 16) >> shift) & 255) * bowl[p], 0) / total);
+  return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, '0')).join('')}`;
+}
+
+return { POTS, STRIPE_ORDER, STRIPES, MAX_DROPS, RECIPES, POT_COLORS, STRIPE_COLORS, emptyBowlCounts, createGame, currentTarget, matchRecipe, addDrop, emptyBowl, mixBowl, starsFor, mixedColor };
+})();
+
+// ---- src/game/color-workshop/main.js ----
+const M_src_game_color_workshop_main_js = (() => {
+// Color Workshop: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
+const { drawDog, mix, circle, ellipse, stops, glow, sparkle, heart } = M_src_game_dog_js;
+const { getStorage, loadLook, loadDog, saveDog } = M_src_game_look_js;
+const { POTS, STRIPE_ORDER, STRIPES, RECIPES, POT_COLORS, STRIPE_COLORS, createGame, addDrop, mixBowl, emptyBowl, currentTarget, mixedColor, starsFor } = M_src_game_color_workshop_logic_js;
+
+const W = 960;
+const H = 540;
+const MAX_DT = 0.05;
+const INK = '#4a2a52';
+const PINK = '#e0218a';
+const POT_KEYS = { red: '1', yellow: '2', blue: '3' };
+const POT_POS = { red: { x: 120, y: 210 }, yellow: { x: 290, y: 210 }, blue: { x: 460, y: 210 } };
+const POT_R = 46;
+const BOWL = { x: 290, y: 335, rx: 130, ry: 85 };
+const BTN_MIX = { x: 100, y: 464, w: 180, h: 50 };
+const BTN_EMPTY = { x: 300, y: 464, w: 180, h: 50 };
+const CARDS = [
+  { id: 'barbie', x: 150, y: 150, w: 300, h: 300 },
+  { id: 'lula', x: 510, y: 150, w: 300, h: 300 },
+];
+const BRIDGE = { x: 755, y: 250, outer: 160, band: 14 };
+
+const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+
+function panel(ctx, x, y, w, h, radius, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function text(ctx, str, x, y, size, align = 'center', fill = INK, maxWidth) {
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  ctx.textAlign = align;
+  ctx.fillStyle = fill;
+  if (maxWidth) ctx.fillText(str, x, y, maxWidth);
+  else ctx.fillText(str, x, y);
+}
+
+function drawBackground(ctx, time) {
+  const g = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [0.65, '#f3dcff'], [1, '#ffe3f3']]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  glow(ctx, 160, 60, 220, '255,255,255', 0.6);
+  glow(ctx, 800, 480, 260, '255,190,230', 0.4);
+  for (let i = 0; i < 9; i++) {
+    const tw = 0.5 + 0.5 * Math.sin(time * 2 + i * 1.7);
+    sparkle(ctx, 40 + ((i * 113) % 900), 30 + ((i * 71) % 480), 4 + tw * 4, `rgba(255,255,255,${0.35 + tw * 0.4})`);
+  }
+}
+
+// Rainbow bridge: `count` finished stripes (outermost = red), the rest drawn as faint outlines.
+function drawBridge(ctx, cx, cy, outer, band, count, time, pulse = 0) {
+  ctx.save();
+  ctx.lineCap = 'butt';
+  for (let i = 0; i < STRIPES; i++) {
+    const r = outer - i * band - band / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
+    ctx.lineWidth = band;
+    if (i < count) {
+      ctx.strokeStyle = STRIPE_COLORS[STRIPE_ORDER[i]];
+      ctx.stroke();
+      if (i === count - 1 && pulse > 0) {
+        ctx.strokeStyle = `rgba(255,255,255,${pulse * 0.7})`;
+        ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = band - 4;
+      ctx.stroke();
+    }
+  }
+  const inner = outer - STRIPES * band;
+  ctx.fillStyle = '#fff6fb';
+  ctx.strokeStyle = 'rgba(224,33,138,0.4)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cx - outer - 6, cy, (outer + 6) * 2, 16, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  if (count >= STRIPES) {
+    for (let i = 0; i < 6; i++) {
+      const a = time * 1.5 + i * 1.05;
+      sparkle(ctx, cx + Math.cos(a) * (outer + 24), cy - 30 - Math.abs(Math.sin(a)) * (outer - inner), 7, 'rgba(255,255,255,0.9)');
+    }
+  }
+}
+
+function drawPot(ctx, pot, strings, time, pressed) {
+  const { x, y } = POT_POS[pot];
+  const col = POT_COLORS[pot];
+  const dy = pressed > 0 ? 4 : 0;
+  glow(ctx, x, y + 10, 80, '255,255,255', 0.5);
+  // body
+  const g = stops(ctx.createLinearGradient(x - POT_R, 0, x + POT_R, 0), [[0, mix(col, -0.2)], [0.45, col], [1, mix(col, -0.3)]]);
+  ctx.beginPath();
+  ctx.roundRect(x - POT_R, y - 20 + dy, POT_R * 2, 66, [10, 10, 28, 28]);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(74,42,82,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // paint surface and rim
+  ellipse(ctx, x, y - 20 + dy, POT_R, 14, mix(col, 0.35));
+  ellipse(ctx, x, y - 18 + dy, POT_R - 8, 9, col);
+  ellipse(ctx, x - 12, y - 21 + dy, 10, 3, 'rgba(255,255,255,0.55)');
+  // label
+  panel(ctx, x - 40, y + 52, 80, 28, 14, 'rgba(255,255,255,0.8)');
+  text(ctx, strings.pots[pot], x, y + 72, 16);
+  circle(ctx, x - POT_R + 4, y - 36 + dy, 13, PINK);
+  text(ctx, POT_KEYS[pot], x - POT_R + 4, y - 31 + dy, 15, 'center', '#ffffff');
+}
+
+function drawBowl(ctx, bowl, strings, time) {
+  const { x, y, rx, ry } = BOWL;
+  const total = POTS.reduce((n, p) => n + bowl[p], 0);
+  const color = mixedColor(bowl);
+  glow(ctx, x, y + 30, 190, color ? hexRgb(color) : '255,255,255', color ? 0.35 : 0.3);
+  // back wall
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI);
+  ctx.closePath();
+  ctx.fillStyle = stops(ctx.createLinearGradient(0, y, 0, y + ry), [[0, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,210,235,0.85)']]);
+  ctx.fill();
+  // liquid (level rises with drops)
+  if (color) {
+    const level = 18 + total * 9;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = stops(ctx.createLinearGradient(0, y, 0, y + ry), [[0, mix(color, 0.2)], [1, mix(color, -0.25)]]);
+    ctx.fillRect(x - rx, y + ry - level, rx * 2, level);
+    ellipse(ctx, x, y + ry - level, rx * (1 - level / (ry * 3.2)), 12, mix(color, 0.35));
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI);
+  ctx.closePath();
+  ctx.strokeStyle = PINK;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // rim
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, 20, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = PINK;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = color ? mix(color, 0.1, 0.35) : 'rgba(255,255,255,0.25)';
+  ctx.fill();
+  // counts text (color is never the only cue)
+  const label = total
+    ? `${strings.bowlMixed}: ${POTS.filter((p) => bowl[p]).map((p) => `${bowl[p]} ${strings.pots[p]}`).join(' + ')}`
+    : strings.bowlEmpty;
+  panel(ctx, x - 140, y + ry + 12, 280, 30, 15, 'rgba(255,255,255,0.8)');
+  text(ctx, label, x, y + ry + 33, 16, 'center', INK, 260);
+  // drop dots on the bowl wall
+  let n = 0;
+  for (const p of POTS) {
+    for (let i = 0; i < bowl[p]; i++) {
+      circle(ctx, x - 55 + n * 22, y + 8 + Math.sin(time * 3 + n) * 3, 8, POT_COLORS[p]);
+      circle(ctx, x - 58 + n * 22, y + 5 + Math.sin(time * 3 + n) * 3, 2.5, 'rgba(255,255,255,0.8)');
+      n++;
+    }
+  }
+}
+
+function hexRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+}
+
+function button(ctx, b, label, fill, pressed) {
+  const dy = pressed > 0 ? 3 : 0;
+  panel(ctx, b.x, b.y + dy + 4, b.w, b.h, 25, 'rgba(120,40,100,0.25)');
+  panel(ctx, b.x, b.y + dy, b.w, b.h, 25, fill, '#ffffff');
+  text(ctx, label, b.x + b.w / 2, b.y + dy + 33, 22, 'center', '#ffffff', b.w - 20);
+}
+
+function drawTarget(ctx, s, strings) {
+  panel(ctx, 30, 20, 520, 100, 28, 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0.95)');
+  const id = currentTarget(s);
+  if (!id) return;
+  const col = STRIPE_COLORS[id];
+  circle(ctx, 78, 70, 34, mix(col, -0.2));
+  circle(ctx, 78, 70, 30, col);
+  circle(ctx, 68, 60, 8, 'rgba(255,255,255,0.5)');
+  text(ctx, `${strings.target}: ${strings.colors[id]}`, 128, 56, 28, 'left', PINK, 400);
+  const recipe = POTS.filter((p) => RECIPES[id][p]).map((p) => `${RECIPES[id][p]} ${strings.pots[p]}`).join(' + ');
+  text(ctx, `${strings.recipe}: ${recipe}`, 128, 90, 20, 'left', INK, 330);
+  text(ctx, `${strings.mistakes}: ${s.mistakes}`, 530, 56, 16, 'right', INK);
+}
+
+function drawWorkshop(ctx, g, strings, time) {
+  const { s, dog } = g;
+  const looks = g.looks;
+  drawBackground(ctx, time);
+  drawTarget(ctx, s, strings);
+  // right panel: bridge, progress, dog, message
+  panel(ctx, 580, 20, 350, 500, 32, 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.9)');
+  text(ctx, `${strings.bridge} ${s.stripes}/${STRIPES}`, 755, 305, 22, 'center', PINK);
+  drawBridge(ctx, BRIDGE.x, BRIDGE.y, BRIDGE.outer, BRIDGE.band, s.stripes, time, g.flash);
+  const jump = g.flash > 0 ? Math.abs(Math.sin(time * 12)) * 18 : 0;
+  drawDog(ctx, dog, 755, 400 - jump, 48, time + (g.flash > 0 ? time * 2 : 0), looks);
+  if (g.flash > 0) for (let i = 0; i < 3; i++) heart(ctx, 700 + i * 55, 335 - ((time * 40 + i * 20) % 30), 9, `rgba(255,90,170,${g.flash})`);
+  const msg = g.message || strings.start;
+  panel(ctx, 600, 450, 310, 56, 22, g.messageKind === 'wrong' ? 'rgba(255,225,235,0.95)' : 'rgba(255,255,255,0.9)');
+  text(ctx, msg, 755, 484, 15, 'center', INK, 290);
+  // workshop
+  for (const p of POTS) drawPot(ctx, p, strings, time, g.pressed[p] ?? 0);
+  if (g.drop) {
+    const { pot, t } = g.drop;
+    const from = POT_POS[pot];
+    const k = t / 0.3;
+    circle(ctx, from.x + (BOWL.x - from.x) * k, from.y + 10 + (BOWL.y - 10 - from.y) * k * k, 9, POT_COLORS[pot]);
+  }
+  drawBowl(ctx, s.bowl, strings, time);
+  button(ctx, BTN_MIX, strings.mix, PINK, g.pressed.mix ?? 0);
+  button(ctx, BTN_EMPTY, strings.empty, '#8a63d2', g.pressed.empty ?? 0);
+  text(ctx, strings.keysHint, 290, 535, 13, 'center', 'rgba(74,42,82,0.8)', 440);
+}
+
+function drawSelect(ctx, strings, chosen, time, looks) {
+  drawBackground(ctx, time);
+  panel(ctx, W / 2 - 250, 22, 500, 108, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.title, W / 2, 76, 44, 'center', PINK, 470);
+  text(ctx, strings.pickTitle, W / 2, 112, 22);
+  CARDS.forEach((card, i) => {
+    const on = i === chosen;
+    if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
+    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? PINK : 'rgba(224,33,138,0.25)');
+    if (on) {
+      ctx.strokeStyle = PINK;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 130, 85, time + i, looks[card.id]);
+    text(ctx, strings[card.id], card.x + card.w / 2, card.y + 265, 30);
+  });
+  text(ctx, strings.pickHint, W / 2, 495, 20, 'center', INK, 860);
+}
+
+function drawWon(ctx, g, strings, time) {
+  const { s, dog } = g;
+  const other = dog === 'barbie' ? 'lula' : 'barbie';
+  drawBackground(ctx, time);
+  panel(ctx, 180, 24, 600, 492, 36, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.95)');
+  text(ctx, strings.winTitle, W / 2, 80, 42, 'center', PINK, 560);
+  drawBridge(ctx, W / 2, 292, 170, 15, STRIPES, time);
+  drawDog(ctx, dog, W / 2 - 210, 350, 46, time * 1.5, g.all[dog]);
+  drawDog(ctx, other, W / 2 + 210, 350, 46, time * 1.5 + 1, g.all[other]);
+  const stars = starsFor(s.mistakes);
+  text(ctx, `${strings.winStars}: ${stars}/3`, W / 2, 345, 24, 'center', INK);
+  for (let i = 0; i < 3; i++) {
+    const on = i < stars;
+    sparkle(ctx, W / 2 - 70 + i * 70, 398, on ? 30 : 20, on ? '#ffc933' : 'rgba(150,130,160,0.4)');
+  }
+  text(ctx, `${strings.winMistakes}: ${s.mistakes}`, W / 2, 445, 20);
+  text(ctx, strings.again, W / 2, 490, 17, 'center', INK, 540);
+}
+
+function start() {
+  const root = document.getElementById('game');
+  const canvas = document.getElementById('game-canvas');
+  if (!root || !canvas) return;
+  const strings = JSON.parse(root.dataset.strings);
+  const ctx = canvas.getContext('2d');
+  const storage = getStorage();
+  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  let chosen = Math.max(0, CARDS.findIndex((c) => c.id === loadDog(storage)));
+  const g = { screen: 'select', s: createGame(), dog: CARDS[chosen].id, looks: null, flash: 0, message: '', messageKind: '', pressed: {}, drop: null, all: looks };
+
+  const pickDog = () => {
+    g.dog = CARDS[chosen].id;
+    saveDog(storage, g.dog);
+    g.looks = looks[g.dog];
+    g.screen = 'play';
+    g.s = createGame();
+    g.message = '';
+    g.flash = 0;
+  };
+  const press = (key) => { g.pressed[key] = 0.15; };
+  const add = (pot) => {
+    const next = addDrop(g.s, pot);
+    press(pot);
+    if (next !== g.s) g.drop = { pot, t: 0 };
+    g.s = next;
+    g.message = '';
+  };
+  const doMix = () => {
+    press('mix');
+    const next = mixBowl(g.s);
+    if (next === g.s) return;
+    const id = currentTarget(g.s);
+    g.s = next;
+    if (next.lastResult === 'match') {
+      g.message = strings.ok.replace('{color}', strings.colors[id]);
+      g.messageKind = 'ok';
+      g.flash = 1;
+    } else {
+      g.message = strings.wrong;
+      g.messageKind = 'wrong';
+    }
+    if (next.status === 'won') g.screen = 'won';
+  };
+  const doEmpty = () => { press('empty'); g.s = emptyBowl(g.s); g.message = ''; };
+
+  const toCanvas = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
+    let handled = true;
+    if (g.screen === 'select') {
+      if (k === 'arrowleft' || k === 'a') chosen = 0;
+      else if (k === 'arrowright' || k === 'd') chosen = 1;
+      else if (k === 'enter' || k === ' ') pickDog();
+      else handled = false;
+    } else if (g.screen === 'play') {
+      if (k === '1' || k === 'r') add('red');
+      else if (k === '2' || k === 'y') add('yellow');
+      else if (k === '3' || k === 'b') add('blue');
+      else if (k === 'enter') doMix();
+      else if (k === 'backspace' || k === 'e') doEmpty();
+      else handled = false;
+    } else if (k === 'enter' || k === ' ') pickDog();
+    else if (k === 'escape') g.screen = 'select';
+    else handled = false;
+    if (handled) e.preventDefault();
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = toCanvas(e);
+    if (g.screen === 'select') {
+      const i = CARDS.findIndex((c) => inside(p, c));
+      if (i >= 0) { chosen = i; pickDog(); }
+    } else if (g.screen === 'play') {
+      const pot = POTS.find((id) => Math.hypot(p.x - POT_POS[id].x, p.y - POT_POS[id].y + 5) <= POT_R + 14);
+      if (pot) add(pot);
+      else if (inside(p, BTN_MIX)) doMix();
+      else if (inside(p, BTN_EMPTY)) doEmpty();
+    } else pickDog();
+  });
+
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(MAX_DT, (now - last) / 1000);
+    last = now;
+    const time = now / 1000;
+    g.flash = Math.max(0, g.flash - dt * 0.8);
+    for (const k of Object.keys(g.pressed)) g.pressed[k] = Math.max(0, g.pressed[k] - dt);
+    if (g.drop) {
+      g.drop.t += dt;
+      if (g.drop.t >= 0.3) g.drop = null;
+    }
+    if (g.screen === 'select') drawSelect(ctx, strings, chosen, time, looks);
+    else if (g.screen === 'play') drawWorkshop(ctx, g, strings, time);
+    else drawWon(ctx, g, strings, time);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// auto start() dropped by the scratch bundler
+
+return { W, H, MAX_DT, INK, PINK, POT_KEYS, POT_POS, POT_R, BOWL, BTN_MIX, BTN_EMPTY, CARDS, BRIDGE, inside, panel, text, drawBackground, drawBridge, drawPot, drawBowl, hexRgb, button, drawTarget, drawWorkshop, drawSelect, drawWon, start };
+})();
+
+// ---- src/game/rainbow-beat/logic.js ----
+const M_src_game_rainbow_beat_logic_js = (() => {
+// Rainbow Beat rules: pure, no DOM and no audio. Songs are deterministic note charts
+// (time in seconds, lane 0-3, MIDI pitch) composed for this game; main.js plays them.
+
+const LANES = 4;
+const PERFECT_WINDOW = 0.05; // seconds either side of the note
+const GOOD_WINDOW = 0.12;
+const PASS_RATIO = 0.7;
+const POINTS = { perfect: 100, good: 50 };
+const MAX_MULTIPLIER = 4;
+const EPS = 1e-9;
+
+const LANE_KEYS = {
+  d: 0, f: 1, j: 2, k: 3,
+  arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3,
+};
+
+function laneForKey(key) {
+  const lane = LANE_KEYS[String(key).toLowerCase()];
+  return lane === undefined ? null : lane;
+}
+
+// delta = press time - note time (seconds).
+function judgeDelta(delta) {
+  const d = Math.abs(delta);
+  if (d <= PERFECT_WINDOW + EPS) return 'perfect';
+  if (d <= GOOD_WINDOW + EPS) return 'good';
+  return 'miss';
+}
+
+// --- Songs -----------------------------------------------------------------
+// Melodies are written as "Note:beats" tokens on a C major pentatonic scale ("R" is a rest).
+const SEMITONE = { C: 0, D: 2, E: 4, G: 7, A: 9 };
+const DEGREE = { C: 0, D: 1, E: 2, G: 3, A: 4 };
+const LEAD_IN = 2; // seconds of silence before the first note
+
+function compose(id, bpm, melody) {
+  const notes = [];
+  let beat = 0;
+  for (const token of melody.trim().split(/\s+/)) {
+    const [name, len] = token.split(':');
+    if (name !== 'R') {
+      const octave = Number(name.slice(1));
+      const pitch = 12 * (octave + 1) + SEMITONE[name[0]];
+      const degree = DEGREE[name[0]] + 5 * octave;
+      notes.push({ time: Math.round((LEAD_IN + (beat * 60) / bpm) * 1000) / 1000, lane: degree % LANES, pitch });
+    }
+    beat += Number(len);
+  }
+  return { id, bpm, notes };
+}
+
+// "Nube de algodón": slow, one note per beat.
+const NUBE_A = 'C4:1 D4:1 E4:1 G4:1 E4:1 D4:1 C4:2';
+const NUBE_B = 'E4:1 G4:1 A4:1 G4:1 E4:1 D4:1 C4:2';
+const NUBE_C = 'G4:1 A4:1 C5:1 A4:1 G4:1 E4:1 D4:2';
+// "Brisa de colores": medium, mixed beats and half-beats.
+const BRISA_A = 'C4:.5 E4:.5 G4:1 A4:.5 G4:.5 E4:1 D4:.5 E4:.5 G4:.5 A4:.5 C5:1';
+const BRISA_B = 'A4:.5 G4:.5 E4:.5 G4:.5 A4:1 C5:.5 A4:.5 G4:1 E4:.5 D4:.5 C4:1';
+// "Aurora": fast, runs of half-beats.
+const AURORA_A = 'C4:.5 D4:.5 E4:.5 G4:.5 A4:.5 G4:.5 E4:.5 D4:.5 C4:.5 E4:.5 G4:.5 C5:.5 A4:.5 G4:.5 E4:1';
+const AURORA_B = 'A4:.5 C5:.5 D5:.5 C5:.5 A4:.5 G4:.5 E4:.5 G4:.5 A4:.5 G4:.5 E4:.5 D4:.5 C4:1 R:.5 E4:.5';
+
+const SONGS = [
+  compose('nube', 84, [NUBE_A, NUBE_B, NUBE_A, NUBE_C, NUBE_B, 'C5:2'].join(' ')),
+  compose('brisa', 108, [BRISA_A, BRISA_B, BRISA_A, BRISA_B, BRISA_A, 'C5:2'].join(' ')),
+  compose('aurora', 132, [AURORA_A, AURORA_B, AURORA_A, AURORA_B, AURORA_A, AURORA_B, 'C5:2'].join(' ')),
+];
+
+// --- Run state (immutable updates) -------------------------------------------
+function createRun(song) {
+  return {
+    songId: song.id,
+    notes: song.notes.map((n) => ({ ...n, result: null })),
+    score: 0, combo: 0, maxCombo: 0, perfect: 0, good: 0, miss: 0,
+  };
+}
+
+const multiplier = (combo) => Math.min(MAX_MULTIPLIER, 1 + Math.floor(combo / 10));
+
+// Returns { run, judgement }: judgement is 'perfect' | 'good' or null when nothing was hit.
+function pressLane(run, lane, time) {
+  const i = run.notes.findIndex((n) => n.result === null && n.lane === lane && Math.abs(time - n.time) <= GOOD_WINDOW + EPS);
+  if (i < 0) return { run, judgement: null };
+  const judgement = judgeDelta(time - run.notes[i].time);
+  const combo = run.combo + 1;
+  const notes = run.notes.slice();
+  notes[i] = { ...notes[i], result: judgement };
+  return {
+    judgement,
+    run: {
+      ...run,
+      notes,
+      combo,
+      maxCombo: Math.max(run.maxCombo, combo),
+      score: run.score + POINTS[judgement] * multiplier(combo),
+      [judgement]: run[judgement] + 1,
+    },
+  };
+}
+
+// Marks pending notes that passed their good window as missed.
+function advance(run, time) {
+  if (!run.notes.some((n) => n.result === null && time - n.time > GOOD_WINDOW + EPS)) return run;
+  let missed = 0;
+  const notes = run.notes.map((n) => {
+    if (n.result === null && time - n.time > GOOD_WINDOW + EPS) { missed += 1; return { ...n, result: 'miss' }; }
+    return n;
+  });
+  return { ...run, notes, miss: run.miss + missed, combo: 0 };
+}
+
+const isFinished = (run) => run.notes.every((n) => n.result !== null);
+
+// Rainbow meter 0..1: the share of the song's notes hit so far.
+const meter = (run) => (run.perfect + run.good) / run.notes.length;
+
+function summary(run) {
+  const total = run.notes.length;
+  const hits = run.perfect + run.good;
+  const ratio = hits / total;
+  const passed = ratio >= PASS_RATIO - EPS;
+  const stars = !passed ? 0 : run.miss === 0 ? 3 : ratio >= 0.85 ? 2 : 1;
+  return { hits, total, ratio, passed, stars, score: run.score, maxCombo: run.maxCombo };
+}
+
+return { LANES, PERFECT_WINDOW, GOOD_WINDOW, PASS_RATIO, POINTS, MAX_MULTIPLIER, EPS, LANE_KEYS, laneForKey, judgeDelta, SEMITONE, DEGREE, LEAD_IN, compose, NUBE_A, NUBE_B, NUBE_C, BRISA_A, BRISA_B, AURORA_A, AURORA_B, SONGS, createRun, multiplier, pressLane, advance, isFinished, meter, summary };
+})();
+
+// ---- src/game/rainbow-beat/main.js ----
+const M_src_game_rainbow_beat_main_js = (() => {
+// Rainbow Beat: drawing, input and the Web Audio synthesizer. Rules live in logic.js.
+// Strings come from data-strings on #game (strings.js, `game`). All art and music are original.
+const { drawDog, mix, circle, ellipse, stops, glow, sparkle, heart } = M_src_game_dog_js;
+const { getStorage, loadLook, loadDog, saveDog, DOGS } = M_src_game_look_js;
+const { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO } = M_src_game_rainbow_beat_logic_js;
+
+const W = 960;
+const H = 540;
+const LANE_X0 = 290;
+const LANE_W = 90;
+const HIT_Y = 450;
+const SPEED = 280; // px per second of song time
+const COUNTDOWN = 3;
+const RESULT_DELAY = 0.8;
+const LANE_COLORS = ['#ff5fa8', '#ffb03b', '#38c995', '#4aa8ff'];
+const RAINBOW = ['#ff4d6d', '#ff9f43', '#ffd93d', '#4cd48b', '#4aa8ff', '#7b6cf6', '#c26cf0'];
+const JUDGE_COLORS = { perfect: '#e0218a', good: '#1c9a6b', miss: '#6b5b7b' };
+
+const DOG_CARDS = [
+  { id: 'barbie', x: 190, y: 170, w: 270, h: 280 },
+  { id: 'lula', x: 500, y: 170, w: 270, h: 280 },
+];
+const SONG_CARDS = [0, 1, 2].map((i) => ({ x: 70 + i * 290, y: 190, w: 260, h: 230 }));
+const MUTE_BTN = { x: 730, y: 478, w: 200, h: 38 };
+const RESULT_BTNS = [{ x: 250, y: 420, w: 220, h: 56 }, { x: 490, y: 420, w: 220, h: 56 }];
+
+function createUi(dog = 0) {
+  return { screen: 'dog', dog, song: 0, run: null, time: 0, muted: false, hold: [-9, -9, -9, -9], popup: null, finishedAt: null, result: null };
+}
+
+const inside = (r, p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+
+function panel(ctx, x, y, w, h, radius, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function text(ctx, str, x, y, size, align = 'center', color = '#5b2a5b', maxWidth = W - 40) {
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  ctx.textAlign = align;
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y, maxWidth);
+}
+
+function background(ctx, time) {
+  ctx.fillStyle = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [0.65, '#f3dcff'], [1, '#ffe3f3']]);
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 230 + time * 12) % (W + 240)) - 120;
+    const y = 50 + ((i * 97) % 160);
+    ellipse(ctx, x, y, 70, 22, 'rgba(255,255,255,0.55)');
+    ellipse(ctx, x + 36, y - 14, 40, 20, 'rgba(255,255,255,0.55)');
+  }
+}
+
+const dogKind = (ui) => DOGS[ui.dog];
+
+function drawTitleBar(ctx, strings, heading, hint) {
+  panel(ctx, W / 2 - 330, 20, 660, 112, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.title, W / 2, 66, 40, 'center', '#e0218a', 620);
+  text(ctx, heading, W / 2, 98, 24, 'center', '#5b2a5b', 620);
+  if (hint) text(ctx, hint, W / 2, 124, 16, 'center', '#6b4a6b', 620);
+}
+
+function drawDogPick(ctx, ui, strings, looks, time) {
+  drawTitleBar(ctx, strings, strings.pickDog, strings.pickHint);
+  DOG_CARDS.forEach((card, i) => {
+    const on = i === ui.dog;
+    if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
+    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? '#e0218a' : 'rgba(224,33,138,0.25)');
+    if (on) {
+      ctx.strokeStyle = '#e0218a';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 130, 80, time + i, looks[card.id]);
+    text(ctx, strings[card.id], card.x + card.w / 2, card.y + card.h - 22, 30, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 30);
+  });
+}
+
+function drawSongs(ctx, ui, strings, looks, time) {
+  drawTitleBar(ctx, strings, strings.songsTitle, strings.songsHint);
+  SONG_CARDS.forEach((card, i) => {
+    const on = i === ui.song;
+    const song = SONGS[i];
+    if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 200, '255,120,190', 0.4);
+    panel(ctx, card.x, card.y, card.w, card.h, 26, 'rgba(255,255,255,0.88)', on ? '#e0218a' : 'rgba(224,33,138,0.25)');
+    if (on) {
+      ctx.strokeStyle = '#e0218a';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    RAINBOW.forEach((c, k) => { ctx.fillStyle = c; ctx.fillRect(card.x + 40 + k * 26, card.y + 24, 22, 8 + i * 6); });
+    text(ctx, strings.songNames[i], card.x + card.w / 2, card.y + 100, 26, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 24);
+    text(ctx, strings.songLevels[i], card.x + card.w / 2, card.y + 138, 22, 'center', '#5b2a5b', card.w - 24);
+    text(ctx, `${song.notes.length} ${strings.notes} · ${song.bpm} BPM`, card.x + card.w / 2, card.y + 176, 18, 'center', '#6b4a6b', card.w - 24);
+    for (let k = 0; k <= i; k++) heart(ctx, card.x + card.w / 2 + (k - i / 2) * 34, card.y + 204, 12, '#ff5fa8');
+  });
+  drawDog(ctx, dogKind(ui), 480, 490, 34, time, looks[dogKind(ui)]);
+}
+
+function drawLanes(ctx, ui, strings, now) {
+  const x1 = LANE_X0 + LANES * LANE_W;
+  panel(ctx, LANE_X0 - 10, 10, LANES * LANE_W + 20, H - 20, 24, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.85)');
+  for (let l = 0; l < LANES; l++) {
+    const x = LANE_X0 + l * LANE_W;
+    ctx.fillStyle = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, mix(LANE_COLORS[l], 0.8, 0.12)], [1, mix(LANE_COLORS[l], 0.5, 0.3)]]);
+    ctx.fillRect(x + 3, 14, LANE_W - 6, H - 28);
+    const age = now - ui.hold[l];
+    if (age >= 0 && age < 0.3) glow(ctx, x + LANE_W / 2, HIT_Y, 90, '255,255,255', 0.7 * (1 - age / 0.3));
+  }
+  // hit line and receptors
+  ctx.fillStyle = 'rgba(224,33,138,0.55)';
+  ctx.fillRect(LANE_X0, HIT_Y - 3, x1 - LANE_X0, 6);
+  for (let l = 0; l < LANES; l++) {
+    const cx = LANE_X0 + l * LANE_W + LANE_W / 2;
+    circle(ctx, cx, HIT_Y, 30, 'rgba(255,255,255,0.6)');
+    ctx.beginPath();
+    ctx.arc(cx, HIT_Y, 30, 0, Math.PI * 2);
+    ctx.strokeStyle = LANE_COLORS[l];
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    text(ctx, strings.laneKeys[l], cx, HIT_Y + 56, 22, 'center', '#5b2a5b', 40);
+  }
+  // notes
+  if (ui.run) {
+    for (const n of ui.run.notes) {
+      if (n.result !== null) continue;
+      const y = HIT_Y - (n.time - ui.time) * SPEED;
+      if (y < -40 || y > H + 40) continue;
+      const cx = LANE_X0 + n.lane * LANE_W + LANE_W / 2;
+      glow(ctx, cx, y, 44, '255,255,255', 0.5);
+      circle(ctx, cx, y, 27, mix(LANE_COLORS[n.lane], -0.2));
+      circle(ctx, cx, y, 23, stops(ctx.createRadialGradient(cx - 6, y - 8, 3, cx, y, 24), [[0, mix(LANE_COLORS[n.lane], 0.6)], [1, LANE_COLORS[n.lane]]]));
+      text(ctx, strings.laneKeys[n.lane], cx, y + 7, 20, 'center', '#ffffff', 30);
+    }
+  }
+  // judgement word
+  const p = ui.popup;
+  if (p && now - p.at < 0.7) {
+    const k = (now - p.at) / 0.7;
+    ctx.globalAlpha = 1 - k * k;
+    text(ctx, strings[p.kind], LANE_X0 + (LANES * LANE_W) / 2, HIT_Y - 90 - k * 30, 34, 'center', JUDGE_COLORS[p.kind], LANES * LANE_W - 20);
+    if (p.kind === 'perfect') sparkle(ctx, LANE_X0 + (LANES * LANE_W) / 2 + 105, HIT_Y - 100 - k * 30, 10, '#ffd93d');
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawSidePanel(ctx, ui, strings, now) {
+  const x = 700;
+  panel(ctx, x, 20, 240, 440, 28, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.songNames[ui.song], x + 120, 52, 20, 'center', '#e0218a', 210);
+  text(ctx, strings.score, x + 120, 88, 18, 'center', '#6b4a6b', 210);
+  text(ctx, String(ui.run.score), x + 120, 124, 36, 'center', '#5b2a5b', 210);
+  text(ctx, `${strings.combo} ${ui.run.combo}`, x + 120, 160, 24, 'center', '#e0218a', 210);
+  // rainbow meter
+  const mx = x + 30;
+  const my = 190;
+  const mh = 250;
+  const mw = 44;
+  panel(ctx, mx, my, mw, mh, 18, 'rgba(255,255,255,0.8)', 'rgba(224,33,138,0.4)');
+  const fill = meter(ui.run) * mh;
+  if (fill > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 18);
+    ctx.clip();
+    RAINBOW.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(mx, my + mh - ((i + 1) * mh) / RAINBOW.length, mw, mh / RAINBOW.length + 1); });
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(mx, my, mw, mh - fill);
+    ctx.restore();
+  }
+  const ty = my + mh * (1 - PASS_RATIO);
+  ctx.fillStyle = '#e0218a';
+  ctx.fillRect(mx - 6, ty - 1.5, mw + 12, 3);
+  text(ctx, '70%', mx + mw + 12, ty + 6, 16, 'left', '#e0218a', 70);
+  text(ctx, strings.meter, mx + mw / 2, my + mh + 20, 15, 'center', '#6b4a6b', 90);
+}
+
+function drawMuteButton(ctx, ui, strings) {
+  panel(ctx, MUTE_BTN.x, MUTE_BTN.y, MUTE_BTN.w, MUTE_BTN.h, 19, 'rgba(255,255,255,0.8)', 'rgba(224,33,138,0.4)');
+  text(ctx, ui.muted ? strings.soundOff : strings.soundOn, MUTE_BTN.x + MUTE_BTN.w / 2, MUTE_BTN.y + 26, 17, 'center', '#5b2a5b', MUTE_BTN.w - 16);
+}
+
+function drawPlay(ctx, ui, strings, looks, now) {
+  drawLanes(ctx, ui, strings, now);
+  drawSidePanel(ctx, ui, strings, now);
+  drawMuteButton(ctx, ui, strings);
+  const bpm = SONGS[ui.song].bpm;
+  const beat = Math.max(0, ui.time) * (bpm / 60);
+  const bounce = ui.screen === 'paused' ? 0 : Math.abs(Math.sin(Math.PI * beat)) * 16;
+  const kind = dogKind(ui);
+  glow(ctx, 140, 380, 130, '255,255,255', 0.5);
+  drawDog(ctx, kind, 140, 360 - bounce, 70, now * (ui.screen === 'paused' ? 0.2 : 1.4 + bpm / 120), looks[kind]);
+  for (let i = 0; i < ui.run.combo && i < 3; i++) heart(ctx, 90 + i * 50, 250 - bounce * 0.5, 14, '#ff5fa8');
+  if (ui.time < 0 && ui.screen === 'play') {
+    text(ctx, String(Math.ceil(-ui.time)), LANE_X0 + (LANES * LANE_W) / 2, 250, 120, 'center', '#e0218a', 150);
+  } else if (ui.time >= 0 && ui.time < 0.7 && ui.screen === 'play') {
+    text(ctx, strings.go, LANE_X0 + (LANES * LANE_W) / 2, 250, 80, 'center', '#e0218a', LANES * LANE_W);
+  }
+}
+
+function drawPaused(ctx, strings) {
+  ctx.fillStyle = 'rgba(255,240,250,0.6)';
+  ctx.fillRect(0, 0, W, H);
+  panel(ctx, W / 2 - 230, 190, 460, 150, 30, 'rgba(255,255,255,0.92)', '#e0218a');
+  text(ctx, strings.paused, W / 2, 248, 48, 'center', '#e0218a', 420);
+  text(ctx, strings.pausedHint, W / 2, 300, 22, 'center', '#5b2a5b', 420);
+}
+
+function drawResults(ctx, ui, strings, looks, now) {
+  const r = ui.result;
+  panel(ctx, 200, 40, 560, 460, 34, 'rgba(255,255,255,0.88)', r.passed ? '#e0218a' : 'rgba(224,33,138,0.4)');
+  text(ctx, strings.songNames[ui.song], W / 2, 90, 26, 'center', '#6b4a6b', 500);
+  text(ctx, r.passed ? strings.passed : strings.failed, W / 2, 140, r.passed ? 38 : 26, 'center', '#e0218a', 520);
+  for (let i = 0; i < 3; i++) heart(ctx, W / 2 + (i - 1) * 54, 190, 22, i < r.stars ? '#ff5fa8' : 'rgba(150,120,150,0.3)');
+  text(ctx, `${strings.score}: ${r.score}`, W / 2, 250, 30, 'center', '#5b2a5b', 500);
+  text(ctx, `${strings.hits}: ${r.hits}/${r.total} (${Math.round(r.ratio * 100)}%)`, W / 2, 292, 24, 'center', '#5b2a5b', 500);
+  text(ctx, `${strings.bestCombo}: ${r.maxCombo}`, W / 2, 328, 24, 'center', '#5b2a5b', 500);
+  text(ctx, `${strings.perfect} ${ui.run.perfect} · ${strings.good} ${ui.run.good} · ${strings.miss} ${ui.run.miss}`, W / 2, 364, 20, 'center', '#6b4a6b', 520);
+  const primary = r.passed && ui.song < SONGS.length - 1 ? strings.next : strings.retry;
+  [strings.back, primary].forEach((label, i) => {
+    const b = RESULT_BTNS[i];
+    panel(ctx, b.x, b.y, b.w, b.h, 28, i === 1 ? '#e0218a' : 'rgba(255,255,255,0.9)', '#e0218a');
+    text(ctx, label, b.x + b.w / 2, b.y + 36, 22, 'center', i === 1 ? '#ffffff' : '#e0218a', b.w - 20);
+  });
+  text(ctx, strings.resultsHint, W / 2, 492, 15, 'center', '#6b4a6b', 500);
+  const kind = dogKind(ui);
+  drawDog(ctx, kind, 100, 360 - Math.abs(Math.sin(now * 4)) * (r.passed ? 18 : 0), 60, now, looks[kind]);
+}
+
+function render(ctx, ui, strings, looks, now) {
+  background(ctx, now);
+  if (ui.screen === 'dog') drawDogPick(ctx, ui, strings, looks, now);
+  else if (ui.screen === 'songs') drawSongs(ctx, ui, strings, looks, now);
+  else if (ui.screen === 'results') drawResults(ctx, ui, strings, looks, now);
+  else {
+    drawPlay(ctx, ui, strings, looks, now);
+    if (ui.screen === 'paused') drawPaused(ctx, strings);
+  }
+}
+
+// --- Web Audio synthesizer (oscillators and gains only) ------------------------
+const freq = (midi) => 440 * 2 ** ((midi - 69) / 12);
+
+function createAudio() {
+  const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    const ctx = new Ctor();
+    const master = ctx.createGain();
+    master.connect(ctx.destination);
+    return { ctx, master, nodes: [] };
+  } catch {
+    return null;
+  }
+}
+
+function tone(audio, type, midi, at, dur, vol) {
+  const { ctx } = audio;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq(midi);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(vol, at + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(g);
+  g.connect(audio.master);
+  osc.start(at);
+  osc.stop(at + dur + 0.05);
+  audio.nodes.push(osc);
+  osc.onended = () => { audio.nodes = audio.nodes.filter((o) => o !== osc); };
+}
+
+// Schedules the melody plus a soft bass pulse; song time 0 is audio time `t0`.
+function scheduleSong(audio, song, t0) {
+  const beat = 60 / song.bpm;
+  const notes = song.notes;
+  notes.forEach((n, i) => {
+    const next = notes[i + 1] ? notes[i + 1].time - n.time : 0.6;
+    tone(audio, 'triangle', n.pitch, t0 + n.time, Math.min(0.5, Math.max(0.12, next * 0.95)), 0.28);
+  });
+  const roots = [48, 45, 43, 43];
+  const end = notes[notes.length - 1].time;
+  for (let t = 2, i = 0; t <= end + 0.01; t += beat * 2, i++) tone(audio, 'sine', roots[i % roots.length], t0 + t, beat * 1.8, 0.22);
+}
+
+function ping(audio, kind) {
+  if (!audio) return;
+  const at = audio.ctx.currentTime;
+  tone(audio, 'sine', kind === 'perfect' ? 96 : 88, at, 0.12, 0.12);
+}
+
+function start() {
+  const root = document.getElementById('game');
+  const canvas = document.getElementById('game-canvas');
+  if (!root || !canvas) return;
+  const strings = JSON.parse(root.dataset.strings);
+  const ctx = canvas.getContext('2d');
+  const storage = getStorage();
+  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  const ui = createUi(Math.max(0, DOGS.indexOf(loadDog(storage))));
+  let audio = null;
+
+  const ensureAudio = () => {
+    if (!audio) audio = createAudio();
+    if (audio) {
+      audio.master.gain.value = ui.muted ? 0 : 0.5;
+      if (audio.ctx.state === 'suspended' && ui.screen !== 'paused') audio.ctx.resume?.();
+    }
+  };
+  const setMuted = (m) => {
+    ui.muted = m;
+    if (audio) audio.master.gain.value = m ? 0 : 0.5;
+  };
+  const stopSong = () => {
+    if (!audio) return;
+    for (const o of audio.nodes) { try { o.stop(); } catch { /* already stopped */ } }
+    audio.nodes = [];
+  };
+  const startSong = () => {
+    stopSong();
+    ui.run = createRun(SONGS[ui.song]);
+    ui.finishedAt = null;
+    ui.popup = null;
+    ui.time = -COUNTDOWN;
+    ui.screen = 'play';
+    if (audio) {
+      audio.ctx.resume?.();
+      audio.t0 = audio.ctx.currentTime + COUNTDOWN;
+      scheduleSong(audio, SONGS[ui.song], audio.t0);
+    }
+  };
+  const pause = () => {
+    if (ui.screen !== 'play') return;
+    ui.screen = 'paused';
+    audio?.ctx.suspend?.();
+  };
+  const resume = () => {
+    if (ui.screen !== 'paused') return;
+    ui.screen = 'play';
+    audio?.ctx.resume?.();
+  };
+  const chooseDog = (i) => { ui.dog = i; saveDog(storage, DOGS[i]); ui.screen = 'songs'; };
+  const finishPrimary = () => {
+    if (ui.result.passed && ui.song < SONGS.length - 1) ui.song += 1;
+    startSong();
+  };
+  const press = (lane, now) => {
+    ui.hold[lane] = now;
+    if (ui.time < 0) return;
+    const out = pressLane(ui.run, lane, ui.time);
+    if (!out.judgement) return;
+    ui.run = out.run;
+    ui.popup = { kind: out.judgement, at: now };
+    ping(audio, out.judgement);
+  };
+  const toCanvas = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+  };
+
+  const confirm = () => {
+    if (ui.screen === 'dog') chooseDog(ui.dog);
+    else if (ui.screen === 'songs') startSong();
+    else if (ui.screen === 'results') finishPrimary();
+    else if (ui.screen === 'paused') resume();
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
+    const lane = laneForKey(k);
+    const handled = lane !== null || ['p', 'escape', 'enter', ' ', 'm'].includes(k);
+    if (!handled) return;
+    e.preventDefault();
+    if (e.repeat && lane !== null) return;
+    if (e.repeat) return;
+    ensureAudio();
+    const now = performance.now() / 1000;
+    if (k === 'm') setMuted(!ui.muted);
+    else if (k === 'p' || k === 'escape') {
+      if (ui.screen === 'play') pause();
+      else if (ui.screen === 'paused') resume();
+      else if (k === 'escape' && ui.screen === 'songs') ui.screen = 'dog';
+      else if (k === 'escape' && ui.screen === 'results') ui.screen = 'songs';
+    } else if (k === 'enter' || k === ' ') confirm();
+    else if (ui.screen === 'dog' && (k === 'arrowleft' || k === 'arrowright')) ui.dog = k === 'arrowleft' ? 0 : 1;
+    else if (ui.screen === 'songs' && (k === 'arrowleft' || k === 'arrowright')) ui.song = Math.max(0, Math.min(SONGS.length - 1, ui.song + (k === 'arrowleft' ? -1 : 1)));
+    else if (ui.screen === 'play' && lane !== null) press(lane, now);
+  });
+  window.addEventListener('blur', () => { ui.hold = [-9, -9, -9, -9]; pause(); });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    ensureAudio();
+    const p = toCanvas(e);
+    const now = performance.now() / 1000;
+    if ((ui.screen === 'play' || ui.screen === 'paused') && inside(MUTE_BTN, p)) { setMuted(!ui.muted); return; }
+    if (ui.screen === 'dog') {
+      const i = DOG_CARDS.findIndex((c) => inside(c, p));
+      if (i >= 0) chooseDog(i);
+    } else if (ui.screen === 'songs') {
+      const i = SONG_CARDS.findIndex((c) => inside(c, p));
+      if (i >= 0) { ui.song = i; startSong(); }
+    } else if (ui.screen === 'play') {
+      const lane = Math.floor((p.x - LANE_X0) / LANE_W);
+      if (p.x >= LANE_X0 && lane < LANES) press(lane, now);
+    } else if (ui.screen === 'paused') resume();
+    else if (ui.screen === 'results') {
+      if (inside(RESULT_BTNS[0], p)) ui.screen = 'songs';
+      else if (inside(RESULT_BTNS[1], p)) finishPrimary();
+    }
+  });
+
+  let last = performance.now();
+  const frame = (nowMs) => {
+    const dt = Math.min(0.1, (nowMs - last) / 1000);
+    last = nowMs;
+    const now = nowMs / 1000;
+    if (ui.screen === 'play') {
+      if (audio) { if (audio.ctx.state === 'running') ui.time = audio.ctx.currentTime - audio.t0; } else ui.time += dt;
+      const before = ui.run.miss;
+      ui.run = advance(ui.run, ui.time);
+      if (ui.run.miss > before) ui.popup = { kind: 'miss', at: now };
+      if (isFinished(ui.run)) {
+        if (ui.finishedAt === null) ui.finishedAt = ui.time;
+        else if (ui.time - ui.finishedAt > RESULT_DELAY) {
+          ui.result = summary(ui.run);
+          ui.screen = 'results';
+          stopSong();
+        }
+      }
+    }
+    render(ctx, ui, strings, looks, now);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// auto start() dropped by the scratch bundler
+
+return { W, H, LANE_X0, LANE_W, HIT_Y, SPEED, COUNTDOWN, RESULT_DELAY, LANE_COLORS, RAINBOW, JUDGE_COLORS, DOG_CARDS, SONG_CARDS, MUTE_BTN, RESULT_BTNS, createUi, inside, panel, text, background, dogKind, drawTitleBar, drawDogPick, drawSongs, drawLanes, drawSidePanel, drawMuteButton, drawPlay, drawPaused, drawResults, render, freq, createAudio, tone, scheduleSong, ping, start };
+})();
+
+// ---- src/game/crystal-memory/logic.js ----
+const M_src_game_crystal_memory_logic_js = (() => {
+// Crystal Memory rules. Pure: no DOM; shuffling uses the injected `random`.
+const BOARDS = [
+  { cols: 4, rows: 3, pairs: 6 },
+  { cols: 4, rows: 4, pairs: 8 },
+  { cols: 6, rows: 4, pairs: 12 },
+];
+
+// 7 rainbow gems, the two dog portraits and 3 charms (the biggest board needs 12 different pairs).
+const GEMS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+const FACES = [...GEMS, 'barbie', 'lula', 'star', 'heart', 'moon'];
+
+const FLIP_BACK_DELAY = 0.8;
+// Moves allowed for 3 stars and for 2 stars, per board; more moves give 1 star.
+const STAR_LIMITS = [[9, 13], [12, 18], [20, 28]];
+
+function shuffle(list, random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function createBoard(index, random) {
+  const { cols, rows, pairs } = BOARDS[index];
+  const faces = shuffle(FACES, random).slice(0, pairs);
+  return { cols, rows, cards: shuffle([...faces, ...faces], random) };
+}
+
+function startBoard(index, random, stars) {
+  const board = createBoard(index, random);
+  return {
+    status: 'playing',
+    boardIndex: index,
+    cols: board.cols,
+    rows: board.rows,
+    cards: board.cards.map((face) => ({ face, state: 'down' })),
+    open: [],
+    moves: 0,
+    wait: 0,
+    cursor: 0,
+    stars,
+  };
+}
+
+function createGame({ random }) {
+  return startBoard(0, random, []);
+}
+
+function starsFor(boardIndex, moves) {
+  const [three, two] = STAR_LIMITS[boardIndex];
+  return moves <= three ? 3 : moves <= two ? 2 : 1;
+}
+
+function flip(state, index) {
+  const card = state.cards[index];
+  if (state.status !== 'playing' || !card || card.state !== 'down' || state.open.length >= 2) return state;
+  const cards = state.cards.map((c, i) => (i === index ? { ...c, state: 'open' } : c));
+  const open = [...state.open, index];
+  if (open.length === 1) return { ...state, cards, open };
+  const moves = state.moves + 1;
+  if (cards[open[0]].face !== cards[open[1]].face) return { ...state, cards, open, moves, wait: FLIP_BACK_DELAY };
+  for (const i of open) cards[i] = { ...cards[i], state: 'matched' };
+  const next = { ...state, cards, open: [], moves };
+  if (!cards.every((c) => c.state === 'matched')) return next;
+  const stars = [...state.stars, starsFor(state.boardIndex, moves)];
+  return { ...next, stars, status: state.boardIndex === BOARDS.length - 1 ? 'won' : 'boardDone' };
+}
+
+function tick(state, dt) {
+  if (state.open.length < 2) return state;
+  const wait = state.wait - dt;
+  if (wait > 0) return { ...state, wait };
+  const cards = state.cards.map((c, i) => (state.open.includes(i) ? { ...c, state: 'down' } : c));
+  return { ...state, cards, open: [], wait: 0 };
+}
+
+function nextBoard(state, random) {
+  if (state.status !== 'boardDone') return state;
+  return startBoard(state.boardIndex + 1, random, state.stars);
+}
+
+function moveCursor(state, dx, dy) {
+  const col = Math.min(state.cols - 1, Math.max(0, (state.cursor % state.cols) + dx));
+  const row = Math.min(state.rows - 1, Math.max(0, Math.floor(state.cursor / state.cols) + dy));
+  return { ...state, cursor: row * state.cols + col };
+}
+
+return { BOARDS, GEMS, FACES, FLIP_BACK_DELAY, STAR_LIMITS, shuffle, createBoard, startBoard, createGame, starsFor, flip, tick, nextBoard, moveCursor };
+})();
+
+// ---- src/game/crystal-memory/main.js ----
+const M_src_game_crystal_memory_main_js = (() => {
+// Crystal Memory: drawing and input. Rules live in logic.js; strings come from data-strings on #game.
+const { drawDog, mix, circle, stops, glow, sparkle, heart } = M_src_game_dog_js;
+const { getStorage, loadLook, loadDog, saveDog, DOGS } = M_src_game_look_js;
+const { BOARDS, createGame, flip, tick, nextBoard, moveCursor } = M_src_game_crystal_memory_logic_js;
+
+const W = 960;
+const H = 540;
+const MAX_DT = 0.05;
+const GEM_COLORS = {
+  red: '#e53935', orange: '#fb8c00', yellow: '#fdd835', green: '#43a047',
+  blue: '#1e88e5', indigo: '#3949ab', violet: '#8e24aa',
+};
+const PINK = '#e0218a';
+const FONT = 'system-ui, sans-serif';
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function text(ctx, str, x, y, size, fill, align = 'center', maxWidth) {
+  ctx.font = `bold ${size}px ${FONT}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = fill;
+  if (maxWidth) ctx.fillText(str, x, y, maxWidth);
+  else ctx.fillText(str, x, y);
+}
+
+function panel(ctx, x, y, w, h, fill = 'rgba(255,255,255,0.78)') {
+  roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(224,33,138,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function background(ctx, time) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  stops(g, [[0, '#c9ecff'], [0.55, '#f1ddff'], [1, '#ffe3f3']]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 14; i += 1) {
+    const x = (i * 211) % W;
+    const y = (i * 97) % H;
+    sparkle(ctx, x, y, 5 + (i % 3) * 3 + Math.sin(time * 2 + i) * 1.5, 'rgba(255,255,255,0.7)');
+  }
+}
+
+// A faceted gem (or charm) centred on (x, y), about `s` wide.
+function drawFace(ctx, face, x, y, s) {
+  const color = GEM_COLORS[face];
+  if (color) {
+    const top = y - s * 0.5;
+    const mid = y - s * 0.12;
+    const bot = y + s * 0.5;
+    const pts = [[x - s * 0.5, mid], [x - s * 0.28, top], [x + s * 0.28, top], [x + s * 0.5, mid], [x, bot]];
+    const poly = (list, fill) => {
+      ctx.beginPath();
+      list.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    };
+    glow(ctx, x, y, s * 0.9, '255,255,255', 0.5);
+    poly(pts, mix(color, -0.1));
+    poly([pts[0], pts[1], [x, mid]], mix(color, 0.35));
+    poly([pts[1], pts[2], [x, mid]], mix(color, 0.6));
+    poly([pts[2], pts[3], [x, mid]], mix(color, 0.2));
+    poly([pts[0], [x, mid], pts[4]], mix(color, -0.05));
+    poly([[x, mid], pts[3], pts[4]], mix(color, -0.3));
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.strokeStyle = mix(color, -0.5, 0.9);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    sparkle(ctx, x - s * 0.18, top + s * 0.14, s * 0.1, 'rgba(255,255,255,0.9)');
+  } else if (face === 'star') {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = (i % 2 ? 0.22 : 0.52) * s;
+      ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#ffd23f';
+    ctx.fill();
+    ctx.strokeStyle = '#c98a00';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else if (face === 'heart') {
+    heart(ctx, x, y + s * 0.05, s * 0.7, '#ff5fa8');
+    sparkle(ctx, x - s * 0.2, y - s * 0.2, s * 0.09, 'rgba(255,255,255,0.9)');
+  } else if (face === 'moon') {
+    circle(ctx, x, y, s * 0.45, '#ffe9a8');
+    circle(ctx, x + s * 0.2, y - s * 0.08, s * 0.4, '#f6e7ff');
+    ctx.strokeStyle = '#d9b44a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, s * 0.45, Math.PI * 0.62, Math.PI * 1.45);
+    ctx.stroke();
+  }
+}
+
+// Board layout: card rectangles for a board of cols x rows.
+function layout(cols, rows) {
+  const gap = 12;
+  const top = 78;
+  const availH = H - top - 24;
+  const h = Math.min(150, (availH - gap * (rows - 1)) / rows);
+  const w = Math.min(h * 0.9, (W - 80 - gap * (cols - 1)) / cols);
+  const x0 = (W - (cols * w + (cols - 1) * gap)) / 2;
+  const y0 = top + (availH - (rows * h + (rows - 1) * gap)) / 2;
+  return Array.from({ length: cols * rows }, (_, i) => ({
+    x: x0 + (i % cols) * (w + gap),
+    y: y0 + Math.floor(i / cols) * (h + gap),
+    w,
+    h,
+  }));
+}
+
+function faceName(face, strings) {
+  return strings[face] || face;
+}
+
+function drawCard(ctx, rect, card, t, strings, time, kinds, looks) {
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  const scale = Math.max(0.04, Math.abs(Math.cos(Math.PI * t)));
+  const up = t > 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, 1);
+  ctx.translate(-cx, -cy);
+  roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 14);
+  if (up) {
+    const g = ctx.createLinearGradient(0, rect.y, 0, rect.y + rect.h);
+    stops(g, [[0, '#ffffff'], [1, card.state === 'matched' ? '#e9ffe9' : '#fff3fb']]);
+    ctx.fillStyle = g;
+  } else {
+    const g = ctx.createLinearGradient(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
+    stops(g, [[0, '#b47bff'], [1, '#ff7cc4']]);
+    ctx.fillStyle = g;
+  }
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = card.state === 'matched' ? '#43a047' : up ? PINK : 'rgba(255,255,255,0.85)';
+  ctx.stroke();
+  if (up) {
+    const label = faceName(card.face, strings);
+    if (kinds.includes(card.face)) {
+      ctx.save();
+      roundRect(ctx, rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6, 12);
+      ctx.clip();
+      drawDog(ctx, card.face, cx, cy - rect.h * 0.06, rect.w * 0.34, time, looks[card.face]);
+      ctx.restore();
+    } else {
+      drawFace(ctx, card.face, cx, cy - rect.h * 0.1, Math.min(rect.w * 0.72, rect.h * 0.56));
+    }
+    text(ctx, label, cx, rect.y + rect.h - 15, 13, '#5a2a6a', 'center', rect.w - 8);
+  } else {
+    sparkle(ctx, cx, cy, rect.w * 0.2, 'rgba(255,255,255,0.85)');
+    sparkle(ctx, cx + rect.w * 0.2, cy - rect.h * 0.2, rect.w * 0.08, 'rgba(255,255,255,0.7)');
+  }
+  ctx.restore();
+}
+
+function drawCursor(ctx, rect, time) {
+  const pad = 6 + Math.sin(time * 6) * 1.5;
+  ctx.save();
+  roundRect(ctx, rect.x - pad, rect.y - pad, rect.w + pad * 2, rect.h + pad * 2, 18);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.setLineDash([9, 6]);
+  ctx.strokeStyle = '#2b1a6b';
+  ctx.stroke();
+  ctx.restore();
+  const cx = rect.x + rect.w / 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, rect.y - pad - 3);
+  ctx.lineTo(cx - 8, rect.y - pad - 14);
+  ctx.lineTo(cx + 8, rect.y - pad - 14);
+  ctx.closePath();
+  ctx.fillStyle = '#2b1a6b';
+  ctx.fill();
+}
+
+function drawStars(ctx, count, x, y, size) {
+  for (let i = 0; i < 3; i += 1) {
+    const cx = x + (i - 1) * size * 1.5;
+    ctx.beginPath();
+    for (let k = 0; k < 10; k += 1) {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      const r = (k % 2 ? 0.22 : 0.5) * size;
+      ctx.lineTo(cx + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = i < count ? '#ffc400' : 'rgba(120,90,160,0.25)';
+    ctx.fill();
+    ctx.strokeStyle = i < count ? '#b57f00' : 'rgba(120,90,160,0.5)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+const SELECT_CARDS = [
+  { x: 190, y: 150, w: 270, h: 280 },
+  { x: 500, y: 150, w: 270, h: 280 },
+];
+
+function renderSelect(ctx, strings, chosen, time, looks) {
+  text(ctx, strings.title, W / 2, 54, 40, PINK);
+  text(ctx, strings.pickTitle, W / 2, 100, 22, '#5a2a6a');
+  DOGS.forEach((kind, i) => {
+    const c = SELECT_CARDS[i];
+    const on = chosen === i;
+    panel(ctx, c.x, c.y, c.w, c.h, on ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.6)');
+    if (on) {
+      roundRect(ctx, c.x - 5, c.y - 5, c.w + 10, c.h + 10, 22);
+      ctx.strokeStyle = PINK;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    drawDog(ctx, kind, c.x + c.w / 2, c.y + 130, on ? 78 : 66, time, looks[kind]);
+    text(ctx, strings[kind], c.x + c.w / 2, c.y + c.h - 28, 28, on ? PINK : '#5a2a6a');
+  });
+  text(ctx, strings.pickHint, W / 2, 482, 18, '#5a2a6a', 'center', W - 60);
+}
+
+function renderBoard(ctx, state, anims, strings, kind, time, looks, showCursor) {
+  panel(ctx, 20, 12, W - 40, 54, 'rgba(255,255,255,0.7)');
+  text(ctx, strings.title, 40, 39, 22, PINK, 'left');
+  text(ctx, `${strings.board} ${state.boardIndex + 1}/${BOARDS.length}`, 390, 39, 20, '#5a2a6a');
+  text(ctx, `${strings.moves}: ${state.moves}`, 560, 39, 20, '#5a2a6a');
+  text(ctx, `${strings.pairs}: ${state.cards.filter((c) => c.state === 'matched').length / 2}/${state.cards.length / 2}`, 720, 39, 20, '#5a2a6a');
+  drawDog(ctx, kind, 905, 46, 20, time, looks[kind]);
+  const rects = layout(state.cols, state.rows);
+  state.cards.forEach((card, i) => drawCard(ctx, rects[i], card, anims[i], strings, time, DOGS, looks));
+  if (showCursor && state.status === 'playing') drawCursor(ctx, rects[state.cursor], time);
+}
+
+function renderOverlay(ctx, state, strings, kind, time, looks) {
+  ctx.fillStyle = 'rgba(60,20,90,0.35)';
+  ctx.fillRect(0, 0, W, H);
+  panel(ctx, 230, 120, 500, 300, 'rgba(255,255,255,0.95)');
+  const won = state.status === 'won';
+  text(ctx, won ? strings.won : strings.boardDone, W / 2, 168, 32, PINK, 'center', 460);
+  const last = state.stars[state.stars.length - 1];
+  drawStars(ctx, won ? Math.round(state.stars.reduce((a, b) => a + b, 0) / state.stars.length) : last, W / 2, 232, 44);
+  text(ctx, `${strings.moves}: ${state.moves}`, W / 2, 290, 22, '#5a2a6a');
+  if (won) text(ctx, state.stars.map((s, i) => `${strings.board} ${i + 1}: ${'★'.repeat(s)}`).join('   '), W / 2, 328, 18, '#5a2a6a', 'center', 460);
+  text(ctx, won ? strings.again : strings.next, W / 2, 380, 19, '#5a2a6a', 'center', 460);
+}
+
+function render(ctx, view, strings, time) {
+  background(ctx, time);
+  if (view.screen === 'select') {
+    renderSelect(ctx, strings, view.chosen, time, view.looks);
+    return;
+  }
+  renderBoard(ctx, view.state, view.anims, strings, view.kind, time, view.looks, view.showCursor);
+  if (view.state.status !== 'playing') renderOverlay(ctx, view.state, strings, view.kind, time, view.looks);
+}
+
+function start() {
+  const root = document.getElementById('game');
+  const canvas = document.getElementById('game-canvas');
+  if (!root || !canvas) return;
+  const strings = JSON.parse(root.dataset.strings);
+  const ctx = canvas.getContext('2d');
+  const storage = getStorage();
+  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  const random = Math.random;
+  let screen = 'select';
+  let chosen = Math.max(0, DOGS.indexOf(loadDog(storage)));
+  let state = createGame({ random });
+  let anims = state.cards.map(() => 0);
+  let showCursor = false;
+
+  const begin = () => {
+    saveDog(storage, DOGS[chosen]);
+    state = createGame({ random });
+    anims = state.cards.map(() => 0);
+    screen = 'game';
+  };
+  const advance = () => {
+    if (state.status === 'boardDone') {
+      state = nextBoard(state, random);
+      anims = state.cards.map(() => 0);
+    } else if (state.status === 'won') screen = 'select';
+  };
+  const toCanvas = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
+    const dirs = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+    if (!(k in dirs) && k !== 'enter' && k !== ' ') return;
+    e.preventDefault();
+    if (screen === 'select') {
+      if (k === 'arrowleft') chosen = 0;
+      else if (k === 'arrowright') chosen = 1;
+      else if (k === 'enter' || k === ' ') begin();
+    } else if (state.status !== 'playing') {
+      if (k === 'enter' || k === ' ') advance();
+    } else if (k in dirs) {
+      showCursor = true;
+      state = moveCursor(state, ...dirs[k]);
+    } else {
+      showCursor = true;
+      state = flip(state, state.cursor);
+    }
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = toCanvas(e);
+    const inside = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+    if (screen === 'select') {
+      const i = SELECT_CARDS.findIndex(inside);
+      if (i >= 0) { chosen = i; begin(); }
+    } else if (state.status !== 'playing') advance();
+    else {
+      const i = layout(state.cols, state.rows).findIndex(inside);
+      if (i >= 0) {
+        showCursor = false;
+        state = flip({ ...state, cursor: i }, i);
+      }
+    }
+  });
+
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(MAX_DT, (now - last) / 1000);
+    last = now;
+    if (screen === 'game') {
+      state = tick(state, dt);
+      anims = anims.map((t, i) => {
+        const target = state.cards[i].state === 'down' ? 0 : 1;
+        return t < target ? Math.min(target, t + dt * 5) : Math.max(target, t - dt * 5);
+      });
+    }
+    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor }, strings, now / 1000);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// auto start() dropped by the scratch bundler
+
+return { W, H, MAX_DT, GEM_COLORS, PINK, FONT, roundRect, text, panel, background, drawFace, layout, faceName, drawCard, drawCursor, drawStars, SELECT_CARDS, renderSelect, renderBoard, renderOverlay, render, start };
+})();
+
+// ---- src/game/paw-valley/logic.js ----
+const M_src_game_paw_valley_logic_js = (() => {
+// Paw Valley rules: tile map, collision, creatures, quest items and the quest state machine. Pure: no DOM.
+// '.' grass, 'p' path, 'b' bridge (walkable); '#' wall, 'T' tree, '~' water (block movement).
+const TILE = 30;
+const COLS = 32;
+const ROWS = 18;
+const DOG_RADIUS = 9;
+const DOG_SPEED = 150;
+const TALK_RANGE = 52;
+const PICKUP_RANGE = 24;
+
+const MAP = [
+  'TTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTT',
+  'TTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTT',
+  'T.....T.......T~~......T......TT',
+  'T..#####....T..~~..T.........T.T',
+  'T..#####.......~~....T.........T',
+  'T.....p........~~.....T.......TT',
+  'T....pp...T....~~..........T..TT',
+  'T.......T......~~...T..........T',
+  'T.....T........~~.........T...TT',
+  'T.......T......bb..T...........T',
+  'T..............bb..........T...T',
+  'T.....T....T...~~....T.........T',
+  'T..............~~.......T....T.T',
+  'T...T.......T..~~..T...........T',
+  'T.......T......~~..........T...T',
+  'T..T.......T...~~...T..........T',
+  'T.............T~~............T.T',
+  'TTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTT',
+];
+
+const QUEST_IDS = ['rufo', 'tina', 'lumi', 'coco', 'olmo'];
+
+const at = (col, row) => ({ col, row, x: (col + 0.5) * TILE, y: (row + 0.5) * TILE });
+
+const CREATURES = {
+  rufo: at(6, 6),
+  tina: at(12, 9),
+  lumi: at(5, 13),
+  coco: at(24, 14),
+  olmo: at(26, 5),
+};
+
+const ITEMS = {
+  spoon: at(12, 16),
+  book: at(13, 2),
+  lanterns: [at(4, 15), at(9, 12), at(10, 16)],
+  seeds: [at(20, 13), at(28, 16), at(19, 2)],
+};
+
+const START = at(10, 9);
+
+// Colored area of each quest: tina's strip around the bridge first, then the four quadrants.
+function areaAt(col, row) {
+  if (col >= 12 && col <= 20 && row >= 8 && row <= 11) return 'tina';
+  if (col <= 14) return row <= 8 ? 'rufo' : 'lumi';
+  return row <= 7 ? 'olmo' : 'coco';
+}
+
+const creatureTiles = new Set(Object.values(CREATURES).map((c) => `${c.col},${c.row}`));
+
+function tileAt(col, row) {
+  if (col < 0 || row < 0 || col >= COLS || row >= ROWS) return '#';
+  return MAP[row][col];
+}
+
+function isWalkable(col, row) {
+  const t = tileAt(col, row);
+  return (t === '.' || t === 'p' || t === 'b') && !creatureTiles.has(`${col},${row}`);
+}
+
+// A circle of radius r at (x, y) is blocked when any corner of its bounding box lies on a blocking tile.
+function blockedAt(x, y, r = DOG_RADIUS) {
+  for (const [dx, dy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
+    if (!isWalkable(Math.floor((x + dx) / TILE), Math.floor((y + dy) / TILE))) return true;
+  }
+  return false;
+}
+
+// Moves one axis at a time so the dog slides along walls.
+function moveDog(pos, dx, dy, r = DOG_RADIUS) {
+  let { x, y } = pos;
+  if (dx && !blockedAt(x + dx, y, r)) x += dx;
+  if (dy && !blockedAt(x, y + dy, r)) y += dy;
+  return { x, y };
+}
+
+// Shortest tile path (BFS) as pixel waypoints. A blocked target (e.g. a creature) leads to a neighbouring tile.
+function findPath(from, to) {
+  const s = { col: Math.floor(from.x / TILE), row: Math.floor(from.y / TILE) };
+  const t = { col: Math.floor(to.x / TILE), row: Math.floor(to.y / TILE) };
+  const goal = (c, r) => (isWalkable(t.col, t.row) ? c === t.col && r === t.row
+    : Math.abs(c - t.col) + Math.abs(r - t.row) === 1);
+  const key = (c, r) => r * COLS + c;
+  const prev = new Map([[key(s.col, s.row), null]]);
+  const queue = [s];
+  for (let i = 0; i < queue.length; i++) {
+    const cur = queue[i];
+    if (goal(cur.col, cur.row)) {
+      const path = [];
+      for (let n = cur; n; n = prev.get(key(n.col, n.row))) path.unshift(at(n.col, n.row));
+      return path.slice(1).map((p) => ({ x: p.x, y: p.y }));
+    }
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const c = cur.col + dc;
+      const r = cur.row + dr;
+      if (!isWalkable(c, r) || prev.has(key(c, r))) continue;
+      prev.set(key(c, r), cur);
+      queue.push({ col: c, row: r });
+    }
+  }
+  return [];
+}
+
+function createGame() {
+  return {
+    status: 'playing',
+    dog: { x: START.x, y: START.y },
+    quests: { rufo: 'idle', tina: 'idle', lumi: 'idle', coco: 'idle', olmo: 'idle' },
+    carrying: null, // 'spoon' | 'letter' | 'book' | null
+    got: { spoon: false, book: false, lanterns: [false, false, false], seeds: [false, false, false] },
+    dialogue: null, // { who, lines: [string keys], index }
+    notice: null, // { key, seq }
+  };
+}
+
+const clone = (s) => ({
+  ...s,
+  dog: { ...s.dog },
+  quests: { ...s.quests },
+  got: { ...s.got, lanterns: [...s.got.lanterns], seeds: [...s.got.seeds] },
+});
+
+const notify = (s, key) => { s.notice = { key, seq: (s.notice?.seq ?? 0) + 1 }; };
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+const questsDone = (s) => QUEST_IDS.filter((id) => s.quests[id] === 'done').length;
+const allDone = (s) => questsDone(s) === QUEST_IDS.length;
+const coloredAreas = (s) => QUEST_IDS.filter((id) => s.quests[id] === 'done');
+
+function nearbyCreature(s) {
+  let best = null;
+  let bestD = TALK_RANGE;
+  for (const id of QUEST_IDS) {
+    const d = dist(s.dog, CREATURES[id]);
+    if (d <= bestD) { best = id; bestD = d; }
+  }
+  return best;
+}
+
+// Items currently visible in the world (quest active, not yet collected).
+function visibleItems(s) {
+  const out = [];
+  if (s.quests.rufo === 'active' && !s.got.spoon) out.push({ kind: 'spoon', ...ITEMS.spoon });
+  if (s.quests.olmo === 'active' && !s.got.book) out.push({ kind: 'book', ...ITEMS.book });
+  if (s.quests.lumi === 'active') ITEMS.lanterns.forEach((p, i) => { if (!s.got.lanterns[i]) out.push({ kind: 'lantern', i, ...p }); });
+  if (s.quests.coco === 'active') ITEMS.seeds.forEach((p, i) => { if (!s.got.seeds[i]) out.push({ kind: 'seed', i, ...p }); });
+  return out;
+}
+
+// Lit lanterns and collected seeds stay in the world as drawn markers.
+const litLanterns = (s) => s.got.lanterns.filter(Boolean).length;
+const seedsFound = (s) => s.got.seeds.filter(Boolean).length;
+
+function say(s, who, lines) { s.dialogue = { who, lines, index: 0 }; }
+
+function finish(s, id, lines) {
+  s.quests[id] = 'done';
+  say(s, id, lines);
+}
+
+// Advances time: walks the dog (dx, dy in -1..1) and picks up items it touches. No movement during dialogue.
+function update(state, input, dt) {
+  if (state.status !== 'playing' || state.dialogue) return state;
+  const s = clone(state);
+  let { dx = 0, dy = 0 } = input;
+  const len = Math.hypot(dx, dy);
+  if (len > 0) {
+    const step = DOG_SPEED * dt / Math.max(1, len);
+    s.dog = moveDog(s.dog, dx * step, dy * step);
+  }
+  for (const it of visibleItems(s)) {
+    if (dist(s.dog, it) > PICKUP_RANGE) continue;
+    if (it.kind === 'spoon' || it.kind === 'book') {
+      if (s.carrying) { if (state.notice?.key !== 'hands_full' || len === 0) notify(s, 'hands_full'); continue; }
+      s.got[it.kind] = true;
+      s.carrying = it.kind;
+      notify(s, `got_${it.kind}`);
+    } else if (it.kind === 'lantern') {
+      s.got.lanterns[it.i] = true;
+      notify(s, 'lit_lantern');
+    } else {
+      s.got.seeds[it.i] = true;
+      notify(s, 'got_seed');
+    }
+  }
+  if (s.quests.lumi === 'active' && litLanterns(s) === 3) finish(s, 'lumi', ['lumi_thanks1', 'lumi_thanks2']);
+  else if (s.quests.coco === 'active' && seedsFound(s) === 3) finish(s, 'coco', ['coco_thanks1', 'coco_thanks2']);
+  return s;
+}
+
+// E / Enter / tap: advance the open dialogue, or talk to the creature next to the dog.
+function talk(state) {
+  if (state.status !== 'playing') return state;
+  const s = clone(state);
+  if (s.dialogue) {
+    if (s.dialogue.index + 1 < s.dialogue.lines.length) s.dialogue = { ...s.dialogue, index: s.dialogue.index + 1 };
+    else {
+      s.dialogue = null;
+      if (allDone(s)) s.status = 'won';
+    }
+    return s;
+  }
+  const id = nearbyCreature(s);
+  if (!id) return state;
+  const q = s.quests[id];
+  if (id === 'rufo') {
+    if (q === 'idle') { s.quests.rufo = 'active'; say(s, id, ['rufo_ask1', 'rufo_ask2']); }
+    else if (q === 'active' && s.carrying === 'spoon') { s.carrying = null; finish(s, id, ['rufo_thanks1', 'rufo_thanks2']); }
+    else say(s, id, [q === 'done' ? 'rufo_done' : 'rufo_remind']);
+  } else if (id === 'tina') {
+    if (q === 'idle') {
+      if (s.carrying) say(s, id, ['hands_full']);
+      else { s.quests.tina = 'active'; s.carrying = 'letter'; say(s, id, ['tina_ask1', 'tina_ask2']); }
+    } else say(s, id, [q === 'done' ? 'tina_done' : 'tina_remind']);
+  } else if (id === 'lumi') {
+    if (q === 'idle') { s.quests.lumi = 'active'; say(s, id, ['lumi_ask1', 'lumi_ask2']); }
+    else say(s, id, [q === 'done' ? 'lumi_done' : 'lumi_remind']);
+  } else if (id === 'coco') {
+    if (q === 'idle') { s.quests.coco = 'active'; say(s, id, ['coco_ask1', 'coco_ask2']); }
+    else say(s, id, [q === 'done' ? 'coco_done' : 'coco_remind']);
+  } else if (s.carrying === 'letter' && s.quests.tina === 'active') {
+    s.carrying = null;
+    s.quests.tina = 'done';
+    say(s, id, ['olmo_letter1', 'olmo_letter2']);
+  } else if (q === 'idle') { s.quests.olmo = 'active'; say(s, id, ['olmo_ask1', 'olmo_ask2']); }
+  else if (q === 'active' && s.carrying === 'book') { s.carrying = null; finish(s, id, ['olmo_thanks1', 'olmo_thanks2']); }
+  else say(s, id, [q === 'done' ? 'olmo_done' : 'olmo_remind']);
+  return s;
+}
+
+return { TILE, COLS, ROWS, DOG_RADIUS, DOG_SPEED, TALK_RANGE, PICKUP_RANGE, MAP, QUEST_IDS, at, CREATURES, ITEMS, START, areaAt, creatureTiles, tileAt, isWalkable, blockedAt, moveDog, findPath, createGame, clone, notify, dist, questsDone, allDone, coloredAreas, nearbyCreature, visibleItems, litLanterns, seedsFound, say, finish, update, talk };
+})();
+
+// ---- src/game/paw-valley/main.js ----
+const M_src_game_paw_valley_main_js = (() => {
+// Paw Valley: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
+const { drawDog, circle, ellipse, stops, glow, sparkle, heart } = M_src_game_dog_js;
+const { getStorage, loadLook, loadDog, saveDog, DOGS } = M_src_game_look_js;
+const { TILE, COLS, ROWS, MAP, CREATURES, ITEMS, QUEST_IDS, createGame, update, talk, findPath, areaAt, tileAt, nearbyCreature, visibleItems, questsDone, litLanterns, seedsFound } = M_src_game_paw_valley_logic_js;
+
+const W = 960;
+const H = 540;
+const MAX_DT = 0.05;
+const INK = '#4a2a5e';
+const PINK = '#e0218a';
+
+// ---- colour helpers: areas are grey until their quest is done, then fade into colour ----
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const toHex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+function tone(hex, f) {
+  const c = rgb(hex);
+  const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  const grey = [g * 0.95 + 8, g * 0.97 + 8, g + 14];
+  return toHex(grey.map((v, i) => v + (c[i] - v) * f));
+}
+
+const PAL = {
+  grassA: '#8fd68a', grassB: '#82cc7f', path: '#ecd3a0', bridge: '#c99a62', plank: '#a87a44',
+  water: '#6cc4f0', waterHi: '#b8e7fb', canopy: '#3fae6a', canopy2: '#58c47e', trunk: '#8a5a3a',
+  wall: '#f6e3d2', roof: '#e0218a', door: '#a87a44',
+};
+
+function panel(ctx, x, y, w, h, radius, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+// maxWidth shrinks the font until the line fits.
+function text(ctx, str, x, y, size, align = 'center', fill = INK, maxWidth = Infinity) {
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  while (size > 10 && ctx.measureText(str).width > maxWidth) {
+    size -= 1;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+  }
+  ctx.textAlign = align;
+  ctx.fillStyle = fill;
+  ctx.fillText(str, x, y);
+}
+
+function wrap(ctx, str, maxWidth, size) {
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  const lines = [];
+  let line = '';
+  for (const word of str.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > maxWidth) { lines.push(line); line = word; } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// ---- world drawing ----
+const TREES = [];
+MAP.forEach((row, r) => [...row].forEach((t, c) => { if (t === 'T') TREES.push({ c, r }); }));
+
+function drawGround(ctx, fades, time) {
+  const col = (hex, c, r) => tone(hex, fades[areaAt(c, r)]);
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const t = tileAt(c, r);
+      const x = c * TILE;
+      const y = r * TILE;
+      if (t === '~') {
+        ctx.fillStyle = col(PAL.water, c, r);
+        ctx.fillRect(x, y, TILE, TILE);
+        const wob = Math.sin(time * 2 + c * 1.3 + r) * 3;
+        ctx.fillStyle = col(PAL.waterHi, c, r);
+        ctx.fillRect(x + 6 + wob, y + 9, 12, 2);
+        ctx.fillRect(x + 12 - wob, y + 20, 10, 2);
+      } else if (t === 'b') {
+        ctx.fillStyle = col(PAL.water, c, r);
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.fillStyle = col(PAL.bridge, c, r);
+        ctx.fillRect(x, y + 2, TILE, TILE - 4);
+        ctx.fillStyle = col(PAL.plank, c, r);
+        for (let i = 0; i < 4; i++) ctx.fillRect(x + i * 8 + 5, y + 2, 2, TILE - 4);
+      } else {
+        ctx.fillStyle = col(t === 'p' ? PAL.path : (c + r) % 2 ? PAL.grassA : PAL.grassB, c, r);
+        ctx.fillRect(x, y, TILE, TILE);
+      }
+      if (t === '#') drawWall(ctx, c, r, fades);
+    }
+  }
+}
+
+function drawWall(ctx, c, r, fades) {
+  const a = fades[areaAt(c, r)];
+  const x = c * TILE;
+  const y = r * TILE;
+  if (tileAt(c, r - 1) !== '#') {
+    ctx.fillStyle = tone(PAL.roof, a);
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillRect(x, y + 4, TILE, 3);
+    ctx.fillRect(x, y + 14, TILE, 3);
+  } else {
+    ctx.fillStyle = tone(PAL.wall, a);
+    ctx.fillRect(x, y, TILE, TILE);
+    if (c === 5) {
+      ctx.fillStyle = tone(PAL.door, a);
+      ctx.beginPath();
+      ctx.roundRect(x + 5, y + 6, 20, 24, 8);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = tone('#9ad7f5', a);
+      ctx.fillRect(x + 7, y + 8, 16, 12);
+    }
+  }
+}
+
+function drawTree(ctx, c, r, fades) {
+  const f = fades[areaAt(c, r)];
+  const x = c * TILE + TILE / 2;
+  const y = r * TILE + TILE;
+  ctx.fillStyle = tone(PAL.trunk, f);
+  ctx.fillRect(x - 3, y - 12, 6, 12);
+  circle(ctx, x, y - 20, 15, tone(PAL.canopy, f));
+  circle(ctx, x - 5, y - 24, 8, tone(PAL.canopy2, f));
+}
+
+// ---- creatures (original characters) ----
+function drawCreature(ctx, id, x, y, time, done) {
+  const bob = Math.sin(time * 2.4 + x) * 1.5;
+  y += bob;
+  ctx.save();
+  ctx.translate(x, y);
+  ellipse(ctx, 0, 14, 13, 4, 'rgba(60,30,90,0.18)');
+  if (id === 'rufo') {
+    for (let i = -3; i <= 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * 4 - 3, -2);
+      ctx.lineTo(i * 4 - 8, -16 - Math.abs(i));
+      ctx.lineTo(i * 4 + 2, -4);
+      ctx.fillStyle = '#6b4a35';
+      ctx.fill();
+    }
+    ellipse(ctx, 0, 2, 14, 12, '#946a4a');
+    ellipse(ctx, 7, 6, 8, 7, '#f2d3b0');
+    circle(ctx, 11, 3, 1.8, '#2a1a30');
+    circle(ctx, 15, 6, 2.2, '#2a1a30');
+    ellipse(ctx, 0, -14, 8, 5, '#fff'); // chef hat
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-7, -14, 14, 6);
+  } else if (id === 'tina') {
+    ellipse(ctx, -2, 4, 15, 11, '#3d9a6a');
+    ellipse(ctx, -2, 2, 11, 7, '#58bd88');
+    circle(ctx, 14, 6, 6, '#a6dca0');
+    circle(ctx, 16, 4, 1.6, '#2a1a30');
+    ellipse(ctx, -2, -2, 7, 4, '#e0218a'); // mail bag
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-7, -5, 10, 6);
+  } else if (id === 'lumi') {
+    ellipse(ctx, -8, -8 + Math.sin(time * 14) * 2, 9, 4, 'rgba(200,235,255,0.8)', -0.6);
+    ellipse(ctx, 0, -9 + Math.sin(time * 14 + 1) * 2, 9, 4, 'rgba(200,235,255,0.8)', 0.4);
+    glow(ctx, -7, 6, 24, '255,235,120', 0.55 + Math.sin(time * 4) * 0.15);
+    ellipse(ctx, -7, 6, 8, 6, '#ffe46a');
+    ellipse(ctx, 4, 0, 9, 7, '#5b4a78');
+    circle(ctx, 11, -1, 1.6, '#fff');
+  } else if (id === 'coco') {
+    ellipse(ctx, -5, -20, 3.5, 11, '#f4ece6', -0.15);
+    ellipse(ctx, 5, -20, 3.5, 11, '#f4ece6', 0.15);
+    ellipse(ctx, -5, -20, 1.6, 8, '#f7b7d2', -0.15);
+    ellipse(ctx, 5, -20, 1.6, 8, '#f7b7d2', 0.15);
+    ellipse(ctx, 0, 4, 13, 12, '#f4ece6');
+    circle(ctx, -4, 0, 1.8, '#2a1a30');
+    circle(ctx, 4, 0, 1.8, '#2a1a30');
+    circle(ctx, 0, 4, 2, '#f08cb4');
+    ellipse(ctx, 0, -9, 13, 3.5, '#e8c46a'); // straw hat brim
+    ellipse(ctx, 0, -12, 7, 5, '#f0d27c');
+  } else {
+    ellipse(ctx, 0, 2, 13, 15, '#8a6a52');
+    ellipse(ctx, 0, 6, 8, 9, '#d8bf9f');
+    circle(ctx, -5, -4, 6, '#fff');
+    circle(ctx, 5, -4, 6, '#fff');
+    circle(ctx, -5, -4, 2.6, '#2a1a30');
+    circle(ctx, 5, -4, 2.6, '#2a1a30');
+    ctx.strokeStyle = '#4a2a5e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(-5, -4, 6, 0, Math.PI * 2);
+    ctx.arc(5, -4, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-3, 0);
+    ctx.lineTo(0, 4);
+    ctx.lineTo(3, 0);
+    ctx.fillStyle = '#f2b44a';
+    ctx.fill();
+  }
+  ctx.restore();
+  if (done) {
+    circle(ctx, x + 15, y - 24, 9, '#2fae6a');
+    text(ctx, '✓', x + 15, y - 19, 13, 'center', '#fff');
+  }
+}
+
+function drawItem(ctx, it, time, lit) {
+  const x = it.x;
+  const y = it.y + Math.sin(time * 3 + x) * 1.5;
+  if (it.kind === 'spoon') {
+    glow(ctx, x, y, 22, '255,235,150', 0.55);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.7);
+    ctx.fillStyle = '#b07a44';
+    ctx.fillRect(-1.5, -4, 3, 15);
+    ellipse(ctx, 0, -8, 5, 6.5, '#c68b50');
+    ctx.restore();
+  } else if (it.kind === 'book') {
+    glow(ctx, x, y, 22, '255,235,150', 0.55);
+    panel(ctx, x - 9, y - 11, 18, 22, 3, '#d8407e');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x - 6, y - 8, 3, 16);
+    ctx.fillRect(x - 1, y - 4, 7, 2);
+    ctx.fillRect(x - 1, y + 1, 7, 2);
+  } else if (it.kind === 'lantern') {
+    if (lit) glow(ctx, x, y, 36, '255,224,120', 0.85);
+    ctx.fillStyle = '#6b5a7c';
+    ctx.fillRect(x - 1.5, y - 15, 3, 6);
+    panel(ctx, x - 7, y - 10, 14, 18, 5, lit ? '#ffe46a' : '#7e7390', '#4a2a5e');
+    if (lit) sparkle(ctx, x + 9, y - 12, 4 + Math.sin(time * 5) * 1, '#fff7c0');
+  } else if (it.kind === 'seed') {
+    glow(ctx, x, y, 20, '255,240,170', 0.5);
+    ellipse(ctx, x, y, 5, 7, '#9a6a3a', 0.5);
+    ellipse(ctx, x - 1.5, y - 2, 1.5, 2.5, 'rgba(255,255,255,0.6)', 0.5);
+  }
+}
+
+function drawItems(ctx, gs, time) {
+  const done = (id) => gs.quests[id] === 'done';
+  if (gs.quests.lumi !== 'idle') ITEMS.lanterns.forEach((p, i) => drawItem(ctx, { kind: 'lantern', ...p }, time, gs.got.lanterns[i] || done('lumi')));
+  for (const it of visibleItems(gs)) if (it.kind !== 'lantern') drawItem(ctx, it, time, false);
+}
+
+// ---- HUD and panels ----
+function hud(ctx, gs, strings) {
+  panel(ctx, 8, 6, W - 16, 52, 22, 'rgba(255,255,255,0.88)', 'rgba(255,255,255,0.95)');
+  text(ctx, `${strings.hudQuests} ${questsDone(gs)}/5`, 26, 25, 15, 'left', PINK, 150);
+  const carried = gs.carrying ? strings.items[gs.carrying] : strings.nothing;
+  text(ctx, `${strings.hudCarrying}: ${carried}`, W - 26, 25, 15, 'right', INK, 260);
+  QUEST_IDS.forEach((id, i) => {
+    const x = 22 + i * 186;
+    const done = gs.quests[id] === 'done';
+    circle(ctx, x + 6, 43, 6, done ? '#2fae6a' : 'rgba(224,33,138,0.18)');
+    if (done) text(ctx, '✓', x + 6, 47, 10, 'center', '#fff');
+    let label = strings.quests[id];
+    if (id === 'lumi' && gs.quests.lumi === 'active') label += ` ${litLanterns(gs)}/3`;
+    if (id === 'coco' && gs.quests.coco === 'active') label += ` ${seedsFound(gs)}/3`;
+    text(ctx, label, x + 16, 48, 12, 'left', done ? '#1f7a4a' : INK, 166);
+  });
+}
+
+function dialoguePanel(ctx, gs, strings) {
+  const d = gs.dialogue;
+  const y = H - 138;
+  panel(ctx, 40, y, W - 80, 118, 28, stops(ctx.createLinearGradient(0, y, 0, y + 118), [[0, 'rgba(255,255,255,0.96)'], [1, 'rgba(255,230,246,0.96)']]), PINK);
+  text(ctx, `${strings.names[d.who]} · ${strings.roles[d.who]}`, 66, y + 30, 18, 'left', PINK, W - 160);
+  const lines = wrap(ctx, strings.dialogue[d.lines[d.index]], W - 150, 19);
+  lines.slice(0, 2).forEach((ln, i) => text(ctx, ln, 66, y + 62 + i * 25, 19, 'left', INK, W - 150));
+  text(ctx, strings.next, W - 66, y + 104, 13, 'right', 'rgba(74,42,94,0.7)', 200);
+}
+
+function overlay(ctx, lines) {
+  ctx.fillStyle = 'rgba(30,16,50,0.55)';
+  ctx.fillRect(0, 0, W, H);
+  const h = 70 + lines.length * 46;
+  const y = H / 2 - h / 2;
+  panel(ctx, W / 2 - 320, y, 640, h, 32, stops(ctx.createLinearGradient(0, y, 0, y + h), [[0, 'rgba(120,70,170,0.92)'], [1, 'rgba(60,30,100,0.92)']]), 'rgba(255,255,255,0.55)');
+  lines.forEach(([str, size], i) => text(ctx, str, W / 2, y + 64 + i * 46, size, 'center', '#fff', 640 - 64));
+}
+
+// Pick-a-dog cards, same layout idea as Rainbow Paws.
+const CARDS = [
+  { id: 'barbie', x: 170, y: 150, w: 290, h: 280 },
+  { id: 'lula', x: 500, y: 150, w: 290, h: 280 },
+];
+
+function drawSelect(ctx, strings, chosen, looks, time) {
+  const g = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [1, '#ffe3f3']]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  panel(ctx, W / 2 - 280, 22, 560, 100, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.title, W / 2, 70, 40, 'center', PINK, 520);
+  text(ctx, strings.pickTitle, W / 2, 104, 20, 'center', INK, 520);
+  CARDS.forEach((card, i) => {
+    const on = i === chosen;
+    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? PINK : 'rgba(224,33,138,0.25)');
+    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 130, on ? 64 : 56, time, looks[card.id]);
+    text(ctx, strings.dogs[card.id], card.x + card.w / 2, card.y + 250, 28, 'center', on ? PINK : INK, card.w - 30);
+  });
+  text(ctx, strings.pickHint, W / 2, 480, 20, 'center', INK, W - 80);
+}
+
+// view: { screen: 'select'|'play', chosen, kind, gs, fades, paused, flash, looks, path }
+function render(ctx, view, strings, time) {
+  if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time); return; }
+  const { gs, fades } = view;
+  drawGround(ctx, fades, time);
+  drawItems(ctx, gs, time);
+  const near = gs.dialogue ? null : nearbyCreature(gs);
+  // Trees, creatures and the dog are depth-sorted by their feet.
+  const things = TREES.map((t) => ({ y: (t.r + 1) * TILE, draw: () => drawTree(ctx, t.c, t.r, fades) }));
+  for (const id of QUEST_IDS) {
+    const c = CREATURES[id];
+    things.push({ y: c.y + 12, draw: () => {
+      drawCreature(ctx, id, c.x, c.y, time, gs.quests[id] === 'done');
+      if (gs.quests[id] === 'idle') text(ctx, '!', c.x, c.y - 24 + Math.sin(time * 4) * 2, 20, 'center', PINK);
+      if (near === id) text(ctx, strings.talk, c.x, c.y - 34, 13, 'center', INK, 150);
+    } });
+  }
+  things.push({ y: gs.dog.y + 14, draw: () => {
+    ctx.save();
+    const moving = view.moving ? Math.abs(Math.sin(time * 12)) * 2 : 0;
+    drawDog(ctx, view.kind, gs.dog.x, gs.dog.y - 10 - moving, 20, time, view.looks[view.kind]);
+    ctx.restore();
+  } });
+  things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
+  if (view.path?.length) {
+    const end = view.path[view.path.length - 1];
+    circle(ctx, end.x, end.y, 5 + Math.sin(time * 6) * 1.5, 'rgba(224,33,138,0.5)');
+  }
+  hud(ctx, gs, strings);
+  if (view.flash) {
+    panel(ctx, W / 2 - 160, 66, 320, 32, 16, 'rgba(255,255,255,0.9)', 'rgba(224,33,138,0.4)');
+    text(ctx, strings.notices[view.flash.key] ?? '', W / 2, 88, 16, 'center', PINK, 300);
+  }
+  if (gs.dialogue) dialoguePanel(ctx, gs, strings);
+  if (gs.status === 'won') {
+    overlay(ctx, [[strings.winTitle, 36], [strings.winText.replace('{dog}', strings.dogs[view.kind]), 22], [strings.again, 18]]);
+    sparkle(ctx, W / 2 - 280, H / 2 - 90, 10 + Math.sin(time * 4) * 3, '#fff7c0');
+    heart(ctx, W / 2 + 280, H / 2 - 80, 14, '#ff8ec4');
+  } else if (view.paused) overlay(ctx, [[strings.pause, 44], [strings.resume, 22]]);
+}
+
+function start() {
+  const root = document.getElementById('game');
+  const canvas = document.getElementById('game-canvas');
+  if (!root || !canvas) return;
+  const strings = JSON.parse(root.dataset.strings);
+  const ctx = canvas.getContext('2d');
+  const storage = getStorage();
+  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  const view = {
+    screen: 'select',
+    chosen: Math.max(0, DOGS.indexOf(loadDog(storage))),
+    kind: loadDog(storage),
+    gs: createGame(),
+    fades: Object.fromEntries(QUEST_IDS.map((id) => [id, 0])),
+    paused: false,
+    flash: null,
+    looks,
+    path: [],
+    moving: false,
+  };
+  const keys = new Set();
+  let flashTime = 0;
+  let lastSeq = 0;
+
+  const begin = (i) => {
+    view.chosen = i;
+    view.kind = CARDS[i].id;
+    saveDog(storage, view.kind);
+    view.gs = createGame();
+    view.fades = Object.fromEntries(QUEST_IDS.map((id) => [id, 0]));
+    view.path = [];
+    view.paused = false;
+    lastSeq = 0;
+    view.screen = 'play';
+  };
+  const interact = () => {
+    view.path = [];
+    view.gs = talk(view.gs);
+  };
+  const toCanvas = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+  };
+  const MOVE_KEYS = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'];
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
+    const handled = [...MOVE_KEYS, 'e', 'enter', 'p', 'escape'];
+    if (!handled.includes(k)) return;
+    e.preventDefault();
+    if (view.screen === 'select') {
+      if (e.repeat) return;
+      if (k === 'arrowleft' || k === 'a') view.chosen = 0;
+      else if (k === 'arrowright' || k === 'd') view.chosen = 1;
+      else if (k === 'enter' || k === 'e') begin(view.chosen);
+      return;
+    }
+    if (view.gs.status === 'won') { if (!e.repeat && k === 'enter') begin(view.chosen); return; }
+    if (k === 'p' || k === 'escape') { if (!e.repeat) view.paused = !view.paused; return; }
+    if (view.paused) return;
+    if (k === 'e' || k === 'enter') { if (!e.repeat) interact(); return; }
+    keys.add(k);
+    view.path = [];
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = toCanvas(e);
+    if (view.screen === 'select') {
+      const i = CARDS.findIndex((c) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h);
+      if (i >= 0) begin(i);
+      return;
+    }
+    if (view.gs.status === 'won') { begin(view.chosen); return; }
+    if (view.paused) { view.paused = false; return; }
+    if (view.gs.dialogue) { interact(); return; }
+    const id = QUEST_IDS.find((q) => Math.hypot(p.x - CREATURES[q].x, p.y - CREATURES[q].y) < 26);
+    if (id) {
+      if (nearbyCreature(view.gs) === id) interact();
+      else view.path = findPath(view.gs.dog, CREATURES[id]);
+    } else view.path = findPath(view.gs.dog, p);
+  });
+
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(MAX_DT, (now - last) / 1000);
+    last = now;
+    if (view.screen === 'play' && !view.paused && view.gs.status === 'playing') {
+      let dx = (keys.has('arrowright') || keys.has('d') ? 1 : 0) - (keys.has('arrowleft') || keys.has('a') ? 1 : 0);
+      let dy = (keys.has('arrowdown') || keys.has('s') ? 1 : 0) - (keys.has('arrowup') || keys.has('w') ? 1 : 0);
+      if (!dx && !dy && view.path.length && !view.gs.dialogue) {
+        const t = view.path[0];
+        const d = Math.hypot(t.x - view.gs.dog.x, t.y - view.gs.dog.y);
+        if (d < 4) view.path.shift();
+        else { dx = (t.x - view.gs.dog.x) / d; dy = (t.y - view.gs.dog.y) / d; }
+      }
+      const before = view.gs.dog;
+      view.gs = update(view.gs, { dx, dy }, dt);
+      view.moving = Math.hypot(view.gs.dog.x - before.x, view.gs.dog.y - before.y) > 0.01;
+      if ((dx || dy) && !view.moving) view.path = [];
+      const seq = view.gs.notice?.seq ?? 0;
+      if (seq !== lastSeq) { lastSeq = seq; view.flash = view.gs.notice; flashTime = 2; }
+      if (view.gs.dialogue) view.path = [];
+    }
+    if (flashTime > 0) { flashTime -= dt; if (flashTime <= 0) view.flash = null; }
+    for (const id of QUEST_IDS) {
+      const target = view.gs.quests[id] === 'done' ? 1 : 0;
+      view.fades[id] += (target - view.fades[id]) * Math.min(1, dt * 2.5);
+    }
+    render(ctx, view, strings, now / 1000);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// auto start() dropped by the scratch bundler
+
+return { W, H, MAX_DT, INK, PINK, rgb, toHex, tone, PAL, panel, text, wrap, TREES, drawGround, drawWall, drawTree, drawCreature, drawItem, drawItems, hud, dialoguePanel, overlay, CARDS, drawSelect, render, start };
+})();
+
+// ---- src/game/paw-wardrobe/logic.js ----
+const M_src_game_paw_wardrobe_logic_js = (() => {
+// Pure wardrobe state: current dog, the look being edited and whether it has unsaved changes (S9).
+// Storage is injected (may be null or throw); persistence goes through look.js.
+const { DOGS, LOOK_OPTIONS, defaultLook, loadDog, loadLook, saveDog, saveLook } = M_src_game_look_js;
+
+function createWardrobe(storage) {
+  let dog = loadDog(storage);
+  let look = loadLook(storage, dog);
+  let dirty = false;
+
+  return {
+    get dog() { return dog; },
+    get look() { return { ...look }; },
+    get dirty() { return dirty; },
+    select(group, id) {
+      if (!Object.hasOwn(LOOK_OPTIONS, group) || !LOOK_OPTIONS[group].includes(id)) return false;
+      look[group] = id;
+      dirty = true;
+      return true;
+    },
+    reset() {
+      look = defaultLook(dog);
+      dirty = true;
+    },
+    save() {
+      const ok = saveLook(storage, dog, look);
+      if (ok) dirty = false;
+      return ok;
+    },
+    setDog(kind) {
+      if (!DOGS.includes(kind)) return false;
+      dog = kind;
+      look = loadLook(storage, kind);
+      dirty = false;
+      saveDog(storage, kind);
+      return true;
+    },
+  };
+}
+
+return { createWardrobe };
+})();
+
+// ---- src/game/paw-wardrobe/main.js ----
+const M_src_game_paw_wardrobe_main_js = (() => {
+// Paw Wardrobe: DOM controls (radio groups, Save, Reset) next to a live canvas preview.
+// Rules and persistence live in logic.js; strings come from data-strings on #game.
+const { drawDog, mix, ellipse, stops, glow, sparkle, heart } = M_src_game_dog_js;
+const { getStorage, LOOK_OPTIONS, DOGS } = M_src_game_look_js;
+const { createWardrobe } = M_src_game_paw_wardrobe_logic_js;
+
+const W = 960;
+const H = 540;
+
+function drawBackdrop(ctx, time, reduced) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  stops(g, [[0, '#cfeeff'], [0.6, '#fde4f2'], [1, '#ffd2ea']]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  glow(ctx, W / 2, H / 2 - 20, 300, [255, 255, 255], 0.7);
+  // pastel rainbow arch behind the dog
+  const bands = ['#ff8fb8', '#ffc58f', '#fff08f', '#a5f0b4', '#9ed8ff', '#c8a8ff'];
+  ctx.lineWidth = 16;
+  bands.forEach((c, i) => {
+    ctx.strokeStyle = mix(c, 0.35);
+    ctx.beginPath();
+    ctx.arc(W / 2, H - 40, 380 - i * 16, Math.PI, 0);
+    ctx.stroke();
+  });
+  // meadow
+  const m = ctx.createLinearGradient(0, H - 90, 0, H);
+  stops(m, [[0, '#c9f2c7'], [1, '#9fdfa8']]);
+  ctx.fillStyle = m;
+  ctx.beginPath();
+  ctx.ellipse(W / 2, H + 40, 560, 130, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ellipse(ctx, W / 2, H - 70, 150, 22, 'rgba(60,30,60,0.12)');
+  const t = reduced ? 0 : time;
+  [[130, 110], [820, 90], [190, 330], [770, 300], [480, 60]].forEach(([x, y], i) => {
+    sparkle(ctx, x, y + Math.sin(t * 2 + i) * 5, 14 + (i % 2) * 6, 'rgba(255,255,255,0.9)');
+  });
+  heart(ctx, 100, 440, 22, 'rgba(224,33,138,0.5)');
+  heart(ctx, 860, 430, 18, 'rgba(224,33,138,0.4)');
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function radioGroup(strings, name, ids, labelOf, current, onPick) {
+  const set = el('fieldset', 'wardrobe-group');
+  set.appendChild(el('legend', '', strings.groups[name]));
+  const row = el('div', 'wardrobe-options');
+  for (const id of ids) {
+    const label = el('label', 'wardrobe-option');
+    const input = el('input');
+    input.type = 'radio';
+    input.name = `wardrobe-${name}`;
+    input.value = id;
+    input.checked = id === current;
+    input.addEventListener('change', () => { if (input.checked) onPick(id); });
+    label.append(input, el('span', '', labelOf(id)));
+    row.appendChild(label);
+  }
+  set.appendChild(row);
+  return set;
+}
+
+function start() {
+  const root = document.getElementById('game');
+  const canvas = document.getElementById('game-canvas');
+  if (!root || !canvas) return;
+  const strings = JSON.parse(root.dataset.strings);
+  const ctx = canvas.getContext('2d');
+  const wardrobe = createWardrobe(getStorage());
+  const motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+  const panel = el('div', 'wardrobe');
+  const status = el('p', 'wardrobe-status');
+  status.setAttribute('role', 'status');
+  const groups = el('div', 'wardrobe-groups');
+  panel.append(groups);
+
+  const setStatus = (text) => { status.textContent = text; };
+
+  function render() {
+    groups.replaceChildren();
+    groups.appendChild(radioGroup(strings, 'dog', DOGS, (d) => strings.dogs[d], wardrobe.dog, (kind) => {
+      wardrobe.setDog(kind);
+      setStatus(strings.clean);
+      render();
+    }));
+    for (const group of Object.keys(LOOK_OPTIONS)) {
+      groups.appendChild(radioGroup(strings, group, LOOK_OPTIONS[group], (id) => strings.options[group][id], wardrobe.look[group], (id) => {
+        wardrobe.select(group, id);
+        setStatus(strings.unsaved);
+      }));
+    }
+  }
+
+  const actions = el('div', 'wardrobe-actions');
+  const saveBtn = el('button', 'wardrobe-button', strings.save);
+  saveBtn.type = 'button';
+  saveBtn.addEventListener('click', () => {
+    setStatus(wardrobe.save() ? strings.saved : strings.noStorage);
+  });
+  const resetBtn = el('button', 'wardrobe-button wardrobe-button-secondary', strings.reset);
+  resetBtn.type = 'button';
+  resetBtn.addEventListener('click', () => {
+    wardrobe.reset();
+    setStatus(strings.unsaved);
+    render();
+  });
+  actions.append(saveBtn, resetBtn);
+  panel.append(actions, status);
+  setStatus(strings.clean);
+  render();
+  root.after(panel);
+
+  function frame(ms) {
+    const time = motion && motion.matches ? 0 : ms / 1000;
+    drawBackdrop(ctx, time, motion?.matches);
+    drawDog(ctx, wardrobe.dog, W / 2, H / 2 + 30, 150, time, wardrobe.look);
+    if (!motion?.matches) requestAnimationFrame(frame);
+  }
+  if (motion && motion.addEventListener) {
+    motion.addEventListener('change', () => requestAnimationFrame(frame));
+  }
+  requestAnimationFrame(frame);
+}
+
+// auto start() dropped by the scratch bundler
+
+return { W, H, drawBackdrop, el, radioGroup, start };
+})();
+// ---- 02 artboard code: an autopilot drives each game's own rules (logic.js) and its own render/draw functions ----
+const D = {"strings":{"rp":{"title":"Patitas del Arcoíris","choose":"Elegí tu perrita","barbie":"Barbie","lula":"Lula","barbieDesc":"Maltés blanca y esponjosa","lulaDesc":"Parecida a una maltés, de pelo negro","level":"Nivel","score":"Puntos","paused":"Pausa","resume":"P o Esc para seguir","levelComplete":"¡Nivel completo!","next":"Enter o toque para el siguiente nivel","won":"¡Ganaste! Juntaste todo el arcoíris","gameover":"Fin del juego","restart":"Enter o toque para jugar de nuevo","levels":{"meadow":"Pradera de Tréboles","clouds":"Mar de Nubes","sunset":"Atardecer de Caramelo","night":"Noche de Estrellas","aurora":"Aurora Boreal"},"hints":{"clouds":"¡Cuidado con el viento!","sunset":"¡Los cristales rebotan!","night":"Viento y más tormentas","aurora":"Viento y cristales que rebotan"},"colors":{"red":"rojo","orange":"naranja","yellow":"amarillo","green":"verde","blue":"azul","indigo":"índigo","violet":"violeta"}},"cg":{"title":"Vuelo entre Nubes","pickTitle":"¿Quién vuela hoy?","pickHint":"← → para elegir, Enter o tocá para volar","barbie":"Barbie","lula":"Lula","score":"Puntos","best":"Mejor","stage":"Etapa","stageNames":{"dawn":"Amanecer","afternoon":"Tarde","night":"Noche"},"riseHint":"Mantené ↑, W, Espacio o la pantalla para subir","paused":"Pausa","pausedHint":"El cielo espera.","resumeHint":"P, Esc o un toque para seguir","stageComplete":"¡Etapa completa!","nextHint":"Enter o un toque para la próxima etapa","won":"¡Cruzaste el cielo!","gameOver":"Se acabaron los corazones","againHint":"Enter o un toque para volar de nuevo"},"cw":{"title":"Taller de Colores","pickTitle":"Elegí a tu perrita","pickHint":"← → o tocá una tarjeta · Enter para empezar","barbie":"Barbie","lula":"Lula","target":"Preparemos","recipe":"Receta","mistakes":"Errores","bridge":"Puente","pots":{"red":"Rojo","yellow":"Amarillo","blue":"Azul"},"colors":{"red":"Rojo","orange":"Naranja","yellow":"Amarillo","green":"Verde","blue":"Azul","indigo":"Índigo","violet":"Violeta"},"mix":"Mezclar","empty":"Vaciar","bowlEmpty":"Cuenco vacío","bowlMixed":"Mezcla","keysHint":"Teclas: 1 2 3 · Enter mezcla · Retroceso vacía","ok":"¡{color} listo! Otra franja del puente.","wrong":"Esa no es la receta. ¡Probá otra vez!","start":"Tocá una pintura para sumar una gota.","winTitle":"¡Puente terminado!","winStars":"Estrellas","winMistakes":"Errores","again":"Enter o tocá para jugar otra vez · Esc para cambiar de perrita"},"rb":{"title":"Ritmo del Arcoíris","pickDog":"Elegí quién baila","pickHint":"← → para elegir · Enter o tocá para seguir","barbie":"Barbie","lula":"Lula","songsTitle":"Elegí una canción","songsHint":"← → para elegir · Enter o tocá para tocarla · Esc vuelve","songNames":["Nube de algodón","Brisa de colores","Aurora"],"songLevels":["Suave","Media","Veloz"],"notes":"notas","score":"Puntos","combo":"Combo","meter":"Arcoíris","perfect":"¡Perfecto!","good":"Bien","miss":"Fallo","go":"¡Ya!","paused":"Pausa","pausedHint":"P, Esc o tocá para seguir","soundOn":"Sonido: sí (M)","soundOff":"Sonido: no (M)","passed":"¡Canción superada!","failed":"Casi... necesitás el 70% de aciertos","hits":"Aciertos","bestCombo":"Mejor combo","next":"Siguiente canción","retry":"Probar de nuevo","back":"Canciones","resultsHint":"Enter: continuar · Esc: canciones","laneKeys":["D","F","J","K"]},"cm":{"title":"Memoria de Cristales","pickTitle":"Elegí quién juega","pickHint":"← → para elegir, Enter o tocá para empezar","barbie":"Barbie","lula":"Lula","board":"Tablero","moves":"Movimientos","pairs":"Pares","boardDone":"¡Tablero completo!","won":"¡Encontraste todos los cristales!","next":"Enter, Espacio o tocá para seguir","again":"Enter, Espacio o tocá para volver a jugar","red":"Rojo","orange":"Naranja","yellow":"Amarillo","green":"Verde","blue":"Azul","indigo":"Índigo","violet":"Violeta","star":"Estrella","heart":"Corazón","moon":"Luna"},"pv":{"title":"Valle de las Patitas","pickTitle":"Elegí tu perrita","pickHint":"← → para elegir · Enter para empezar","dogs":{"barbie":"Barbie","lula":"Lula"},"names":{"rufo":"Rufo","tina":"Tina","lumi":"Lumi","coco":"Coco","olmo":"Olmo"},"roles":{"rufo":"erizo panadero","tina":"tortuga cartera","lumi":"luciérnaga","coco":"conejo jardinero","olmo":"búho bibliotecario"},"quests":{"rufo":"Rufo: la cuchara perdida","tina":"Tina: la carta para Olmo","lumi":"Lumi: encender 3 faroles","coco":"Coco: encontrar 3 semillas","olmo":"Olmo: devolver el libro"},"hudQuests":"Pedidos","hudCarrying":"Llevás","nothing":"nada","items":{"spoon":"una cuchara","letter":"una carta","book":"un libro"},"talk":"E / Enter: hablar","next":"E / Enter: seguir","notices":{"got_spoon":"¡Encontraste la cuchara!","got_book":"¡Encontraste el libro!","lit_lantern":"¡Farol encendido!","got_seed":"¡Semilla encontrada!","hands_full":"Tenés las manos ocupadas."},"pause":"Pausa","resume":"P o Esc para seguir","winTitle":"¡El valle recuperó sus colores!","winText":"Ayudaste a las cinco criaturas. Gracias, {dog}.","again":"Enter o toque para jugar otra vez","dialogue":{"hands_full":"Uy, tenés las manos ocupadas. Volvé cuando puedas llevar mi carta.","rufo_ask1":"¡Hola! Soy Rufo y horneo los panes del valle.","rufo_ask2":"Perdí mi cuchara de madera por el valle. ¿Me la traés?","rufo_remind":"Mi cuchara sigue perdida. ¡Buscala por el valle!","rufo_thanks1":"¡Mi cuchara! No sé cómo agradecerte.","rufo_thanks2":"Mirá cómo vuelve el color a mi rincón.","rufo_done":"¡Los panes salen riquísimos con mi cuchara!","tina_ask1":"Hola, soy Tina, la tortuga cartera. Voy despacito.","tina_ask2":"Esta carta es para Olmo, el búho. Cruzá el puente y llevásela.","tina_remind":"La carta es para Olmo, al otro lado del río.","tina_done":"¡Olmo recibió la carta! Gracias por apurarte por mí.","lumi_ask1":"¡Bzzz! Soy Lumi. Los faroles del valle se apagaron.","lumi_ask2":"Acercate a tres faroles para encenderlos.","lumi_remind":"Faltan faroles por encender. ¡Recorré el valle!","lumi_thanks1":"¡Los tres faroles brillan!","lumi_thanks2":"Mi rincón recuperó el color, gracias.","lumi_done":"¡Ahora el valle brilla de noche!","coco_ask1":"Hola, soy Coco, la coneja jardinera.","coco_ask2":"Se me perdieron tres semillas. ¿Me ayudás a encontrarlas?","coco_remind":"Todavía faltan semillas. Buscalas por el valle.","coco_thanks1":"¡Las tres semillas! Ya puedo plantar.","coco_thanks2":"Mi jardín vuelve a tener color.","coco_done":"¡Mis flores crecen hermosas!","olmo_ask1":"Uhu. Soy Olmo, el bibliotecario del valle.","olmo_ask2":"Se me cayó un libro por ahí. ¿Podés traérmelo?","olmo_remind":"Mi libro sigue perdido. Buscalo por el valle.","olmo_letter1":"¡Una carta de Tina! Qué amable sos por traerla.","olmo_letter2":"Si ves mi libro perdido, hablame otra vez.","olmo_thanks1":"¡Mi libro! Ahora puedo seguir leyendo.","olmo_thanks2":"La biblioteca recuperó su color.","olmo_done":"Uhu, qué buen día de lectura."}},"pw":{"title":"Vestidor de Patitas","save":"Guardar","reset":"Restablecer","saved":"¡Look guardado! Ya aparece en todos los juegos.","unsaved":"Cambios sin guardar.","clean":"Elegí una opción para probar el look.","noStorage":"No se pudo guardar: el almacenamiento del navegador no está disponible.","previewLabel":"Vista previa del look","dogs":{"barbie":"Barbie","lula":"Lula"},"groups":{"dog":"Perrita","bow":"Moño","wings":"Alas","collar":"Collar","accessory":"Accesorio"},"options":{"bow":{"pink":"Rosa","violet":"Violeta","sky":"Celeste","mint":"Menta","gold":"Dorado"},"wings":{"rainbow":"Arcoíris","sky":"Celeste","rose":"Rosa","gold":"Dorado"},"collar":{"none":"Ninguno","pearls":"Perlas","hearts":"Corazones","stars":"Estrellas","bell":"Cascabel"},"accessory":{"none":"Ninguno","flowerCrown":"Corona de flores","starClip":"Broche de estrella","scarf":"Bufanda","glasses":"Anteojos"}}}}};
+const S = D.strings;
+const RPm = M_src_game_main_js, RPl = M_src_game_logic_js;
+const CGm = M_src_game_cloud_glide_main_js, CGl = M_src_game_cloud_glide_logic_js;
+const CWm = M_src_game_color_workshop_main_js, CWl = M_src_game_color_workshop_logic_js;
+const RBm = M_src_game_rainbow_beat_main_js, RBl = M_src_game_rainbow_beat_logic_js;
+const CMm = M_src_game_crystal_memory_main_js, CMl = M_src_game_crystal_memory_logic_js;
+const PVm = M_src_game_paw_valley_main_js, PVl = M_src_game_paw_valley_logic_js;
+const PWm = M_src_game_paw_wardrobe_main_js;
+const LOOK = M_src_game_look_js;
+
+function rng(seed) {
+  return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const games = {};
+
+games.rp = {
+  pose: 5,
+  init() { this.t = 0; this.rnd = rng(11); this.s = RPl.createGame({ character: 'barbie', random: this.rnd }); },
+  update(dt) {
+    let s = this.s;
+    this.t += dt;
+    if (s.status === 'levelComplete') s = RPl.nextLevel(s);
+    else if (s.status !== 'playing') s = RPl.createGame({ character: 'barbie', random: this.rnd });
+    const d = s.dog;
+    let target = null;
+    for (const c of s.crystals) if (c.y < d.y && (!target || c.y > target.y)) target = c;
+    let dir = target && Math.abs(target.x - d.x) > 8 ? Math.sign(target.x - d.x) : 0;
+    for (const k of s.clouds) if (Math.abs(k.x - d.x) < 100 && k.y > d.y - 230 && k.y < d.y + 40) dir = k.x >= d.x ? -1 : 1;
+    this.s = RPl.step(s, { left: dir < 0, right: dir > 0, pause: false }, dt);
+  },
+  draw(ctx) { RPm.render(ctx, this.s, S.rp, 0, this.t); },
+};
+
+games.cg = {
+  pose: 4,
+  init() { this.t = 0; this.rnd = rng(5); this.s = CGl.startGame(CGl.createGame({ random: this.rnd, best: 0 }), 'barbie'); },
+  update(dt) {
+    let s = this.s;
+    this.t += dt;
+    if (s.status === 'stageComplete') s = CGl.nextStage(s);
+    else if (s.status !== 'playing') s = CGl.startGame(s, 'barbie');
+    const col = s.columns.find((c) => c.x + CGl.COL_W > CGl.DOG_X - 10);
+    const target = col ? col.gapY : CGl.H / 2;
+    this.s = CGl.step(s, { rise: s.y + s.vy * 0.18 > target, pause: false }, dt);
+  },
+  draw(ctx) { CGm.render(ctx, this.s, S.cg, 0, this.t, {}); },
+};
+
+games.cw = {
+  pose: 9,
+  init() {
+    this.t = 0; this.wait = 0.6; this.queue = [];
+    this.g = { screen: 'play', s: CWl.createGame(), dog: 'barbie', looks: undefined, flash: 0, message: '', messageKind: '', pressed: {}, drop: null, all: {} };
+  },
+  update(dt) {
+    const g = this.g;
+    this.t += dt;
+    g.flash = Math.max(0, g.flash - dt * 0.8);
+    for (const k of Object.keys(g.pressed)) g.pressed[k] = Math.max(0, g.pressed[k] - dt);
+    if (g.drop) { g.drop.t += dt; if (g.drop.t >= 0.3) g.drop = null; }
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    if (g.screen === 'won') { this.init(); return; }
+    this.wait = 0.7;
+    if (!this.queue.length) {
+      const id = CWl.currentTarget(g.s);
+      for (const p of CWl.POTS) for (let i = 0; i < (CWl.RECIPES[id][p] || 0); i++) this.queue.push(p);
+      this.queue.push('mix');
+    }
+    const a = this.queue.shift();
+    if (a === 'mix') {
+      g.pressed.mix = 0.15;
+      const id = CWl.currentTarget(g.s);
+      const next = CWl.mixBowl(g.s);
+      g.s = next;
+      g.message = S.cw.ok.replace('{color}', S.cw.colors[id]);
+      g.messageKind = 'ok';
+      g.flash = 1;
+      if (next.status === 'won') { g.screen = 'won'; this.wait = 3.5; }
+    } else {
+      const next = CWl.addDrop(g.s, a);
+      g.pressed[a] = 0.15;
+      if (next !== g.s) g.drop = { pot: a, t: 0 };
+      g.s = next;
+      g.message = '';
+    }
+  },
+  draw(ctx) { (this.g.screen === 'won' ? CWm.drawWon : CWm.drawWorkshop)(ctx, this.g, S.cw, this.t); },
+};
+
+games.rb = {
+  pose: 6,
+  init(song = 0) {
+    this.song = song; this.t = 0; this.n = 0; this.done = 0;
+    this.ui = RBm.createUi(0);
+    this.ui.screen = 'play'; this.ui.song = song; this.ui.run = RBl.createRun(RBl.SONGS[song]); this.ui.time = -0.8;
+  },
+  update(dt) {
+    const ui = this.ui;
+    this.t += dt;
+    ui.time += dt;
+    ui.run.notes.forEach((n, i) => {
+      if (n.result !== null || n.time > ui.time || i % 11 === 5) return;
+      const out = RBl.pressLane(ui.run, n.lane, n.time + (i % 3 === 0 ? 0.08 : 0.01));
+      if (!out.judgement) return;
+      ui.run = out.run; ui.hold[n.lane] = this.t; ui.popup = { kind: out.judgement, at: this.t };
+    });
+    const before = ui.run.miss;
+    ui.run = RBl.advance(ui.run, ui.time);
+    if (ui.run.miss > before) ui.popup = { kind: 'miss', at: this.t };
+    if (RBl.isFinished(ui.run)) { this.done += dt; if (this.done > 1) this.init((this.song + 1) % RBl.SONGS.length); }
+  },
+  draw(ctx) { RBm.render(ctx, this.ui, S.rb, {}, this.t); },
+};
+
+games.cm = {
+  pose: 5,
+  init(board = 0) {
+    this.t = 0; this.wait = 0.7; this.rnd = this.rnd || rng(3);
+    let s = CMl.createGame({ random: this.rnd });
+    for (let i = 0; i < board; i++) s = { ...s, status: 'boardDone' }, s = CMl.nextBoard(s, this.rnd);
+    this.v = { screen: 'game', chosen: 0, state: s, anims: s.cards.map(() => 0), kind: 'barbie', looks: {}, showCursor: false };
+  },
+  update(dt) {
+    const v = this.v;
+    this.t += dt;
+    v.state = CMl.tick(v.state, dt);
+    v.anims = v.anims.map((a, i) => {
+      const target = v.state.cards[i].state === 'down' ? 0 : 1;
+      return a < target ? Math.min(target, a + dt * 5) : Math.max(target, a - dt * 5);
+    });
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    const st = v.state;
+    if (st.status === 'boardDone') { this.wait = 1.8; v.state = CMl.nextBoard(st, this.rnd); v.anims = v.state.cards.map(() => 0); return; }
+    if (st.status === 'won') { this.wait = 2.4; this.init(0); return; }
+    if (st.open.length >= 2) return;
+    this.wait = 0.55;
+    const down = st.cards.map((c, i) => i).filter((i) => st.cards[i].state === 'down');
+    if (st.open.length === 0) { this.first = down[Math.floor(this.rnd() * down.length)]; v.state = CMl.flip(st, this.first); return; }
+    const mate = down.find((i) => st.cards[i].face === st.cards[st.open[0]].face);
+    const wrong = down.filter((i) => i !== mate);
+    v.state = CMl.flip(st, this.rnd() < 0.35 && wrong.length ? wrong[Math.floor(this.rnd() * wrong.length)] : mate);
+  },
+  draw(ctx) { CMm.render(ctx, this.v, S.cm, this.t); },
+};
+
+games.pv = {
+  pose: 30,
+  init() {
+    this.t = 0; this.wait = 0; this.i = 0; this.path = []; this.flashT = 0; this.seq = 0;
+    this.v = { screen: 'play', chosen: 0, kind: 'barbie', gs: PVl.createGame(), fades: Object.fromEntries(PVl.QUEST_IDS.map((id) => [id, 0])), paused: false, flash: null, looks: {}, path: [], moving: false };
+    const C = PVl.CREATURES, I = PVl.ITEMS;
+    this.plan = [
+      { talk: true, id: 'rufo', pos: C.rufo }, { pos: I.spoon }, { talk: true, id: 'rufo', pos: C.rufo },
+      { talk: true, id: 'lumi', pos: C.lumi }, { pos: I.lanterns[0] }, { pos: I.lanterns[1] }, { pos: I.lanterns[2] },
+      { talk: true, id: 'tina', pos: C.tina }, { talk: true, id: 'olmo', pos: C.olmo },
+    ];
+  },
+  update(dt) {
+    const v = this.v;
+    this.t += dt;
+    for (const id of PVl.QUEST_IDS) v.fades[id] += ((v.gs.quests[id] === 'done' ? 1 : 0) - v.fades[id]) * Math.min(1, dt * 2.5);
+    if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) v.flash = null; }
+    v.moving = false;
+    const gs = v.gs;
+    if (gs.dialogue) {
+      this.wait -= dt;
+      if (this.wait <= 0) { v.gs = PVl.talk(gs); this.wait = 1.1; }
+      return;
+    }
+    const tg = this.plan[this.i];
+    if (!tg) { this.wait -= dt; if (this.wait < -3) this.init(); return; }
+    if (tg.talk && PVl.nearbyCreature(gs) === tg.id) { v.gs = PVl.talk(gs); this.wait = 1.1; this.i++; this.path = []; return; }
+    if (!tg.talk && Math.hypot(gs.dog.x - tg.pos.x, gs.dog.y - tg.pos.y) < 14) { this.i++; this.path = []; return; }
+    if (!this.path.length) { this.path = PVl.findPath(gs.dog, tg.pos); if (!this.path.length) { this.i++; return; } }
+    const p = this.path[0];
+    const d = Math.hypot(p.x - gs.dog.x, p.y - gs.dog.y);
+    if (d < 4) { this.path.shift(); return; }
+    const before = gs.dog;
+    v.gs = PVl.update(gs, { dx: (p.x - gs.dog.x) / d, dy: (p.y - gs.dog.y) / d }, dt);
+    v.moving = Math.hypot(v.gs.dog.x - before.x, v.gs.dog.y - before.y) > 0.01;
+    const seq = v.gs.notice?.seq ?? 0;
+    if (seq !== this.seq) { this.seq = seq; v.flash = v.gs.notice; this.flashT = 2; }
+  },
+  draw(ctx) { PVm.render(ctx, this.v, S.pv, this.t); },
+};
+
+games.pw = {
+  pose: 2,
+  init() { this.t = 0; },
+  update(dt) { this.t += dt; },
+  draw(ctx) {
+    const k = Math.floor(this.t / 2.2);
+    const O = LOOK.LOOK_OPTIONS;
+    const look = { bow: O.bow[k % O.bow.length], wings: O.wings[(k * 3) % O.wings.length], collar: O.collar[(k + 1) % O.collar.length], accessory: O.accessory[(k * 2 + 1) % O.accessory.length] };
+    PWm.drawBackdrop(ctx, this.t, false);
+    M_src_game_dog_js.drawDog(ctx, k % 2 ? 'lula' : 'barbie', 480, 300, 150, this.t, look);
+  },
+};
+
+// ---- loop: ~30 fps, paused when the tab is hidden, off screen or by the user; one posed frame under reduced motion ----
+const ids = Object.keys(games);
+for (const id of ids) {
+  const g = games[id];
+  g.canvas = document.querySelector(`canvas[data-game="${id}"]`);
+  g.ctx = g.canvas.getContext('2d');
+  g.vis = true;
+  g.init();
+}
+const paint = (g) => { g.ctx.setTransform(0.5, 0, 0, 0.5, 0, 0); g.draw(g.ctx); };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const btn = document.getElementById('motion');
+let userPaused = false, raf = 0, last = 0, acc = 0;
+function pose() { for (const id of ids) { const g = games[id]; g.init(); for (let i = 0; i < g.pose * 30; i++) g.update(1 / 30); paint(g); } }
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  acc += Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (acc < 1 / 30) return;
+  const dt = Math.min(acc, 0.05);
+  acc = 0;
+  for (const id of ids) { const g = games[id]; if (g.vis) { g.update(dt); paint(g); } }
+}
+function sync() {
+  const run = !userPaused && !reduce.matches && document.visibilityState === 'visible';
+  if (run && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
+  btn.disabled = reduce.matches;
+  btn.setAttribute('aria-pressed', String(userPaused));
+  btn.textContent = reduce.matches ? 'Animación detenida por tu preferencia del sistema' : userPaused ? 'Reanudar animación' : 'Pausar animación';
+}
+btn.addEventListener('click', () => { userPaused = !userPaused; sync(); });
+document.addEventListener('visibilitychange', sync);
+reduce.addEventListener('change', () => { if (reduce.matches) pose(); sync(); });
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver((es) => es.forEach((e) => { games[e.target.dataset.game].vis = e.isIntersecting; }));
+  for (const id of ids) io.observe(games[id].canvas);
+}
+pose();
+sync();
+
+</script>
+</body>
+</html>
