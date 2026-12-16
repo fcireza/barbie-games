@@ -16,8 +16,8 @@ Branch: feat/fairy-dogs-game. No Mattel names, characters, art or game files are
 
 ## Tasks
 
-- T1 (S1-S6) game logic module + tests, canvas renderer with the two dogs, play pages and home links, README — worker — commit: pending
-- T2 (S2-S4, S6) browser check: headless Chrome screenshots of the character select and gameplay — inline — commit: n/a
+- T1 (S1-S6) game logic module + tests, canvas renderer with the two dogs, play pages and home links, README — worker — commit: ecfe35e (done)
+- T2 (S2-S4, S6) browser check: headless Chrome screenshots of the character select and gameplay — inline — commit: n/a (done)
 - T3 (S7) push branch — blocked on user permission — commit: n/a
 
 ## Log
@@ -25,3 +25,4 @@ Branch: feat/fairy-dogs-game. No Mattel names, characters, art or game files are
 - L1 (user): "hace el juego en base al remake, y agrega como opciomes de personaje a perros. ejemplo mi Maltes llamada Barbie de pelo blanco, o Lula similar a una maltes perode pelo negro.. hazlo en una nueva rama yo me viy a descansae asi que pide los permisos" then "sigue".
 - L2 (decision): a remake of the specific Mattel game is declined (earlier, L10 of barbie-games.md); this is an original game in the genre with the user's own dogs as characters. Name: "Patitas del Arcoíris" (es) / "Rainbow Paws" (en).
 - L3 (user): "si es posible me gustaria.lo mas parecido a ese juego. lo mas fiel posible". Decision: the game mechanic (fly left/right to catch magic crystals, per Mattel's product description of the DVD game) is generic and adopted; the original's characters, names, art, scenery, levels and music are not recreated. S3 rewritten; T1 worker informed mid-run.
+- L4 (evidence): worker built T1 (22 logic tests). Two existing site tests were updated by the parent for S4 (file list now includes play/ pages; link pattern allows play/ and game/main.js). Browser check (puppeteer-core + Chrome, scratch dir /tmp/rp-check): select screen es/en renders Barbie (white) and Lula (black); Enter after ArrowRight starts with Lula; holding ArrowLeft moves her; P pauses; home links to play/. Found and fixed: the dog was clamped by its 30px hitbox and the drawing with wings was cut at the edges; added DOG_EDGE_MARGIN=64 (RED: missing export, GREEN 49/49). Only console error: 404 favicon.ico (site has none).
