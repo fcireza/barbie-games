@@ -7,20 +7,18 @@ function apply() {
   const q = normalize($('q').value);
   const platform = $('platform').value;
   const decade = $('decade').value;
-  const playableOnly = $('playable').checked;
   let shown = 0;
   for (const li of games) {
     const visible =
       (!q || li.dataset.title.includes(q)) &&
       (!platform || li.dataset.platforms.split('|').includes(platform)) &&
-      (!decade || li.dataset.decade === decade) &&
-      (!playableOnly || li.dataset.playable === 'true');
+      (!decade || li.dataset.decade === decade);
     li.hidden = !visible;
     if (visible) shown++;
   }
-  $('count').textContent = `${shown} of ${games.length} games`;
+  $('count').textContent = $('count').dataset.template.replace('{shown}', shown).replace('{total}', games.length);
 }
 
-for (const id of ['q', 'platform', 'decade', 'playable']) $(id).addEventListener('input', apply);
+for (const id of ['q', 'platform', 'decade']) $(id).addEventListener('input', apply);
 document.querySelector('.filters').addEventListener('submit', (e) => e.preventDefault());
 apply();

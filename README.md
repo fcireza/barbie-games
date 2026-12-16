@@ -9,7 +9,7 @@ apps, plus a static site where you can play the ones that run in the browser.
    - Wikipedia: [List of Barbie video games](https://en.wikipedia.org/wiki/List_of_Barbie_video_games)
    - Internet Archive: search API for Barbie software items
    - Wikidata: video games in the Barbie franchise
-2. **Build** (`pnpm build`): generates the static site in `dist/` from `data/games.json`.
+2. **Build** (`pnpm build`): generates the static site in `dist/` from `data/games.json`. The site lists only playable games (those with an in-browser emulator) and is published in Spanish (root) and English (`/en/`).
 3. **Test** (`pnpm test`).
 
 ## Playing in the browser
@@ -18,7 +18,7 @@ This repository and the site **never host game files** (ROMs, ISOs, SWFs). A gam
 playable only when the Internet Archive runs it with an in-browser emulator (Ruffle
 for Flash, DOSBox, or console emulators); the site embeds
 `https://archive.org/embed/<identifier>`, and the Archive serves the file. Archived
-items without an emulator are listed as links only.
+items without an emulator stay in `data/games.json` but are not listed on the site.
 
 The home page features the *Barbie: Fairytopia* games first.
 

@@ -12,15 +12,45 @@ export function escapeHtml(value) {
 
 const CSP = "default-src 'self'; frame-src https://archive.org; img-src 'self'";
 
+const STRINGS = {
+  es: {
+    lang: 'es', switchLabel: 'Español', siteTitle: 'Juegos de Barbie',
+    summary: '{n} juegos para jugar en el navegador.',
+    featured: 'Destacado: Barbie: Fairytopia',
+    decade: 'Década de {d}', count: '{shown} de {total} juegos',
+    back: 'Todos los juegos de Barbie',
+    year: 'Año', platforms: 'Plataformas', publisher: 'Editora', developer: 'Desarrolladora', unknown: 'Desconocido',
+    archived: 'Copias archivadas', sources: 'Fuentes',
+    search: 'Buscar un título', platform: 'Plataforma', decadeLabel: 'Década',
+    allPlatforms: 'Todas las plataformas', allDecades: 'Todas las décadas',
+    emulator: 'Corre en el emulador de Internet Archive ({e}).', open: 'Abrir en archive.org',
+    footer: 'Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.',
+  },
+  en: {
+    lang: 'en', switchLabel: 'English', siteTitle: 'Barbie Games',
+    summary: '{n} games playable in the browser.',
+    featured: 'Featured: Barbie: Fairytopia',
+    decade: '{d}s', count: '{shown} of {total} games',
+    back: 'All Barbie games',
+    year: 'Year', platforms: 'Platforms', publisher: 'Publisher', developer: 'Developer', unknown: 'Unknown',
+    archived: 'Archived copies', sources: 'Sources',
+    search: 'Search a title', platform: 'Platform', decadeLabel: 'Decade',
+    allPlatforms: 'All platforms', allDecades: 'All decades',
+    emulator: 'Runs in the Internet Archive emulator ({e}).', open: 'Open on archive.org',
+    footer: 'Games run on the Internet Archive; this site hosts no game files. Barbie is a trademark of Mattel.',
+  },
+};
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, k) => values[k]);
+
 const SOURCE_LABELS = { wikipedia: 'Wikipedia', wikidata: 'Wikidata', 'internet-archive': 'Internet Archive' };
 
 const searchText = (title) =>
   title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const decade = (year) => (year ? String(Math.floor(year / 10) * 10) : '');
 
-function page({ title, root, body, script }) {
+function page({ t, title, root, switchHref, body, script }) {
   return `<!doctype html>
-<html lang="en">
+<html lang="${t.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,6 +59,7 @@ function page({ title, root, body, script }) {
 <link rel="stylesheet" href="${root}style.css">
 </head>
 <body>
+<nav class="lang-switch"><a href="${switchHref}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.switchLabel}</a></nav>
 ${body}
 ${script ? `<script src="${root}${script}"></script>` : ''}
 </body>
@@ -36,12 +67,12 @@ ${script ? `<script src="${root}${script}"></script>` : ''}
 `;
 }
 
-function details(game) {
+function details(game, t) {
   const rows = [
-    ['Year', game.year ?? 'Unknown'],
-    ['Platforms', game.platforms.join(', ') || 'Unknown'],
-    ['Publisher', game.publisher ?? 'Unknown'],
-    ['Developer', game.developer ?? 'Unknown'],
+    [t.year, game.year ?? t.unknown],
+    [t.platforms, game.platforms.join(', ') || t.unknown],
+    [t.publisher, game.publisher ?? t.unknown],
+    [t.developer, game.developer ?? t.unknown],
   ];
   return `<dl class="details">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
 }
@@ -50,71 +81,78 @@ function links(items, label) {
   return items.map((item) => `<li><a href="${escapeHtml(item.url)}" rel="noopener">${escapeHtml(label(item))}</a></li>`).join('\n');
 }
 
-export function renderGame(game) {
+function gamePage(game, t, prefix) {
+  // prefix is '' for Spanish and 'en/' for English; the page lives at <prefix>games/<id>/.
+  const up = prefix ? '../../../' : '../../';
+  const switchHref = prefix ? `${up}games/${game.id}/` : `${up}en/games/${game.id}/`;
   const players = game.play
     .map((p) => `<figure class="player">
 <iframe src="${escapeHtml(p.embedUrl)}" title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allowfullscreen loading="lazy"></iframe>
-<figcaption>Runs in the Internet Archive emulator (${escapeHtml(p.emulator)}). <a href="${escapeHtml(p.url)}" rel="noopener">Open on archive.org</a></figcaption>
+<figcaption>${escapeHtml(fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
 </figure>`)
     .join('\n');
-  const notPlayable = game.play.length
-    ? ''
-    : `<p class="notice">Not playable in the browser: no in-browser emulator is available for this game.</p>`;
   const archived = game.archived.length
-    ? `<h2>Archived copies</h2><ul>${links(game.archived, (a) => `archive.org/details/${a.identifier}`)}</ul>`
+    ? `<h2>${t.archived}</h2><ul>${links(game.archived, (a) => `archive.org/details/${a.identifier}`)}</ul>`
     : '';
-  const body = `<header><a href="../../">&larr; All Barbie games</a></header>
+  const body = `<header><a href="../../">&larr; ${t.back}</a></header>
 <main>
 <h1>${escapeHtml(game.title)}</h1>
-${details(game)}
+${details(game, t)}
 ${players}
-${notPlayable}
 ${archived}
-<h2>Sources</h2>
+<h2>${t.sources}</h2>
 <ul>${links(game.sources, (s) => SOURCE_LABELS[s.name] ?? s.name)}</ul>
 </main>`;
-  return page({ title: `${game.title} — Barbie Games`, root: '../../', body });
+  return page({ t, title: `${game.title} — ${t.siteTitle}`, root: up, switchHref, body });
 }
 
 // The user's star franchise, shown above the full list (S7).
-const FEATURED = { title: 'Barbie: Fairytopia', match: /fairytopia/i };
+const FEATURED = /fairytopia/i;
 
 const card = (g) => `<a href="games/${g.id}/"><span class="title">${escapeHtml(g.title)}</span>
-<span class="meta">${escapeHtml([g.year, g.platforms.join(', ')].filter(Boolean).join(' · '))}</span>
-${g.play.length ? '<span class="badge">Play</span>' : ''}</a>`;
+<span class="meta">${escapeHtml([g.year, g.platforms.join(', ')].filter(Boolean).join(' · '))}</span></a>`;
 
-export function renderIndex(games) {
-  const playable = games.filter((g) => g.play.length).length;
+function indexPage(games, t, prefix) {
   const platforms = [...new Set(games.flatMap((g) => g.platforms))].sort((a, b) => a.localeCompare(b));
   const decades = [...new Set(games.map((g) => decade(g.year)).filter(Boolean))].sort();
   const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
   const items = games
-    .map((g) => `<li class="game" data-title="${escapeHtml(searchText(g.title))}" data-platforms="${escapeHtml(g.platforms.join('|'))}" data-decade="${decade(g.year)}" data-playable="${g.play.length > 0}">
+    .map((g) => `<li class="game" data-title="${escapeHtml(searchText(g.title))}" data-platforms="${escapeHtml(g.platforms.join('|'))}" data-decade="${decade(g.year)}">
 ${card(g)}</li>`)
     .join('\n');
-  const featured = games.filter((g) => FEATURED.match.test(g.title)).sort((a, b) => b.play.length - a.play.length);
+  const featured = games.filter((g) => FEATURED.test(g.title));
   const body = `<header>
-<h1>Barbie Games</h1>
-<p>${games.length} games, ${playable} playable in the browser.</p>
+<h1>${t.siteTitle}</h1>
+<p>${fill(t.summary, { n: games.length })}</p>
 </header>
 <main>
 ${featured.length ? `<section class="featured">
-<h2>Featured: ${escapeHtml(FEATURED.title)}</h2>
+<h2>${t.featured}</h2>
 <ul>
 ${featured.map((g) => `<li class="featured-game">${card(g)}</li>`).join('\n')}
 </ul>
 </section>` : ''}
 <form class="filters" role="search">
-<input type="search" id="q" placeholder="Search a title" aria-label="Search a title">
-<select id="platform" aria-label="Platform"><option value="">All platforms</option>${platforms.map((p) => option(p, p)).join('')}</select>
-<select id="decade" aria-label="Decade"><option value="">All decades</option>${decades.map((d) => option(d, `${d}s`)).join('')}</select>
-<label><input type="checkbox" id="playable"> Playable only</label>
+<input type="search" id="q" placeholder="${t.search}" aria-label="${t.search}">
+<select id="platform" aria-label="${t.platform}"><option value="">${t.allPlatforms}</option>${platforms.map((p) => option(p, p)).join('')}</select>
+<select id="decade" aria-label="${t.decadeLabel}"><option value="">${t.allDecades}</option>${decades.map((d) => option(d, fill(t.decade, { d }))).join('')}</select>
 </form>
-<p id="count" aria-live="polite"></p>
+<p id="count" aria-live="polite" data-template="${escapeHtml(t.count)}"></p>
 <ul class="games">
 ${items}
 </ul>
 </main>
-<footer><p>Games run on the Internet Archive; this site hosts no game files. Barbie is a trademark of Mattel.</p></footer>`;
-  return page({ title: 'Barbie Games', root: '', body, script: 'app.js' });
+<footer><p>${t.footer}</p></footer>`;
+  return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, script: 'app.js' });
+}
+
+// Returns [{ path, html }]: Spanish at the root, English under en/. Only playable games are built (S8).
+export function renderSite(catalog) {
+  const games = catalog.filter((g) => g.play.length > 0);
+  const files = [];
+  for (const [prefix, t] of [['', { ...STRINGS.es, other: STRINGS.en }], ['en/', { ...STRINGS.en, other: STRINGS.es }]]) {
+    files.push({ path: `${prefix}index.html`, html: indexPage(games, t, prefix) });
+    for (const g of games) files.push({ path: `${prefix}games/${g.id}/index.html`, html: gamePage(g, t, prefix) });
+  }
+  return files;
 }
