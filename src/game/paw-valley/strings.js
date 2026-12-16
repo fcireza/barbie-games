@@ -8,11 +8,8 @@ export const es = {
   canvasLabel: 'Juego Valle de las Patitas',
   game: {
     title: 'Valle de las Patitas',
-    pickTitle: 'Elegí tu perrita',
+    pickTitle: 'Elegí con quién jugar: Barbie, Lula y Milo',
     pickHint: '← → para elegir · Enter para empezar',
-    dogs: { barbie: 'Barbie', lula: 'Lula' },
-    names: { rufo: 'Rufo', tina: 'Tina', lumi: 'Lumi', coco: 'Coco', olmo: 'Olmo' },
-    roles: { rufo: 'erizo panadero', tina: 'tortuga cartera', lumi: 'luciérnaga', coco: 'conejo jardinero', olmo: 'búho bibliotecario' },
     quests: {
       rufo: 'Rufo: la cuchara perdida',
       tina: 'Tina: la carta para Olmo',
@@ -82,11 +79,8 @@ export const en = {
   canvasLabel: 'Paw Valley game',
   game: {
     title: 'Paw Valley',
-    pickTitle: 'Choose your pup',
+    pickTitle: 'Choose who to play: Barbie, Lula and Milo',
     pickHint: '← → to choose · Enter to start',
-    dogs: { barbie: 'Barbie', lula: 'Lula' },
-    names: { rufo: 'Rufo', tina: 'Tina', lumi: 'Lumi', coco: 'Coco', olmo: 'Olmo' },
-    roles: { rufo: 'hedgehog baker', tina: 'mail turtle', lumi: 'firefly', coco: 'gardener rabbit', olmo: 'owl librarian' },
     quests: {
       rufo: 'Rufo: the lost spoon',
       tina: 'Tina: the letter for Olmo',

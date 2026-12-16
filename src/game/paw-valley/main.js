@@ -1,6 +1,8 @@
 // Paw Valley: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
-import { drawDog, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
-import { getStorage, loadLook, loadDog, saveDog, DOGS } from '../look.js';
+import { circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
+import { characters } from '../characters/index.js';
+import { pickLayout } from '../characters/pick.js';
+import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import {
   TILE, COLS, ROWS, MAP, CREATURES, ITEMS, QUEST_IDS,
   createGame, update, talk, findPath, areaAt, tileAt, nearbyCreature, visibleItems,
@@ -134,80 +136,13 @@ function drawTree(ctx, c, r, fades) {
   circle(ctx, x - 5, y - 24, 8, tone(PAL.canopy2, f));
 }
 
-// ---- creatures (original characters) ----
+// ---- creatures: drawn by the character factory; only the "done" check mark is the game's own ----
 function drawCreature(ctx, id, x, y, time, done) {
-  const bob = Math.sin(time * 2.4 + x) * 1.5;
-  y += bob;
-  ctx.save();
-  ctx.translate(x, y);
-  ellipse(ctx, 0, 14, 13, 4, 'rgba(60,30,90,0.18)');
-  if (id === 'rufo') {
-    for (let i = -3; i <= 3; i++) {
-      ctx.beginPath();
-      ctx.moveTo(i * 4 - 3, -2);
-      ctx.lineTo(i * 4 - 8, -16 - Math.abs(i));
-      ctx.lineTo(i * 4 + 2, -4);
-      ctx.fillStyle = '#6b4a35';
-      ctx.fill();
-    }
-    ellipse(ctx, 0, 2, 14, 12, '#946a4a');
-    ellipse(ctx, 7, 6, 8, 7, '#f2d3b0');
-    circle(ctx, 11, 3, 1.8, '#2a1a30');
-    circle(ctx, 15, 6, 2.2, '#2a1a30');
-    ellipse(ctx, 0, -14, 8, 5, '#fff'); // chef hat
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(-7, -14, 14, 6);
-  } else if (id === 'tina') {
-    ellipse(ctx, -2, 4, 15, 11, '#3d9a6a');
-    ellipse(ctx, -2, 2, 11, 7, '#58bd88');
-    circle(ctx, 14, 6, 6, '#a6dca0');
-    circle(ctx, 16, 4, 1.6, '#2a1a30');
-    ellipse(ctx, -2, -2, 7, 4, '#e0218a'); // mail bag
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-7, -5, 10, 6);
-  } else if (id === 'lumi') {
-    ellipse(ctx, -8, -8 + Math.sin(time * 14) * 2, 9, 4, 'rgba(200,235,255,0.8)', -0.6);
-    ellipse(ctx, 0, -9 + Math.sin(time * 14 + 1) * 2, 9, 4, 'rgba(200,235,255,0.8)', 0.4);
-    glow(ctx, -7, 6, 24, '255,235,120', 0.55 + Math.sin(time * 4) * 0.15);
-    ellipse(ctx, -7, 6, 8, 6, '#ffe46a');
-    ellipse(ctx, 4, 0, 9, 7, '#5b4a78');
-    circle(ctx, 11, -1, 1.6, '#fff');
-  } else if (id === 'coco') {
-    ellipse(ctx, -5, -20, 3.5, 11, '#f4ece6', -0.15);
-    ellipse(ctx, 5, -20, 3.5, 11, '#f4ece6', 0.15);
-    ellipse(ctx, -5, -20, 1.6, 8, '#f7b7d2', -0.15);
-    ellipse(ctx, 5, -20, 1.6, 8, '#f7b7d2', 0.15);
-    ellipse(ctx, 0, 4, 13, 12, '#f4ece6');
-    circle(ctx, -4, 0, 1.8, '#2a1a30');
-    circle(ctx, 4, 0, 1.8, '#2a1a30');
-    circle(ctx, 0, 4, 2, '#f08cb4');
-    ellipse(ctx, 0, -9, 13, 3.5, '#e8c46a'); // straw hat brim
-    ellipse(ctx, 0, -12, 7, 5, '#f0d27c');
-  } else {
-    ellipse(ctx, 0, 2, 13, 15, '#8a6a52');
-    ellipse(ctx, 0, 6, 8, 9, '#d8bf9f');
-    circle(ctx, -5, -4, 6, '#fff');
-    circle(ctx, 5, -4, 6, '#fff');
-    circle(ctx, -5, -4, 2.6, '#2a1a30');
-    circle(ctx, 5, -4, 2.6, '#2a1a30');
-    ctx.strokeStyle = '#4a2a5e';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(-5, -4, 6, 0, Math.PI * 2);
-    ctx.arc(5, -4, 6, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-3, 0);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(3, 0);
-    ctx.fillStyle = '#f2b44a';
-    ctx.fill();
-  }
-  ctx.restore();
+  characters.draw(ctx, id, x, y, 20, time);
   if (done) {
-    circle(ctx, x + 15, y - 24, 9, '#2fae6a');
-    text(ctx, '✓', x + 15, y - 19, 13, 'center', '#fff');
+    const by = y + Math.sin(time * 2.4 + x) * 1.5;
+    circle(ctx, x + 15, by - 24, 9, '#2fae6a');
+    text(ctx, '✓', x + 15, by - 19, 13, 'center', '#fff');
   }
 }
 
@@ -267,11 +202,12 @@ function hud(ctx, gs, strings) {
   });
 }
 
-function dialoguePanel(ctx, gs, strings) {
+function dialoguePanel(ctx, gs, strings, lang) {
   const d = gs.dialogue;
   const y = H - 138;
   panel(ctx, 40, y, W - 80, 118, 28, stops(ctx.createLinearGradient(0, y, 0, y + 118), [[0, 'rgba(255,255,255,0.96)'], [1, 'rgba(255,230,246,0.96)']]), PINK);
-  text(ctx, `${strings.names[d.who]} · ${strings.roles[d.who]}`, 66, y + 30, 18, 'left', PINK, W - 160);
+  const who = characters.get(d.who);
+  text(ctx, `${who.name[lang]} · ${who.description[lang]}`, 66, y + 30, 18, 'left', PINK, W - 160);
   const lines = wrap(ctx, strings.dialogue[d.lines[d.index]], W - 150, 19);
   lines.slice(0, 2).forEach((ln, i) => text(ctx, ln, 66, y + 62 + i * 25, 19, 'left', INK, W - 150));
   text(ctx, strings.next, W - 66, y + 104, 13, 'right', 'rgba(74,42,94,0.7)', 200);
@@ -286,13 +222,12 @@ function overlay(ctx, lines) {
   lines.forEach(([str, size], i) => text(ctx, str, W / 2, y + 64 + i * 46, size, 'center', '#fff', 640 - 64));
 }
 
-// Pick-a-dog cards, same layout idea as Rainbow Paws.
-export const CARDS = [
-  { id: 'barbie', x: 170, y: 150, w: 290, h: 280 },
-  { id: 'lula', x: 500, y: 150, w: 290, h: 280 },
-];
+// Pick-a-dog cards: one per player, laid out by pickLayout so the biggest dog fits.
+const PLAYERS = characters.list({ role: 'player' });
+const PICK_AREA = { x: 24, y: 134, w: 912, h: 330, gap: 16 };
+export const CARDS = pickLayout(PLAYERS, PICK_AREA);
 
-function drawSelect(ctx, strings, chosen, looks, time) {
+function drawSelect(ctx, strings, chosen, looks, time, lang) {
   const g = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [1, '#ffe3f3']]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
@@ -302,15 +237,17 @@ function drawSelect(ctx, strings, chosen, looks, time) {
   CARDS.forEach((card, i) => {
     const on = i === chosen;
     panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? PINK : 'rgba(224,33,138,0.25)');
-    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 130, on ? 64 : 56, time, looks[card.id]);
-    text(ctx, strings.dogs[card.id], card.x + card.w / 2, card.y + 250, 28, 'center', on ? PINK : INK, card.w - 30);
+    // characters.draw multiplies by the scale, which card.r already includes: pass the base radius.
+    characters.draw(ctx, card.id, card.cx, card.cy - 14, card.r / characters.get(card.id).scale, time, looks[card.id]);
+    text(ctx, characters.get(card.id).name[lang], card.cx, card.y + card.h - 12, 24, 'center', on ? PINK : INK, card.w - 20);
   });
-  text(ctx, strings.pickHint, W / 2, 480, 20, 'center', INK, W - 80);
+  text(ctx, strings.pickHint, W / 2, 500, 20, 'center', INK, W - 80);
 }
 
 // view: { screen: 'select'|'play', chosen, kind, gs, fades, paused, flash, looks, path }
 export function render(ctx, view, strings, time) {
-  if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time); return; }
+  const lang = view.lang ?? 'es';
+  if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time, lang); return; }
   const { gs, fades } = view;
   drawGround(ctx, fades, time);
   drawItems(ctx, gs, time);
@@ -328,7 +265,9 @@ export function render(ctx, view, strings, time) {
   things.push({ y: gs.dog.y + 14, draw: () => {
     ctx.save();
     const moving = view.moving ? Math.abs(Math.sin(time * 12)) * 2 : 0;
-    drawDog(ctx, view.kind, gs.dog.x, gs.dog.y - 10 - moving, 20, time, view.looks[view.kind]);
+    // Drawn at 20 x scale (the factory applies the scale), consistent with the hitbox radius 9 x scale.
+    const scale = characters.get(view.kind).scale;
+    characters.draw(ctx, view.kind, gs.dog.x, gs.dog.y - (10 + moving) * scale, 20, time, view.looks[view.kind]);
     ctx.restore();
   } });
   things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
@@ -341,9 +280,9 @@ export function render(ctx, view, strings, time) {
     panel(ctx, W / 2 - 160, 66, 320, 32, 16, 'rgba(255,255,255,0.9)', 'rgba(224,33,138,0.4)');
     text(ctx, strings.notices[view.flash.key] ?? '', W / 2, 88, 16, 'center', PINK, 300);
   }
-  if (gs.dialogue) dialoguePanel(ctx, gs, strings);
+  if (gs.dialogue) dialoguePanel(ctx, gs, strings, lang);
   if (gs.status === 'won') {
-    overlay(ctx, [[strings.winTitle, 36], [strings.winText.replace('{dog}', strings.dogs[view.kind]), 22], [strings.again, 18]]);
+    overlay(ctx, [[strings.winTitle, 36], [strings.winText.replace('{dog}', characters.get(view.kind).name[lang]), 22], [strings.again, 18]]);
     sparkle(ctx, W / 2 - 280, H / 2 - 90, 10 + Math.sin(time * 4) * 3, '#fff7c0');
     heart(ctx, W / 2 + 280, H / 2 - 80, 14, '#ff8ec4');
   } else if (view.paused) overlay(ctx, [[strings.pause, 44], [strings.resume, 22]]);
@@ -356,10 +295,12 @@ function start() {
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
-  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
+  const looks = loadLooks(storage);
   const view = {
     screen: 'select',
-    chosen: Math.max(0, DOGS.indexOf(loadDog(storage))),
+    chosen: Math.max(0, CARDS.findIndex((c) => c.id === loadDog(storage))),
+    lang,
     kind: loadDog(storage),
     gs: createGame(),
     fades: Object.fromEntries(QUEST_IDS.map((id) => [id, 0])),
@@ -377,7 +318,7 @@ function start() {
     view.chosen = i;
     view.kind = CARDS[i].id;
     saveDog(storage, view.kind);
-    view.gs = createGame();
+    view.gs = createGame(characters.get(view.kind).scale);
     view.fades = Object.fromEntries(QUEST_IDS.map((id) => [id, 0]));
     view.path = [];
     view.paused = false;
@@ -403,8 +344,8 @@ function start() {
     e.preventDefault();
     if (view.screen === 'select') {
       if (e.repeat) return;
-      if (k === 'arrowleft' || k === 'a') view.chosen = 0;
-      else if (k === 'arrowright' || k === 'd') view.chosen = 1;
+      if (k === 'arrowleft' || k === 'a') view.chosen = Math.max(0, view.chosen - 1);
+      else if (k === 'arrowright' || k === 'd') view.chosen = Math.min(CARDS.length - 1, view.chosen + 1);
       else if (k === 'enter' || k === 'e') begin(view.chosen);
       return;
     }

@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TILE, COLS, ROWS, MAP, CREATURES, ITEMS, START, QUEST_IDS, DOG_RADIUS,
+  TILE, COLS, ROWS, MAP, CREATURES, ITEMS, START, QUEST_IDS, DOG_RADIUS, TALK_RANGE, PICKUP_RANGE,
   isWalkable, tileAt, blockedAt, moveDog, findPath, areaAt, createGame, update, talk,
   nearbyCreature, visibleItems, questsDone, coloredAreas,
 } from '../src/game/paw-valley/logic.js';
 import { es, en } from '../src/game/paw-valley/strings.js';
+import { characters } from '../src/game/characters/index.js';
+import { render } from '../src/game/paw-valley/main.js';
 
 // Teleports the dog onto a creature's neighbour tile / item and lets the game react.
 const placeAt = (s, p) => ({ ...s, dog: { x: p.x, y: p.y } });
@@ -264,4 +266,143 @@ test('state updates do not mutate the previous state', () => {
 test('strings: both languages keep the title and every HUD text', () => {
   assert.equal(es.game.title, es.title);
   assert.equal(en.game.title, en.title);
+});
+
+// ---- character factory: big dog (Milo) ----
+const scaleOf = (id) => characters.get(id).scale;
+const SCALES = ['barbie', 'milo'].map(scaleOf);
+
+test('the player radius is DOG_RADIUS x the character scale (Milo: 18)', () => {
+  assert.equal(createGame().radius, DOG_RADIUS);
+  assert.equal(createGame(scaleOf('barbie')).radius, 9);
+  assert.equal(createGame(scaleOf('milo')).radius, 18);
+});
+
+test('collision samples the box edges: a 1-tile tree between a big box\'s corners still blocks', () => {
+  assert.equal(tileAt(8, 9), 'T');
+  const x = 8.5 * TILE;
+  const y = 9.5 * TILE;
+  assert.equal(isWalkable(7, 8) && isWalkable(9, 8) && isWalkable(7, 10) && isWalkable(9, 10), true);
+  assert.equal(blockedAt(x, y, 18), true);
+  assert.equal(blockedAt(4.5 * TILE, 9.5 * TILE, 18), false);
+  const walked = walk({ ...createGame(2), dog: { x: 5.5 * TILE, y: 9.5 * TILE } }, { dx: 1, dy: 0 }, 60);
+  assert.ok(walked.dog.x + 18 <= 8 * TILE);
+});
+
+test('talk and pickup ranges grow by the extra radius', () => {
+  const rufo = CREATURES.rufo;
+  const at = (g, d) => ({ ...g, dog: { x: rufo.x - d, y: rufo.y } });
+  assert.equal(nearbyCreature(at(createGame(1), TALK_RANGE + 9)), null);
+  assert.equal(nearbyCreature(at(createGame(2), TALK_RANGE + 9)), 'rufo');
+  assert.equal(nearbyCreature(at(createGame(2), TALK_RANGE + 10)), null);
+  const asked = talkAll(createGame(), 'rufo');
+  const near = (g, d) => update({ ...g, dog: { x: ITEMS.spoon.x - d, y: ITEMS.spoon.y } }, {}, 0.016);
+  assert.equal(near({ ...asked, radius: 9 }, PICKUP_RANGE + 9).carrying, null);
+  assert.equal(near({ ...asked, radius: 18 }, PICKUP_RANGE + 9).carrying, 'spoon');
+});
+
+// Fine-step flood with the real collision rule, from START; returns a predicate "can the dog stand within range of p".
+function reachable(r) {
+  const STEP = 3;
+  const seen = new Set();
+  const stack = [[START.x, START.y]];
+  const key = (x, y) => `${x},${y}`;
+  seen.add(key(START.x, START.y));
+  const pts = [];
+  while (stack.length) {
+    const [x, y] = stack.pop();
+    pts.push([x, y]);
+    for (const [dx, dy] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (seen.has(key(nx, ny)) || blockedAt(nx, ny, r)) continue;
+      seen.add(key(nx, ny));
+      stack.push([nx, ny]);
+    }
+  }
+  return (p, range) => pts.some(([x, y]) => Math.hypot(x - p.x, y - p.y) <= range);
+}
+
+test('every creature and item is reachable with the real movement rules at scale 1 and 2', () => {
+  for (const scale of SCALES) {
+    const r = DOG_RADIUS * scale;
+    const can = reachable(r);
+    const extra = r - DOG_RADIUS;
+    for (const id of QUEST_IDS) assert.ok(can(CREATURES[id], TALK_RANGE + extra), `creature ${id} at radius ${r}`);
+    const targets = { spoon: [ITEMS.spoon], book: [ITEMS.book], lantern: ITEMS.lanterns, seed: ITEMS.seeds };
+    for (const [name, list] of Object.entries(targets)) {
+      list.forEach((p, i) => assert.ok(can(p, PICKUP_RANGE + extra), `${name} ${i} at radius ${r}`));
+    }
+    assert.ok(can({ x: 20.5 * TILE, y: 9.5 * TILE }, 5), `across the bridge at radius ${r}`);
+  }
+});
+
+// ---- character factory: drawing, names ----
+function fakeCtx(calls) {
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  const target = {
+    measureText: (t) => ({ width: String(t).length * 8 }),
+    createLinearGradient: () => grad,
+    createRadialGradient: () => grad,
+    fillText: (t) => calls.push(t),
+  };
+  return new Proxy(target, {
+    get: (t, k) => (k in t ? t[k] : noop),
+    set: () => true,
+  });
+}
+const viewFor = (kind, gs, extra = {}) => ({
+  screen: 'play', chosen: 0, kind, gs, lang: 'es', paused: false, flash: null, path: [], moving: false,
+  fades: Object.fromEntries(QUEST_IDS.map((id) => [id, 0.5])),
+  looks: Object.fromEntries(characters.list({ role: 'player' }).map((c) => [c.id, c.defaultLook])),
+  ...extra,
+});
+
+test('creature names and roles come from the definitions, not from strings', () => {
+  for (const g of [es.game, en.game]) {
+    assert.equal(g.names, undefined);
+    assert.equal(g.roles, undefined);
+    assert.equal(g.dogs, undefined);
+  }
+  for (const [lang, strings] of [['es', es.game], ['en', en.game]]) {
+    for (const id of QUEST_IDS) {
+      const c = characters.get(id);
+      const texts = [];
+      const gs = { ...createGame(), dialogue: { who: id, lines: [`${id}_ask1`], index: 0 } };
+      render(fakeCtx(texts), viewFor('barbie', gs, { lang }), strings, 0);
+      assert.ok(texts.includes(`${c.name[lang]} · ${c.description[lang]}`) || texts.some((t) => t.startsWith(`${c.name[lang]} · `)), `${lang} ${id}`);
+    }
+  }
+});
+
+test('the win text names the chosen dog from its definition', () => {
+  for (const [lang, strings] of [['es', es.game], ['en', en.game]]) {
+    const texts = [];
+    const gs = { ...createGame(2), status: 'won' };
+    render(fakeCtx(texts), viewFor('milo', gs, { lang }), strings, 0);
+    assert.ok(texts.some((t) => t.includes('Milo') && !t.includes('{dog}')), lang);
+  }
+});
+
+test('the pick screen shows every player and the texts list the three dogs', () => {
+  const players = characters.list({ role: 'player' });
+  assert.deepEqual(players.map((c) => c.id), ['barbie', 'lula', 'milo']);
+  for (const [lang, strings, list] of [['es', es.game, 'Barbie, Lula y Milo'], ['en', en.game, 'Barbie, Lula and Milo']]) {
+    assert.ok(strings.pickTitle.includes(list), lang);
+    const texts = [];
+    render(fakeCtx(texts), viewFor('barbie', createGame(), { screen: 'select', lang }), strings, 0);
+    for (const c of players) assert.ok(texts.includes(c.name[lang]), `${lang} ${c.id}`);
+  }
+});
+
+test('every screen renders for every dog', () => {
+  for (const c of characters.list({ role: 'player' })) {
+    const gs = createGame(c.scale);
+    for (const g of [gs, { ...gs, status: 'won' }, { ...gs, dialogue: { who: 'olmo', lines: ['olmo_ask1'], index: 0 } }]) {
+      for (const view of [viewFor(c.id, g), viewFor(c.id, g, { paused: true }), viewFor(c.id, g, { screen: 'select' })]) {
+        render(fakeCtx([]), view, en.game, 1);
+      }
+    }
+  }
 });

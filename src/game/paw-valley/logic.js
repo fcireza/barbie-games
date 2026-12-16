@@ -12,13 +12,13 @@ export const MAP = [
   'TTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTT',
   'TTTTTTTTTTTTTTT~~TTTTTTTTTTTTTTT',
   'T.....T.......T~~......T......TT',
-  'T..#####....T..~~..T.........T.T',
+  'T..#####.......~~............T.T',
   'T..#####.......~~....T.........T',
   'T.....p........~~.....T.......TT',
   'T....pp...T....~~..........T..TT',
   'T.......T......~~...T..........T',
   'T.....T........~~.........T...TT',
-  'T.......T......bb..T...........T',
+  'T.......T......bb..............T',
   'T..............bb..........T...T',
   'T.....T....T...~~....T.........T',
   'T..............~~.......T....T.T',
@@ -69,10 +69,17 @@ export function isWalkable(col, row) {
   return (t === '.' || t === 'p' || t === 'b') && !creatureTiles.has(`${col},${row}`);
 }
 
-// A circle of radius r at (x, y) is blocked when any corner of its bounding box lies on a blocking tile.
+// A circle of radius r at (x, y) is blocked when a sample point of its bounding box lies on a blocking tile.
+// Samples form a grid at most TILE / 2 apart (edges included), so a one-tile obstacle between two corners, or
+// wholly inside the box, still blocks at any radius.
 export function blockedAt(x, y, r = DOG_RADIUS) {
-  for (const [dx, dy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
-    if (!isWalkable(Math.floor((x + dx) / TILE), Math.floor((y + dy) / TILE))) return true;
+  const n = Math.max(1, Math.ceil((2 * r) / (TILE / 2)));
+  for (let i = 0; i <= n; i++) {
+    for (let j = 0; j <= n; j++) {
+      const px = x - r + (2 * r * i) / n;
+      const py = y - r + (2 * r * j) / n;
+      if (!isWalkable(Math.floor(px / TILE), Math.floor(py / TILE))) return true;
+    }
   }
   return false;
 }
@@ -112,9 +119,11 @@ export function findPath(from, to) {
   return [];
 }
 
-export function createGame() {
+// scale: the chosen character's scale; the dog's radius is DOG_RADIUS x scale.
+export function createGame(scale = 1) {
   return {
     status: 'playing',
+    radius: DOG_RADIUS * scale,
     dog: { x: START.x, y: START.y },
     quests: { rufo: 'idle', tina: 'idle', lumi: 'idle', coco: 'idle', olmo: 'idle' },
     carrying: null, // 'spoon' | 'letter' | 'book' | null
@@ -138,9 +147,12 @@ export const questsDone = (s) => QUEST_IDS.filter((id) => s.quests[id] === 'done
 export const allDone = (s) => questsDone(s) === QUEST_IDS.length;
 export const coloredAreas = (s) => QUEST_IDS.filter((id) => s.quests[id] === 'done');
 
+// Ranges grow by the dog's extra radius.
+const extraRadius = (s) => (s.radius ?? DOG_RADIUS) - DOG_RADIUS;
+
 export function nearbyCreature(s) {
   let best = null;
-  let bestD = TALK_RANGE;
+  let bestD = TALK_RANGE + extraRadius(s);
   for (const id of QUEST_IDS) {
     const d = dist(s.dog, CREATURES[id]);
     if (d <= bestD) { best = id; bestD = d; }
@@ -177,10 +189,10 @@ export function update(state, input, dt) {
   const len = Math.hypot(dx, dy);
   if (len > 0) {
     const step = DOG_SPEED * dt / Math.max(1, len);
-    s.dog = moveDog(s.dog, dx * step, dy * step);
+    s.dog = moveDog(s.dog, dx * step, dy * step, s.radius);
   }
   for (const it of visibleItems(s)) {
-    if (dist(s.dog, it) > PICKUP_RANGE) continue;
+    if (dist(s.dog, it) > PICKUP_RANGE + extraRadius(s)) continue;
     if (it.kind === 'spoon' || it.kind === 'book') {
       if (s.carrying) { if (state.notice?.key !== 'hands_full' || len === 0) notify(s, 'hands_full'); continue; }
       s.got[it.kind] = true;
