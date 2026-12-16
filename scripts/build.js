@@ -1,5 +1,5 @@
 // Generates the static site in dist/ from data/games.json.
-import { mkdir, readFile, rm, writeFile, copyFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises';
 import { renderSite } from '../src/site.js';
 import { validateGame } from '../src/schema.js';
 
@@ -22,4 +22,8 @@ for (const { path, html } of pages) {
   await writeFile(file, html);
 }
 for (const asset of ['style.css', 'app.js']) await copyFile(new URL(`src/assets/${asset}`, root), new URL(asset, dist));
+await mkdir(new URL('game/', dist), { recursive: true });
+for (const file of (await readdir(new URL('src/game/', root))).filter((f) => f.endsWith('.js'))) {
+  await copyFile(new URL(`src/game/${file}`, root), new URL(`game/${file}`, dist));
+}
 console.log(`built ${pages.length} pages in dist/`);

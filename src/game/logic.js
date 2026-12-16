@@ -1,0 +1,129 @@
+// Pure game rules for Rainbow Paws: no DOM, no clock, no Math.random (a random function is injected).
+// The dog flies left/right along the lower sky; crystals and storm clouds fall from the top.
+// Statuses: 'select' | 'playing' | 'paused' | 'levelComplete' | 'won' | 'gameover'.
+
+export const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+export const CHARACTERS = ['barbie', 'lula'];
+export const MAX_LEVEL = 3;
+export const MAX_HEARTS = 3;
+export const LEVEL_SPEEDS = [150, 210, 280]; // fall speed in px/s per level
+export const SPEED_X = 380; // dog speed in px/s
+export const DOG_RADIUS = 30;
+// Half the drawn width of the dog with its wings: keeps the whole drawing on screen.
+export const DOG_EDGE_MARGIN = 64;
+export const DOG_Y = 450; // dog row for the default 540px height
+export const POINTS = 10;
+export const INVULNERABLE_SECONDS = 1.5;
+const CRYSTAL_RADIUS = 16;
+const CLOUD_RADIUS = 34;
+const CRYSTAL_EVERY = 0.9;
+const CLOUD_EVERY = 1.6;
+
+const hit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r;
+
+export function createGame({ character, random = Math.random, width = 960, height = 540 } = {}) {
+  return {
+    status: character ? 'playing' : 'select',
+    character: character ?? null,
+    random,
+    width,
+    height,
+    level: 1,
+    hearts: MAX_HEARTS,
+    score: 0,
+    collected: [],
+    dog: { x: width / 2, y: DOG_Y, r: DOG_RADIUS },
+    crystals: [],
+    clouds: [],
+    spawnCrystalIn: 0.5,
+    spawnCloudIn: CLOUD_EVERY,
+    invulnerable: 0,
+    nextId: 1,
+  };
+}
+
+export function selectCharacter(state, character) {
+  if (!CHARACTERS.includes(character)) throw new Error(`unknown character: ${character}`);
+  return { ...createGame({ character, random: state.random, width: state.width, height: state.height }) };
+}
+
+// Moves a completed level on to the next one; any other state is returned untouched.
+export function nextLevel(state) {
+  if (state.status !== 'levelComplete') return state;
+  return {
+    ...state,
+    status: 'playing',
+    level: state.level + 1,
+    collected: [],
+    crystals: [],
+    clouds: [],
+    spawnCrystalIn: 0.5,
+    spawnCloudIn: CLOUD_EVERY,
+  };
+}
+
+function pickColor(state) {
+  const missing = COLORS.filter((c) => !state.collected.includes(c));
+  const pool = missing.length && state.random() < 0.7 ? missing : COLORS;
+  return pool[Math.floor(state.random() * pool.length) % pool.length];
+}
+
+export function step(state, input, dt) {
+  if (input.pause && (state.status === 'playing' || state.status === 'paused')) {
+    return { ...state, status: state.status === 'playing' ? 'paused' : 'playing' };
+  }
+  if (state.status !== 'playing') return state;
+
+  const s = { ...state, dog: { ...state.dog }, collected: [...state.collected] };
+  const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  s.dog.x = Math.min(s.width - DOG_EDGE_MARGIN, Math.max(DOG_EDGE_MARGIN, s.dog.x + dir * SPEED_X * dt));
+  s.invulnerable = Math.max(0, s.invulnerable - dt);
+
+  // Spawn at the top edge, anywhere across the width.
+  s.crystals = [...s.crystals];
+  s.clouds = [...s.clouds];
+  s.spawnCrystalIn -= dt;
+  s.spawnCloudIn -= dt;
+  const spawnX = (r) => r + s.random() * (s.width - 2 * r);
+  if (s.spawnCrystalIn <= 0) {
+    s.crystals.push({ id: s.nextId++, x: spawnX(CRYSTAL_RADIUS), y: -CRYSTAL_RADIUS, r: CRYSTAL_RADIUS, color: pickColor(s) });
+    s.spawnCrystalIn = CRYSTAL_EVERY;
+  }
+  if (s.spawnCloudIn <= 0) {
+    s.clouds.push({ id: s.nextId++, x: spawnX(CLOUD_RADIUS), y: -CLOUD_RADIUS, r: CLOUD_RADIUS });
+    s.spawnCloudIn = CLOUD_EVERY;
+  }
+
+  // Fall, then drop what left the bottom.
+  const fall = LEVEL_SPEEDS[s.level - 1] * dt;
+  const move = (o) => ({ ...o, y: o.y + fall });
+  const onScreen = (o) => o.y - o.r <= s.height + 100;
+  s.crystals = s.crystals.map(move).filter(onScreen);
+  s.clouds = s.clouds.map(move).filter(onScreen);
+
+  // Storm clouds: each touch removes the cloud; it costs a heart unless the dog is invulnerable.
+  const touchedClouds = s.clouds.filter((c) => hit(s.dog, c));
+  if (touchedClouds.length) {
+    s.clouds = s.clouds.filter((c) => !touchedClouds.includes(c));
+    if (s.invulnerable <= 0) {
+      s.hearts -= 1;
+      s.invulnerable = INVULNERABLE_SECONDS;
+      if (s.hearts <= 0) {
+        s.status = 'gameover';
+        return s;
+      }
+    }
+  }
+
+  // Crystals: points, and the color counts toward the level.
+  const touched = s.crystals.filter((c) => hit(s.dog, c));
+  if (touched.length) {
+    s.crystals = s.crystals.filter((c) => !touched.includes(c));
+    for (const c of touched) {
+      s.score += POINTS;
+      if (!s.collected.includes(c.color)) s.collected.push(c.color);
+    }
+    if (COLORS.every((c) => s.collected.includes(c))) s.status = s.level >= MAX_LEVEL ? 'won' : 'levelComplete';
+  }
+  return s;
+}

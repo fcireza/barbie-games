@@ -24,3 +24,9 @@ a { color: var(--pink); }
 .player iframe { width: 100%; aspect-ratio: 4 / 3; height: auto; border: 0; border-radius: 12px; background: #000; }
 .notice { background: var(--pink-light); padding: 0.75rem; border-radius: 8px; }
 footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
+.play { max-width: 960px; margin: 0 auto; }
+.play h1 { color: var(--pink); }
+.game-frame { width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--pink); background: #8fd3ff; }
+.game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+.game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--pink-light); }
+.play-card a { border-color: var(--pink); background: linear-gradient(135deg, #fff, #f3e6ff); }

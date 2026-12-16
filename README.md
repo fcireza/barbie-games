@@ -25,6 +25,19 @@ The home page features the *Barbie: Fairytopia* games first.
 Some PC games, like *Barbie: Fairytopia Rainbow Adventure* (2006), are preserved only as
 DVD images that need Windows, so they cannot run in the browser.
 
+## Rainbow Paws
+
+An original browser game ("Patitas del Arcoíris" in Spanish) lives at `/play/` and `/en/play/`.
+You fly a fairy dog, either Barbie (white Maltese) or Lula (black-haired Maltese-like), left and right
+to catch rainbow crystals falling from the sky and dodge storm clouds. Collect one crystal of each of the
+7 colors to finish a level; there are 3 levels and 3 hearts. Controls: ← → or A/D (or hold the left/right
+side of the screen), P or Esc to pause, Enter or a tap to continue.
+
+The rules are a pure module (`src/game/logic.js`, tested in `test/game.test.js`); `src/game/main.js` draws
+the dogs on a canvas and handles input. It uses no images, no third-party requests and no inline script
+(the site CSP is `default-src 'self'`). It is not affiliated with Mattel and reuses no Fairytopia names,
+characters, art or music. `pnpm build` copies `src/game/*.js` to `dist/game/`.
+
 ## Publishing
 
 `.github/workflows/pages.yml` tests, builds and deploys `dist/` to GitHub Pages on every

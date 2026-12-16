@@ -25,6 +25,19 @@ const STRINGS = {
     allPlatforms: 'Todas las plataformas', allDecades: 'Todas las décadas',
     emulator: 'Corre en el emulador de Internet Archive ({e}).', open: 'Abrir en archive.org',
     footer: 'Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.',
+    playCard: 'Jugá Patitas del Arcoíris', playCardMeta: 'Juego original · Barbie y Lula · en el navegador',
+    playTitle: 'Patitas del Arcoíris', playBack: 'Volver a Juegos de Barbie',
+    howTo: 'Volá a izquierda y derecha para atrapar los cristales de los 7 colores del arcoíris y esquivá las nubes de tormenta. Juntá un cristal de cada color para pasar de nivel; tenés 3 corazones y 3 niveles.',
+    controls: 'Controles: flechas ← → o A/D, o mantené apretado el lado izquierdo/derecho de la pantalla. P o Esc pausan.',
+    canvasLabel: 'Juego Patitas del Arcoíris',
+    game: {
+      title: 'Patitas del Arcoíris', choose: 'Elegí tu perrita', barbie: 'Barbie', lula: 'Lula',
+      barbieDesc: 'Maltés blanca y esponjosa', lulaDesc: 'Parecida a una maltés, de pelo negro',
+      level: 'Nivel', score: 'Puntos', paused: 'Pausa', resume: 'P o Esc para seguir',
+      levelComplete: '¡Nivel completo!', next: 'Enter o toque para el siguiente nivel',
+      won: '¡Ganaste! Juntaste todo el arcoíris', gameover: 'Fin del juego', restart: 'Enter o toque para jugar de nuevo',
+      colors: { red: 'rojo', orange: 'naranja', yellow: 'amarillo', green: 'verde', blue: 'azul', indigo: 'índigo', violet: 'violeta' },
+    },
   },
   en: {
     lang: 'en', switchLabel: 'English', siteTitle: 'Barbie Games',
@@ -38,6 +51,19 @@ const STRINGS = {
     allPlatforms: 'All platforms', allDecades: 'All decades',
     emulator: 'Runs in the Internet Archive emulator ({e}).', open: 'Open on archive.org',
     footer: 'Games run on the Internet Archive; this site hosts no game files. Barbie is a trademark of Mattel.',
+    playCard: 'Play Rainbow Paws', playCardMeta: 'Original game · Barbie and Lula · in the browser',
+    playTitle: 'Rainbow Paws', playBack: 'Back to Barbie Games',
+    howTo: 'Fly left and right to catch crystals in the 7 colors of the rainbow and dodge the storm clouds. Collect one crystal of every color to finish a level; you have 3 hearts and 3 levels.',
+    controls: 'Controls: ← → arrows or A/D, or hold the left/right side of the screen. P or Esc pauses.',
+    canvasLabel: 'Rainbow Paws game',
+    game: {
+      title: 'Rainbow Paws', choose: 'Choose your pup', barbie: 'Barbie', lula: 'Lula',
+      barbieDesc: 'White, fluffy Maltese', lulaDesc: 'Maltese-like, with black hair',
+      level: 'Level', score: 'Score', paused: 'Paused', resume: 'P or Esc to resume',
+      levelComplete: 'Level complete!', next: 'Enter or tap for the next level',
+      won: 'You win! You collected the whole rainbow', gameover: 'Game over', restart: 'Enter or tap to play again',
+      colors: { red: 'red', orange: 'orange', yellow: 'yellow', green: 'green', blue: 'blue', indigo: 'indigo', violet: 'violet' },
+    },
   },
 };
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, k) => values[k]);
@@ -48,7 +74,7 @@ const searchText = (title) =>
   title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const decade = (year) => (year ? String(Math.floor(year / 10) * 10) : '');
 
-function page({ t, title, root, switchHref, body, script }) {
+function page({ t, title, root, switchHref, body, script, module }) {
   return `<!doctype html>
 <html lang="${t.lang}">
 <head>
@@ -61,7 +87,7 @@ function page({ t, title, root, switchHref, body, script }) {
 <body>
 <nav class="lang-switch"><a href="${switchHref}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.switchLabel}</a></nav>
 ${body}
-${script ? `<script src="${root}${script}"></script>` : ''}
+${script ? `<script${module ? ' type="module"' : ''} src="${root}${script}"></script>` : ''}
 </body>
 </html>
 `;
@@ -121,17 +147,19 @@ function indexPage(games, t, prefix) {
 ${card(g)}</li>`)
     .join('\n');
   const featured = games.filter((g) => FEATURED.test(g.title));
+  const playCard = `<li class="featured-game play-card"><a href="play/"><span class="title">${escapeHtml(t.playCard)}</span>
+<span class="meta">${escapeHtml(t.playCardMeta)}</span></a></li>`;
   const body = `<header>
 <h1>${t.siteTitle}</h1>
 <p>${fill(t.summary, { n: games.length })}</p>
 </header>
 <main>
-${featured.length ? `<section class="featured">
+<section class="featured">
 <h2>${t.featured}</h2>
 <ul>
-${featured.map((g) => `<li class="featured-game">${card(g)}</li>`).join('\n')}
+${[playCard, ...featured.map((g) => `<li class="featured-game">${card(g)}</li>`)].join('\n')}
 </ul>
-</section>` : ''}
+</section>
 <form class="filters" role="search">
 <input type="search" id="q" placeholder="${t.search}" aria-label="${t.search}">
 <select id="platform" aria-label="${t.platform}"><option value="">${t.allPlatforms}</option>${platforms.map((p) => option(p, p)).join('')}</select>
@@ -146,12 +174,30 @@ ${items}
   return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, script: 'app.js' });
 }
 
+// The original browser game (src/game/): one page per language, the script loaded as an external module (CSP).
+function playPage(t, prefix) {
+  const root = prefix ? '../../' : '../';
+  const switchHref = prefix ? '../../play/' : '../en/play/';
+  const body = `<header><a href="../">&larr; ${t.playBack}</a></header>
+<main class="play">
+<h1>${t.playTitle}</h1>
+<p>${t.howTo}</p>
+<p>${t.controls}</p>
+<div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(t.game))}">
+<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(t.canvasLabel)}"></canvas>
+</div>
+</main>
+<footer><p>${t.footer}</p></footer>`;
+  return page({ t, title: `${t.playTitle} — ${t.siteTitle}`, root, switchHref, body, script: 'game/main.js', module: true });
+}
+
 // Returns [{ path, html }]: Spanish at the root, English under en/. Only playable games are built (S8).
 export function renderSite(catalog) {
   const games = catalog.filter((g) => g.play.length > 0);
   const files = [];
   for (const [prefix, t] of [['', { ...STRINGS.es, other: STRINGS.en }], ['en/', { ...STRINGS.en, other: STRINGS.es }]]) {
     files.push({ path: `${prefix}index.html`, html: indexPage(games, t, prefix) });
+    files.push({ path: `${prefix}play/index.html`, html: playPage(t, prefix) });
     for (const g of games) files.push({ path: `${prefix}games/${g.id}/index.html`, html: gamePage(g, t, prefix) });
   }
   return files;

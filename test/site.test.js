@@ -40,9 +40,11 @@ test('renderSite builds Spanish at the root and English under en/, only for play
     'en/games/barbie-fairytopia-mermaidia/index.html',
     'en/games/barbie-race-and-ride/index.html',
     'en/index.html',
+    'en/play/index.html',
     'games/barbie-fairytopia-mermaidia/index.html',
     'games/barbie-race-and-ride/index.html',
     'index.html',
+    'play/index.html',
   ]);
 });
 
@@ -97,10 +99,60 @@ test('game pages embed the Internet Archive emulator in each language', () => {
 test('game pages link archived copies and sources, and every link is relative or https', () => {
   for (const [path, html] of site()) {
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-      assert.ok(/^(https:\/\/|(\.\.\/)*(en\/)?(games\/[a-z0-9-]+\/)?(style\.css|app\.js)?$)/.test(url), `${path}: unexpected link ${url}`);
+      assert.ok(/^(https:\/\/|(\.\.\/)*(en\/)?(games\/[a-z0-9-]+\/|play\/)?(style\.css|app\.js|game\/main\.js)?$)/.test(url), `${path}: unexpected link ${url}`);
     }
   }
   const html = site().get('games/barbie-fairytopia-mermaidia/index.html');
   assert.match(html, /<h2>Copias archivadas<\/h2>/);
   assert.match(html, /href="https:\/\/archive\.org\/details\/fairytopia-iso"/);
+});
+
+test('renderSite also emits the play pages in both languages', () => {
+  const paths = [...site().keys()];
+  assert.ok(paths.includes('play/index.html'));
+  assert.ok(paths.includes('en/play/index.html'));
+});
+
+test('the Spanish play page has the canvas, an external module script, a back link and the language switch', () => {
+  const html = site().get('play/index.html');
+  assert.match(html, /<html lang="es">/);
+  assert.match(html, /<title>Patitas del Arcoíris — Juegos de Barbie<\/title>/);
+  assert.match(html, /<canvas id="game-canvas" width="960" height="540"/);
+  assert.match(html, /<script type="module" src="\.\.\/game\/main\.js"><\/script>/);
+  assert.match(html, /href="\.\.\/style\.css"/);
+  assert.match(html, /<a href="\.\.\/">&larr; Volver a Juegos de Barbie<\/a>/);
+  assert.match(html, /<a href="\.\.\/en\/play\/" hreflang="en" lang="en">English<\/a>/);
+  assert.match(html, /Volá a izquierda y derecha/);
+  assert.match(html, /Content-Security-Policy" content="default-src 'self'/);
+});
+
+test('the English play page mirrors it with its own paths', () => {
+  const html = site().get('en/play/index.html');
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<title>Rainbow Paws — Barbie Games<\/title>/);
+  assert.match(html, /<script type="module" src="\.\.\/\.\.\/game\/main\.js"><\/script>/);
+  assert.match(html, /href="\.\.\/\.\.\/style\.css"/);
+  assert.match(html, /<a href="\.\.\/">&larr; Back to Barbie Games<\/a>/);
+  assert.match(html, /<a href="\.\.\/\.\.\/play\/" hreflang="es" lang="es">Español<\/a>/);
+  assert.match(html, /Fly left and right/);
+});
+
+test('play pages have no inline script and pass the game strings as escaped data', () => {
+  for (const path of ['play/index.html', 'en/play/index.html']) {
+    const html = site().get(path);
+    assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).filter((t) => !/ src="/.test(t)), []);
+    const raw = html.match(/data-strings="([^"]*)"/)?.[1];
+    assert.ok(raw, 'data-strings missing');
+    const strings = JSON.parse(raw.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+    for (const key of ['title', 'choose', 'barbie', 'lula', 'paused', 'gameover', 'won', 'levelComplete']) assert.ok(strings[key], key);
+    assert.equal(Object.keys(strings.colors).length, 7);
+  }
+});
+
+test('both home pages link to the game first in the featured section', () => {
+  for (const [path, label] of [['index.html', 'Jugá Patitas del Arcoíris'], ['en/index.html', 'Play Rainbow Paws']]) {
+    const featured = site().get(path).match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
+    assert.match(featured, new RegExp(`<a href="play/"><span class="title">${label}</span>`));
+    assert.ok(featured.indexOf('href="play/"') < featured.indexOf('href="games/'));
+  }
 });
