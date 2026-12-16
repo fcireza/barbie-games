@@ -13,6 +13,13 @@ test('titleKey ignores case, punctuation, accents and a leading "Barbie"', () =>
   assert.equal(titleKey('Barbie Princesa'), titleKey('barbie princésa'));
 });
 
+test('titleKey drops archive labels: parenthesized notes and PC CD-ROM suffixes', () => {
+  assert.equal(titleKey('Barbie Fashion Designer ( 1996)'), 'fashion designer');
+  assert.equal(titleKey('BARBIE FASHION DESIGNER PC CD-ROM'), 'fashion designer');
+  assert.equal(titleKey('Barbie Super Model (+10 Trainer) [Hack]'), 'super model');
+  assert.equal(titleKey('Barbie Adventure: Riding Club (PC Game)'), 'adventure riding club');
+});
+
 const valid = {
   id: 'barbie-race-ride',
   title: 'Barbie: Race & Ride',

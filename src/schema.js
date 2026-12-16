@@ -27,10 +27,11 @@ export function slugify(text) {
 export function titleKey(title) {
   return stripAccents(String(title))
     .toLowerCase()
-    .replace(/\((usa|europe|japan|en|fr|de|es|it|[a-z, ]*prototype|rev \d+)[^)]*\)/g, ' ')
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
     .replace(/&/g, ' and ')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(pc cd rom|cd rom|pc game|pc)\b/g, ' ')
     .trim()
     .replace(/^barbie\s+/, '')
     .replace(/\s+/g, ' ');
