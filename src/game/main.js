@@ -590,8 +590,13 @@ function heart(ctx, x, y, size, fill) {
   ctx.restore();
 }
 
-function text(ctx, str, x, y, size, align = 'center', fill = INK) {
+// maxWidth shrinks the font until the line fits, so long or translated strings stay inside their panel.
+function text(ctx, str, x, y, size, align = 'center', fill = INK, maxWidth = Infinity) {
   ctx.font = `bold ${size}px system-ui, sans-serif`;
+  while (size > 10 && ctx.measureText(str).width > maxWidth) {
+    size -= 1;
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+  }
   ctx.textAlign = align;
   ctx.fillStyle = fill;
   ctx.fillText(str, x, y);
@@ -606,11 +611,11 @@ function overlay(ctx, lines) {
   const h = 70 + lines.length * 46;
   const y = H / 2 - h / 2;
   panel(ctx, W / 2 - 320, y, 640, h, 32, stops(ctx.createLinearGradient(0, y, 0, y + h), [[0, 'rgba(120,70,170,0.92)'], [1, 'rgba(60,30,100,0.92)']]), 'rgba(255,255,255,0.55)');
-  lines.forEach(([str, size], i) => text(ctx, str, W / 2, y + 64 + i * 46, size, 'center', '#fff'));
+  lines.forEach(([str, size], i) => text(ctx, str, W / 2, y + 64 + i * 46, size, 'center', '#fff', 640 - 64));
 }
 
 function drawHud(ctx, s, strings, theme) {
-  panel(ctx, 12, 10, W - 24, 78, 26, 'rgba(255,255,255,0.62)', 'rgba(255,255,255,0.9)');
+  panel(ctx, 12, 10, W - 24, 78, 26, 'rgba(255,255,255,0.86)', 'rgba(255,255,255,0.95)');
   for (let i = 0; i < MAX_HEARTS; i++) heart(ctx, 46 + i * 40, 46, 16, i < s.hearts ? '#ff3b7f' : 'rgba(120,90,130,0.3)');
   const name = levelName(strings, theme);
   text(ctx, `${strings.level} ${s.level}/${LEVELS.length}${name ? ` · ${name}` : ''}`, W / 2, 40, 22);
@@ -646,7 +651,7 @@ function drawSelect(ctx, strings, chosen, time) {
     }
     drawDog(ctx, card.id, card.x + card.w / 2, card.y + 120, 85, time + i);
     text(ctx, strings[card.id], card.x + card.w / 2, card.y + 250, 30);
-    text(ctx, strings[`${card.id}Desc`], card.x + card.w / 2, card.y + 282, 16);
+    text(ctx, strings[`${card.id}Desc`], card.x + card.w / 2, card.y + 282, 16, 'center', INK, card.w - 32);
   });
 }
 
