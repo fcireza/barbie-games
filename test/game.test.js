@@ -305,3 +305,25 @@ test('the same random sequence gives the same game', () => {
   const bare = ({ random, ...rest }) => rest; // the injected function is not data
   assert.deepEqual(bare(run()), bare(run()));
 });
+
+test('drawDog draws every wardrobe option, and each look differs from the classic dog', async () => {
+  const { drawDog } = await import('../src/game/main.js');
+  const { LOOK_OPTIONS, defaultLook } = await import('../src/game/look.js');
+  const record = (look) => {
+    const calls = [];
+    const grad = { addColorStop: (...a) => calls.push(['stop', ...a]) };
+    const ctx = new Proxy({}, {
+      get: (_, p) => (...a) => { calls.push([p, ...a]); return /^create/.test(p) ? grad : undefined; },
+      set: (_, p, v) => { calls.push(['set', p, typeof v === 'object' ? 'gradient' : v]); return true; },
+    });
+    drawDog(ctx, 'barbie', 100, 100, 40, 1.5, look);
+    return JSON.stringify(calls);
+  };
+  const classic = record(undefined);
+  assert.equal(record(defaultLook('barbie')), classic);
+  for (const [group, ids] of Object.entries(LOOK_OPTIONS)) {
+    for (const id of ids.filter((i) => i !== defaultLook('barbie')[group])) {
+      assert.notEqual(record({ ...defaultLook('barbie'), [group]: id }), classic, `${group}:${id}`);
+    }
+  }
+});

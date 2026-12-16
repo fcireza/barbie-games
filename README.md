@@ -38,7 +38,30 @@ side of the screen), P or Esc to pause, Enter or a tap to continue.
 The rules are a pure module (`src/game/logic.js`, tested in `test/game.test.js`); `src/game/main.js` draws
 the dogs on a canvas and handles input. It uses no images, no third-party requests and no inline script
 (the site CSP is `default-src 'self'`). It is not affiliated with Mattel and reuses no Fairytopia names,
-characters, art or music. `pnpm build` copies `src/game/*.js` to `dist/game/`.
+characters, art or music. `pnpm build` copies every `.js` under `src/game/` (subfolders included) to `dist/game/`.
+
+## Original games
+
+Seven original games star Barbie and Lula, all drawn with canvas code (960x540, no images, no network). Each has a
+Spanish page and an English page under `en/`.
+
+| Game | Page |
+| --- | --- |
+| Rainbow Paws / Patitas del Arcoíris | `play/` |
+| Cloud Glide / Vuelo entre Nubes | `play/cloud-glide/` |
+| Color Workshop / Taller de Colores | `play/color-workshop/` |
+| Rainbow Beat / Ritmo del Arcoíris | `play/rainbow-beat/` |
+| Crystal Memory / Memoria de Cristales | `play/crystal-memory/` |
+| Paw Valley / Valle de las Patitas | `play/paw-valley/` |
+| Paw Wardrobe / Vestidor de Patitas | `play/paw-wardrobe/` |
+
+The dogs share a look (bow, wings, collar, accessory) chosen in Paw Wardrobe and kept in `localStorage`
+(`rainbow-paws-look-<dog>`); the chosen dog is kept under `rainbow-paws-dog`. `src/game/look.js` reads and
+validates both, and `src/game/dog.js` draws the dog with that look in every game.
+
+Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in
+`test/<slug>.test.js`. `src/game/registry.js` lists the six slugs; `src/site.js` builds both pages of each from its
+`strings.js` and lists them on the home page after Rainbow Paws.
 
 ## Publishing
 

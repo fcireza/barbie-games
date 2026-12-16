@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeHtml, renderSite } from '../src/site.js';
+import { GAMES } from '../src/game/registry.js';
+import { es as cloudEs, en as cloudEn } from '../src/game/cloud-glide/strings.js';
 
 const playable = {
   id: 'barbie-fairytopia-mermaidia',
@@ -41,11 +43,13 @@ test('renderSite builds Spanish at the root and English under en/, only for play
     'en/games/barbie-race-and-ride/index.html',
     'en/index.html',
     'en/play/index.html',
+    ...GAMES.map((slug) => `en/play/${slug}/index.html`),
     'games/barbie-fairytopia-mermaidia/index.html',
     'games/barbie-race-and-ride/index.html',
     'index.html',
     'play/index.html',
-  ]);
+    ...GAMES.map((slug) => `play/${slug}/index.html`),
+  ].sort());
 });
 
 test('the index lists only playable games with filter data', () => {
@@ -98,7 +102,7 @@ test('game pages embed the Internet Archive emulator in each language', () => {
 
 test('game pages link archived copies and sources, and every link is relative or https', () => {
   const pages = site();
-  const assets = new Set(['style.css', 'app.js', 'game/main.js']);
+  const assets = new Set(['style.css', 'app.js', 'game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`)]);
   for (const [path, html] of pages) {
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (url.startsWith('https://')) continue;
@@ -168,5 +172,56 @@ test('both home pages link to the game first in the featured section', () => {
     const featured = site().get(path).match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
     assert.match(featured, new RegExp(`<a href="play/"><span class="title">${label}</span>`));
     assert.ok(featured.indexOf('href="play/"') < featured.indexOf('href="games/'));
+  }
+});
+
+const unescape = (raw) => raw.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const TITLES = {
+  'cloud-glide': ['Vuelo entre Nubes', 'Cloud Glide'],
+  'color-workshop': ['Taller de Colores', 'Color Workshop'],
+  'rainbow-beat': ['Ritmo del Arcoíris', 'Rainbow Beat'],
+  'crystal-memory': ['Memoria de Cristales', 'Crystal Memory'],
+  'paw-valley': ['Valle de las Patitas', 'Paw Valley'],
+  'paw-wardrobe': ['Vestidor de Patitas', 'Paw Wardrobe'],
+};
+
+test('the registry lists the six original games in order', () => {
+  assert.deepEqual(GAMES, Object.keys(TITLES));
+});
+
+test('every original game has a Spanish and an English page with the shared shell', () => {
+  for (const slug of GAMES) {
+    for (const [prefix, lang, i] of [['', 'es', 0], ['en/', 'en', 1]]) {
+      const path = `${prefix}play/${slug}/index.html`;
+      const html = site().get(path);
+      assert.ok(html, `${path} missing`);
+      const root = prefix ? '../../../' : '../../';
+      assert.match(html, new RegExp(`<html lang="${lang}">`));
+      assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org; img-src 'self'"/);
+      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script type="module" src="${root}game/${slug}/main.js">`]);
+      assert.match(html, /<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="[^"]+"><\/canvas>/);
+      assert.match(html, new RegExp(`<title>${TITLES[slug][i]} — `));
+      const raw = html.match(/<div class="game-frame" id="game" data-strings="([^"]*)"/)?.[1];
+      assert.ok(raw, `${path}: data-strings missing`);
+      assert.equal(JSON.parse(unescape(raw)).title, TITLES[slug][i]);
+      const other = prefix ? `${root}play/${slug}/` : `${root}en/play/${slug}/`;
+      assert.match(html, new RegExp(`<a href="${other.replace(/\//g, '\\/')}" hreflang="${lang === 'es' ? 'en' : 'es'}"`));
+      assert.match(html, /<a href="\.\.\/\.\.\/">&larr; /);
+    }
+  }
+});
+
+test('the page canvas label and strings come from the game strings module', () => {
+  assert.match(site().get('play/cloud-glide/index.html'), new RegExp(`aria-label="${escapeHtml(cloudEs.canvasLabel)}"`));
+  assert.match(site().get('en/play/cloud-glide/index.html'), new RegExp(`aria-label="${escapeHtml(cloudEn.canvasLabel)}"`));
+  assert.ok(site().get('play/cloud-glide/index.html').includes(`data-strings="${escapeHtml(JSON.stringify(cloudEs.game))}"`));
+});
+
+test('both home pages list the original games in registry order after Rainbow Paws', () => {
+  for (const path of ['index.html', 'en/index.html']) {
+    const featured = site().get(path).match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
+    assert.deepEqual([...featured.matchAll(/href="play\/([^"]*)"/g)].map((m) => m[1]), ['', ...GAMES.map((s) => `${s}/`)]);
+    const i = path.startsWith('en') ? 1 : 0;
+    for (const slug of GAMES) assert.match(featured, new RegExp(`<a href="play/${slug}/"><span class="title">${TITLES[slug][i]}</span>\\s*<span class="meta">[^<]+</span></a>`));
   }
 });

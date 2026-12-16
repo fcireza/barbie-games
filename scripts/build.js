@@ -23,7 +23,10 @@ for (const { path, html } of pages) {
 }
 for (const asset of ['style.css', 'app.js']) await copyFile(new URL(`src/assets/${asset}`, root), new URL(asset, dist));
 await mkdir(new URL('game/', dist), { recursive: true });
-for (const file of (await readdir(new URL('src/game/', root))).filter((f) => f.endsWith('.js'))) {
+// Every .js under src/game/, keeping the game subfolders.
+for (const file of await readdir(new URL('src/game/', root), { recursive: true })) {
+  if (!file.endsWith('.js')) continue;
+  await mkdir(new URL('./', new URL(`game/${file}`, dist)), { recursive: true });
   await copyFile(new URL(`src/game/${file}`, root), new URL(`game/${file}`, dist));
 }
 console.log(`built ${pages.length} pages in dist/`);

@@ -10,6 +10,24 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+import { GAMES } from './game/registry.js';
+import * as cloudGlide from './game/cloud-glide/strings.js';
+import * as colorWorkshop from './game/color-workshop/strings.js';
+import * as rainbowBeat from './game/rainbow-beat/strings.js';
+import * as crystalMemory from './game/crystal-memory/strings.js';
+import * as pawValley from './game/paw-valley/strings.js';
+import * as pawWardrobe from './game/paw-wardrobe/strings.js';
+
+// Page text of each original game, by slug (the order of GAMES decides the home list).
+const GAME_STRINGS = {
+  'cloud-glide': cloudGlide,
+  'color-workshop': colorWorkshop,
+  'rainbow-beat': rainbowBeat,
+  'crystal-memory': crystalMemory,
+  'paw-valley': pawValley,
+  'paw-wardrobe': pawWardrobe,
+};
+
 const CSP = "default-src 'self'; frame-src https://archive.org; img-src 'self'";
 
 const STRINGS = {
@@ -142,6 +160,12 @@ const FEATURED = /fairytopia/i;
 const card = (g) => `<a href="games/${g.id}/"><span class="title">${escapeHtml(g.title)}</span>
 <span class="meta">${escapeHtml([g.year, g.platforms.join(', ')].filter(Boolean).join(' · '))}</span></a>`;
 
+const gameCard = (slug, t) => {
+  const g = GAME_STRINGS[slug][t.lang];
+  return `<li class="featured-game play-card"><a href="play/${slug}/"><span class="title">${escapeHtml(g.title)}</span>
+<span class="meta">${escapeHtml(g.card)}</span></a></li>`;
+};
+
 function indexPage(games, t, prefix) {
   const platforms = [...new Set(games.flatMap((g) => g.platforms))].sort((a, b) => a.localeCompare(b));
   const decades = [...new Set(games.map((g) => decade(g.year)).filter(Boolean))].sort();
@@ -161,7 +185,7 @@ ${card(g)}</li>`)
 <section class="featured">
 <h2>${t.featured}</h2>
 <ul>
-${[playCard, ...featured.map((g) => `<li class="featured-game">${card(g)}</li>`)].join('\n')}
+${[playCard, ...GAMES.map((slug) => gameCard(slug, t)), ...featured.map((g) => `<li class="featured-game">${card(g)}</li>`)].join('\n')}
 </ul>
 </section>
 <form class="filters" role="search">
@@ -178,21 +202,24 @@ ${items}
   return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, script: 'app.js' });
 }
 
-// The original browser game (src/game/): one page per language, the script loaded as an external module (CSP).
-function playPage(t, prefix) {
-  const root = prefix ? '../../' : '../';
-  const switchHref = prefix ? '../../play/' : '../en/play/';
-  const body = `<header><a href="../">&larr; ${t.playBack}</a></header>
+// The original browser games (src/game/): one page per language, the script loaded as an external module (CSP).
+// `slug` is '' for Rainbow Paws (play/) and the game folder for the others (play/<slug>/).
+function playPage(t, prefix, { slug, script, title, howTo, controls, canvasLabel, game }) {
+  const depth = (prefix ? 2 : 1) + (slug ? 1 : 0);
+  const root = '../'.repeat(depth);
+  const here = slug ? `play/${slug}/` : 'play/';
+  const switchHref = prefix ? `${root}${here}` : `${root}en/${here}`;
+  const body = `<header><a href="${slug ? '../../' : '../'}">&larr; ${t.playBack}</a></header>
 <main class="play">
-<h1>${t.playTitle}</h1>
-<p>${t.howTo}</p>
-<p>${t.controls}</p>
-<div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(t.game))}">
-<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(t.canvasLabel)}"></canvas>
+<h1>${escapeHtml(title)}</h1>
+<p>${howTo}</p>
+<p>${controls}</p>
+<div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}">
+<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(canvasLabel)}"></canvas>
 </div>
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: `${t.playTitle} — ${t.siteTitle}`, root, switchHref, body, script: 'game/main.js', module: true });
+  return page({ t, title: `${title} — ${t.siteTitle}`, root, switchHref, body, script, module: true });
 }
 
 // Returns [{ path, html }]: Spanish at the root, English under en/. Only playable games are built (S8).
@@ -201,7 +228,11 @@ export function renderSite(catalog) {
   const files = [];
   for (const [prefix, t] of [['', { ...STRINGS.es, other: STRINGS.en }], ['en/', { ...STRINGS.en, other: STRINGS.es }]]) {
     files.push({ path: `${prefix}index.html`, html: indexPage(games, t, prefix) });
-    files.push({ path: `${prefix}play/index.html`, html: playPage(t, prefix) });
+    files.push({ path: `${prefix}play/index.html`, html: playPage(t, prefix, { script: 'game/main.js', title: t.playTitle, howTo: t.howTo, controls: t.controls, canvasLabel: t.canvasLabel, game: t.game }) });
+    for (const slug of GAMES) {
+      const g = GAME_STRINGS[slug][t.lang];
+      files.push({ path: `${prefix}play/${slug}/index.html`, html: playPage(t, prefix, { slug, script: `game/${slug}/main.js`, ...g }) });
+    }
     for (const g of games) files.push({ path: `${prefix}games/${g.id}/index.html`, html: gamePage(g, t, prefix) });
   }
   return files;

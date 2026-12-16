@@ -1,0 +1,84 @@
+// The dogs' wardrobe look and the chosen dog, shared by every original game (S3).
+// Pure: storage is injected (localStorage in the browser); drawing colours live in dog.js.
+
+export const LOOK_OPTIONS = {
+  bow: ['pink', 'violet', 'sky', 'mint', 'gold'],
+  wings: ['rainbow', 'sky', 'rose', 'gold'],
+  collar: ['none', 'pearls', 'hearts', 'stars', 'bell'],
+  accessory: ['none', 'flowerCrown', 'starClip', 'scarf', 'glasses'],
+};
+
+export const DOGS = ['barbie', 'lula'];
+
+const DOG_KEY = 'rainbow-paws-dog';
+const lookKey = (kind) => `rainbow-paws-look-${kind}`;
+
+export function defaultLook(kind) {
+  return { bow: kind === 'lula' ? 'violet' : 'pink', wings: 'rainbow', collar: 'none', accessory: 'none' };
+}
+
+// Accepts an object or a JSON string; every invalid or missing field falls back to the default.
+export function parseLook(value, kind) {
+  const base = defaultLook(kind);
+  let data = value;
+  if (typeof data === 'string') {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return base;
+    }
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return base;
+  for (const key of Object.keys(LOOK_OPTIONS)) {
+    const v = Object.hasOwn(data, key) ? data[key] : undefined;
+    if (typeof v === 'string' && LOOK_OPTIONS[key].includes(v)) base[key] = v;
+  }
+  return base;
+}
+
+// Reading window.localStorage itself throws (SecurityError) when the browser blocks storage for the site.
+export function getStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadLook(storage, kind) {
+  try {
+    return parseLook(storage.getItem(lookKey(kind)), kind);
+  } catch {
+    return defaultLook(kind);
+  }
+}
+
+// Writes only a validated look; returns whether it was stored.
+export function saveLook(storage, kind, look) {
+  if (!DOGS.includes(kind)) return false;
+  try {
+    storage.setItem(lookKey(kind), JSON.stringify(parseLook(look, kind)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadDog(storage) {
+  try {
+    const kind = storage.getItem(DOG_KEY);
+    return DOGS.includes(kind) ? kind : 'barbie';
+  } catch {
+    return 'barbie';
+  }
+}
+
+export function saveDog(storage, kind) {
+  if (!DOGS.includes(kind)) return false;
+  try {
+    storage.setItem(DOG_KEY, kind);
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -2,6 +2,10 @@
 // UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
 // All art is original canvas code: no image files, no web fonts, no network.
 import { createGame, step, selectCharacter, nextLevel, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
+import { drawDog, heart, mix, circle, ellipse, stops, glow, sparkle } from './dog.js';
+import { getStorage, loadLook } from './look.js';
+
+export { drawDog };
 
 const W = 960;
 const H = 540;
@@ -12,6 +16,8 @@ const CARDS = [
   { id: 'lula', x: 510, y: 150, w: 300, h: 300 },
 ];
 const INK = '#2b1b25';
+// Saved looks, read once at start (S3); empty means the classic dogs.
+let looks = {};
 const FLASH_PERIOD = 2.2; // seconds between lightning flickers: well under 3 per second
 const FLASH_LENGTH = 0.14;
 
@@ -27,52 +33,6 @@ function rng(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-// Lighten (t > 0) or darken (t < 0) a #rrggbb colour; returns an rgba() string.
-function mix(hex, t, a = 1) {
-  const n = parseInt(hex.slice(1), 16);
-  const target = t >= 0 ? 255 : 0;
-  const p = Math.abs(t);
-  const ch = (v) => Math.round(v + (target - v) * p);
-  return `rgba(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)},${a})`;
-}
-
-function circle(ctx, x, y, r, fill) {
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-
-function ellipse(ctx, x, y, rx, ry, fill, rot = 0) {
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-
-function stops(g, list) {
-  for (const [o, col] of list) g.addColorStop(o, col);
-  return g;
-}
-
-function glow(ctx, x, y, r, rgb, alpha) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  stops(g, [[0, `rgba(${rgb},${alpha})`], [1, `rgba(${rgb},0)`]]);
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
-}
-
-function sparkle(ctx, x, y, size, fill) {
-  ctx.beginPath();
-  ctx.moveTo(x, y - size);
-  ctx.quadraticCurveTo(x, y, x + size, y);
-  ctx.quadraticCurveTo(x, y, x, y + size);
-  ctx.quadraticCurveTo(x, y, x - size, y);
-  ctx.quadraticCurveTo(x, y, x, y - size);
-  ctx.fillStyle = fill;
-  ctx.fill();
 }
 
 function panel(ctx, x, y, w, h, radius, fill, stroke) {
@@ -99,170 +59,6 @@ function layer(key, w, h, paint) {
     layers.set(key, c);
   }
   return c;
-}
-
-// ---- Dogs (original fluffy Maltese fairies, drawn with canvas paths) ----
-const FUR = {
-  barbie: { fur: '#fffdfa', hi: '#ffffff', shade: '#e6dff0', ear: '#f6f0fb', earShade: '#d9cfe8', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' },
-  lula: { fur: '#2c2933', hi: '#5b6288', shade: '#16141b', ear: '#1d1b24', earShade: '#0f0e13', bow: '#b45ae8', eye: '#5a4a86', blush: '255,130,190', glow: '190,150,255', rim: 'rgba(120,130,190,0.6)' },
-};
-
-function fluff(ctx, x, y, rad, c) {
-  const g = ctx.createRadialGradient(x - rad * 0.3, y - rad * 0.35, rad * 0.1, x, y, rad);
-  stops(g, [[0, c.hi], [0.55, c.fur], [1, c.shade]]);
-  ctx.beginPath();
-  ctx.arc(x, y, rad, 0, Math.PI * 2);
-  ctx.fillStyle = g;
-  ctx.fill();
-}
-
-function drawWing(ctx, x, y, len, wid, side, angle, lw) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(side, 1);
-  ctx.rotate(angle);
-  const g = ctx.createLinearGradient(0, 0, len, -wid);
-  stops(g, [[0, 'rgba(255,255,255,0.7)'], [0.4, 'rgba(255,170,230,0.45)'], [0.7, 'rgba(150,220,255,0.42)'], [1, 'rgba(190,150,255,0.45)']]);
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(len * 0.2, -wid * 1.1, len * 0.9, -wid * 1.0, len, -wid * 0.1);
-  ctx.bezierCurveTo(len * 0.85, wid * 0.7, len * 0.3, wid * 0.6, 0, 0);
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = lw;
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = lw * 0.6;
-  ctx.beginPath();
-  for (const [ex, ey] of [[0.7, -0.75], [0.8, -0.3], [0.65, 0.2]]) {
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(len * ex * 0.5, wid * ey * 0.9, len * ex, wid * ey * 0.8);
-  }
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawBow(ctx, x, y, r, color) {
-  ctx.save();
-  ctx.translate(x, y);
-  const g = ctx.createLinearGradient(-r * 0.3, -r * 0.15, r * 0.3, r * 0.15);
-  stops(g, [[0, mix(color, 0.45)], [0.5, color], [1, mix(color, -0.25)]]);
-  for (const side of [-1, 1]) {
-    ctx.save();
-    ctx.scale(side, 1);
-    ctx.rotate(-0.3);
-    ellipse(ctx, r * 0.17, 0, r * 0.19, r * 0.11, g);
-    ctx.strokeStyle = mix(color, -0.3, 0.8);
-    ctx.lineWidth = Math.max(1, r * 0.015);
-    ctx.stroke();
-    ellipse(ctx, r * 0.2, -r * 0.03, r * 0.1, r * 0.04, 'rgba(255,255,255,0.45)');
-    ctx.restore();
-  }
-  circle(ctx, 0, 0, r * 0.075, mix(color, -0.15));
-  circle(ctx, -r * 0.02, -r * 0.02, r * 0.03, 'rgba(255,255,255,0.6)');
-  ctx.restore();
-}
-
-export function drawDog(ctx, kind, x, y, r, time = 0) {
-  const c = FUR[kind] || FUR.barbie;
-  const flap = Math.sin(time * 10);
-  const bob = Math.sin(time * 4) * r * 0.05;
-  const lw = Math.max(1, r * 0.025);
-  ctx.save();
-  ctx.translate(x, y + bob);
-  // soft glow
-  glow(ctx, 0, r * 0.1, r * 1.5, c.glow, 0.38);
-  // two pairs of translucent iridescent wings
-  for (const side of [-1, 1]) {
-    drawWing(ctx, side * r * 0.22, r * 0.12, r * 0.8, r * 0.34, side, 0.35 - flap * 0.22, lw);
-    drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75 + flap * 0.3, lw);
-  }
-  // plume tail curling over the back
-  for (let i = 0; i <= 6; i++) {
-    const t = i / 6;
-    const wag = Math.sin(time * 5 - t * 2) * r * 0.04 * t;
-    fluff(ctx, r * (0.38 + 0.5 * Math.sin(t * 1.8)) + wag, r * (0.85 - 1.0 * t), r * (0.2 + 0.1 * Math.sin(t * 3.1)), c);
-  }
-  // fluffy layered body
-  fluff(ctx, 0, r * 0.62, r * 0.5, c);
-  fluff(ctx, -r * 0.3, r * 0.68, r * 0.3, c);
-  fluff(ctx, r * 0.3, r * 0.68, r * 0.3, c);
-  fluff(ctx, 0, r * 0.88, r * 0.28, c);
-  fluff(ctx, 0, r * 0.42, r * 0.3, c);
-  // tiny paws
-  for (const side of [-1, 1]) {
-    ellipse(ctx, side * r * 0.2, r * 1.04, r * 0.15, r * 0.1, c.fur);
-    ctx.strokeStyle = c.rim;
-    ctx.lineWidth = lw * 0.8;
-    ctx.beginPath();
-    ctx.arc(side * r * 0.2, r * 1.04, r * 0.15, 0.1, Math.PI - 0.1);
-    ctx.moveTo(side * r * 0.2 - r * 0.04, r * 1.06);
-    ctx.lineTo(side * r * 0.2 - r * 0.04, r * 1.13);
-    ctx.moveTo(side * r * 0.2 + r * 0.04, r * 1.06);
-    ctx.lineTo(side * r * 0.2 + r * 0.04, r * 1.13);
-    ctx.stroke();
-  }
-  // long silky ears
-  for (const side of [-1, 1]) {
-    const sway = Math.sin(time * 3 + side) * r * 0.04;
-    const g = ctx.createLinearGradient(side * r * 0.4, -r * 0.6, side * r * 0.8, r * 0.4);
-    stops(g, [[0, c.ear], [1, c.earShade]]);
-    ctx.beginPath();
-    ctx.moveTo(side * r * 0.4, -r * 0.7);
-    ctx.bezierCurveTo(side * r * 0.95, -r * 0.55, side * r * 0.95 + sway, r * 0.1, side * r * 0.72 + sway, r * 0.5);
-    ctx.bezierCurveTo(side * r * 0.5 + sway, r * 0.3, side * r * 0.4, -r * 0.1, side * r * 0.35, -r * 0.3);
-    ctx.closePath();
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = c.rim;
-    ctx.lineWidth = lw * 0.7;
-    ctx.beginPath();
-    for (const k of [0.1, 0.3, 0.5]) {
-      ctx.moveTo(side * r * (0.5 + k * 0.4), -r * 0.45);
-      ctx.quadraticCurveTo(side * r * (0.8 + k * 0.1) + sway, r * 0.0, side * r * (0.62 + k * 0.1) + sway, r * 0.4);
-    }
-    ctx.stroke();
-  }
-  // head: big fluffy circle with cheek tufts and chin
-  fluff(ctx, -r * 0.5, -r * 0.1, r * 0.27, c);
-  fluff(ctx, r * 0.5, -r * 0.1, r * 0.27, c);
-  fluff(ctx, 0, r * 0.08, r * 0.3, c);
-  fluff(ctx, 0, -r * 0.28, r * 0.62, c);
-  fluff(ctx, 0, -r * 0.06, r * 0.22, c);
-  // blush
-  ellipse(ctx, -r * 0.38, -r * 0.12, r * 0.11, r * 0.065, `rgba(${c.blush},0.4)`);
-  ellipse(ctx, r * 0.38, -r * 0.12, r * 0.11, r * 0.065, `rgba(${c.blush},0.4)`);
-  // big glossy eyes
-  for (const side of [-1, 1]) {
-    const ex = side * r * 0.24;
-    const ey = -r * 0.3;
-    ellipse(ctx, ex, ey, r * 0.11, r * 0.14, '#100c16');
-    const ig = ctx.createRadialGradient(ex, ey + r * 0.03, 0, ex, ey + r * 0.03, r * 0.11);
-    stops(ig, [[0, mix(c.eye, 0.25)], [1, 'rgba(16,12,22,0)']]);
-    ctx.fillStyle = ig;
-    ctx.fillRect(ex - r * 0.12, ey - r * 0.1, r * 0.24, r * 0.26);
-    circle(ctx, ex - r * 0.035, ey - r * 0.05, r * 0.045, 'rgba(255,255,255,0.95)');
-    circle(ctx, ex + r * 0.04, ey + r * 0.05, r * 0.022, 'rgba(255,255,255,0.8)');
-  }
-  // nose and mouth
-  ellipse(ctx, 0, -r * 0.14, r * 0.085, r * 0.06, '#0c0a10');
-  ellipse(ctx, -r * 0.025, -r * 0.16, r * 0.03, r * 0.015, 'rgba(255,255,255,0.7)');
-  ctx.strokeStyle = '#2a1a24';
-  ctx.lineWidth = Math.max(1, r * 0.025);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(0, -r * 0.08);
-  ctx.lineTo(0, -r * 0.04);
-  ctx.arc(-r * 0.05, -r * 0.04, r * 0.05, 0, Math.PI * 0.8);
-  ctx.moveTo(0, -r * 0.04);
-  ctx.arc(r * 0.05, -r * 0.04, r * 0.05, Math.PI * 0.2, Math.PI);
-  ctx.stroke();
-  // top-knot with a bow
-  fluff(ctx, -r * 0.04, -r * 0.88, r * 0.2, c);
-  fluff(ctx, r * 0.08, -r * 0.96, r * 0.15, c);
-  drawBow(ctx, r * 0.14, -r * 0.86, r, c.bow);
-  ctx.restore();
 }
 
 // ---- Crystals ----
@@ -578,18 +374,6 @@ function drawWind(ctx, wind, time) {
 }
 
 // ---- HUD, text and overlays ----
-function heart(ctx, x, y, size, fill) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.beginPath();
-  ctx.moveTo(0, size * 0.35);
-  ctx.bezierCurveTo(-size, -size * 0.3, -size * 0.4, -size, 0, -size * 0.4);
-  ctx.bezierCurveTo(size * 0.4, -size, size, -size * 0.3, 0, size * 0.35);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.restore();
-}
-
 // maxWidth shrinks the font until the line fits, so long or translated strings stay inside their panel.
 function text(ctx, str, x, y, size, align = 'center', fill = INK, maxWidth = Infinity) {
   ctx.font = `bold ${size}px system-ui, sans-serif`;
@@ -649,7 +433,7 @@ function drawSelect(ctx, strings, chosen, time) {
       ctx.lineWidth = 5;
       ctx.stroke();
     }
-    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 120, 85, time + i);
+    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 120, 85, time + i, looks[card.id]);
     text(ctx, strings[card.id], card.x + card.w / 2, card.y + 250, 30);
     text(ctx, strings[`${card.id}Desc`], card.x + card.w / 2, card.y + 282, 16, 'center', INK, card.w - 32);
   });
@@ -662,7 +446,7 @@ export function render(ctx, s, strings, chosen, time) {
   drawWind(ctx, s.wind || 0, time);
   s.clouds.forEach((c) => drawStorm(ctx, c, time));
   s.crystals.forEach((c) => drawCrystal(ctx, c, time));
-  if (s.invulnerable <= 0 || Math.floor(time * 12) % 2 === 0) drawDog(ctx, s.character, s.dog.x, s.dog.y - 20, 40, time);
+  if (s.invulnerable <= 0 || Math.floor(time * 12) % 2 === 0) drawDog(ctx, s.character, s.dog.x, s.dog.y - 20, 40, time, looks[s.character]);
   drawHud(ctx, s, strings, theme);
   if (s.status === 'paused') overlay(ctx, [[strings.paused, 48], [strings.resume, 22]]);
   if (s.status === 'levelComplete') {
@@ -684,6 +468,8 @@ function start() {
   if (!root || !canvas) return;
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
+  const storage = getStorage();
+  looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
   let state = createGame({ random: Math.random, width: W, height: H });
   let chosen = 0;
   const keys = new Set();
