@@ -28,7 +28,7 @@ DVD images that need Windows, so they cannot run in the browser.
 ## Rainbow Paws
 
 An original browser game ("Patitas del Arcoíris" in Spanish) lives at `/play/` and `/en/play/`.
-You fly a fairy dog, either Barbie (white Maltese) or Lula (black-haired Maltese-like), left and right
+You fly a fairy dog, Barbie (white Maltese), Lula (black-haired Maltese-like) or Milo (big blond pup, twice their size), left and right
 to catch rainbow crystals falling from the sky and dodge storm clouds. Collect one crystal of each of the
 7 colors to finish a level; there are 5 levels and 3 hearts. Each level has its own theme: Clover Meadow,
 Sea of Clouds, Candy Sunset, Starry Night and Aurora Sky. Later levels add wind that pushes the dog
@@ -42,7 +42,7 @@ characters, art or music. `pnpm build` copies every `.js` under `src/game/` (sub
 
 ## Original games
 
-Seven original games star Barbie and Lula, all drawn with canvas code (960x540, no images, no network). Each has a
+Seven original games star Barbie, Lula and Milo, all drawn with canvas code (960x540, no images, no network). Each has a
 Spanish page and an English page under `en/`.
 
 | Game | Page |
@@ -56,12 +56,74 @@ Spanish page and an English page under `en/`.
 | Paw Wardrobe / Vestidor de Patitas | `play/paw-wardrobe/` |
 
 The dogs share a look (bow, wings, collar, accessory) chosen in Paw Wardrobe and kept in `localStorage`
-(`rainbow-paws-look-<dog>`); the chosen dog is kept under `rainbow-paws-dog`. `src/game/look.js` reads and
+(`rainbow-paws-look-<dog>`, one per player); the chosen dog is kept under `rainbow-paws-dog`. `src/game/look.js` reads and
 validates both, and `src/game/dog.js` draws the dog with that look in every game.
 
 Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in
 `test/<slug>.test.js`. `src/game/registry.js` lists the six slugs; `src/site.js` builds both pages of each from its
 `strings.js` and lists them on the home page after Rainbow Paws.
+
+## Architecture
+
+### Characters (`src/game/characters/`)
+
+- **Builder** (`builder.js`): `characterBuilder(id)` is fluent: `role('player' | 'creature')`, `species(name)`,
+  `name({ es, en })`, `description({ es, en })`, `palette(object)`, `parts(object)` (for dogs `{ bow: 'topknot' | 'tie' }`),
+  `scale(number)` (default 1), `defaultLook(partialLook)`. `build()` validates and returns a deep-frozen character
+  `{ id, role, species, name, description, palette, parts, scale, defaultLook }`. It throws an `Error` naming the
+  character and the field (`character "milo": name.en is required`) for an id outside `/^[a-z][a-z0-9-]*$/`, a role
+  other than the two, an empty species or name, or a scale that is not a finite number above 0.
+- **Factory** (`factory.js`): `createCharacterFactory()` returns `{ register, get, list, registerRenderer, draw, drawFitted }`.
+  `register(character)` takes only built characters and rejects duplicate ids; `get(id)` throws
+  `unknown character "<id>"`; `list({ role })` keeps registration order. `registerRenderer(species, fn, { requires })`
+  lists the dotted character fields the renderer reads (`'palette.fur'`), and a character missing one is rejected
+  when it is registered, never when it is drawn.
+  - `draw(ctx, id, x, y, r, time, look)` takes the **base** radius and draws at `r × scale`: use it where characters
+    appear together (pick and results screens).
+  - `drawFitted(ctx, id, x, y, r, time, look)` draws at exactly `r` whatever the scale: use it for a single character in
+    a frame (memory portraits, the wardrobe preview).
+  - `pickLayout(players, area)` (`pick.js`) lays out one card per player; each card has `r` (drawn radius) and `base`
+    (`r / scale`, what `draw` takes), so no game divides by a scale.
+- **Definitions** (`definitions.js`) register every character; `index.js` exports the ready `characters` factory with
+  the renderers registered.
+
+Adding a character is one definition in `definitions.js`. Milo, the big blond pup:
+
+```js
+dog('milo')
+  .name({ es: 'Milo', en: 'Milo' })
+  .description({ es: 'Perrito rubio y grandote, el doble de grande', en: 'Big blond pup, twice the size' })
+  .palette({ fur: '#f5c35a', hi: '#ffe7a3', shade: '#d28f2c', ear: '#e8ab45', earShade: '#b97a1f', bow: '#4aa8ff', eye: '#5a3a1e', blush: '255,150,110', glow: '255,215,120', rim: 'rgba(214,160,70,0.7)' })
+  .parts({ bow: 'tie' })
+  .scale(2)
+  .defaultLook(lookOf('sky')),
+```
+
+Pick screens, looks and names follow from the definition with no game change. A new **species** also needs a renderer,
+registered in `index.js` with `characters.registerRenderer(species, fn, { requires })` (dogs draw in `dog.js`, creatures
+in `creatures.js`).
+
+**Scale rule.** `scale` is the size of the character both on screen and in play. Hitboxes scale with it: Rainbow Paws
+uses `DOG_RADIUS × scale` and the edge margin `DOG_EDGE_MARGIN × scale`; Cloud Glide uses `DOG_R × scale` and widens the
+gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearance; Paw Valley uses `DOG_RADIUS × scale`,
+samples collisions at least every `TILE / 2`, and grows the talk and pickup ranges by the extra radius. Color Workshop,
+Rainbow Beat, Crystal Memory and Paw Wardrobe have no hitbox, only the visual rule.
+
+### Catalog (`src/catalog/`)
+
+- `entries.js`: `createEntryFactory()` with `register(kind, create)` and `create(kind, data)`. Each entry has
+  `group` (`'featured'` or `'list'`), `card(t)` (its home-page HTML) and `pages(t, prefix)` (`[{ path, html }]`).
+  Kinds: `catalog-game` (a playable item of `data/games.json`), `original-game` (each registry slug at `play/<slug>/`)
+  and `rainbow-paws` (the game at `play/`).
+- Sources are `{ kind, data }` items; `defaultSources(games)` lists Rainbow Paws, each registry game, then the playable
+  catalog games.
+- `facade.js`: `createCatalog(games)` returns `{ files(), home(lang) }` and hides the entry factory, the registry, the
+  strings (`strings.js`), the featured selection and the page shell (`shell.js`). `src/site.js` keeps
+  `renderSite(catalog)` and `escapeHtml` as thin delegates for `scripts/build.js`.
+
+To add an entry kind, call `factory.register('my-kind', (data) => ({ group, card(t), pages(t, prefix) }))` on an entry
+factory, add `{ kind: 'my-kind', data }` to the sources and pass both to `createCatalog(games, { sources, factory })`;
+the home page and the files include it without editing the facade.
 
 ## Publishing
 
