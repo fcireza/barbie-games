@@ -97,9 +97,15 @@ test('game pages embed the Internet Archive emulator in each language', () => {
 });
 
 test('game pages link archived copies and sources, and every link is relative or https', () => {
-  for (const [path, html] of site()) {
+  const pages = site();
+  const assets = new Set(['style.css', 'app.js', 'game/main.js']);
+  for (const [path, html] of pages) {
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-      assert.ok(/^(https:\/\/|(\.\.\/)*(en\/)?(games\/[a-z0-9-]+\/|play\/)?(style\.css|app\.js|game\/main\.js)?$)/.test(url), `${path}: unexpected link ${url}`);
+      if (url.startsWith('https://')) continue;
+      assert.ok(!/^([a-z]+:|\/)/i.test(url), `${path}: unexpected link ${url}`);
+      const target = new URL(url, `https://site.test/${path}`).pathname.slice(1);
+      const file = target === '' || target.endsWith('/') ? `${target}index.html` : target;
+      assert.ok(pages.has(file) || assets.has(file), `${path}: broken link ${url}`);
     }
   }
   const html = site().get('games/barbie-fairytopia-mermaidia/index.html');
