@@ -1,0 +1,103 @@
+# Character Factory + Builder, catalog Factory + Facade, and Milo
+
+SOLID refactor: characters (dogs and Paw Valley creatures) are built with a Builder and created by a Factory; the site
+catalog and the original-games menu sit behind a Factory and a Facade. Milo, a new big blond dog, proves that adding a
+character needs one definition. Branch `feat/character-factory` (stacked on `feat/original-minigames`); commits stay
+local until the user asks to push. Read until `## Log`.
+
+## Specs
+
+- **S1 Request.** Verbatim: "Aplica un Factory con build para fregar personajes con solid / Y para el menú/catálogo un
+  Factory con facade". Answers, verbatim: «solid» → "Principios SOLID"; characters → "Perritas y criaturas del Valle";
+  menu/catalog → "Ambos"; new character → "Si un perrito llamado Milo, rubio, el doble de tamaño que las otras dos";
+  size → "Es el tamaño del perro, tanto visual como en el juego". Plain JavaScript, no new dependencies. Everything stays
+  original (no Mattel/Fairytopia content). Behaviour not named here must not change.
+- **S2 Character Builder** (`src/game/characters/builder.js`). `characterBuilder(id)` returns a fluent builder with
+  `role('player' | 'creature')`, `species(name)`, `name({ es, en })`, `description({ es, en })`, `palette(object)`,
+  `parts(object)` (e.g. `{ bow: 'topknot' | 'tie' }`), `scale(number)` (default 1), `defaultLook(partialLook)` and
+  `build()`. `build()` throws an `Error` whose message names the character and the field (for example
+  `character "milo": name.en is required`) when the id does not match `/^[a-z][a-z0-9-]*$/`, the role is not one of the
+  two, the species is empty, `name.es`/`name.en` is empty, or the scale is not a finite number above 0. It returns a
+  deep-frozen plain object `{ id, role, species, name, description, palette, parts, scale, defaultLook }`.
+- **S3 Character Factory** (`src/game/characters/factory.js`). `createCharacterFactory()` returns
+  `{ register, get, list, registerRenderer, draw }`:
+  - `register(character)` accepts only built characters (frozen, with the S2 fields) and rejects a duplicate id, both
+    with an `Error`; `get(id)` returns it or throws `unknown character "<id>"`; `list({ role })` returns characters in
+    registration order, filtered by role when given.
+  - `registerRenderer(species, fn)`; `draw(ctx, id, x, y, r, time, look)` calls the species renderer with
+    `(ctx, character, x, y, r * character.scale, time, look)` and throws for a species with no renderer.
+  - Games depend on this API, not on species drawing code (dependency inversion); a new character or species is added
+    by registering it, without editing the factory or the games (open/closed).
+- **S4 Default characters** (`src/game/characters/index.js` exports `characters`, the factory with every definition and
+  renderer registered).
+  - Players, in this order: `barbie` (white fluffy Maltese, pink top-knot bow, scale 1, name "Barbie", description
+    "Maltés blanca y esponjosa" / "White, fluffy Maltese"); `lula` (black-haired Maltese-like, violet top-knot bow,
+    scale 1, "Lula", "Parecida a una maltés, de pelo negro" / "Maltese-like, with black hair"); `milo` (new: a male
+    fluffy blond pup with golden fur, a bow tie at the neck instead of a top-knot bow, default bow `sky`, scale 2,
+    "Milo", "Perrito rubio y grandote, el doble de grande" / "Big blond pup, twice the size").
+  - Creatures, scale 1, names and roles moved unchanged from `src/game/paw-valley/strings.js`: `rufo` (hedgehog baker),
+    `tina` (mail turtle), `lumi` (firefly), `coco` (gardener rabbit), `olmo` (owl librarian).
+  - Renderers: `dog` (from `src/game/dog.js`, reading palette and parts from the character) and one per creature species
+    (moved from `drawCreature` in `src/game/paw-valley/main.js`, one function per species, no id `if/else` chain).
+  - Barbie and Lula draw exactly as before (recorded canvas calls identical for several radii and times, with and
+    without a look).
+- **S5 Looks** (`src/game/look.js`). `DOGS` is derived from the factory's players (`['barbie', 'lula', 'milo']`);
+  `defaultLook(kind)` returns that character's `defaultLook` (unknown kind → Barbie's); new `loadLooks(storage)` returns
+  `{ [id]: loadLook(storage, id) }` for every player. Storage keys and validation are unchanged.
+- **S6 Size** ("tanto visual como en el juego").
+  - Visual: where characters appear together (pick screens, results screens) each is drawn at base radius × scale, so
+    Milo is twice Barbie and Lula; single-character frames (memory card portraits, wardrobe preview) fit the character
+    to its frame.
+  - Pick screens are data-driven: one card per player from `characters.list({ role: 'player' })`, laid out by
+    `pickLayout(players, area)` (`src/game/characters/pick.js`), which picks a base radius so the largest character
+    fits; ←/→ and taps move across N cards. Adding a player needs no game change.
+  - Hitboxes scale with `character.scale`:
+    - Rainbow Paws: dog radius `DOG_RADIUS × scale` and edge margin `DOG_EDGE_MARGIN × scale`; drawn size and offset
+      scale too.
+    - Cloud Glide: dog radius `DOG_R × scale` (hitbox 0.8 of it); gap height `GAP + 2 × DOG_R × HITBOX × (scale − 1)`,
+      so Milo has the same clearance as the small dogs; the top/bottom limits use the scaled radius.
+    - Paw Valley: dog radius `DOG_RADIUS × scale`; collision samples the box edges at least every `TILE / 2`, so a thin
+      obstacle between corners still blocks; talk and pickup ranges grow by the extra radius; every creature, item,
+      lantern and seed stays reachable at scale 1 and 2 (widen the map where the big dog cannot pass, such as the book
+      pocket around tiles (12–13, 2)).
+    - Color Workshop, Rainbow Beat, Crystal Memory and Paw Wardrobe have no hitbox: the visual rule only.
+- **S7 Catalog Factory + Facade** (`src/catalog/`).
+  - `entries.js`: `createEntryFactory()` with `register(kind, create)` and `create(kind, data)`; kinds `catalog-game`
+    (a playable item of `data/games.json`) and `original-game` (Rainbow Paws at `play/`, each registry slug at
+    `play/<slug>/`). Each entry exposes `card(t)` (its home-list HTML) and `pages(t, prefix)` (`[{ path, html }]`).
+  - `shell.js` (page shell, CSP, `escapeHtml`), `strings.js` (site strings in es/en, including Rainbow Paws' page and
+    game strings), `facade.js`: `createCatalog(games)` returning `{ files(), home(lang) }`, hiding the entry factory,
+    the registry, the strings, the featured selection and the shell.
+  - `src/site.js` keeps exporting `renderSite(catalog)` and `escapeHtml` (used by `scripts/build.js` and tests) as thin
+    delegates to the facade.
+  - For the same `data/games.json`, `renderSite` produces byte-identical files (all 314) to the previous commit, checked
+    by comparing a full build against a build of the parent commit.
+- **S8 Names and docs.** Games read character names and descriptions from the definitions (`document.documentElement.lang`
+  picks es/en) instead of per-dog string keys. Texts that list the dogs say "Barbie, Lula y Milo" / "Barbie, Lula and
+  Milo". README gains an "Architecture" section: how to add a character (one definition) and an entry kind.
+- **S9 Verification.** Test-first per rule through public APIs; the full suite and build pass; Chrome screenshots of
+  every pick screen with three dogs, Milo playing Rainbow Paws, Cloud Glide (wider gap) and Paw Valley (bridge and book
+  pocket); an independent verify.
+
+## Tasks
+
+- T1 [S1-S5] Character builder, factory, definitions, renderers (Milo art), looks — worker A, parallel with T2. Commit: pending.
+- T2 [S1, S7] Catalog entry factory, shell, strings and facade; byte-identical site — worker B, parallel with T1. Commit: pending.
+- T3 [S4-S6, S8] Rainbow Paws and Cloud Glide adopt the factory, scaled hitboxes — worker C (after T1, T2). Commit: pending.
+- T4 [S4-S6, S8] Paw Valley adopts the factory (creatures, big-dog collision, map) — worker D (after T1). Commit: pending.
+- T5 [S4-S6, S8] Color Workshop, Rainbow Beat, Crystal Memory, Paw Wardrobe adopt the factory — worker E (after T1). Commit: pending.
+- T6 [S8] README architecture section — parent. Commit: pending.
+- T7 [S1-S9] Integration: full tests and build, screenshots, independent verify, native reviews. Commit: pending.
+
+## Log
+
+- L1 (user): "Aplica un Factory con build para fregar personajes con solid / Y para el menú/catálogo un Factory con
+  facade". "fregar" read as "agregar" (add characters).
+- L2 (user answers): "Principios SOLID"; "Perritas y criaturas del Valle"; "Ambos"; "Si un perrito llamado Milo,
+  rubio, el doble de tamaño que las otras dos".
+- L3 (user): "Es el tamaño del perro, tanto visual como en el juego" (asked whether 2x was visual only or also the
+  hitbox).
+- L4 (decisions): Builder + Factory with species renderers (strategy) so a new character is one definition; pick
+  screens become data-driven; single-character frames fit their frame; Milo wears a bow tie; Cloud Glide's gap and
+  Paw Valley's ranges grow with the scale so Milo stays playable; `renderSite` keeps its signature and output.
+  Branch `feat/character-factory` from 0573733.
