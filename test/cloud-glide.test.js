@@ -1,0 +1,146 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  W, H, DOG_X, DOG_R, GAP, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, INVULN, STAR_POINTS,
+  createGame, startGame, nextStage, step,
+} from '../src/game/cloud-glide/logic.js';
+
+const seeded = (seed = 1) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+const playing = (over = {}) => ({ ...startGame(createGame({ random: () => 0.5 }), 'lula'), ...over });
+const none = { rise: false, pause: false };
+const rise = { rise: true, pause: false };
+
+test('a new game waits on the dog pick screen with 3 hearts and the stored best', () => {
+  const s = createGame({ random: () => 0.5, best: 70 });
+  assert.equal(s.status, 'select');
+  assert.equal(s.hearts, MAX_HEARTS);
+  assert.equal(MAX_HEARTS, 3);
+  assert.equal(s.best, 70);
+  const p = startGame(s, 'lula');
+  assert.equal(p.status, 'playing');
+  assert.equal(p.dog, 'lula');
+  assert.equal(p.stage, 0);
+  assert.equal(p.score, 0);
+  assert.equal(startGame(s, 'nobody').dog, 'barbie');
+});
+
+test('holding rise lifts the dog and releasing makes it sink', () => {
+  let s = playing({ y: 300, vy: 0 });
+  for (let i = 0; i < 4; i++) s = step(s, rise, 0.05);
+  assert.ok(s.y < 300, 'rose');
+  const top = s.y;
+  for (let i = 0; i < 16; i++) s = step(s, none, 0.05);
+  assert.ok(s.y > top, 'sank');
+});
+
+test('columns scroll in from the right with a gap that fits inside the screen', () => {
+  let s = playing({ y: 270 });
+  for (let i = 0; i < 40; i++) s = step({ ...s, y: 270, vy: 0 }, none, 0.05);
+  assert.ok(s.columns.length >= 1);
+  const c = s.columns[0];
+  assert.equal(c.gapH, GAP);
+  assert.ok(c.gapY - GAP / 2 > 0 && c.gapY + GAP / 2 < H);
+  const x0 = c.x;
+  s = step({ ...s, y: 270, vy: 0 }, none, 0.05);
+  assert.ok(s.columns.find((k) => k.id === c.id).x < x0);
+  assert.ok(s.columns.every((k) => k.x + COL_W > 0), 'off-screen columns are dropped');
+});
+
+test('a star floats in the gap and collecting it adds points once', () => {
+  const col = { id: 1, x: DOG_X - COL_W / 2, gapY: 270, gapH: GAP, star: { taken: false } };
+  let s = playing({ y: 270, vy: 0, columns: [col], nextId: 2 });
+  s = step(s, none, 0.001);
+  assert.equal(s.score, STAR_POINTS);
+  assert.equal(s.columns[0].star.taken, true);
+  s = step({ ...s, y: 270, vy: 0 }, none, 0.001);
+  assert.equal(s.score, STAR_POINTS);
+  assert.equal(s.hearts, 3);
+});
+
+test('hitting a column costs a heart and grants a short invulnerability', () => {
+  const col = { id: 1, x: DOG_X - COL_W / 2, gapY: 100, gapH: GAP, star: { taken: true } };
+  let s = playing({ y: 400, vy: 0, columns: [col], nextId: 2 });
+  s = step(s, none, 0.01);
+  assert.equal(s.hearts, 2);
+  assert.ok(s.invuln > 0 && s.invuln <= INVULN);
+  s = step({ ...s, y: 400, vy: 0 }, none, 0.01);
+  assert.equal(s.hearts, 2, 'no second hit while invulnerable');
+  s = step({ ...s, y: 400, vy: 0, invuln: 0 }, none, 0.01);
+  assert.equal(s.hearts, 1, 'hit again once invulnerability ends');
+});
+
+test('touching the top or bottom edge costs a heart and keeps the dog on screen', () => {
+  let s = step(playing({ y: DOG_R - 5, vy: -100 }), none, 0.01);
+  assert.equal(s.hearts, 2);
+  assert.ok(s.y >= DOG_R);
+  s = step(playing({ y: H - DOG_R + 5, vy: 100 }), none, 0.01);
+  assert.equal(s.hearts, 2);
+  assert.ok(s.y <= H - DOG_R);
+});
+
+test('speed rises across the three stages (dawn, afternoon, night)', () => {
+  assert.equal(STAGES.length, 3);
+  assert.deepEqual(STAGES.map((g) => g.id), ['dawn', 'afternoon', 'night']);
+  assert.ok(STAGES[0].speed < STAGES[1].speed && STAGES[1].speed < STAGES[2].speed);
+  const a = step(playing({ y: 270, vy: 0 }), none, 0.05);
+  const b = step(playing({ y: 270, vy: 0, stage: 1 }), none, 0.05);
+  assert.ok(b.distance > a.distance);
+});
+
+test('finishing stage 1 or 2 shows stage-complete and nextStage continues', () => {
+  let s = step(playing({ y: 270, vy: 0, distance: STAGE_LENGTH - 0.1 }), none, 0.05);
+  assert.equal(s.status, 'stageComplete');
+  assert.equal(s.stage, 0);
+  s = nextStage(s);
+  assert.equal(s.status, 'playing');
+  assert.equal(s.stage, 1);
+  assert.equal(s.distance, 0);
+  assert.deepEqual(s.columns, []);
+  assert.equal(nextStage(playing()).status, 'playing', 'only applies after stage-complete');
+});
+
+test('reaching the end of stage 3 wins and updates the best score', () => {
+  const s = step(playing({ y: 270, vy: 0, stage: 2, distance: STAGE_LENGTH - 0.1, score: 120, best: 50 }), none, 0.05);
+  assert.equal(s.status, 'won');
+  assert.equal(s.best, 120);
+});
+
+test('losing the last heart ends the game and keeps a higher saved best', () => {
+  const s = step(playing({ y: 5, vy: -50, hearts: 1, score: 30, best: 90 }), none, 0.01);
+  assert.equal(s.hearts, 0);
+  assert.equal(s.status, 'gameover');
+  assert.equal(s.best, 90);
+});
+
+test('pause toggles and freezes the world', () => {
+  const s = playing({ y: 270, vy: 0 });
+  const p = step(s, { rise: false, pause: true }, 0.05);
+  assert.equal(p.status, 'paused');
+  const f = step(p, rise, 1);
+  assert.deepEqual(f, p);
+  assert.equal(step(p, { rise: false, pause: true }, 0.05).status, 'playing');
+});
+
+test('the same random sequence gives the same run', () => {
+  const run = (seed) => {
+    let s = startGame(createGame({ random: seeded(seed) }), 'barbie');
+    for (let i = 0; i < 200; i++) s = step(s, i % 7 < 3 ? rise : none, 0.03);
+    const { random, ...rest } = s;
+    return rest;
+  };
+  assert.deepEqual(run(7), run(7));
+  assert.notDeepEqual(run(7).columns, run(8).columns);
+});
+
+test('step ignores states that are not playing and does not mutate its input', () => {
+  const sel = createGame({ random: () => 0.5 });
+  assert.deepEqual(step(sel, rise, 0.05), sel);
+  const s = playing({ y: 270, vy: 0 });
+  const copy = JSON.stringify(s);
+  step(s, rise, 0.05);
+  assert.equal(JSON.stringify(s), copy);
+  assert.equal(W, 960);
+});
