@@ -35,7 +35,7 @@ export const STRINGS = {
     controls: 'Controles: flechas ← → o A/D, o mantené apretado el lado izquierdo/derecho de la pantalla. P o Esc pausan.',
     canvasLabel: 'Juego Patitas del Arcoíris',
     game: {
-      title: 'Patitas del Arcoíris', choose: 'Elegí tu perrita',
+      title: 'Patitas del Arcoíris', choose: 'Elegí con quién jugar',
       level: 'Nivel', score: 'Puntos', paused: 'Pausa', resume: 'P o Esc para seguir',
       levelComplete: '¡Nivel completo!', next: 'Enter o toque para el siguiente nivel',
       won: '¡Ganaste! Juntaste todo el arcoíris', gameover: 'Fin del juego', restart: 'Enter o toque para jugar de nuevo',

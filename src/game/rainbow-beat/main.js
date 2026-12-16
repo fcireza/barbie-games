@@ -27,7 +27,7 @@ const DOG_CARDS = pickLayout(PLAYERS, { x: 60, y: 145, w: 840, h: 340, gap: 30 }
 const DANCER_CELL = { w: 270, h: 300 };
 const RESULT_CELL = { w: 200, h: 300 };
 const SONG_CELL = { w: 300, h: 120 };
-const dogRadius = (id, cell) => pickLayout(PLAYERS, { x: 0, y: 0, w: cell.w * PLAYERS.length, h: cell.h, gap: 0 }).find((c) => c.id === id).r / characters.get(id).scale;
+const dogRadius = (id, cell) => pickLayout(PLAYERS, { x: 0, y: 0, w: cell.w * PLAYERS.length, h: cell.h, gap: 0 }).find((c) => c.id === id).base;
 const SONG_CARDS = [0, 1, 2].map((i) => ({ x: 70 + i * 290, y: 190, w: 260, h: 230 }));
 const MUTE_BTN = { x: 730, y: 478, w: 200, h: 38 };
 const RESULT_BTNS = [{ x: 250, y: 420, w: 220, h: 56 }, { x: 490, y: 420, w: 220, h: 56 }];
@@ -89,7 +89,7 @@ function drawDogPick(ctx, ui, strings, looks, time) {
       ctx.stroke();
     }
     const c = characters.get(card.id);
-    characters.draw(ctx, card.id, card.cx, card.y + card.h * 0.4, card.r / c.scale, time + i, looks[card.id]);
+    characters.draw(ctx, card.id, card.cx, card.y + card.h * 0.4, card.base, time + i, looks[card.id]);
     text(ctx, c.name[lang], card.cx, card.y + card.h - 48, 30, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 30);
     text(ctx, c.description[lang], card.cx, card.y + card.h - 22, 14, 'center', '#6b4a6b', card.w - 30);
   });

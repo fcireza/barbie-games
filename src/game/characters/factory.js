@@ -23,6 +23,12 @@ export function createCharacterFactory() {
     if (!c) throw new Error(`unknown character "${id}"`);
     return c;
   };
+  const render = (ctx, id, x, y, r, scaled, time, look) => {
+    const c = get(id);
+    const renderer = renderers.get(c.species);
+    if (!renderer) throw new Error(`no renderer for species "${c.species}"`);
+    renderer.fn(ctx, c, x, y, scaled ? r * c.scale : r, time, look);
+  };
   return {
     register(character) {
       if (!character || typeof character !== 'object' || !Object.isFrozen(character) || !FIELDS.every((f) => Object.hasOwn(character, f))) {
@@ -45,11 +51,13 @@ export function createCharacterFactory() {
       for (const character of byId.values()) if (character.species === species) check(character, renderer);
       renderers.set(species, renderer);
     },
+    // draw: `r` is the base radius, the character's scale is applied (characters shown together).
     draw(ctx, id, x, y, r, time, look) {
-      const c = get(id);
-      const renderer = renderers.get(c.species);
-      if (!renderer) throw new Error(`no renderer for species "${c.species}"`);
-      renderer.fn(ctx, c, x, y, r * c.scale, time, look);
+      render(ctx, id, x, y, r, true, time, look);
+    },
+    // drawFitted: `r` is the drawn radius whatever the scale (a single character fitted to its frame).
+    drawFitted(ctx, id, x, y, r, time, look) {
+      render(ctx, id, x, y, r, false, time, look);
     },
   };
 }

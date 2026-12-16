@@ -237,8 +237,7 @@ function drawSelect(ctx, strings, chosen, looks, time, lang) {
   CARDS.forEach((card, i) => {
     const on = i === chosen;
     panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? PINK : 'rgba(224,33,138,0.25)');
-    // characters.draw multiplies by the scale, which card.r already includes: pass the base radius.
-    characters.draw(ctx, card.id, card.cx, card.cy - 14, card.r / characters.get(card.id).scale, time, looks[card.id]);
+    characters.draw(ctx, card.id, card.cx, card.cy - 14, card.base, time, looks[card.id]);
     text(ctx, characters.get(card.id).name[lang], card.cx, card.y + card.h - 12, 24, 'center', on ? PINK : INK, card.w - 20);
   });
   text(ctx, strings.pickHint, W / 2, 500, 20, 'center', INK, W - 80);

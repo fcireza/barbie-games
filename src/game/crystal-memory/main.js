@@ -131,8 +131,6 @@ export function layout(cols, rows) {
 
 const isPlayer = (face) => DOGS.includes(face);
 const faceName = (face, strings) => (isPlayer(face) ? characters.get(face).name[lang] : strings[face] || face);
-// A single-character frame fits the character: `r` is the drawn radius, whatever its scale.
-const drawFitted = (ctx, id, x, y, r, time, look) => characters.draw(ctx, id, x, y, r / characters.get(id).scale, time, look);
 
 function drawCard(ctx, rect, card, t, strings, time, looks) {
   const cx = rect.x + rect.w / 2;
@@ -163,7 +161,7 @@ function drawCard(ctx, rect, card, t, strings, time, looks) {
       ctx.save();
       roundRect(ctx, rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6, 12);
       ctx.clip();
-      drawFitted(ctx, card.face, cx, cy - rect.h * 0.06, rect.w * 0.34, time, looks[card.face]);
+      characters.drawFitted(ctx, card.face, cx, cy - rect.h * 0.06, rect.w * 0.34, time, looks[card.face]);
       ctx.restore();
     } else {
       drawFace(ctx, card.face, cx, cy - rect.h * 0.1, Math.min(rect.w * 0.72, rect.h * 0.56));
@@ -232,7 +230,7 @@ function renderSelect(ctx, strings, chosen, time, looks) {
       ctx.stroke();
     }
     const def = characters.get(kind);
-    characters.draw(ctx, kind, c.cx, c.y + c.h * 0.4, (on ? c.r : c.r * 0.85) / def.scale, time, looks[kind]);
+    characters.draw(ctx, kind, c.cx, c.y + c.h * 0.4, on ? c.base : c.base * 0.85, time, looks[kind]);
     text(ctx, def.name[lang], c.cx, c.y + c.h - 48, 28, on ? PINK : '#5a2a6a', 'center', c.w - 20);
     text(ctx, def.description[lang], c.cx, c.y + c.h - 22, 14, '#5a2a6a', 'center', c.w - 20);
   });
@@ -245,7 +243,7 @@ function renderBoard(ctx, state, anims, strings, kind, time, looks, showCursor) 
   text(ctx, `${strings.board} ${state.boardIndex + 1}/${BOARDS.length}`, 390, 39, 20, '#5a2a6a');
   text(ctx, `${strings.moves}: ${state.moves}`, 560, 39, 20, '#5a2a6a');
   text(ctx, `${strings.pairs}: ${state.cards.filter((c) => c.state === 'matched').length / 2}/${state.cards.length / 2}`, 720, 39, 20, '#5a2a6a');
-  drawFitted(ctx, kind, 905, 46, 20, time, looks[kind]);
+  characters.drawFitted(ctx, kind, 905, 46, 20, time, looks[kind]);
   const rects = layout(state.cols, state.rows);
   state.cards.forEach((card, i) => drawCard(ctx, rects[i], card, anims[i], strings, time, looks));
   if (showCursor && state.status === 'playing') drawCursor(ctx, rects[state.cursor], time);

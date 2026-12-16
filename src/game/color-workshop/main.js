@@ -214,7 +214,7 @@ function drawWorkshop(ctx, g, strings, time) {
   text(ctx, `${strings.bridge} ${s.stripes}/${STRIPES}`, 755, 305, 22, 'center', PINK);
   drawBridge(ctx, BRIDGE.x, BRIDGE.y, BRIDGE.outer, BRIDGE.band, s.stripes, time, g.flash);
   const jump = g.flash > 0 ? Math.abs(Math.sin(time * 12)) * 18 : 0;
-  characters.draw(ctx, dog, 755, 400 - jump, 48 / characters.get(dog).scale, time + (g.flash > 0 ? time * 2 : 0), looks);
+  characters.drawFitted(ctx, dog, 755, 400 - jump, 48, time + (g.flash > 0 ? time * 2 : 0), looks);
   if (g.flash > 0) for (let i = 0; i < 3; i++) heart(ctx, 700 + i * 55, 335 - ((time * 40 + i * 20) % 30), 9, `rgba(255,90,170,${g.flash})`);
   const msg = g.message || strings.start;
   panel(ctx, 600, 450, 310, 56, 22, g.messageKind === 'wrong' ? 'rgba(255,225,235,0.95)' : 'rgba(255,255,255,0.9)');
@@ -248,7 +248,7 @@ function drawSelect(ctx, strings, chosen, time, looks) {
       ctx.stroke();
     }
     const c = characters.get(card.id);
-    characters.draw(ctx, card.id, card.cx, card.y + card.h * 0.4, card.r / c.scale, time + i, looks[card.id]); // pickLayout's r already includes the scale; draw applies it once
+    characters.draw(ctx, card.id, card.cx, card.y + card.h * 0.4, card.base, time + i, looks[card.id]);
     text(ctx, c.name[lang], card.cx, card.y + card.h - 48, 30, 'center', INK, card.w - 20);
     text(ctx, c.description[lang], card.cx, card.y + card.h - 22, 14, 'center', INK, card.w - 20);
   });
@@ -264,7 +264,7 @@ function drawWon(ctx, g, strings, time) {
   // every player cheers; the chosen dog bounces a little higher
   RESULT_DOGS.forEach((d, i) => {
     const lift = d.id === dog ? Math.abs(Math.sin(time * 4)) * 12 : 0;
-    characters.draw(ctx, d.id, d.cx, d.cy - lift, d.r / characters.get(d.id).scale, time * 1.5 + i, g.all[d.id]);
+    characters.draw(ctx, d.id, d.cx, d.cy - lift, d.base, time * 1.5 + i, g.all[d.id]);
   });
   const stars = starsFor(s.mistakes);
   text(ctx, `${strings.winStars}: ${stars}/3`, W / 2, 285, 24, 'center', INK);

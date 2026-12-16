@@ -121,7 +121,7 @@ function start() {
   function frame(ms) {
     const time = motion && motion.matches ? 0 : ms / 1000;
     drawBackdrop(ctx, time, motion?.matches);
-    characters.draw(ctx, wardrobe.dog, W / 2, H / 2 + 30, PREVIEW_R / characters.get(wardrobe.dog).scale, time, wardrobe.look);
+    characters.drawFitted(ctx, wardrobe.dog, W / 2, H / 2 + 30, PREVIEW_R, time, wardrobe.look);
     if (!motion?.matches) requestAnimationFrame(frame);
   }
   if (motion && motion.addEventListener) {

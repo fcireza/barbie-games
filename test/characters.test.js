@@ -73,6 +73,19 @@ test('factory draw calls the species renderer with r * scale and throws without 
   assert.throws(() => f.draw(ctx, 'nope', 0, 0, 1, 0), { message: 'unknown character "nope"' });
 });
 
+test('factory drawFitted passes r unchanged while draw passes r * scale', () => {
+  const f = createCharacterFactory();
+  const big = base('big').scale(2).build();
+  f.register(big);
+  const r = rec();
+  f.registerRenderer('dog', r.fn);
+  const ctx = {};
+  f.drawFitted(ctx, 'big', 5, 6, 10, 0.5, undefined);
+  f.draw(ctx, 'big', 5, 6, 10, 0.5, undefined);
+  assert.deepEqual(r.calls, [[ctx, big, 5, 6, 10, 0.5, undefined], [ctx, big, 5, 6, 20, 0.5, undefined]]);
+  assert.throws(() => f.drawFitted(ctx, 'nope', 0, 0, 1, 0), { message: 'unknown character "nope"' });
+});
+
 test('default characters: three players then five creatures with the S4 data', () => {
   assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.id), ['barbie', 'lula', 'milo']);
   assert.deepEqual(characters.list({ role: 'creature' }).map((c) => c.id), ['rufo', 'tina', 'lumi', 'coco', 'olmo']);
@@ -109,6 +122,7 @@ test('pickLayout gives one card per player inside the area, radius = base x scal
       assert.equal(c.r, cards[0].r * players[i].scale / players[0].scale);
       if (i) assert.ok(c.x >= cards[i - 1].x + cards[i - 1].w + area.gap - 1e-9, 'cards do not overlap');
       assert.ok(c.r > 0);
+      assert.equal(c.base * players[i].scale, c.r);
     });
     const big = Math.max(...players.map((p) => p.scale));
     const bigCard = cards.find((c) => c.r === Math.max(...cards.map((k) => k.r)));

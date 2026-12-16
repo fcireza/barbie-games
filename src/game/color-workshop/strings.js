@@ -8,7 +8,7 @@ export const es = {
   canvasLabel: 'Juego Taller de Colores',
   game: {
     title: 'Taller de Colores',
-    pickTitle: 'Elegí a tu perrita',
+    pickTitle: 'Elegí con quién jugar',
     pickHint: '← → o tocá una tarjeta · Enter para empezar',
     target: 'Preparemos',
     recipe: 'Receta',
@@ -27,7 +27,7 @@ export const es = {
     winTitle: '¡Puente terminado!',
     winStars: 'Estrellas',
     winMistakes: 'Errores',
-    again: 'Enter o tocá para jugar otra vez · Esc para cambiar de perrita',
+    again: 'Enter o tocá para jugar otra vez · Esc para cambiar de personaje',
   },
 };
 

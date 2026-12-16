@@ -437,8 +437,7 @@ function drawSelect(ctx, strings, chosen, time) {
       ctx.stroke();
     }
     const player = characters.get(card.id);
-    // pickLayout's r already includes the scale and characters.draw applies it again: pass the base radius.
-    characters.draw(ctx, card.id, card.cx, card.cy, card.r / player.scale, time + i, looks[card.id]);
+    characters.draw(ctx, card.id, card.cx, card.cy, card.base, time + i, looks[card.id]);
     text(ctx, player.name[lang()], card.cx, card.y + card.h - 56, 30, 'center', INK, card.w - 32);
     text(ctx, player.description[lang()], card.cx, card.y + card.h - 26, 16, 'center', INK, card.w - 32);
   });

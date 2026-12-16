@@ -15,7 +15,7 @@ export const es = {
     clean: 'Elegí una opción para probar el look.',
     noStorage: 'No se pudo guardar: el almacenamiento del navegador no está disponible.',
     previewLabel: 'Vista previa del look',
-    groups: { dog: 'Perrita', bow: 'Moño', wings: 'Alas', collar: 'Collar', accessory: 'Accesorio' },
+    groups: { dog: 'Personaje', bow: 'Moño', wings: 'Alas', collar: 'Collar', accessory: 'Accesorio' },
     options: {
       bow: { pink: 'Rosa', violet: 'Violeta', sky: 'Celeste', mint: 'Menta', gold: 'Dorado' },
       wings: { rainbow: 'Arcoíris', sky: 'Celeste', rose: 'Rosa', gold: 'Dorado' },
