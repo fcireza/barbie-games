@@ -64,8 +64,8 @@ commits stay local until the user asks to push. Read until `## Log`.
   `logic.js` played with a Web Audio synthesizer in `main.js` (audio starts only after a user gesture; M mutes). A song
   passes with at least 70% of notes hit. The dog dances at the side.
 - **S7 Memoria de Cristales / Crystal Memory** (`crystal-memory`), "Minijuegos de memoria": flip two face-down cards;
-  equal gems stay face up, different ones flip back after a short delay. Three boards: 4x3, 4x4, 6x4 cards (pairs from
-  the 7 rainbow gems plus Barbie and Lula portrait cards). Moves counted; stars by moves. Arrow keys move a cursor,
+  equal gems stay face up, different ones flip back after a short delay. Three boards: 4x3, 4x4, 6x4 cards (pairs drawn from 12 faces: the 7 rainbow gems, Barbie and
+  Lula portrait cards, and three charms — star, heart, moon — each with its name under it). Moves counted; stars by moves. Arrow keys move a cursor,
   Enter/Space flips; a tap flips.
 - **S8 Valle de las Patitas / Paw Valley** (`paw-valley`), "Explorar y ayudar a criaturas": top-down valley the dog
   walks with arrows/WASD (or by tapping a destination). Five original creatures each ask for help with a short quest:
@@ -83,13 +83,13 @@ commits stay local until the user asks to push. Read until `## Log`.
 
 ## Tasks
 
-- T1 [S1-S3] Shared dog art, look module, registry, pages, build, tests, README — worker. Commit: pending.
-- T2 [S1, S2, S4] Cloud Glide — worker (parallel). Commit: pending.
-- T3 [S1, S2, S5] Color Workshop — worker (parallel). Commit: pending.
-- T4 [S1, S2, S6] Rainbow Beat — worker (parallel). Commit: pending.
-- T5 [S1, S2, S7] Crystal Memory — worker (parallel). Commit: pending.
-- T6 [S1, S2, S8] Paw Valley — worker (parallel). Commit: pending.
-- T7 [S1-S3, S9] Paw Wardrobe — worker (parallel). Commit: pending.
+- T1 [S1-S3] Shared dog art, look module, registry, pages, build, tests, README — worker. Commit: b744b06.
+- T2 [S1, S2, S4] Cloud Glide — worker (parallel). Commit: d9ae802.
+- T3 [S1, S2, S5] Color Workshop — worker (parallel). Commit: 0d2504a.
+- T4 [S1, S2, S6] Rainbow Beat — worker (parallel). Commit: f92fc3f.
+- T5 [S1, S2, S7] Crystal Memory — worker (parallel). Commit: c70382f.
+- T6 [S1, S2, S8] Paw Valley — worker (parallel). Commit: cae202d.
+- T7 [S1-S3, S9] Paw Wardrobe — worker (parallel). Commit: eed7d32.
 - T8 [S1-S9] Integrate, full tests and build, Chrome screenshots of every game, independent verify. Commit: pending.
 - T9 [S10] Repository-wide demo with gentle-design, opened on the canvas. Commit: pending.
 
@@ -103,3 +103,7 @@ commits stay local until the user asks to push. Read until `## Log`.
 - L3 (user): "Hazlos, todos. Y genera una Demo a nivel repositorio, general".
 - L4 (decision): one page per game; "ritmo o de memoria" became two games; the wardrobe look is shared by every game.
   New branch `feat/original-minigames` from 0d038d9 to keep this slice reviewable apart from `feat/fairy-dogs-game`.
+- L5 (evidence): T1 in b744b06 — RED `ERR_MODULE_NOT_FOUND` for look.js/registry.js; GREEN 80/80, build 314 pages; drawDog without a look produced identical recorded canvas calls across 36 kind/radius/time cases. Parent added `getStorage()` (RED: missing export) because reading `window.localStorage` throws SecurityError when the browser blocks storage. T2-T7 launched as six parallel workers with disjoint surfaces; they run only their own tests and never `pnpm build` (parallel builds race on dist/).
+- L6 (incident): all six game workers stopped on the account's 5-hour quota (reset 13:30); none was active afterwards. The user said "sigue"; each was resumed in its own session with the state of its files. Partial work was kept.
+- L7 (spec change, T5): S7 listed 9 faces but the 6x4 board needs 12 pairs; the worker added three original charm faces (star, heart, moon). S7 rewritten accordingly.
+- L8 (evidence): T2-T7 committed (d9ae802, 0d2504a, f92fc3f, c70382f, cae202d, eed7d32). Each worker observed RED (module not found) except Paw Valley, whose logic preceded its tests; its 23 tests were each shown to fail against 11 deliberately broken copies of logic.js. Every worker took and looked at Chrome screenshots of its own game. Full suite 167/167, build 314 pages. Worker choices to review: Color Workshop caps the bowl at 6 drops and Esc returns to the dog pick; Rainbow Beat songs Nube/Brisa/Aurora at 84/108/132 BPM with 36/56/88 notes; Crystal Memory star thresholds per board; Paw Valley carries one item at a time on a 32x18 map. Cosmetic note from the wardrobe: Barbie's default rainbow and sky wings look faint on the pastel preview backdrop.
