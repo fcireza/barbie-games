@@ -1,11 +1,14 @@
 // Paw Wardrobe: DOM controls (radio groups, Save, Reset) next to a live canvas preview.
 // Rules and persistence live in logic.js; strings come from data-strings on #game.
-import { drawDog, mix, ellipse, stops, glow, sparkle, heart } from '../dog.js';
+import { mix, ellipse, stops, glow, sparkle, heart } from '../dog.js';
+import { characters } from '../characters/index.js';
 import { getStorage, LOOK_OPTIONS, DOGS } from '../look.js';
 import { createWardrobe } from './logic.js';
 
 const W = 960;
 const H = 540;
+const PREVIEW_R = 150; // radius of the preview frame: the dog is fitted to it, whatever its scale
+const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
 
 function drawBackdrop(ctx, time, reduced) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -83,7 +86,7 @@ function start() {
 
   function render() {
     groups.replaceChildren();
-    groups.appendChild(radioGroup(strings, 'dog', DOGS, (d) => strings.dogs[d], wardrobe.dog, (kind) => {
+    groups.appendChild(radioGroup(strings, 'dog', DOGS, (d) => characters.get(d).name[lang], wardrobe.dog, (kind) => {
       wardrobe.setDog(kind);
       setStatus(strings.clean);
       render();
@@ -118,7 +121,7 @@ function start() {
   function frame(ms) {
     const time = motion && motion.matches ? 0 : ms / 1000;
     drawBackdrop(ctx, time, motion?.matches);
-    drawDog(ctx, wardrobe.dog, W / 2, H / 2 + 30, 150, time, wardrobe.look);
+    characters.draw(ctx, wardrobe.dog, W / 2, H / 2 + 30, PREVIEW_R / characters.get(wardrobe.dog).scale, time, wardrobe.look);
     if (!motion?.matches) requestAnimationFrame(frame);
   }
   if (motion && motion.addEventListener) {

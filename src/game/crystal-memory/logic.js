@@ -1,13 +1,15 @@
 // Crystal Memory rules. Pure: no DOM; shuffling uses the injected `random`.
+import { characters } from '../characters/index.js';
+
 export const BOARDS = [
   { cols: 4, rows: 3, pairs: 6 },
   { cols: 4, rows: 4, pairs: 8 },
   { cols: 6, rows: 4, pairs: 12 },
 ];
 
-// 7 rainbow gems, the two dog portraits and 3 charms (the biggest board needs 12 different pairs).
+// 7 rainbow gems, one portrait per player character and 3 charms (the biggest board needs 12 different pairs).
 export const GEMS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
-export const FACES = [...GEMS, 'barbie', 'lula', 'star', 'heart', 'moon'];
+export const FACES = [...GEMS, ...characters.list({ role: 'player' }).map((c) => c.id), 'star', 'heart', 'moon'];
 
 export const FLIP_BACK_DELAY = 0.8;
 // Moves allowed for 3 stars and for 2 stars, per board; more moves give 1 star.

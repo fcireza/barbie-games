@@ -1,7 +1,9 @@
 // Rainbow Beat: drawing, input and the Web Audio synthesizer. Rules live in logic.js.
 // Strings come from data-strings on #game (strings.js, `game`). All art and music are original.
-import { drawDog, mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
-import { getStorage, loadLook, loadDog, saveDog, DOGS } from '../look.js';
+import { mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
+import { characters } from '../characters/index.js';
+import { pickLayout } from '../characters/pick.js';
+import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO } from './logic.js';
 
 const W = 960;
@@ -16,10 +18,16 @@ const LANE_COLORS = ['#ff5fa8', '#ffb03b', '#38c995', '#4aa8ff'];
 const RAINBOW = ['#ff4d6d', '#ff9f43', '#ffd93d', '#4cd48b', '#4aa8ff', '#7b6cf6', '#c26cf0'];
 const JUDGE_COLORS = { perfect: '#e0218a', good: '#1c9a6b', miss: '#6b5b7b' };
 
-const DOG_CARDS = [
-  { id: 'barbie', x: 190, y: 170, w: 270, h: 280 },
-  { id: 'lula', x: 500, y: 170, w: 270, h: 280 },
-];
+const PLAYERS = characters.list({ role: 'player' });
+const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
+const DOG_CARDS = pickLayout(PLAYERS, { x: 60, y: 145, w: 840, h: 340, gap: 30 });
+
+// Base radius (before scale, as characters.draw takes it) for a character drawn alone in a `cell`: every
+// player shares one base radius that fits Milo (the largest) in the cell, so Milo is drawn bigger.
+const DANCER_CELL = { w: 270, h: 300 };
+const RESULT_CELL = { w: 200, h: 300 };
+const SONG_CELL = { w: 300, h: 120 };
+const dogRadius = (id, cell) => pickLayout(PLAYERS, { x: 0, y: 0, w: cell.w * PLAYERS.length, h: cell.h, gap: 0 }).find((c) => c.id === id).r / characters.get(id).scale;
 const SONG_CARDS = [0, 1, 2].map((i) => ({ x: 70 + i * 290, y: 190, w: 260, h: 230 }));
 const MUTE_BTN = { x: 730, y: 478, w: 200, h: 38 };
 const RESULT_BTNS = [{ x: 250, y: 420, w: 220, h: 56 }, { x: 490, y: 420, w: 220, h: 56 }];
@@ -80,8 +88,10 @@ function drawDogPick(ctx, ui, strings, looks, time) {
       ctx.lineWidth = 5;
       ctx.stroke();
     }
-    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 130, 80, time + i, looks[card.id]);
-    text(ctx, strings[card.id], card.x + card.w / 2, card.y + card.h - 22, 30, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 30);
+    const c = characters.get(card.id);
+    characters.draw(ctx, card.id, card.cx, card.y + card.h * 0.4, card.r / c.scale, time + i, looks[card.id]);
+    text(ctx, c.name[lang], card.cx, card.y + card.h - 48, 30, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 30);
+    text(ctx, c.description[lang], card.cx, card.y + card.h - 22, 14, 'center', '#6b4a6b', card.w - 30);
   });
 }
 
@@ -103,7 +113,7 @@ function drawSongs(ctx, ui, strings, looks, time) {
     text(ctx, `${song.notes.length} ${strings.notes} · ${song.bpm} BPM`, card.x + card.w / 2, card.y + 176, 18, 'center', '#6b4a6b', card.w - 24);
     for (let k = 0; k <= i; k++) heart(ctx, card.x + card.w / 2 + (k - i / 2) * 34, card.y + 204, 12, '#ff5fa8');
   });
-  drawDog(ctx, dogKind(ui), 480, 490, 34, time, looks[dogKind(ui)]);
+  characters.draw(ctx, dogKind(ui), 480, 480, dogRadius(dogKind(ui), SONG_CELL), time, looks[dogKind(ui)]);
 }
 
 function drawLanes(ctx, ui, strings, now) {
@@ -197,9 +207,10 @@ function drawPlay(ctx, ui, strings, looks, now) {
   const beat = Math.max(0, ui.time) * (bpm / 60);
   const bounce = ui.screen === 'paused' ? 0 : Math.abs(Math.sin(Math.PI * beat)) * 16;
   const kind = dogKind(ui);
+  const r = dogRadius(kind, DANCER_CELL);
   glow(ctx, 140, 380, 130, '255,255,255', 0.5);
-  drawDog(ctx, kind, 140, 360 - bounce, 70, now * (ui.screen === 'paused' ? 0.2 : 1.4 + bpm / 120), looks[kind]);
-  for (let i = 0; i < ui.run.combo && i < 3; i++) heart(ctx, 90 + i * 50, 250 - bounce * 0.5, 14, '#ff5fa8');
+  characters.draw(ctx, kind, 140, 360 - bounce, r, now * (ui.screen === 'paused' ? 0.2 : 1.4 + bpm / 120), looks[kind]);
+  for (let i = 0; i < ui.run.combo && i < 3; i++) heart(ctx, 90 + i * 50, 360 - r * characters.get(kind).scale * 1.25 - 20 - bounce * 0.5, 14, '#ff5fa8');
   if (ui.time < 0 && ui.screen === 'play') {
     text(ctx, String(Math.ceil(-ui.time)), LANE_X0 + (LANES * LANE_W) / 2, 250, 120, 'center', '#e0218a', 150);
   } else if (ui.time >= 0 && ui.time < 0.7 && ui.screen === 'play') {
@@ -233,7 +244,7 @@ function drawResults(ctx, ui, strings, looks, now) {
   });
   text(ctx, strings.resultsHint, W / 2, 492, 15, 'center', '#6b4a6b', 500);
   const kind = dogKind(ui);
-  drawDog(ctx, kind, 100, 360 - Math.abs(Math.sin(now * 4)) * (r.passed ? 18 : 0), 60, now, looks[kind]);
+  characters.draw(ctx, kind, 100, 360 - Math.abs(Math.sin(now * 4)) * (r.passed ? 18 : 0), dogRadius(kind, RESULT_CELL), now, looks[kind]);
 }
 
 export function render(ctx, ui, strings, looks, now) {
@@ -306,7 +317,7 @@ function start() {
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
-  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  const looks = loadLooks(storage);
   const ui = createUi(Math.max(0, DOGS.indexOf(loadDog(storage))));
   let audio = null;
 
@@ -394,7 +405,7 @@ function start() {
       else if (k === 'escape' && ui.screen === 'songs') ui.screen = 'dog';
       else if (k === 'escape' && ui.screen === 'results') ui.screen = 'songs';
     } else if (k === 'enter' || k === ' ') confirm();
-    else if (ui.screen === 'dog' && (k === 'arrowleft' || k === 'arrowright')) ui.dog = k === 'arrowleft' ? 0 : 1;
+    else if (ui.screen === 'dog' && (k === 'arrowleft' || k === 'arrowright')) ui.dog = Math.max(0, Math.min(DOG_CARDS.length - 1, ui.dog + (k === 'arrowleft' ? -1 : 1)));
     else if (ui.screen === 'songs' && (k === 'arrowleft' || k === 'arrowright')) ui.song = Math.max(0, Math.min(SONGS.length - 1, ui.song + (k === 'arrowleft' ? -1 : 1)));
     else if (ui.screen === 'play' && lane !== null) press(lane, now);
   });

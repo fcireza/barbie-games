@@ -1,6 +1,8 @@
 // Crystal Memory: drawing and input. Rules live in logic.js; strings come from data-strings on #game.
-import { drawDog, mix, circle, stops, glow, sparkle, heart } from '../dog.js';
-import { getStorage, loadLook, loadDog, saveDog, DOGS } from '../look.js';
+import { mix, circle, stops, glow, sparkle, heart } from '../dog.js';
+import { characters } from '../characters/index.js';
+import { pickLayout } from '../characters/pick.js';
+import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { BOARDS, createGame, flip, tick, nextBoard, moveCursor } from './logic.js';
 
 export const W = 960;
@@ -11,6 +13,7 @@ const GEM_COLORS = {
   blue: '#1e88e5', indigo: '#3949ab', violet: '#8e24aa',
 };
 const PINK = '#e0218a';
+const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 const FONT = 'system-ui, sans-serif';
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -126,11 +129,12 @@ export function layout(cols, rows) {
   }));
 }
 
-function faceName(face, strings) {
-  return strings[face] || face;
-}
+const isPlayer = (face) => DOGS.includes(face);
+const faceName = (face, strings) => (isPlayer(face) ? characters.get(face).name[lang] : strings[face] || face);
+// A single-character frame fits the character: `r` is the drawn radius, whatever its scale.
+const drawFitted = (ctx, id, x, y, r, time, look) => characters.draw(ctx, id, x, y, r / characters.get(id).scale, time, look);
 
-function drawCard(ctx, rect, card, t, strings, time, kinds, looks) {
+function drawCard(ctx, rect, card, t, strings, time, looks) {
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
   const scale = Math.max(0.04, Math.abs(Math.cos(Math.PI * t)));
@@ -155,11 +159,11 @@ function drawCard(ctx, rect, card, t, strings, time, kinds, looks) {
   ctx.stroke();
   if (up) {
     const label = faceName(card.face, strings);
-    if (kinds.includes(card.face)) {
+    if (isPlayer(card.face)) {
       ctx.save();
       roundRect(ctx, rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6, 12);
       ctx.clip();
-      drawDog(ctx, card.face, cx, cy - rect.h * 0.06, rect.w * 0.34, time, looks[card.face]);
+      drawFitted(ctx, card.face, cx, cy - rect.h * 0.06, rect.w * 0.34, time, looks[card.face]);
       ctx.restore();
     } else {
       drawFace(ctx, card.face, cx, cy - rect.h * 0.1, Math.min(rect.w * 0.72, rect.h * 0.56));
@@ -212,16 +216,13 @@ function drawStars(ctx, count, x, y, size) {
   }
 }
 
-export const SELECT_CARDS = [
-  { x: 190, y: 150, w: 270, h: 280 },
-  { x: 500, y: 150, w: 270, h: 280 },
-];
+export const SELECT_CARDS = pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h: 340, gap: 30 });
 
 function renderSelect(ctx, strings, chosen, time, looks) {
   text(ctx, strings.title, W / 2, 54, 40, PINK);
   text(ctx, strings.pickTitle, W / 2, 100, 22, '#5a2a6a');
-  DOGS.forEach((kind, i) => {
-    const c = SELECT_CARDS[i];
+  SELECT_CARDS.forEach((c, i) => {
+    const kind = c.id;
     const on = chosen === i;
     panel(ctx, c.x, c.y, c.w, c.h, on ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.6)');
     if (on) {
@@ -230,8 +231,10 @@ function renderSelect(ctx, strings, chosen, time, looks) {
       ctx.lineWidth = 5;
       ctx.stroke();
     }
-    drawDog(ctx, kind, c.x + c.w / 2, c.y + 130, on ? 78 : 66, time, looks[kind]);
-    text(ctx, strings[kind], c.x + c.w / 2, c.y + c.h - 28, 28, on ? PINK : '#5a2a6a');
+    const def = characters.get(kind);
+    characters.draw(ctx, kind, c.cx, c.y + c.h * 0.4, (on ? c.r : c.r * 0.85) / def.scale, time, looks[kind]);
+    text(ctx, def.name[lang], c.cx, c.y + c.h - 48, 28, on ? PINK : '#5a2a6a', 'center', c.w - 20);
+    text(ctx, def.description[lang], c.cx, c.y + c.h - 22, 14, '#5a2a6a', 'center', c.w - 20);
   });
   text(ctx, strings.pickHint, W / 2, 482, 18, '#5a2a6a', 'center', W - 60);
 }
@@ -242,9 +245,9 @@ function renderBoard(ctx, state, anims, strings, kind, time, looks, showCursor) 
   text(ctx, `${strings.board} ${state.boardIndex + 1}/${BOARDS.length}`, 390, 39, 20, '#5a2a6a');
   text(ctx, `${strings.moves}: ${state.moves}`, 560, 39, 20, '#5a2a6a');
   text(ctx, `${strings.pairs}: ${state.cards.filter((c) => c.state === 'matched').length / 2}/${state.cards.length / 2}`, 720, 39, 20, '#5a2a6a');
-  drawDog(ctx, kind, 905, 46, 20, time, looks[kind]);
+  drawFitted(ctx, kind, 905, 46, 20, time, looks[kind]);
   const rects = layout(state.cols, state.rows);
-  state.cards.forEach((card, i) => drawCard(ctx, rects[i], card, anims[i], strings, time, DOGS, looks));
+  state.cards.forEach((card, i) => drawCard(ctx, rects[i], card, anims[i], strings, time, looks));
   if (showCursor && state.status === 'playing') drawCursor(ctx, rects[state.cursor], time);
 }
 
@@ -278,7 +281,7 @@ function start() {
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
-  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  const looks = loadLooks(storage);
   const random = Math.random;
   let screen = 'select';
   let chosen = Math.max(0, DOGS.indexOf(loadDog(storage)));
@@ -311,8 +314,8 @@ function start() {
     if (!(k in dirs) && k !== 'enter' && k !== ' ') return;
     e.preventDefault();
     if (screen === 'select') {
-      if (k === 'arrowleft') chosen = 0;
-      else if (k === 'arrowright') chosen = 1;
+      if (k === 'arrowleft') chosen = Math.max(0, chosen - 1);
+      else if (k === 'arrowright') chosen = Math.min(SELECT_CARDS.length - 1, chosen + 1);
       else if (k === 'enter' || k === ' ') begin();
     } else if (state.status !== 'playing') {
       if (k === 'enter' || k === ' ') advance();

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { es as stringsEs, en as stringsEn } from '../src/game/color-workshop/strings.js';
 import {
   RECIPES, STRIPE_ORDER, STRIPES, createGame, addDrop, mixBowl, emptyBowl, matchRecipe, mixedColor, starsFor, currentTarget,
 } from '../src/game/color-workshop/logic.js';
@@ -115,4 +116,8 @@ test('drops are capped and unknown pots ignored', () => {
   let s = pour(createGame(), Array(20).fill('red'));
   assert.ok(s.bowl.red < 20);
   assert.deepEqual(addDrop(createGame(), 'green'), createGame());
+});
+
+test('game strings carry no per-dog name keys (names come from the character definitions)', () => {
+  for (const { game } of [stringsEs, stringsEn]) for (const id of ['barbie', 'lula', 'milo']) assert.equal(Object.hasOwn(game, id), false, id);
 });

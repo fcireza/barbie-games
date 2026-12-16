@@ -1,6 +1,8 @@
 // Color Workshop: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
-import { drawDog, mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
-import { getStorage, loadLook, loadDog, saveDog } from '../look.js';
+import { mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
+import { characters } from '../characters/index.js';
+import { pickLayout } from '../characters/pick.js';
+import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import {
   POTS, STRIPE_ORDER, STRIPES, RECIPES, POT_COLORS, STRIPE_COLORS,
   createGame, addDrop, mixBowl, emptyBowl, currentTarget, mixedColor, starsFor,
@@ -17,10 +19,10 @@ const POT_R = 46;
 const BOWL = { x: 290, y: 335, rx: 130, ry: 85 };
 const BTN_MIX = { x: 100, y: 464, w: 180, h: 50 };
 const BTN_EMPTY = { x: 300, y: 464, w: 180, h: 50 };
-const CARDS = [
-  { id: 'barbie', x: 150, y: 150, w: 300, h: 300 },
-  { id: 'lula', x: 510, y: 150, w: 300, h: 300 },
-];
+const PLAYERS = characters.list({ role: 'player' });
+const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
+const CARDS = pickLayout(PLAYERS, { x: 60, y: 135, w: 840, h: 340, gap: 30 });
+const RESULT_DOGS = pickLayout(PLAYERS, { x: 90, y: 345, w: 780, h: 140, gap: 0 });
 const BRIDGE = { x: 755, y: 250, outer: 160, band: 14 };
 
 const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
@@ -212,7 +214,7 @@ function drawWorkshop(ctx, g, strings, time) {
   text(ctx, `${strings.bridge} ${s.stripes}/${STRIPES}`, 755, 305, 22, 'center', PINK);
   drawBridge(ctx, BRIDGE.x, BRIDGE.y, BRIDGE.outer, BRIDGE.band, s.stripes, time, g.flash);
   const jump = g.flash > 0 ? Math.abs(Math.sin(time * 12)) * 18 : 0;
-  drawDog(ctx, dog, 755, 400 - jump, 48, time + (g.flash > 0 ? time * 2 : 0), looks);
+  characters.draw(ctx, dog, 755, 400 - jump, 48 / characters.get(dog).scale, time + (g.flash > 0 ? time * 2 : 0), looks);
   if (g.flash > 0) for (let i = 0; i < 3; i++) heart(ctx, 700 + i * 55, 335 - ((time * 40 + i * 20) % 30), 9, `rgba(255,90,170,${g.flash})`);
   const msg = g.message || strings.start;
   panel(ctx, 600, 450, 310, 56, 22, g.messageKind === 'wrong' ? 'rgba(255,225,235,0.95)' : 'rgba(255,255,255,0.9)');
@@ -245,29 +247,33 @@ function drawSelect(ctx, strings, chosen, time, looks) {
       ctx.lineWidth = 5;
       ctx.stroke();
     }
-    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 130, 85, time + i, looks[card.id]);
-    text(ctx, strings[card.id], card.x + card.w / 2, card.y + 265, 30);
+    const c = characters.get(card.id);
+    characters.draw(ctx, card.id, card.cx, card.y + card.h * 0.4, card.r / c.scale, time + i, looks[card.id]); // pickLayout's r already includes the scale; draw applies it once
+    text(ctx, c.name[lang], card.cx, card.y + card.h - 48, 30, 'center', INK, card.w - 20);
+    text(ctx, c.description[lang], card.cx, card.y + card.h - 22, 14, 'center', INK, card.w - 20);
   });
   text(ctx, strings.pickHint, W / 2, 495, 20, 'center', INK, 860);
 }
 
 function drawWon(ctx, g, strings, time) {
   const { s, dog } = g;
-  const other = dog === 'barbie' ? 'lula' : 'barbie';
   drawBackground(ctx, time);
-  panel(ctx, 180, 24, 600, 492, 36, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.95)');
+  panel(ctx, 60, 24, 840, 492, 36, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.95)');
   text(ctx, strings.winTitle, W / 2, 80, 42, 'center', PINK, 560);
-  drawBridge(ctx, W / 2, 292, 170, 15, STRIPES, time);
-  drawDog(ctx, dog, W / 2 - 210, 350, 46, time * 1.5, g.all[dog]);
-  drawDog(ctx, other, W / 2 + 210, 350, 46, time * 1.5 + 1, g.all[other]);
+  drawBridge(ctx, W / 2, 232, 120, 11, STRIPES, time);
+  // every player cheers; the chosen dog bounces a little higher
+  RESULT_DOGS.forEach((d, i) => {
+    const lift = d.id === dog ? Math.abs(Math.sin(time * 4)) * 12 : 0;
+    characters.draw(ctx, d.id, d.cx, d.cy - lift, d.r / characters.get(d.id).scale, time * 1.5 + i, g.all[d.id]);
+  });
   const stars = starsFor(s.mistakes);
-  text(ctx, `${strings.winStars}: ${stars}/3`, W / 2, 345, 24, 'center', INK);
+  text(ctx, `${strings.winStars}: ${stars}/3`, W / 2, 285, 24, 'center', INK);
   for (let i = 0; i < 3; i++) {
     const on = i < stars;
-    sparkle(ctx, W / 2 - 70 + i * 70, 398, on ? 30 : 20, on ? '#ffc933' : 'rgba(150,130,160,0.4)');
+    sparkle(ctx, W / 2 - 70 + i * 70, 322, on ? 26 : 18, on ? '#ffc933' : 'rgba(150,130,160,0.4)');
   }
-  text(ctx, `${strings.winMistakes}: ${s.mistakes}`, W / 2, 445, 20);
-  text(ctx, strings.again, W / 2, 490, 17, 'center', INK, 540);
+  text(ctx, `${strings.winMistakes}: ${s.mistakes}`, W / 2, 360, 20);
+  text(ctx, strings.again, W / 2, 503, 17, 'center', INK, 780);
 }
 
 function start() {
@@ -277,7 +283,7 @@ function start() {
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
-  const looks = { barbie: loadLook(storage, 'barbie'), lula: loadLook(storage, 'lula') };
+  const looks = loadLooks(storage);
   let chosen = Math.max(0, CARDS.findIndex((c) => c.id === loadDog(storage)));
   const g = { screen: 'select', s: createGame(), dog: CARDS[chosen].id, looks: null, flash: 0, message: '', messageKind: '', pressed: {}, drop: null, all: looks };
 
@@ -327,8 +333,8 @@ function start() {
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
     let handled = true;
     if (g.screen === 'select') {
-      if (k === 'arrowleft' || k === 'a') chosen = 0;
-      else if (k === 'arrowright' || k === 'd') chosen = 1;
+      if (k === 'arrowleft' || k === 'a') chosen = Math.max(0, chosen - 1);
+      else if (k === 'arrowright' || k === 'd') chosen = Math.min(CARDS.length - 1, chosen + 1);
       else if (k === 'enter' || k === ' ') pickDog();
       else handled = false;
     } else if (g.screen === 'play') {

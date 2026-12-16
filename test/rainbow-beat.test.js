@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { es as stringsEs, en as stringsEn } from '../src/game/rainbow-beat/strings.js';
 import {
   LANES, GOOD_WINDOW, PERFECT_WINDOW, PASS_RATIO, LANE_KEYS, SONGS,
   laneForKey, judgeDelta, createRun, pressLane, advance, isFinished, meter, summary,
@@ -164,4 +165,8 @@ test('charts are valid: sorted times, lanes 0-3, a pitch per note, deterministic
     assert.ok(new Set(s.notes.map((n) => n.lane)).size === 4, 'every lane is used');
   }
   assert.deepEqual(JSON.parse(JSON.stringify(SONGS)), SONGS);
+});
+
+test('game strings carry no per-dog name keys (names come from the character definitions)', () => {
+  for (const { game } of [stringsEs, stringsEn]) for (const id of ['barbie', 'lula', 'milo']) assert.equal(Object.hasOwn(game, id), false, id);
 });

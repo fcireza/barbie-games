@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWardrobe } from '../src/game/paw-wardrobe/logic.js';
 import { LOOK_OPTIONS, defaultLook, saveLook, saveDog, loadLook, loadDog } from '../src/game/look.js';
+import { characters } from '../src/game/characters/index.js';
 import { es, en } from '../src/game/paw-wardrobe/strings.js';
 
 function fakeStorage(initial = {}) {
@@ -115,10 +116,39 @@ test('strings name every option, dog and control in both languages', () => {
   for (const { game } of [es, en]) {
     assert.ok(game.title);
     for (const k of ['save', 'reset', 'saved', 'unsaved', 'noStorage', 'previewLabel']) assert.ok(game[k], k);
-    for (const d of ['barbie', 'lula']) assert.ok(game.dogs[d], d);
     for (const [group, ids] of Object.entries(LOOK_OPTIONS)) {
       assert.ok(game.groups[group], group);
       for (const id of ids) assert.ok(game.options[group][id], `${group}.${id}`);
     }
   }
+});
+
+test('dog labels come from the character definitions, not from the strings', () => {
+  for (const { game } of [es, en]) assert.equal(Object.hasOwn(game, 'dogs'), false);
+});
+
+test('texts that list the dogs name Barbie, Lula and Milo', () => {
+  assert.match(es.card, /Barbie, Lula y Milo/);
+  assert.match(es.howTo, /Barbie, Lula o Milo/);
+  assert.match(en.card, /Barbie, Lula and Milo/);
+  assert.match(en.howTo, /Barbie, Lula or Milo/);
+  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.name.es), ['Barbie', 'Lula', 'Milo']);
+});
+
+test('milo can be selected, edited, saved and loaded with his own look', () => {
+  const s = fakeStorage();
+  const w = createWardrobe(s);
+  assert.equal(w.setDog('milo'), true);
+  assert.equal(w.dog, 'milo');
+  assert.deepEqual(w.look, defaultLook('milo'));
+  assert.equal(loadDog(s), 'milo');
+  w.select('collar', 'bell');
+  assert.equal(w.save(), true);
+  assert.deepEqual(JSON.parse(s.data['rainbow-paws-look-milo']), { ...defaultLook('milo'), collar: 'bell' });
+  assert.equal('rainbow-paws-look-barbie' in s.data, false);
+  const again = createWardrobe(s);
+  assert.equal(again.dog, 'milo');
+  assert.equal(again.look.collar, 'bell');
+  w.reset();
+  assert.deepEqual(w.look, defaultLook('milo'));
 });

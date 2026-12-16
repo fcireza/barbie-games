@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { characters } from '../src/game/characters/index.js';
+import { es, en } from '../src/game/crystal-memory/strings.js';
 import { BOARDS, FACES, FLIP_BACK_DELAY, shuffle, createBoard, createGame, flip, tick, nextBoard, moveCursor, starsFor } from '../src/game/crystal-memory/logic.js';
 
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -30,8 +32,15 @@ test('each face appears exactly twice on every board', () => {
   });
 });
 
-test('faces are the 7 rainbow gems plus both portraits', () => {
-  for (const f of ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet', 'barbie', 'lula']) assert.ok(FACES.includes(f));
+test('faces are the 7 rainbow gems, one portrait per factory player and the 3 charms (13 faces)', () => {
+  const players = characters.list({ role: 'player' }).map((c) => c.id);
+  assert.deepEqual(players, ['barbie', 'lula', 'milo']);
+  assert.deepEqual(FACES, ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet', ...players, 'star', 'heart', 'moon']);
+  assert.equal(FACES.length, 13);
+});
+
+test('game strings carry no per-dog name keys (names come from the character definitions)', () => {
+  for (const { game } of [es, en]) for (const id of ['barbie', 'lula', 'milo']) assert.equal(Object.hasOwn(game, id), false, id);
 });
 
 test('shuffling uses the injected random deterministically', () => {
