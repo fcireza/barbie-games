@@ -25,6 +25,12 @@ The home page features the *Barbie: Fairytopia* games first.
 Some PC games, like *Barbie: Fairytopia Rainbow Adventure* (2006), are preserved only as
 DVD images that need Windows, so they cannot run in the browser.
 
+## Publishing
+
+`.github/workflows/pages.yml` tests, builds and deploys `dist/` to GitHub Pages on every
+push to `main`. In the repository settings, set **Pages → Source** to **GitHub Actions**.
+Run `pnpm collect` and commit `data/games.json` to refresh the catalog.
+
 ## Requirements
 
 Node.js 22 or newer and pnpm.
