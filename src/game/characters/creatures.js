@@ -1,4 +1,4 @@
-// Paw Valley creature art (S4), one renderer per species, copied from paw-valley/main.js drawCreature.
+// Paw Valley creature art (S4), one renderer per species (hedgehog, turtle, firefly, rabbit, owl), copied from paw-valley/main.js drawCreature.
 // Each draws around (x, y) at the art's native size when r = 20 (the radius Paw Valley draws its dog at).
 import { circle, ellipse, glow } from '../dog.js';
 
@@ -15,7 +15,7 @@ function creature(art) {
   };
 }
 
-const rufo = creature((ctx) => {
+const hedgehog = creature((ctx) => {
   for (let i = -3; i <= 3; i++) {
     ctx.beginPath();
     ctx.moveTo(i * 4 - 3, -2);
@@ -33,7 +33,7 @@ const rufo = creature((ctx) => {
   ctx.fillRect(-7, -14, 14, 6);
 });
 
-const tina = creature((ctx) => {
+const turtle = creature((ctx) => {
   ellipse(ctx, -2, 4, 15, 11, '#3d9a6a');
   ellipse(ctx, -2, 2, 11, 7, '#58bd88');
   circle(ctx, 14, 6, 6, '#a6dca0');
@@ -44,7 +44,7 @@ const tina = creature((ctx) => {
   ctx.strokeRect(-7, -5, 10, 6);
 });
 
-const lumi = creature((ctx, time) => {
+const firefly = creature((ctx, time) => {
   ellipse(ctx, -8, -8 + Math.sin(time * 14) * 2, 9, 4, 'rgba(200,235,255,0.8)', -0.6);
   ellipse(ctx, 0, -9 + Math.sin(time * 14 + 1) * 2, 9, 4, 'rgba(200,235,255,0.8)', 0.4);
   glow(ctx, -7, 6, 24, '255,235,120', 0.55 + Math.sin(time * 4) * 0.15);
@@ -53,7 +53,7 @@ const lumi = creature((ctx, time) => {
   circle(ctx, 11, -1, 1.6, '#fff');
 });
 
-const coco = creature((ctx) => {
+const rabbit = creature((ctx) => {
   ellipse(ctx, -5, -20, 3.5, 11, '#f4ece6', -0.15);
   ellipse(ctx, 5, -20, 3.5, 11, '#f4ece6', 0.15);
   ellipse(ctx, -5, -20, 1.6, 8, '#f7b7d2', -0.15);
@@ -66,7 +66,7 @@ const coco = creature((ctx) => {
   ellipse(ctx, 0, -12, 7, 5, '#f0d27c');
 });
 
-const olmo = creature((ctx) => {
+const owl = creature((ctx) => {
   ellipse(ctx, 0, 2, 13, 15, '#8a6a52');
   ellipse(ctx, 0, 6, 8, 9, '#d8bf9f');
   circle(ctx, -5, -4, 6, '#fff');
@@ -87,4 +87,4 @@ const olmo = creature((ctx) => {
   ctx.fill();
 });
 
-export const CREATURE_RENDERERS = { rufo, tina, lumi, coco, olmo };
+export const CREATURE_RENDERERS = { hedgehog, turtle, firefly, rabbit, owl };

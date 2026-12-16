@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { characterBuilder } from '../src/game/characters/builder.js';
 import { createCharacterFactory } from '../src/game/characters/factory.js';
 import { characters } from '../src/game/characters/index.js';
-import { pickLayout } from '../src/game/characters/pick.js';
+import { pickLayout, FIT } from '../src/game/characters/pick.js';
 
 const base = (id = 'milo') => characterBuilder(id).role('player').species('dog').name({ es: 'Milo', en: 'Milo' });
 const deepFrozen = (o) => Object.isFrozen(o) && Object.values(o).every((v) => typeof v !== 'object' || v === null || deepFrozen(v));
@@ -112,8 +112,41 @@ test('pickLayout gives one card per player inside the area, radius = base x scal
     });
     const big = Math.max(...players.map((p) => p.scale));
     const bigCard = cards.find((c) => c.r === Math.max(...cards.map((k) => k.r)));
-    assert.ok(bigCard.r * 2.4 <= Math.min(bigCard.w, bigCard.h) + 1e-9, `largest dog fits its card (scale ${big})`);
+    assert.ok(bigCard.r * FIT <= Math.min(bigCard.w, bigCard.h) + 1e-9, `largest dog fits its card (scale ${big})`);
   }
   const trio = pickLayout(['barbie', 'lula', 'milo'].map((id) => characters.get(id)), area);
   assert.equal(trio[2].r, trio[0].r * 2, 'Milo is drawn at twice Barbie');
+});
+
+const rex = (palette = { fur: '#fff' }, parts = { bow: 'tie' }) =>
+  characterBuilder('rex').role('player').species('dog').name({ es: 'Rex', en: 'Rex' }).palette(palette).parts(parts).build();
+const needs = ['palette.fur', 'parts.bow'];
+
+test('a character missing a field its renderer requires is rejected at registration, naming character, field and renderer', () => {
+  const f = createCharacterFactory();
+  f.registerRenderer('dog', () => {}, { requires: needs });
+  assert.throws(() => f.register(rex({})), { message: 'character "rex": palette.fur is required by the dog renderer' });
+  assert.throws(() => f.register(rex({ fur: '#fff' }, {})), { message: 'character "rex": parts.bow is required by the dog renderer' });
+  assert.throws(() => f.get('rex'), /unknown character/, 'a rejected character is not stored');
+  assert.deepEqual(f.list(), []);
+  const ok = rex();
+  assert.equal(f.register(ok), ok);
+});
+
+test('registering a renderer rejects characters of that species registered earlier and keeps the registry intact', () => {
+  const f = createCharacterFactory();
+  const bad = rex({});
+  f.register(bad);
+  assert.throws(() => f.registerRenderer('dog', () => {}, { requires: needs }), { message: 'character "rex": palette.fur is required by the dog renderer' });
+  assert.throws(() => f.draw({}, 'rex', 0, 0, 1, 0), /no renderer for species "dog"/, 'the failed renderer was not registered');
+  assert.deepEqual(f.list(), [bad]);
+  const other = characterBuilder('owl1').role('creature').species('owl').name({ es: 'O', en: 'O' }).build();
+  f.register(other);
+  assert.doesNotThrow(() => f.registerRenderer('owl', () => {}, { requires: [] }));
+});
+
+test('creature species are explicit, not copied from the id', () => {
+  const species = Object.fromEntries(characters.list({ role: 'creature' }).map((c) => [c.id, c.species]));
+  assert.deepEqual(species, { rufo: 'hedgehog', tina: 'turtle', lumi: 'firefly', coco: 'rabbit', olmo: 'owl' });
+  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.species), ['dog', 'dog', 'dog']);
 });

@@ -1,11 +1,23 @@
 // Character factory (S3): registry of built characters plus a renderer registry per species.
 // Games depend on this API, not on the species drawing code.
 
+// A field path such as 'palette.fur' counts as present when it resolves to a non-empty value.
+const present = (character, path) => {
+  const value = path.split('.').reduce((o, key) => o?.[key], character);
+  return value !== undefined && value !== null && value !== '';
+};
+
 const FIELDS = ['id', 'role', 'species', 'name', 'description', 'palette', 'parts', 'scale', 'defaultLook'];
 
 export function createCharacterFactory() {
   const byId = new Map();
   const renderers = new Map();
+  // A bad definition must fail when it is registered, never when it is drawn.
+  const check = (character, renderer) => {
+    for (const path of renderer.requires) {
+      if (!present(character, path)) throw new Error(`character "${character.id}": ${path} is required by the ${renderer.species} renderer`);
+    }
+  };
   const get = (id) => {
     const c = byId.get(id);
     if (!c) throw new Error(`unknown character "${id}"`);
@@ -17,6 +29,8 @@ export function createCharacterFactory() {
         throw new Error('register needs a character made by characterBuilder().build()');
       }
       if (byId.has(character.id)) throw new Error(`duplicate character "${character.id}"`);
+      const renderer = renderers.get(character.species);
+      if (renderer) check(character, renderer);
       byId.set(character.id, character);
       return character;
     },
@@ -25,14 +39,17 @@ export function createCharacterFactory() {
       const all = [...byId.values()];
       return role ? all.filter((c) => c.role === role) : all;
     },
-    registerRenderer(species, fn) {
-      renderers.set(species, fn);
+    // `requires` lists the dotted character fields (e.g. 'palette.fur') the renderer reads.
+    registerRenderer(species, fn, { requires = [] } = {}) {
+      const renderer = { species, fn, requires };
+      for (const character of byId.values()) if (character.species === species) check(character, renderer);
+      renderers.set(species, renderer);
     },
     draw(ctx, id, x, y, r, time, look) {
       const c = get(id);
-      const render = renderers.get(c.species);
-      if (!render) throw new Error(`no renderer for species "${c.species}"`);
-      render(ctx, c, x, y, r * c.scale, time, look);
+      const renderer = renderers.get(c.species);
+      if (!renderer) throw new Error(`no renderer for species "${c.species}"`);
+      renderer.fn(ctx, c, x, y, r * c.scale, time, look);
     },
   };
 }

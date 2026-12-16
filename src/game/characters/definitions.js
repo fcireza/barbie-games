@@ -1,12 +1,12 @@
-// Every character definition, registered in order (S4). Adding a character = adding one definition here
-// (plus a renderer in index.js when it is a new species). Drawing code lives in dog.js and creatures.js.
+// Every character definition, registered in order (S4). Adding a character = adding one definition here.
+// A new species also needs its renderer registered in index.js (drawing code lives in dog.js and creatures.js).
 import { characterBuilder } from './builder.js';
 import { createCharacterFactory } from './factory.js';
 
 export const characters = createCharacterFactory();
 
 const dog = (id) => characterBuilder(id).role('player').species('dog');
-const creature = (id, name, es, en) => characterBuilder(id).role('creature').species(id).name({ es: name, en: name }).description({ es, en });
+const creature = (id, species, name, es, en) => characterBuilder(id).role('creature').species(species).name({ es: name, en: name }).description({ es, en });
 const lookOf = (bow) => ({ bow, wings: 'rainbow', collar: 'none', accessory: 'none' });
 
 const DEFINITIONS = [
@@ -29,11 +29,11 @@ const DEFINITIONS = [
     .parts({ bow: 'tie' })
     .scale(2)
     .defaultLook(lookOf('sky')),
-  creature('rufo', 'Rufo', 'erizo panadero', 'hedgehog baker'),
-  creature('tina', 'Tina', 'tortuga cartera', 'mail turtle'),
-  creature('lumi', 'Lumi', 'luciérnaga', 'firefly'),
-  creature('coco', 'Coco', 'conejo jardinero', 'gardener rabbit'),
-  creature('olmo', 'Olmo', 'búho bibliotecario', 'owl librarian'),
+  creature('rufo', 'hedgehog', 'Rufo', 'erizo panadero', 'hedgehog baker'),
+  creature('tina', 'turtle', 'Tina', 'tortuga cartera', 'mail turtle'),
+  creature('lumi', 'firefly', 'Lumi', 'luciérnaga', 'firefly'),
+  creature('coco', 'rabbit', 'Coco', 'conejo jardinero', 'gardener rabbit'),
+  creature('olmo', 'owl', 'Olmo', 'búho bibliotecario', 'owl librarian'),
 ];
 
 for (const definition of DEFINITIONS) characters.register(definition.build());

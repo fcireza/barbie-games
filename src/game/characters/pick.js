@@ -2,7 +2,7 @@
 // largest character fits its card; each card's r = base x scale.
 
 // A drawn dog spans about 1.1 radii each way (wings, tail, top-knot), so the largest fits in 2.2 radii + margin.
-const FIT = 2.4;
+export const FIT = 2.4;
 
 export function pickLayout(players, area) {
   const n = players.length;
