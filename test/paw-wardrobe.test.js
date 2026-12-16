@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createWardrobe } from '../src/game/paw-wardrobe/logic.js';
+import { LOOK_OPTIONS, defaultLook, saveLook, saveDog, loadLook, loadDog } from '../src/game/look.js';
+import { es, en } from '../src/game/paw-wardrobe/strings.js';
+
+function fakeStorage(initial = {}) {
+  const data = { ...initial };
+  return { data, getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); } };
+}
+const throwing = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
+
+test('initial state comes from loadDog and loadLook', () => {
+  const s = fakeStorage();
+  saveDog(s, 'lula');
+  saveLook(s, 'lula', { ...defaultLook('lula'), wings: 'gold', collar: 'bell' });
+  const w = createWardrobe(s);
+  assert.equal(w.dog, 'lula');
+  assert.deepEqual(w.look, { bow: 'violet', wings: 'gold', collar: 'bell', accessory: 'none' });
+  assert.equal(w.dirty, false);
+});
+
+test('initial state with no or throwing storage is the default barbie look', () => {
+  for (const st of [null, throwing]) {
+    const w = createWardrobe(st);
+    assert.equal(w.dog, 'barbie');
+    assert.deepEqual(w.look, defaultLook('barbie'));
+    assert.equal(w.dirty, false);
+  }
+});
+
+test('select accepts every option of every group and marks dirty', () => {
+  for (const [group, ids] of Object.entries(LOOK_OPTIONS)) {
+    for (const id of ids) {
+      const w = createWardrobe(fakeStorage());
+      assert.equal(w.select(group, id), true);
+      assert.equal(w.look[group], id);
+      assert.equal(w.dirty, true);
+    }
+  }
+});
+
+test('select rejects unknown groups and ids without changing state', () => {
+  const w = createWardrobe(fakeStorage());
+  const before = w.look;
+  assert.equal(w.select('bow', 'neon'), false);
+  assert.equal(w.select('hat', 'pink'), false);
+  assert.equal(w.select('__proto__', 'pink'), false);
+  assert.deepEqual(w.look, before);
+  assert.equal(w.dirty, false);
+});
+
+test('look getter returns a copy', () => {
+  const w = createWardrobe(fakeStorage());
+  w.look.bow = 'gold';
+  assert.equal(w.look.bow, 'pink');
+});
+
+test('reset restores defaultLook of the current dog and marks dirty', () => {
+  const w = createWardrobe(fakeStorage());
+  w.select('wings', 'rose');
+  w.save();
+  w.reset();
+  assert.deepEqual(w.look, defaultLook('barbie'));
+  assert.equal(w.dirty, true);
+});
+
+test('save writes exactly the edited look under rainbow-paws-look-<kind> and clears dirty', () => {
+  const s = fakeStorage();
+  const w = createWardrobe(s);
+  w.select('bow', 'gold');
+  w.select('accessory', 'glasses');
+  assert.equal(w.save(), true);
+  assert.equal(w.dirty, false);
+  assert.deepEqual(JSON.parse(s.data['rainbow-paws-look-barbie']), { bow: 'gold', wings: 'rainbow', collar: 'none', accessory: 'glasses' });
+  assert.equal('rainbow-paws-look-lula' in s.data, false);
+  assert.deepEqual(loadLook(s, 'barbie'), w.look);
+});
+
+test('setDog loads that dog look, saves the dog and discards unsaved edits', () => {
+  const s = fakeStorage();
+  saveLook(s, 'lula', { ...defaultLook('lula'), collar: 'stars' });
+  const w = createWardrobe(s);
+  w.select('bow', 'mint');
+  assert.equal(w.setDog('lula'), true);
+  assert.equal(w.dog, 'lula');
+  assert.deepEqual(w.look, { bow: 'violet', wings: 'rainbow', collar: 'stars', accessory: 'none' });
+  assert.equal(w.dirty, false);
+  assert.equal(loadDog(s), 'lula');
+  assert.equal('rainbow-paws-look-barbie' in s.data, false);
+});
+
+test('setDog rejects unknown dogs', () => {
+  const w = createWardrobe(fakeStorage());
+  assert.equal(w.setDog('rex'), false);
+  assert.equal(w.dog, 'barbie');
+});
+
+test('a storage that throws reports save failure and keeps state', () => {
+  const w = createWardrobe(throwing);
+  w.select('wings', 'sky');
+  assert.equal(w.save(), false);
+  assert.equal(w.look.wings, 'sky');
+  assert.equal(w.dirty, true);
+  assert.equal(w.setDog('lula'), true);
+  assert.equal(w.dog, 'lula');
+});
+
+test('save with no storage reports failure', () => {
+  const w = createWardrobe(null);
+  assert.equal(w.save(), false);
+});
+
+test('strings name every option, dog and control in both languages', () => {
+  for (const { game } of [es, en]) {
+    assert.ok(game.title);
+    for (const k of ['save', 'reset', 'saved', 'unsaved', 'noStorage', 'previewLabel']) assert.ok(game[k], k);
+    for (const d of ['barbie', 'lula']) assert.ok(game.dogs[d], d);
+    for (const [group, ids] of Object.entries(LOOK_OPTIONS)) {
+      assert.ok(game.groups[group], group);
+      for (const id of ids) assert.ok(game.options[group][id], `${group}.${id}`);
+    }
+  }
+});
