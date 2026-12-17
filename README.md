@@ -43,8 +43,10 @@ the site follows the system's light or dark preference; your choice is kept in `
 and applied before the first paint by `src/assets/theme-init.js`. Every palette meets WCAG AA contrast, checked in
 `test/theme.test.js`.
 
-While you play, the game uses the largest 16:9 box (original games) or 4:3 box (Internet Archive player) that fits below
-the header, never smaller than 640×360 or 640×480; on smaller screens the page scrolls to show it. The filter rules live
+While you play, the game uses the largest 16:9 box (original games) or 4:3 box (Internet Archive player) that fits the
+screen width and the height left below the header, so it never makes the page scroll sideways; on a narrow portrait
+screen a hint suggests turning the phone for a bigger game. The stylesheet is mobile-first: phone rules first, larger
+layouts through `min-width` breakpoints. The filter rules live
 in `src/assets/filters.js` and the favorites rules in `src/assets/favorites.js`, both pure modules tested with
 `node:test`.
 
