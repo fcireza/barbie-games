@@ -69,25 +69,26 @@ body { margin: 0 auto; max-width: 1100px; padding: 1rem; }
 a { color: var(--accent); }
 .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
 .filters select, .site-search input[type='search'], .site-search select, .theme-select { padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; min-width: 0; }
-.site-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.25rem 0 0.5rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
+.site-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0.25rem 0 0.5rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
 .site-title { font-weight: 700; font-size: 1.1rem; text-decoration: none; white-space: nowrap; }
-.site-search { display: flex; flex: 1 1 22rem; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0; }
-.site-search input[type='search'] { flex: 1 1 8rem; }
+.site-search { display: flex; order: 3; flex: 1 1 100%; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0; }
+.site-search input[type='search'] { flex: 1 1 5rem; }
 /* Hint text in the themed muted ink, the same as card meta lines (contrast checked in test/theme.test.js). */
 .site-search input::placeholder { color: var(--ink); opacity: 0.75; }
-.site-search select { flex: 0 1 12rem; }
-.site-search button[type='submit'] { padding: 0.4rem 1rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.site-search select { flex: 0 1 7rem; }
+.site-search button[type='submit'] { padding: 0.4rem 0.8rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
 .theme-select { flex: 0 0 auto; margin-left: auto; max-width: 8rem; }
 .lang-switch { margin: 0; }
-@media (max-width: 640px) {
-  .site-header { gap: 0.25rem 1rem; }
-  .site-search { order: 3; flex-basis: 100%; }
-  .site-search input[type='search'] { flex-basis: 5rem; }
-  .site-search select { flex: 0 1 7rem; }
-  .site-search button[type='submit'] { padding: 0.4rem 0.8rem; }
+/* Wider than a phone: the search form sits in the header row with the title, theme selector and language link. */
+@media (min-width: 641px) {
+  .site-header { gap: 0.5rem 1rem; }
+  .site-search { order: 0; flex: 1 1 22rem; }
+  .site-search input[type='search'] { flex-basis: 8rem; }
+  .site-search select { flex: 0 1 12rem; }
+  .site-search button[type='submit'] { padding: 0.4rem 1rem; }
 }
 .site-search :focus-visible, .theme-select:focus-visible, .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.games, .featured ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0.75rem; }
+.games, .featured ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0.75rem; }
 .game { position: relative; }
 .game a { display: flex; align-items: center; gap: 0.75rem; height: 100%; box-sizing: border-box; padding: 0.6rem 3rem 0.6rem 0.6rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--tint); text-decoration: none; color: inherit; }
 .game a:hover, .game a:focus { border-color: var(--accent); }
@@ -108,23 +109,29 @@ a { color: var(--accent); }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .details dt { font-weight: 600; }
 .player { margin: 0 0 1rem; }
-/* S6: the largest 4:3 box below the header and title (--game-top is measured in app.js), never under 640x480; a smaller viewport scrolls. */
-.player iframe { display: block; box-sizing: border-box; width: max(640px, min(100%, calc(var(--game-room) * 4 / 3))); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
+/* S6: the largest 4:3 box that fits the width and the height left below the header, hint and title (--game-top is measured in app.js).
+   A viewport that can hold 640x480 gets at least that (the height left is then 480 or more); a smaller one gets a smaller box, never a sideways scroll. */
+.player iframe { display: block; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 4 / 3)); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
 body:has(.game-frame, .player) { max-width: none; }
+/* Phones held upright get a hint to turn the phone; it is gone from 640px wide up and in landscape. */
+.rotate-hint { margin: 0 0 0.5rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); font-size: 0.9rem; }
+@media (min-width: 640px), (orientation: landscape) {
+  .rotate-hint { display: none; }
+}
 .notice { background: var(--tint); padding: 0.75rem; border-radius: 8px; }
 footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .play { margin: 0 auto; }
 .play h1 { color: var(--accent); }
 main > h1 { display: inline-block; margin: 0.5rem 0.25rem 0.5rem 0; }
 main > .fav { vertical-align: middle; }
-/* S6: the largest 16:9 box below the header and title, never under 640x360; a smaller viewport scrolls. */
-.game-frame { box-sizing: border-box; width: max(640px, min(100%, calc(var(--game-room) * 16 / 9))); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
+/* S6: the largest 16:9 box that fits the width and the height left below the header, hint and title; same rule as the 4:3 player. */
+.game-frame { box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
 .game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--tint); }
 
 /* Paw Wardrobe controls */
 .wardrobe { margin-top: 1rem; display: grid; gap: 0.75rem; }
-.wardrobe-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; }
+.wardrobe-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 0.75rem; }
 .wardrobe-group { margin: 0; padding: 0.5rem 0.75rem 0.75rem; border: 2px solid var(--tint); border-radius: 12px; background: var(--surface); }
 .wardrobe-group legend { padding: 0 0.4rem; font-weight: 600; color: var(--accent); }
 .wardrobe-options { display: flex; flex-wrap: wrap; gap: 0.4rem; }

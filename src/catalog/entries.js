@@ -40,6 +40,7 @@ function gamePage(game, t, prefix) {
 <figcaption>${escapeHtml(fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
 </figure>`)
     .join('\n');
+  const hint = players ? `<p class="rotate-hint">${t.rotateHint}</p>\n` : '';
   const archived = game.archived.length
     ? `<h2>${t.archived}</h2><ul>${links(game.archived, (a) => `archive.org/details/${a.identifier}`)}</ul>`
     : '';
@@ -47,7 +48,7 @@ function gamePage(game, t, prefix) {
 <main>
 <h1>${escapeHtml(game.title)}</h1>
 ${favButton(t, game.id)}
-${players}
+${hint}${players}
 ${details(game, t)}
 ${archived}
 <h2>${t.sources}</h2>
@@ -90,6 +91,7 @@ function playPage(t, prefix, { dir, script, id, title, howTo, controls, canvasLa
 <main class="play">
 <h1>${escapeHtml(title)}</h1>
 ${favButton(t, id)}
+<p class="rotate-hint">${t.rotateHint}</p>
 <div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}">
 <canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(canvasLabel)}"></canvas>
 </div>

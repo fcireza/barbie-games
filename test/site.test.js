@@ -416,3 +416,31 @@ test('every page loads theme-init.js in the head, before the stylesheet', () => 
     assert.ok(head.indexOf(init) < head.indexOf('<link rel="stylesheet"'), path);
   }
 });
+
+test('every game page has the rotate hint before the game, in its language, and archive-only pages have none', () => {
+  const hint = { es: 'Girá el teléfono para ver el juego más grande.', en: 'Turn your phone sideways for a bigger game.' };
+  let games = 0;
+  for (const [path, html] of site()) {
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    const game = html.indexOf('class="game-frame"') >= 0 ? html.indexOf('class="game-frame"') : html.indexOf('<figure class="player">');
+    if (game < 0) {
+      assert.ok(!html.includes('rotate-hint'), path);
+      continue;
+    }
+    games++;
+    assert.equal(html.split('class="rotate-hint"').length - 1, 1, path);
+    assert.ok(html.includes(`<p class="rotate-hint">${hint[lang]}</p>`), path);
+    assert.ok(html.indexOf('rotate-hint') < game, path);
+  }
+  assert.ok(games >= 2 * (GAMES.length + 3), 'original games and catalog players in both languages');
+});
+
+test('style.css is mobile-first: no max-width media query, the hint shows only on narrow portrait screens, the grid column is capped by its container', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../src/assets/style.css', import.meta.url), 'utf8');
+  assert.ok(!css.includes('@media (max-width'));
+  assert.match(css, /@media \(min-width: 641px\)/);
+  assert.match(css, /\.rotate-hint \{[^}]*\}\s*@media \(min-width: 640px\), \(orientation: landscape\) \{\s*\.rotate-hint \{ display: none; \}/);
+  assert.match(css, /\.games, \.featured ul \{[^}]*minmax\(min\(300px, 100%\), 1fr\)/);
+  assert.doesNotMatch(css, /max\(640px/);
+});
