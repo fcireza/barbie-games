@@ -74,7 +74,7 @@ a { color: var(--accent); }
 .site-search { display: flex; flex: 1 1 22rem; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0; }
 .site-search input[type='search'] { flex: 1 1 8rem; }
 /* Hint text in the themed muted ink, the same as card meta lines (contrast checked in test/theme.test.js). */
-.site-search input::placeholder, .filters input::placeholder { color: var(--ink); opacity: 0.75; }
+.site-search input::placeholder { color: var(--ink); opacity: 0.75; }
 .site-search select { flex: 0 1 12rem; }
 .site-search button[type='submit'] { padding: 0.4rem 1rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
 .theme-select { flex: 0 0 auto; margin-left: auto; max-width: 8rem; }
