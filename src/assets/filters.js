@@ -3,8 +3,8 @@
 // Works in Node and in the browser; app.js only wires the DOM to it.
 export const CATEGORIES = ['all', 'original', 'catalog', 'favorites'];
 
-// Lower case, no accents or punctuation, single spaces: "Arcoíris!" -> "arcoiris". The build normalizes card
-// titles with the same rule (src/catalog/entries.js searchText), so both sides compare like with like.
+// Lower case, no accents or punctuation, single spaces: "Arcoíris!" -> "arcoiris". src/catalog/entries.js imports
+// this same function to write each card's search text at build time, so both sides compare like with like.
 export const normalize = (text) =>
   String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 

@@ -85,3 +85,19 @@ test('throwing storage keeps favorites in memory for the page and reports it can
   assert.equal(writes.toggle('x'), false);
   assert.deepEqual(writes.list(), ['a']);
 });
+
+test('a storage that starts failing during a toggle keeps the list in memory and stops persisting', () => {
+  let fail = false;
+  const data = { [KEY]: JSON.stringify(['original:cloud-glide']) };
+  const storage = {
+    getItem(key) { if (fail) throw new Error('blocked'); return data[key] ?? null; },
+    setItem(key, value) { if (fail) throw new Error('blocked'); data[key] = value; },
+  };
+  const favorites = createFavorites(storage);
+  assert.equal(favorites.persistent, true);
+  fail = true;
+  assert.equal(favorites.toggle('original:paw-valley'), true);
+  assert.deepEqual(favorites.list(), ['original:cloud-glide', 'original:paw-valley']);
+  assert.equal(favorites.persistent, false);
+  assert.equal(data[KEY], JSON.stringify(['original:cloud-glide']));
+});
