@@ -17,10 +17,10 @@ function homePage(entries, t, prefix) {
   const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
   const items = listed.map((e) => e.card(t)).join('\n');
   const featured = entries.flatMap((e) => (e.group === 'featured' ? [e.card(t)] : e.featuredCard ? [e.featuredCard(t)] : []));
-  const body = `<header>
+  const body = `<div class="intro">
 <h1>${t.siteTitle}</h1>
 <p>${fill(t.summary, { n: listed.length })}</p>
-</header>
+</div>
 <main>
 <section class="featured">
 <h2>${t.featured}</h2>
@@ -28,12 +28,12 @@ function homePage(entries, t, prefix) {
 ${featured.join('\n')}
 </ul>
 </section>
-<form class="filters" role="search">
-<input type="search" id="q" placeholder="${t.search}" aria-label="${t.search}">
+<div class="filters">
 <select id="platform" aria-label="${t.platform}"><option value="">${t.allPlatforms}</option>${platforms.map((p) => option(p, p)).join('')}</select>
 <select id="decade" aria-label="${t.decadeLabel}"><option value="">${t.allDecades}</option>${decades.map((d) => option(d, fill(t.decade, { d }))).join('')}</select>
-</form>
+</div>
 <p id="count" aria-live="polite" data-template="${escapeHtml(t.count)}"></p>
+<p id="empty" hidden>${escapeHtml(t.favEmpty)}</p>
 <ul class="games">
 ${items}
 </ul>

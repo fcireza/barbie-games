@@ -55,9 +55,9 @@ test('renderSite builds Spanish at the root and English under en/, only for play
 test('the index lists only playable games with filter data', () => {
   const html = site().get('index.html');
   assert.match(html, /<html lang="es">/);
-  assert.match(html, /2 juegos para jugar en el navegador\./);
+  assert.match(html, /9 juegos para jugar en el navegador\./);
   assert.doesNotMatch(html, /Rainbow Adventure/);
-  assert.match(html, /<li class="game" data-title="barbie fairytopia mermaidia" data-platforms="Web \(Flash\)" data-decade="2000">/);
+  assert.match(html, /<li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia" data-title="barbie fairytopia mermaidia" data-platforms="Web \(Flash\)" data-decade="2000">/);
   assert.match(html, /<option value="1990">Década de 1990<\/option>/);
   assert.match(html, /<p id="count" aria-live="polite" data-template="\{shown\} de \{total\} juegos"><\/p>/);
   assert.match(html, /<a href="en\/" hreflang="en" lang="en">English<\/a>/);
@@ -67,7 +67,7 @@ test('the index lists only playable games with filter data', () => {
 test('the English index mirrors the Spanish one with its own paths', () => {
   const html = site().get('en/index.html');
   assert.match(html, /<html lang="en">/);
-  assert.match(html, /2 games playable in the browser\./);
+  assert.match(html, /9 games playable in the browser\./);
   assert.match(html, /<option value="1990">1990s<\/option>/);
   assert.match(html, /href="\.\.\/style\.css"/);
   assert.match(html, /src="\.\.\/app\.js"/);
@@ -102,7 +102,7 @@ test('game pages embed the Internet Archive emulator in each language', () => {
 
 test('game pages link archived copies and sources, and every link is relative or https', () => {
   const pages = site();
-  const assets = new Set(['style.css', 'app.js', 'game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`)]);
+  const assets = new Set(['style.css', 'app.js', 'favorites.js', 'game/main.js', 'covers/rainbow-paws.png', ...GAMES.flatMap((slug) => [`game/${slug}/main.js`, `covers/${slug}.png`])]);
   for (const [path, html] of pages) {
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (url.startsWith('https://')) continue;
@@ -175,7 +175,7 @@ test('Cloud Glide strings no longer carry per-dog names', () => {
 test('both home pages link to the game first in the featured section', () => {
   for (const [path, label] of [['index.html', 'Jugá Patitas del Arcoíris'], ['en/index.html', 'Play Rainbow Paws']]) {
     const featured = site().get(path).match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
-    assert.match(featured, new RegExp(`<a href="play/"><span class="title">${label}</span>`));
+    assert.match(featured, new RegExp(`<a href="play/">[^]*?<span class="title">${label}</span>`));
     assert.match(featured, path === 'index.html' ? /Barbie, Lula y Milo/ : /Barbie, Lula and Milo/);
     assert.ok(featured.indexOf('href="play/"') < featured.indexOf('href="games/'));
   }
@@ -203,8 +203,8 @@ test('every original game has a Spanish and an English page with the shared shel
       assert.ok(html, `${path} missing`);
       const root = prefix ? '../../../' : '../../';
       assert.match(html, new RegExp(`<html lang="${lang}">`));
-      assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org; img-src 'self'"/);
-      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script type="module" src="${root}game/${slug}/main.js">`]);
+      assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org"/);
+      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script type="module" src="${root}app.js">`, `<script type="module" src="${root}game/${slug}/main.js">`]);
       assert.match(html, /<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="[^"]+"><\/canvas>/);
       assert.match(html, new RegExp(`<title>${TITLES[slug][i]} — `));
       const raw = html.match(/<div class="game-frame" id="game" data-strings="([^"]*)"/)?.[1];
@@ -228,6 +228,137 @@ test('both home pages list the original games in registry order after Rainbow Pa
     const featured = site().get(path).match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
     assert.deepEqual([...featured.matchAll(/href="play\/([^"]*)"/g)].map((m) => m[1]), ['', ...GAMES.map((s) => `${s}/`)]);
     const i = path.startsWith('en') ? 1 : 0;
-    for (const slug of GAMES) assert.match(featured, new RegExp(`<a href="play/${slug}/"><span class="title">${TITLES[slug][i]}</span>\\s*<span class="meta">[^<]+</span></a>`));
+    for (const slug of GAMES) assert.match(featured, new RegExp(`<a href="play/${slug}/"><span class="cover">[^]*?<span class="title">${TITLES[slug][i]}</span>\\s*<span class="meta">[^<]+</span></span></a>`));
+  }
+});
+
+// --- Header, unified card, favorites and covers (T1: S2-S5) ---
+const CSP_VALUE = "default-src 'self'; frame-src https://archive.org; img-src 'self' https://archive.org";
+const CATEGORIES = {
+  es: [['all', 'Todos'], ['original', 'Juegos originales'], ['catalog', 'Catálogo del Internet Archive'], ['favorites', 'Favoritos']],
+  en: [['all', 'All'], ['original', 'Original games'], ['catalog', 'Internet Archive catalog'], ['favorites', 'Favorites']],
+};
+const listOf = (html) => html.match(/<ul class="games">([\s\S]*?)<\/ul>/)[1].match(/<li\b[\s\S]*?<\/li>/g);
+const featuredOf = (html) => html.match(/<section class="featured">([\s\S]*?)<\/section>/)[1].match(/<li\b[\s\S]*?<\/li>/g);
+const multi = { ...racer, id: 'barbie-two-players', title: 'Barbie Two Players', play: [{ ...racer.play[0], identifier: 'first_item' }, { ...racer.play[0], identifier: 'second_item' }] };
+const siteWithMulti = () => new Map(renderSite([archivedOnly, racer, playable, multi]).map((f) => [f.path, f.html]));
+
+test('the CSP is exactly the Internet Archive frame plus archive.org images, on every page', () => {
+  for (const [path, html] of site()) {
+    assert.ok(html.includes(`<meta http-equiv="Content-Security-Policy" content="${CSP_VALUE}">`), path);
+  }
+});
+
+test('every page has the compact header with the title, search form, four categories and the language switch', () => {
+  for (const [path, html] of site()) {
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    const header = html.match(/<header class="site-header">([\s\S]*?)<\/header>/)?.[1];
+    assert.ok(header, `${path}: header missing`);
+    assert.ok(html.indexOf('<header class="site-header">') < html.indexOf('<main'), path);
+    assert.match(header, /<a class="site-title" href="[^"]*">/);
+    assert.match(header, /<form class="site-search" role="search" method="get" action="[^"]*">/);
+    assert.match(header, /<input type="search" id="q" name="q"[^>]* aria-label="[^"]+"/);
+    assert.match(header, /<select id="cat" name="cat" aria-label="[^"]+">/);
+    assert.deepEqual([...header.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]), CATEGORIES[lang]);
+    assert.match(header, /<button type="submit">/);
+    assert.match(header, new RegExp(`hreflang="${lang === 'es' ? 'en' : 'es'}"`));
+  }
+});
+
+test('the header search submits to the home page of the same language', () => {
+  const action = (path) => site().get(path).match(/class="site-search"[^>]*action="([^"]*)"/)[1];
+  assert.equal(action('index.html'), './');
+  assert.equal(action('play/index.html'), '../');
+  assert.equal(action('games/barbie-race-and-ride/index.html'), '../../');
+  assert.equal(action('en/index.html'), '../en/');
+  assert.equal(action('en/play/index.html'), '../../en/');
+  assert.equal(action('en/games/barbie-race-and-ride/index.html'), '../../../en/');
+  assert.equal(action('play/cloud-glide/index.html'), '../../');
+  assert.equal(action('en/play/cloud-glide/index.html'), '../../../en/');
+});
+
+test('every page loads the client script as an external module and has no inline handlers or styles', () => {
+  for (const [path, html] of site()) {
+    const root = '../'.repeat(path.split('/').length - 1);
+    assert.ok(html.includes(`<script type="module" src="${root}app.js"></script>`), path);
+    assert.doesNotMatch(html, /\son[a-z]+=|\sstyle=|<style/i, path);
+    assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).filter((s) => !/ src="/.test(s)), [], path);
+  }
+});
+
+test('the home list holds every original game and every playable catalog game once, in order', () => {
+  for (const [path, lang] of [['index.html', 'es'], ['en/index.html', 'en']]) {
+    const cards = listOf(site().get(path));
+    const ids = cards.map((c) => c.match(/data-id="([^"]+)"/)[1]);
+    assert.deepEqual(ids, ['original:rainbow-paws', ...GAMES.map((s) => `original:${s}`), 'barbie-race-and-ride', 'barbie-fairytopia-mermaidia']);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(cards.filter((c) => c.includes('data-kind="original"')).length, 7);
+    assert.equal(cards.filter((c) => c.includes('data-kind="catalog"')).length, 2);
+    assert.ok(site().get(path).includes(lang === 'es' ? 'data-template="{shown} de {total} juegos"' : 'data-template="{shown} of {total} games"'));
+  }
+});
+
+test('each list card has cover, title, meta, a favorite button outside the link, data-kind and data-id', () => {
+  for (const [path, label] of [['index.html', ['Agregar a favoritos', 'Quitar de favoritos']], ['en/index.html', ['Add to favorites', 'Remove from favorites']]]) {
+    for (const card of listOf(site().get(path))) {
+      const link = card.match(/<a href="[^"]+">[\s\S]*?<\/a>/)[0];
+      const id = card.match(/data-id="([^"]+)"/)[1];
+      assert.match(card, /^<li class="game" data-kind="(original|catalog)" data-id="[^"]+"/);
+      assert.match(link, /<span class="cover"><img src="[^"]+" alt="" loading="lazy" width="\d+" height="\d+"><\/span>/);
+      assert.match(link, /<span class="title">[^<]+<\/span>/);
+      assert.match(link, /<span class="meta">[^<]*<\/span>/);
+      assert.doesNotMatch(link, /<button/);
+      assert.ok(card.includes(`<button type="button" class="fav" data-id="${id}" aria-pressed="false" aria-label="${label[0]}" data-add="${label[0]}" data-remove="${label[1]}">`), `${path} ${id}`);
+    }
+  }
+});
+
+test('catalog covers use the first playable Internet Archive item; original covers are our own images', () => {
+  const html = siteWithMulti().get('index.html');
+  const card = (id) => listOf(html).find((c) => c.includes(`data-id="${id}"`));
+  assert.match(card('barbie-two-players'), /<img src="https:\/\/archive\.org\/services\/img\/first_item" alt="" loading="lazy"/);
+  assert.match(card('barbie-race-and-ride'), /src="https:\/\/archive\.org\/services\/img\/psx_barbierr"/);
+  assert.match(card('original:rainbow-paws'), /<img src="covers\/rainbow-paws\.png" alt=""/);
+  assert.match(card('original:cloud-glide'), /<img src="covers\/cloud-glide\.png" alt=""/);
+  assert.match(siteWithMulti().get('en/index.html'), /<img src="\.\.\/covers\/paw-valley\.png"/);
+});
+
+test('the featured section reuses the very same card as the list', () => {
+  for (const path of ['index.html', 'en/index.html']) {
+    const html = site().get(path);
+    const list = listOf(html);
+    const featured = featuredOf(html);
+    assert.deepEqual(featured.map((c) => c.match(/data-id="([^"]+)"/)[1]), ['original:rainbow-paws', ...GAMES.map((s) => `original:${s}`), 'barbie-fairytopia-mermaidia']);
+    for (const card of featured) assert.ok(list.includes(card), 'featured card differs from the list card');
+  }
+});
+
+test('the home page has the platform and decade filters below the header and the empty-state text', () => {
+  const es = site().get('index.html');
+  assert.match(es, /<select id="platform"/);
+  assert.match(es, /<select id="decade"/);
+  assert.ok(es.indexOf('class="site-header"') < es.indexOf('id="platform"'));
+  assert.match(es, /<p id="empty" hidden>Todavía no tenés favoritos: tocá el corazón de un juego\.<\/p>/);
+  assert.match(site().get('en/index.html'), /<p id="empty" hidden>No favorites yet: tap a game&#39;s heart\.<\/p>/);
+});
+
+test('every page has the hidden storage notice with role=status in its language', () => {
+  assert.match(site().get('index.html'), /<p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"><\/p>/);
+  assert.match(site().get('en/games/barbie-race-and-ride/index.html'), /<p id="fav-notice" class="notice" role="status" hidden data-text="Favorites can&#39;t be saved in this browser"><\/p>/);
+});
+
+test('game and play pages have a favorite button with the game id outside any link', () => {
+  const button = (id, add, remove) => `<button type="button" class="fav" data-id="${id}" aria-pressed="false" aria-label="${add}" data-add="${add}" data-remove="${remove}">`;
+  assert.ok(site().get('games/barbie-race-and-ride/index.html').includes(button('barbie-race-and-ride', 'Agregar a favoritos', 'Quitar de favoritos')));
+  assert.ok(site().get('en/games/barbie-race-and-ride/index.html').includes(button('barbie-race-and-ride', 'Add to favorites', 'Remove from favorites')));
+  assert.ok(site().get('play/index.html').includes(button('original:rainbow-paws', 'Agregar a favoritos', 'Quitar de favoritos')));
+  for (const slug of GAMES) assert.ok(site().get(`en/play/${slug}/index.html`).includes(button(`original:${slug}`, 'Add to favorites', 'Remove from favorites')), slug);
+});
+
+test('each original game has its cover image in src/assets/covers', async () => {
+  const { stat } = await import('node:fs/promises');
+  for (const slug of ['rainbow-paws', ...GAMES]) {
+    const { size } = await stat(new URL(`../src/assets/covers/${slug}.png`, import.meta.url));
+    assert.ok(size > 0 && size < 80_000, `${slug}.png is ${size} bytes`);
   }
 });

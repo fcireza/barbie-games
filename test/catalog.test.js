@@ -59,11 +59,11 @@ test('the featured section picks catalog games by their own data, not by positio
 test('a catalog-game entry has a list card and a page per language', () => {
   const entry = createEntryFactory().create('catalog-game', game);
   const card = entry.card(tFor('es'));
-  assert.match(card, /^<li class="game" data-title="barbie race ride usa" data-platforms="PlayStation" data-decade="1990">\n<a href="games\/barbie-race-and-ride\/">/);
+  assert.match(card, /^<li class="game" data-kind="catalog" data-id="barbie-race-and-ride" data-title="barbie race ride usa" data-platforms="PlayStation" data-decade="1990">\n<a href="games\/barbie-race-and-ride\/">/);
   assert.match(card, /Barbie: Race &amp; Ride &lt;USA&gt;/);
   assert.equal(entry.featuredCard, undefined, 'only featured titles have a featured card');
   const star = createEntryFactory().create('catalog-game', { ...game, title: 'Barbie Fairytopia' });
-  assert.match(star.featuredCard(tFor('es')), /^<li class="featured-game"><a href="games\/barbie-race-and-ride\/">/);
+  assert.match(star.featuredCard(tFor('es')), /^<li class="game" data-kind="catalog" data-id="barbie-race-and-ride"/);
   for (const [lang, prefix, year] of [['es', '', 'Año'], ['en', 'en/', 'Year']]) {
     const pages = entry.pages(tFor(lang), prefix);
     assert.deepEqual(pages.map((p) => p.path), [`${prefix}games/barbie-race-and-ride/index.html`]);
@@ -76,9 +76,9 @@ test('an original-game entry renders Rainbow Paws at play/ and a registry game a
   const factory = createEntryFactory();
   const paws = factory.create('rainbow-paws');
   const [slugEntry] = [factory.create('original-game', { slug: GAMES[0] })];
-  assert.match(paws.card(tFor('es')), /<li class="featured-game play-card"><a href="play\/"><span class="title">Jugá Patitas del Arcoíris<\/span>/);
-  assert.match(paws.card(tFor('en')), /<span class="title">Play Rainbow Paws<\/span>/);
-  assert.match(slugEntry.card(tFor('en')), new RegExp(`<a href="play/${GAMES[0]}/"><span class="title">Cloud Glide</span>`));
+  assert.match(paws.card(tFor('es')), /<li class="game" data-kind="original" data-id="original:rainbow-paws"[^>]*>\n<a href="play\/"><span class="cover"><img src="covers\/rainbow-paws\.png"[^]*<span class="title">Jugá Patitas del Arcoíris<\/span>/);
+  assert.match(paws.card(tFor('en')), /<img src="\.\.\/covers\/rainbow-paws\.png"[^]*<span class="title">Play Rainbow Paws<\/span>/);
+  assert.match(slugEntry.card(tFor('en')), new RegExp(`<a href="play/${GAMES[0]}/">[^]*<span class="title">Cloud Glide</span>`));
   const [es] = paws.pages(tFor('es'), '');
   assert.equal(es.path, 'play/index.html');
   assert.match(es.html, /<script type="module" src="\.\.\/game\/main\.js">/);

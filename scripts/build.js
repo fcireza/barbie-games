@@ -21,7 +21,10 @@ for (const { path, html } of pages) {
   await mkdir(new URL('./', file), { recursive: true });
   await writeFile(file, html);
 }
-for (const asset of ['style.css', 'app.js']) await copyFile(new URL(`src/assets/${asset}`, root), new URL(asset, dist));
+for (const asset of ['style.css', 'app.js', 'favorites.js']) await copyFile(new URL(`src/assets/${asset}`, root), new URL(asset, dist));
+// The covers of the original games.
+await mkdir(new URL('covers/', dist), { recursive: true });
+for (const cover of await readdir(new URL('src/assets/covers/', root))) await copyFile(new URL(`src/assets/covers/${cover}`, root), new URL(`covers/${cover}`, dist));
 await mkdir(new URL('game/', dist), { recursive: true });
 // Every .js under src/game/, keeping the game subfolders.
 for (const file of await readdir(new URL('src/game/', root), { recursive: true })) {

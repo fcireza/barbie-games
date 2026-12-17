@@ -1,7 +1,7 @@
-// The page shell shared by every page: CSP, language switch, stylesheet and optional script.
-// Only Internet Archive embeds may load in frames.
+// The page shell shared by every page: CSP, header (title, search, language switch), favorites notice, stylesheet
+// and scripts. Only Internet Archive embeds may load in frames and only its covers may load as images.
 
-export const CSP = "default-src 'self'; frame-src https://archive.org; img-src 'self'";
+export const CSP = "default-src 'self'; frame-src https://archive.org; img-src 'self' https://archive.org";
 
 export function escapeHtml(value) {
   return String(value)
@@ -14,6 +14,23 @@ export function escapeHtml(value) {
 
 export const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, k) => values[k]);
 
+// The compact header. `root` is the site root seen from the page; the search form submits to the home page of the
+// page's language, which applies ?q=&cat= on load.
+function header(t, root, switchHref) {
+  const home = `${root || './'}${t.lang === 'en' ? 'en/' : ''}`;
+  const cats = [['all', t.catAll], ['original', t.catOriginal], ['catalog', t.catCatalog], ['favorites', t.catFavorites]];
+  return `<header class="site-header">
+<a class="site-title" href="${home}">${escapeHtml(t.siteTitle)}</a>
+<form class="site-search" role="search" method="get" action="${home}">
+<input type="search" id="q" name="q" placeholder="${escapeHtml(t.search)}" aria-label="${escapeHtml(t.search)}">
+<select id="cat" name="cat" aria-label="${escapeHtml(t.category)}">${cats.map(([v, l]) => `<option value="${v}">${escapeHtml(l)}</option>`).join('')}</select>
+<button type="submit">${escapeHtml(t.searchButton)}</button>
+</form>
+<nav class="lang-switch"><a href="${switchHref}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.switchLabel}</a></nav>
+</header>
+<p id="fav-notice" class="notice" role="status" hidden data-text="${escapeHtml(t.favUnavailable)}"></p>`;
+}
+
 export function page({ t, title, root, switchHref, body, script, module }) {
   return `<!doctype html>
 <html lang="${t.lang}">
@@ -25,8 +42,9 @@ export function page({ t, title, root, switchHref, body, script, module }) {
 <link rel="stylesheet" href="${root}style.css">
 </head>
 <body>
-<nav class="lang-switch"><a href="${switchHref}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.switchLabel}</a></nav>
+${header(t, root, switchHref)}
 ${body}
+<script type="module" src="${root}app.js"></script>
 ${script ? `<script${module ? ' type="module"' : ''} src="${root}${script}"></script>` : ''}
 </body>
 </html>
