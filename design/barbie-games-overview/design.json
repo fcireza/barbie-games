@@ -1,10 +1,10 @@
 {
   "title": "Barbie Games: demo del repositorio",
-  "brief": "Y genera una Demo a nivel repositorio, general. Demo de todo el repositorio: el sitio del catálogo (421 juegos, 149 jugables), los 7 juegos originales de Barbie y Lula dibujados con su código real, y cómo funciona el repositorio.",
+  "brief": "Y genera una Demo a nivel repositorio, general. Demo de todo el repositorio: el sitio del catálogo (421 juegos, 149 jugables), los 7 juegos originales de Barbie, Lula y Milo dibujados con su código real (commit 0272257), y cómo funciona el repositorio.",
   "feature": "odd/tasks/original-minigames.md",
   "artboards": [
     { "file": "01-recorrido-del-sitio.html", "title": "Recorrido del sitio", "tradeoff": "Muestra el producto tal como lo ve la gente, con maquetas fieles del inicio, una ficha y una página de juego; no se puede jugar ni navegar", "width": 1440, "height": 900 },
-    { "file": "02-sala-de-juegos.html", "title": "Sala de juegos", "tradeoff": "Los 7 juegos originales a la vez, con escenas en vivo dibujadas por su propio código; cuesta CPU (7 canvas) y no se juega", "width": 1440, "height": 900 },
-    { "file": "03-como-funciona.html", "title": "Cómo funciona", "tradeoff": "Explica la tubería, las versiones, las pruebas y las restricciones del repositorio; denso y sin escenas de juego", "width": 1440, "height": 900 }
+    { "file": "02-sala-de-juegos.html", "title": "Sala de juegos", "tradeoff": "Los 7 juegos originales a la vez, con escenas en vivo dibujadas por su propio código a través de la fábrica de personajes (Milo en varios); cuesta CPU (7 canvas) y no se juega", "width": 1440, "height": 900 },
+    { "file": "03-como-funciona.html", "title": "Cómo funciona", "tradeoff": "Explica la tubería, la arquitectura (personajes y catálogo), las versiones, las pruebas y las restricciones del repositorio; denso y sin escenas de juego", "width": 1440, "height": 1340 }
   ]
 }
