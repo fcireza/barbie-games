@@ -83,6 +83,8 @@ function start() {
   panel.append(groups);
 
   const setStatus = (text) => { status.textContent = text; };
+  // With reduced motion the preview only draws on demand, so redraw it after every choice.
+  const redraw = () => { if (motion?.matches) requestAnimationFrame(frame); };
 
   function render() {
     groups.replaceChildren();
@@ -90,11 +92,13 @@ function start() {
       wardrobe.setDog(kind);
       setStatus(strings.clean);
       render();
+      redraw();
     }));
     for (const group of Object.keys(LOOK_OPTIONS)) {
       groups.appendChild(radioGroup(strings, group, LOOK_OPTIONS[group], (id) => strings.options[group][id], wardrobe.look[group], (id) => {
         wardrobe.select(group, id);
         setStatus(strings.unsaved);
+        redraw();
       }));
     }
   }
@@ -111,6 +115,7 @@ function start() {
     wardrobe.reset();
     setStatus(strings.unsaved);
     render();
+    redraw();
   });
   actions.append(saveBtn, resetBtn);
   panel.append(actions, status);
