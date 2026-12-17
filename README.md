@@ -25,6 +25,24 @@ The home page features the *Barbie: Fairytopia* games first.
 Some PC games, like *Barbie: Fairytopia Rainbow Adventure* (2006), are preserved only as
 DVD images that need Windows, so they cannot run in the browser.
 
+## Browsing the site
+
+Every page has a compact header with the site title, a search box and a category: All, Original games, Internet
+Archive catalog or Favorites. On the home page they filter the list as you type, together with the platform and decade
+filters; from any other page the search opens the home page with `?q=…&cat=…`. Each game appears once in the list as
+the same card: a mini cover (the Internet Archive thumbnail of its playable item, or a gameplay shot of an original game
+from `src/assets/covers/`), its title, a meta line and a heart. The site's CSP allows images from `https://archive.org`
+for those thumbnails.
+
+Favorites need no login: the heart keeps the game's id in the browser's `localStorage` (`barbie-games-favorites`,
+validated when read). If the browser blocks storage, hearts still work on the current page and a notice says favorites
+can't be saved.
+
+While you play, the game uses the largest 16:9 box (original games) or 4:3 box (Internet Archive player) that fits below
+the header, never smaller than 640×360 or 640×480; on smaller screens the page scrolls to show it. The filter rules live
+in `src/assets/filters.js` and the favorites rules in `src/assets/favorites.js`, both pure modules tested with
+`node:test`.
+
 ## Rainbow Paws
 
 An original browser game ("Patitas del Arcoíris" in Spanish) lives at `/play/` and `/en/play/`.
