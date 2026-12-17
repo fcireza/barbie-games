@@ -1,6 +1,7 @@
 // Client script loaded on every page (an external module, as the CSP requires): favorites, covers that fail to
-// load and, on the home page, the filters of the list. The favorites rules live in favorites.js.
+// load, the theme selector and, on the home page, the filters of the list. The favorites rules live in favorites.js and the theme rules in theme.js.
 import { createFavorites } from './favorites.js';
+import { activeTheme, readTheme, saveTheme } from './theme.js';
 import { isVisible, readParams, showFavoritesEmpty, showFeatured } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -81,3 +82,12 @@ if (game) {
   window.addEventListener('resize', measure);
   window.addEventListener('load', measure);
 }
+
+// The header theme selector shows the mode in force (the system's until the user chooses), applies a change to the
+// whole page at once and remembers it; other open pages pick it up on their next load.
+const themeSelect = $('theme');
+themeSelect.value = activeTheme(readTheme(storage), window.matchMedia('(prefers-color-scheme: dark)').matches);
+themeSelect.addEventListener('change', () => {
+  document.documentElement.dataset.theme = themeSelect.value;
+  saveTheme(storage, themeSelect.value);
+});

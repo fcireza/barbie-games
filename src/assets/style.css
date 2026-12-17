@@ -1,30 +1,82 @@
+/* Themes: every colour is a token. Light is the :root default; data-theme on <html> (theme-init.js / app.js) picks a palette,
+   and with no stored choice the system preference decides (the media block repeats the dark palette: keep both equal). */
 :root {
   /* Height above a game (header + title): app.js measures it on load and resize; 9rem is only the first-paint guess. */
   --game-top: 9rem;
   /* Height left for a game below that, keeping 1rem of breathing room at the bottom. */
   --game-room: calc(100dvh - var(--game-top) - 1rem);
-  --pink: #e0218a;
-  --pink-light: #fde4f2;
+  color-scheme: light;
+  --bg: #fff7fb;
+  --surface: #ffffff;
+  --tint: #fde4f2;
+  --tint-2: #f3e6ff;
   --ink: #2b1b25;
+  --accent: #c5167a;
+  --on-accent: #ffffff;
+  --frame-bg: #8fd3ff;
+  --player-bg: #000000;
   font-family: system-ui, sans-serif;
   color: var(--ink);
-  background: #fff7fb;
+  background: var(--bg);
 }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1a1218;
+  --surface: #261a22;
+  --tint: #3a2231;
+  --tint-2: #2c2240;
+  --ink: #f6e9f1;
+  --accent: #ff8fc8;
+  --on-accent: #1a1218;
+  --frame-bg: #1f3a4d;
+  --player-bg: #000000;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #1a1218;
+    --surface: #261a22;
+    --tint: #3a2231;
+    --tint-2: #2c2240;
+    --ink: #f6e9f1;
+    --accent: #ff8fc8;
+    --on-accent: #1a1218;
+    --frame-bg: #1f3a4d;
+    --player-bg: #000000;
+  }
+}
+:root[data-theme='reading'] {
+  color-scheme: light;
+  --bg: #f4ecd8;
+  --surface: #fbf5e6;
+  --tint: #efe3c9;
+  --tint-2: #e6dcc3;
+  --ink: #3b2a1e;
+  --accent: #93445d;
+  --on-accent: #ffffff;
+  --frame-bg: #cfc3a5;
+  --player-bg: #000000;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+:root[data-theme='reading'] p, :root[data-theme='reading'] dd { max-width: 68ch; }
 body { margin: 0 auto; max-width: 1100px; padding: 1rem; }
 [hidden] { display: none !important; }
-.intro h1 { color: var(--pink); font-size: 2rem; margin: 0.5rem 0 0; }
+.intro h1 { color: var(--accent); font-size: 2rem; margin: 0.5rem 0 0; }
 .intro p { margin: 0.25rem 0 1rem; }
 .back { margin: 0.75rem 0 0; }
-a { color: var(--pink); }
+a { color: var(--accent); }
 .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
-.filters select, .site-search input[type='search'], .site-search select { padding: 0.4rem 0.7rem; border: 2px solid var(--pink); border-radius: 999px; background: #fff; font: inherit; min-width: 0; }
-.site-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.25rem 0 0.5rem; border-bottom: 2px solid var(--pink-light); margin-bottom: 0.75rem; }
+.filters select, .site-search input[type='search'], .site-search select, .theme-select { padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; min-width: 0; }
+.site-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.25rem 0 0.5rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
 .site-title { font-weight: 700; font-size: 1.1rem; text-decoration: none; white-space: nowrap; }
 .site-search { display: flex; flex: 1 1 22rem; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0; }
 .site-search input[type='search'] { flex: 1 1 8rem; }
 .site-search select { flex: 0 1 12rem; }
-.site-search button[type='submit'] { padding: 0.4rem 1rem; border: 2px solid var(--pink); border-radius: 999px; background: var(--pink); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-.lang-switch { margin-left: auto; }
+.site-search button[type='submit'] { padding: 0.4rem 1rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.theme-select { flex: 0 0 auto; margin-left: auto; max-width: 8rem; }
+.lang-switch { margin: 0; }
 @media (max-width: 640px) {
   .site-header { gap: 0.25rem 1rem; }
   .site-search { order: 3; flex-basis: 100%; }
@@ -32,54 +84,54 @@ a { color: var(--pink); }
   .site-search select { flex: 0 1 7rem; }
   .site-search button[type='submit'] { padding: 0.4rem 0.8rem; }
 }
-.site-search :focus-visible, .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.site-search :focus-visible, .theme-select:focus-visible, .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .games, .featured ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0.75rem; }
 .game { position: relative; }
-.game a { display: flex; align-items: center; gap: 0.75rem; height: 100%; box-sizing: border-box; padding: 0.6rem 3rem 0.6rem 0.6rem; border-radius: 12px; background: #fff; border: 1px solid var(--pink-light); text-decoration: none; color: inherit; }
-.game a:hover, .game a:focus { border-color: var(--pink); }
+.game a { display: flex; align-items: center; gap: 0.75rem; height: 100%; box-sizing: border-box; padding: 0.6rem 3rem 0.6rem 0.6rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--tint); text-decoration: none; color: inherit; }
+.game a:hover, .game a:focus { border-color: var(--accent); }
 /* 112x70 is COVER in src/catalog/card.js (the img width/height); keep both equal. */
-.cover { flex: none; display: block; width: 112px; height: 70px; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, var(--pink-light), #f3e6ff); }
+.cover { flex: none; display: block; width: 112px; height: 70px; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, var(--tint), var(--tint-2)); }
 .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cover.no-cover img { visibility: hidden; }
 .text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
-.fav { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--pink); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.fav { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); font-size: 1.5rem; line-height: 1; cursor: pointer; }
 .fav::before { content: '\2661'; }
 .fav[aria-pressed='true']::before { content: '\2665'; }
-.fav:hover { background: var(--pink-light); }
+.fav:hover { background: var(--tint); }
 .game .fav { position: absolute; top: 0.2rem; right: 0.2rem; }
 .title { font-weight: 600; }
 .meta { font-size: 0.85rem; opacity: 0.75; }
-.featured { background: var(--pink-light); border-radius: 16px; padding: 1rem; margin-bottom: 1.5rem; }
-.featured h2 { margin-top: 0; color: var(--pink); }
+.featured { background: var(--tint); border-radius: 16px; padding: 1rem; margin-bottom: 1.5rem; }
+.featured h2 { margin-top: 0; color: var(--accent); }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .details dt { font-weight: 600; }
 .player { margin: 0 0 1rem; }
 /* S6: the largest 4:3 box below the header and title (--game-top is measured in app.js), never under 640x480; a smaller viewport scrolls. */
-.player iframe { display: block; box-sizing: border-box; width: max(640px, min(100%, calc(var(--game-room) * 4 / 3))); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: #000; }
+.player iframe { display: block; box-sizing: border-box; width: max(640px, min(100%, calc(var(--game-room) * 4 / 3))); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
 body:has(.game-frame, .player) { max-width: none; }
-.notice { background: var(--pink-light); padding: 0.75rem; border-radius: 8px; }
+.notice { background: var(--tint); padding: 0.75rem; border-radius: 8px; }
 footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .play { margin: 0 auto; }
-.play h1 { color: var(--pink); }
+.play h1 { color: var(--accent); }
 main > h1 { display: inline-block; margin: 0.5rem 0.25rem 0.5rem 0; }
 main > .fav { vertical-align: middle; }
 /* S6: the largest 16:9 box below the header and title, never under 640x360; a smaller viewport scrolls. */
-.game-frame { box-sizing: border-box; width: max(640px, min(100%, calc(var(--game-room) * 16 / 9))); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--pink); background: #8fd3ff; }
+.game-frame { box-sizing: border-box; width: max(640px, min(100%, calc(var(--game-room) * 16 / 9))); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
 .game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
-.game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--pink-light); }
+.game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--tint); }
 
 /* Paw Wardrobe controls */
 .wardrobe { margin-top: 1rem; display: grid; gap: 0.75rem; }
 .wardrobe-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; }
-.wardrobe-group { margin: 0; padding: 0.5rem 0.75rem 0.75rem; border: 2px solid var(--pink-light); border-radius: 12px; background: #fff; }
-.wardrobe-group legend { padding: 0 0.4rem; font-weight: 600; color: var(--pink); }
+.wardrobe-group { margin: 0; padding: 0.5rem 0.75rem 0.75rem; border: 2px solid var(--tint); border-radius: 12px; background: var(--surface); }
+.wardrobe-group legend { padding: 0 0.4rem; font-weight: 600; color: var(--accent); }
 .wardrobe-options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.wardrobe-option { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 0.9rem; box-sizing: border-box; border: 2px solid var(--pink-light); border-radius: 999px; background: #fff; cursor: pointer; }
+.wardrobe-option { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 0.9rem; box-sizing: border-box; border: 2px solid var(--tint); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .wardrobe-option input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.wardrobe-option:has(input:checked) { background: var(--pink); border-color: var(--pink); color: #fff; font-weight: 600; }
+.wardrobe-option:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .wardrobe-option:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .wardrobe-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.wardrobe-button { min-height: 44px; min-width: 44px; padding: 0 1.4rem; border: 2px solid var(--pink); border-radius: 999px; background: var(--pink); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-.wardrobe-button-secondary { background: #fff; color: var(--pink); }
+.wardrobe-button { min-height: 44px; min-width: 44px; padding: 0 1.4rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+.wardrobe-button-secondary { background: var(--surface); color: var(--accent); }
 .wardrobe-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.wardrobe-status { margin: 0; min-height: 1.5em; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--pink-light); }
+.wardrobe-status { margin: 0; min-height: 1.5em; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--tint); }

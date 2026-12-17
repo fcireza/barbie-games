@@ -102,7 +102,7 @@ test('game pages embed the Internet Archive emulator in each language', () => {
 
 test('game pages link archived copies and sources, and every link is relative or https', () => {
   const pages = site();
-  const assets = new Set(['style.css', 'app.js', 'favorites.js', 'game/main.js', 'covers/rainbow-paws.png', ...GAMES.flatMap((slug) => [`game/${slug}/main.js`, `covers/${slug}.png`])]);
+  const assets = new Set(['style.css', 'app.js', 'favorites.js', 'theme-init.js', 'game/main.js', 'covers/rainbow-paws.png', ...GAMES.flatMap((slug) => [`game/${slug}/main.js`, `covers/${slug}.png`])]);
   for (const [path, html] of pages) {
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (url.startsWith('https://')) continue;
@@ -204,7 +204,7 @@ test('every original game has a Spanish and an English page with the shared shel
       const root = prefix ? '../../../' : '../../';
       assert.match(html, new RegExp(`<html lang="${lang}">`));
       assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org"/);
-      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script type="module" src="${root}app.js">`, `<script type="module" src="${root}game/${slug}/main.js">`]);
+      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script src="${root}theme-init.js">`, `<script type="module" src="${root}app.js">`, `<script type="module" src="${root}game/${slug}/main.js">`]);
       assert.match(html, /<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="[^"]+"><\/canvas>/);
       assert.match(html, new RegExp(`<title>${TITLES[slug][i]} — `));
       const raw = html.match(/<div class="game-frame" id="game" data-strings="([^"]*)"/)?.[1];
@@ -259,7 +259,8 @@ test('every page has the compact header with the title, search form, four catego
     assert.match(header, /<form class="site-search" role="search" method="get" action="[^"]*">/);
     assert.match(header, /<input type="search" id="q" name="q"[^>]* aria-label="[^"]+"/);
     assert.match(header, /<select id="cat" name="cat" aria-label="[^"]+">/);
-    assert.deepEqual([...header.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]), CATEGORIES[lang]);
+    const cat = header.match(/<select id="cat"[\s\S]*?<\/select>/)[0];
+    assert.deepEqual([...cat.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]), CATEGORIES[lang]);
     assert.match(header, /<button type="submit">/);
     assert.match(header, new RegExp(`hreflang="${lang === 'es' ? 'en' : 'es'}"`));
   }
@@ -385,5 +386,33 @@ test('every play page has the game frame before the how-to text and every catalo
       assert.match(html, /<figure class="player">\s*<iframe /, path);
       assert.ok(html.indexOf('<figure class="player">') < html.indexOf('<dl'), path);
     }
+  }
+});
+
+const THEME_OPTIONS = {
+  es: ['Tema', [['light', 'Claro'], ['dark', 'Oscuro'], ['reading', 'Lectura']]],
+  en: ['Theme', [['light', 'Light'], ['dark', 'Dark'], ['reading', 'Reading']]],
+};
+
+test('every page has the labelled theme selector (light, dark, reading) in the header', () => {
+  for (const [path, html] of site()) {
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    const header = html.match(/<header class="site-header">([\s\S]*?)<\/header>/)[1];
+    const [label, options] = THEME_OPTIONS[lang];
+    const select = header.match(/<select id="theme" class="theme-select" aria-label="([^"]+)">([\s\S]*?)<\/select>/);
+    assert.ok(select, `${path}: theme selector missing`);
+    assert.equal(select[1], label, path);
+    assert.deepEqual([...select[2].matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]), options, path);
+    assert.ok(!/<form[^>]*>[^]*id="theme"[^]*<\/form>/.test(header.match(/<form[\s\S]*?<\/form>/)[0]), `${path}: selector must not sit in the search form`);
+  }
+});
+
+test('every page loads theme-init.js in the head, before the stylesheet', () => {
+  for (const [path, html] of site()) {
+    const root = '../'.repeat(path.split('/').length - 1);
+    const head = html.match(/<head>([\s\S]*?)<\/head>/)[1];
+    const init = `<script src="${root}theme-init.js"></script>`;
+    assert.ok(head.includes(init), path);
+    assert.ok(head.indexOf(init) < head.indexOf('<link rel="stylesheet"'), path);
   }
 });
