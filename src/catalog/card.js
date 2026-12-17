@@ -2,7 +2,13 @@
 // render it with this function; `kind` is 'original' or 'catalog', `id` the stable favorite id.
 import { escapeHtml } from './shell.js';
 
+// Cover size in CSS pixels. style.css sizes `.cover` with the same numbers (the CSP forbids inline styles, so the
+// markup and the stylesheet each carry them); a test in test/site.test.js fails when they differ.
 export const COVER = { width: 112, height: 70 };
+
+// The site root as seen from the home page of the language: '' for Spanish, '../' under en/. Cards sit on that
+// page, so their own files (covers/<slug>.png) are reached from there.
+export const homeRoot = (t) => (t.lang === 'en' ? '../' : '');
 
 // The favorite button; the page script toggles aria-pressed and the label between data-add and data-remove.
 export const favButton = (t, id) =>

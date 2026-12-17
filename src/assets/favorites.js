@@ -32,15 +32,16 @@ export function toggleFavorite(list, id) {
 // and `persistent` turns false.
 export function createFavorites(storage) {
   let persistent = Boolean(storage);
-  const read = () => {
+  // The list saved in storage; throws when the storage fails, so the caller decides what a failure means.
+  const readStored = () => parseFavorites(storage.getItem(KEY));
+  let items = [];
+  if (persistent) {
     try {
-      return parseFavorites(storage.getItem(KEY));
+      items = readStored();
     } catch {
       persistent = false;
-      return null;
     }
-  };
-  let items = (persistent && read()) || [];
+  }
   return {
     get persistent() {
       return persistent;
@@ -49,7 +50,13 @@ export function createFavorites(storage) {
     has: (id) => items.includes(id),
     // Returns whether `id` is a favorite afterwards.
     toggle(id) {
-      if (persistent) items = read() ?? items; // what another page saved meanwhile
+      if (persistent) {
+        try {
+          items = readStored(); // what another page saved meanwhile
+        } catch {
+          persistent = false;
+        }
+      }
       items = toggleFavorite(items, id);
       if (persistent) {
         try {

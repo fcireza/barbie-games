@@ -232,7 +232,7 @@ test('both home pages list the original games in registry order after Rainbow Pa
   }
 });
 
-// --- Header, unified card, favorites and covers (T1: S2-S5) ---
+// --- Header, unified card, favorites and covers ---
 const CSP_VALUE = "default-src 'self'; frame-src https://archive.org; img-src 'self' https://archive.org";
 const CATEGORIES = {
   es: [['all', 'Todos'], ['original', 'Juegos originales'], ['catalog', 'Catálogo del Internet Archive'], ['favorites', 'Favoritos']],
@@ -355,15 +355,26 @@ test('game and play pages have a favorite button with the game id outside any li
   for (const slug of GAMES) assert.ok(site().get(`en/play/${slug}/index.html`).includes(button(`original:${slug}`, 'Add to favorites', 'Remove from favorites')), slug);
 });
 
-test('each original game has its cover image in src/assets/covers', async () => {
+// A cover is a small thumbnail (2x the 112x70 card size). The bound keeps seven of them light for the home page.
+const COVER_MAX_BYTES = 60_000;
+test('each original game has its own cover image in src/assets/covers, small enough for a thumbnail', async () => {
   const { stat } = await import('node:fs/promises');
   for (const slug of ['rainbow-paws', ...GAMES]) {
     const { size } = await stat(new URL(`../src/assets/covers/${slug}.png`, import.meta.url));
-    assert.ok(size > 0 && size < 80_000, `${slug}.png is ${size} bytes`);
+    assert.ok(size > 0 && size < COVER_MAX_BYTES, `${slug}.png is ${size} bytes`);
   }
 });
 
-test('S6: every play page has the game frame before the how-to text and every catalog page its player before the details', () => {
+test('the stylesheet sizes .cover with the same width and height as the cover markup', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { COVER } = await import('../src/catalog/card.js');
+  const css = await readFile(new URL('../src/assets/style.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.cover \{([^}]*)\}/)[1];
+  assert.match(rule, new RegExp(`width: ${COVER.width}px`));
+  assert.match(rule, new RegExp(`height: ${COVER.height}px`));
+});
+
+test('every play page has the game frame before the how-to text and every catalog page its player before the details', () => {
   const pages = site();
   for (const [path, html] of pages) {
     if (/(^|\/)play\/(.+\/)?index\.html$/.test(path)) {

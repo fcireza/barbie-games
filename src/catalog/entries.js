@@ -4,7 +4,8 @@
 // home page shows it: 'featured' (card in the featured section) or 'list' (card in the main game list).
 // A new kind is registered with register(kind, create) and added to the sources given to createCatalog(),
 // so the home page and the files include it without editing the factory or the facade logic.
-import { card, favButton } from './card.js';
+import { normalize } from '../assets/filters.js'; // the same rule the home page applies to what you type
+import { card, favButton, homeRoot } from './card.js';
 import { escapeHtml, fill, page } from './shell.js';
 import { GAME_STRINGS } from './strings.js';
 
@@ -13,8 +14,6 @@ const FEATURED = /fairytopia/i;
 
 const SOURCE_LABELS = { wikipedia: 'Wikipedia', wikidata: 'Wikidata', 'internet-archive': 'Internet Archive' };
 
-const searchText = (title) =>
-  title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export const decade = (year) => (year ? String(Math.floor(year / 10) * 10) : '');
 
 function details(game, t) {
@@ -73,7 +72,7 @@ function catalogGame(game) {
         title: game.title,
         meta: [game.year, game.platforms.join(', ')].filter(Boolean).join(' · '),
         cover: coverUrl(game),
-        filter: ` data-title="${escapeHtml(searchText(game.title))}" data-platforms="${escapeHtml(game.platforms.join('|'))}" data-decade="${decade(game.year)}"`,
+        filter: ` data-title="${escapeHtml(normalize(game.title))}" data-platforms="${escapeHtml(game.platforms.join('|'))}" data-decade="${decade(game.year)}"`,
       }),
     pages: (t, prefix) => [{ path: `${prefix}games/${game.id}/index.html`, html: gamePage(game, t, prefix) }],
   };
@@ -117,8 +116,8 @@ function playEntry({ slug, dir, script, strings }) {
         href: dir,
         title: cardTitle,
         meta: cardMeta,
-        cover: `${t.lang === 'en' ? '../' : ''}covers/${slug}.png`,
-        filter: ` data-title="${escapeHtml(searchText(cardTitle))}" data-platforms="" data-decade=""`,
+        cover: `${homeRoot(t)}covers/${slug}.png`,
+        filter: ` data-title="${escapeHtml(normalize(cardTitle))}" data-platforms="" data-decade=""`,
       });
     },
     pages: (t, prefix) => {
