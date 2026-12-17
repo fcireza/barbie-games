@@ -48,14 +48,18 @@ a { color: var(--pink); }
 .featured h2 { margin-top: 0; color: var(--pink); }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .details dt { font-weight: 600; }
-.player iframe { width: 100%; aspect-ratio: 4 / 3; height: auto; border: 0; border-radius: 12px; background: #000; }
+.player { margin: 0 0 1rem; }
+/* S6: the largest 4:3 box below the header and title (--game-top is measured in app.js), never under 640x480; a smaller viewport scrolls. */
+.player iframe { display: block; box-sizing: border-box; width: max(640px, min(100%, calc((100dvh - var(--game-top, 9rem) - 1rem) * 4 / 3))); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: #000; }
+body:has(.game-frame, .player) { max-width: none; }
 .notice { background: var(--pink-light); padding: 0.75rem; border-radius: 8px; }
 footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
-.play { max-width: 960px; margin: 0 auto; }
+.play { margin: 0 auto; }
 .play h1 { color: var(--pink); }
 main > h1 { display: inline-block; margin: 0.5rem 0.25rem 0.5rem 0; }
 main > .fav { vertical-align: middle; }
-.game-frame { width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--pink); background: #8fd3ff; }
+/* S6: the largest 16:9 box below the header and title, never under 640x360; a smaller viewport scrolls. */
+.game-frame { box-sizing: border-box; width: max(640px, min(100%, calc((100dvh - var(--game-top, 9rem) - 1rem) * 16 / 9))); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--pink); background: #8fd3ff; }
 .game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--pink-light); }
 

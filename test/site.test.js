@@ -362,3 +362,17 @@ test('each original game has its cover image in src/assets/covers', async () => 
     assert.ok(size > 0 && size < 80_000, `${slug}.png is ${size} bytes`);
   }
 });
+
+test('S6: every play page has the game frame before the how-to text and every catalog page its player before the details', () => {
+  const pages = site();
+  for (const [path, html] of pages) {
+    if (/(^|\/)play\/(.+\/)?index\.html$/.test(path)) {
+      assert.match(html, /<div class="game-frame" id="game"[^>]*>\s*<canvas id="game-canvas" width="960" height="540"/, path);
+      assert.ok(html.indexOf('class="game-frame"') < html.indexOf('<p>', html.indexOf('</h1>')), path);
+    }
+    if (/(^|\/)games\/[^/]+\/index\.html$/.test(path) && html.includes('<iframe')) {
+      assert.match(html, /<figure class="player">\s*<iframe /, path);
+      assert.ok(html.indexOf('<figure class="player">') < html.indexOf('<dl'), path);
+    }
+  }
+});

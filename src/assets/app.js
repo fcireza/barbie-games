@@ -75,3 +75,15 @@ if (home) {
   document.querySelector('.site-search').addEventListener('submit', (e) => e.preventDefault());
 }
 render();
+
+// S6: the CSS sizes the game from the viewport height left below the header and title; measure that offset.
+const game = document.querySelector('.game-frame, .player iframe');
+if (game) {
+  const measure = () => {
+    const top = game.getBoundingClientRect().top + window.scrollY;
+    document.documentElement.style.setProperty('--game-top', `${Math.round(top)}px`);
+  };
+  measure();
+  window.addEventListener('resize', measure);
+  window.addEventListener('load', measure);
+}
