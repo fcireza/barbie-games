@@ -49,14 +49,14 @@ dd { font-size: 0.95rem; }
 <h1>Patitas del Arcoíris</h1>
 <div>
 <p>Volá a izquierda y derecha para atrapar los cristales de los 7 colores del arcoíris y esquivá las nubes de tormenta. Juntá un cristal de cada color para pasar de nivel; tenés 3 corazones y 5 niveles.</p>
-<p class="meta">Galería de niveles: cada escena se dibuja en vivo con el código del juego, pero acá no se juega.</p>
+<p class="meta">Galería de niveles: cada escena se dibuja en vivo con el código del juego, pero acá no se juega. El perrito de cada tarjeta cambia cada 3 s entre Barbie, Lula y Milo, con sus tamaños reales: Milo es el doble de grande.</p>
 </div>
 </header>
 <main id="main">
 <h2 class="sr">Los 5 niveles</h2>
 <ul class="levels">
 <li><article class="level" aria-labelledby="lv-meadow">
-<canvas data-level="1" width="480" height="600" role="img" aria-label="Escena del nivel 1, Pradera de Tréboles: prado verde con colinas y tréboles, con Barbie volando entre cristales y una nube de tormenta."></canvas>
+<canvas data-level="1" width="480" height="600" role="img" aria-label="Escena del nivel 1, Pradera de Tréboles: prado verde con colinas y tréboles, con Barbie, Lula y Milo turnándose para volar entre cristales y una nube de tormenta."></canvas>
 <div class="lv-body">
 <p><span class="chip">Nivel 1</span></p>
 <h3 id="lv-meadow">Pradera de Tréboles</h3>
@@ -70,7 +70,7 @@ dd { font-size: 0.95rem; }
 </div>
 </article></li>
 <li><article class="level" aria-labelledby="lv-clouds">
-<canvas data-level="2" width="480" height="600" role="img" aria-label="Escena del nivel 2, Mar de Nubes: cielo celeste con mares de nubes, con Lula volando entre cristales y una nube de tormenta, con rayas de viento."></canvas>
+<canvas data-level="2" width="480" height="600" role="img" aria-label="Escena del nivel 2, Mar de Nubes: cielo celeste con mares de nubes, con Barbie, Lula y Milo turnándose para volar entre cristales y una nube de tormenta, con rayas de viento."></canvas>
 <div class="lv-body">
 <p><span class="chip">Nivel 2</span></p>
 <h3 id="lv-clouds">Mar de Nubes</h3>
@@ -84,7 +84,7 @@ dd { font-size: 0.95rem; }
 </div>
 </article></li>
 <li><article class="level" aria-labelledby="lv-sunset">
-<canvas data-level="3" width="480" height="600" role="img" aria-label="Escena del nivel 3, Atardecer de Caramelo: atardecer de caramelo rosa y naranja, con Barbie volando entre cristales y una nube de tormenta y cristales que rebotan."></canvas>
+<canvas data-level="3" width="480" height="600" role="img" aria-label="Escena del nivel 3, Atardecer de Caramelo: atardecer de caramelo rosa y naranja, con Barbie, Lula y Milo turnándose para volar entre cristales y una nube de tormenta y cristales que rebotan."></canvas>
 <div class="lv-body">
 <p><span class="chip">Nivel 3</span></p>
 <h3 id="lv-sunset">Atardecer de Caramelo</h3>
@@ -98,7 +98,7 @@ dd { font-size: 0.95rem; }
 </div>
 </article></li>
 <li><article class="level" aria-labelledby="lv-night">
-<canvas data-level="4" width="480" height="600" role="img" aria-label="Escena del nivel 4, Noche de Estrellas: noche estrellada violeta, con Lula volando entre cristales y una nube de tormenta, con rayas de viento."></canvas>
+<canvas data-level="4" width="480" height="600" role="img" aria-label="Escena del nivel 4, Noche de Estrellas: noche estrellada violeta, con Barbie, Lula y Milo turnándose para volar entre cristales y una nube de tormenta, con rayas de viento."></canvas>
 <div class="lv-body">
 <p><span class="chip">Nivel 4</span></p>
 <h3 id="lv-night">Noche de Estrellas</h3>
@@ -112,7 +112,7 @@ dd { font-size: 0.95rem; }
 </div>
 </article></li>
 <li><article class="level" aria-labelledby="lv-aurora">
-<canvas data-level="5" width="480" height="600" role="img" aria-label="Escena del nivel 5, Aurora Boreal: cielo oscuro con luces boreales, con Barbie volando entre cristales y una nube de tormenta, con rayas de viento y cristales que rebotan."></canvas>
+<canvas data-level="5" width="480" height="600" role="img" aria-label="Escena del nivel 5, Aurora Boreal: cielo oscuro con luces boreales, con Barbie, Lula y Milo turnándose para volar entre cristales y una nube de tormenta, con rayas de viento y cristales que rebotan."></canvas>
 <div class="lv-body">
 <p><span class="chip">Nivel 5</span></p>
 <h3 id="lv-aurora">Aurora Boreal</h3>
@@ -127,201 +127,180 @@ dd { font-size: 0.95rem; }
 </article></li>
 </ul>
 </main>
-<footer><p class="meta">Juego original: 3 corazones, 7 colores de cristal, 10 puntos por cristal. Todo el arte es código de canvas, sin imágenes.</p></footer>
+<footer><p class="meta">Juego original: 3 corazones, 7 colores de cristal, 10 puntos por cristal. Todo el arte es código de canvas, sin imágenes. Código del repositorio en el commit 0272257.</p></footer>
 </div>
 <script type="module">
-/* Inlined game code. Sources: src/game/logic.js and src/game/main.js at commit 0c63901, copied verbatim except as noted. */
-// ---- src/game/logic.js @ 0c63901 (export keywords dropped) ----
-// Pure game rules for Rainbow Paws: no DOM, no clock, no Math.random (a random function is injected).
-// The dog flies left/right along the lower sky; crystals and storm clouds fall from the top.
-// Statuses: 'select' | 'playing' | 'paused' | 'levelComplete' | 'won' | 'gameover'.
+/* Inlined game code (01). Sources: src/game/{logic,look,dog,main}.js and src/game/characters/*.js at commit 0272257, each module wrapped in its own function scope by a scratch bundler; the source is copied verbatim except as noted. */
+// ---- src/game/characters/builder.js @ 0272257 ----
+const M_src_game_characters_builder_js = (() => {
+// Fluent builder for characters (S2): build() validates and returns a deep-frozen plain object.
 
-const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
-const CHARACTERS = ['barbie', 'lula'];
-// Level contract: wind is px/s (0 = none), bounce makes crystals drift sideways, cloudEvery is seconds.
-const LEVELS = [
-  { theme: 'meadow', speed: 150, wind: 0, bounce: false, cloudEvery: 1.6 },
-  { theme: 'clouds', speed: 180, wind: 120, bounce: false, cloudEvery: 1.5 },
-  { theme: 'sunset', speed: 210, wind: 0, bounce: true, cloudEvery: 1.4 },
-  { theme: 'night', speed: 240, wind: 150, bounce: false, cloudEvery: 1.2 },
-  { theme: 'aurora', speed: 270, wind: 150, bounce: true, cloudEvery: 1.2 },
-];
-const MAX_LEVEL = LEVELS.length;
-const MAX_HEARTS = 3;
-const LEVEL_SPEEDS = LEVELS.map((l) => l.speed); // fall speed in px/s per level
-const WIND_PERIOD = 3; // seconds between wind direction flips
-const BOUNCE_SPEED_X = 90; // sideways crystal speed in px/s on bounce levels
-const SPEED_X = 380; // dog speed in px/s
-const DOG_RADIUS = 30;
-// Half the drawn width of the dog with its wings: keeps the whole drawing on screen.
-const DOG_EDGE_MARGIN = 64;
-const DOG_Y = 450; // dog row for the default 540px height
-const POINTS = 10;
-const INVULNERABLE_SECONDS = 1.5;
-const CRYSTAL_RADIUS = 16;
-const CLOUD_RADIUS = 34;
-const CRYSTAL_EVERY = 0.9;
+const ID = /^[a-z][a-z0-9-]*$/;
+const ROLES = ['player', 'creature'];
 
-const hit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r;
+function deepFreeze(value) {
+  if (value && typeof value === 'object') {
+    for (const v of Object.values(value)) deepFreeze(v);
+    Object.freeze(value);
+  }
+  return value;
+}
 
-function createGame({ character, random = Math.random, width = 960, height = 540 } = {}) {
-  return {
-    status: character ? 'playing' : 'select',
-    character: character ?? null,
-    random,
-    width,
-    height,
-    level: 1,
-    hearts: MAX_HEARTS,
-    score: 0,
-    collected: [],
-    dog: { x: width / 2, y: DOG_Y, r: DOG_RADIUS },
-    crystals: [],
-    clouds: [],
-    spawnCrystalIn: 0.5,
-    spawnCloudIn: LEVELS[0].cloudEvery,
-    wind: LEVELS[0].wind,
-    windIn: WIND_PERIOD,
-    invulnerable: 0,
-    nextId: 1,
+const copy = (value) => structuredClone(value);
+
+function characterBuilder(id) {
+  const data = { role: undefined, species: '', name: {}, description: {}, palette: {}, parts: {}, scale: 1, defaultLook: {} };
+  const fail = (field, rule) => {
+    throw new Error(`character "${id}": ${field} ${rule}`);
   };
-}
-
-function selectCharacter(state, character) {
-  if (!CHARACTERS.includes(character)) throw new Error(`unknown character: ${character}`);
-  return { ...createGame({ character, random: state.random, width: state.width, height: state.height }) };
-}
-
-// Moves a completed level on to the next one; any other state is returned untouched.
-function nextLevel(state) {
-  if (state.status !== 'levelComplete') return state;
-  return {
-    ...state,
-    status: 'playing',
-    level: state.level + 1,
-    collected: [],
-    crystals: [],
-    clouds: [],
-    spawnCrystalIn: 0.5,
-    spawnCloudIn: LEVELS[state.level].cloudEvery,
-    wind: LEVELS[state.level].wind,
-    windIn: WIND_PERIOD,
-  };
-}
-
-function pickColor(state) {
-  const missing = COLORS.filter((c) => !state.collected.includes(c));
-  const pool = missing.length && state.random() < 0.7 ? missing : COLORS;
-  return pool[Math.floor(state.random() * pool.length) % pool.length];
-}
-
-function step(state, input, dt) {
-  if (input.pause && (state.status === 'playing' || state.status === 'paused')) {
-    return { ...state, status: state.status === 'playing' ? 'paused' : 'playing' };
-  }
-  if (state.status !== 'playing') return state;
-
-  const s = { ...state, dog: { ...state.dog }, collected: [...state.collected] };
-  const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  const level = LEVELS[s.level - 1];
-  if (level.wind !== 0) {
-    s.windIn -= dt;
-    if (s.windIn <= 0) {
-      s.wind = -s.wind;
-      s.windIn += WIND_PERIOD;
-    }
-  }
-  s.dog.x = Math.min(s.width - DOG_EDGE_MARGIN, Math.max(DOG_EDGE_MARGIN, s.dog.x + dir * SPEED_X * dt + s.wind * dt));
-  s.invulnerable = Math.max(0, s.invulnerable - dt);
-
-  // Spawn at the top edge, anywhere across the width.
-  s.crystals = [...s.crystals];
-  s.clouds = [...s.clouds];
-  s.spawnCrystalIn -= dt;
-  s.spawnCloudIn -= dt;
-  const spawnX = (r) => r + s.random() * (s.width - 2 * r);
-  if (s.spawnCrystalIn <= 0) {
-    const x = spawnX(CRYSTAL_RADIUS);
-    const color = pickColor(s);
-    const vx = level.bounce ? (s.random() < 0.5 ? -1 : 1) * BOUNCE_SPEED_X : 0;
-    s.crystals.push({ id: s.nextId++, x, y: -CRYSTAL_RADIUS, r: CRYSTAL_RADIUS, vx, color });
-    s.spawnCrystalIn = CRYSTAL_EVERY;
-  }
-  if (s.spawnCloudIn <= 0) {
-    s.clouds.push({ id: s.nextId++, x: spawnX(CLOUD_RADIUS), y: -CLOUD_RADIUS, r: CLOUD_RADIUS });
-    s.spawnCloudIn = level.cloudEvery;
-  }
-
-  // Fall, then drop what left the bottom.
-  const fall = level.speed * dt;
-  const move = (o) => ({ ...o, y: o.y + fall });
-  const onScreen = (o) => o.y - o.r <= s.height + 100;
-  const drift = (c) => {
-    const x = c.x + (c.vx ?? 0) * dt;
-    if (x < c.r) return { ...c, x: c.r, vx: -c.vx };
-    if (x > s.width - c.r) return { ...c, x: s.width - c.r, vx: -c.vx };
-    return { ...c, x };
-  };
-  s.crystals = s.crystals.map(move).map(drift).filter(onScreen);
-  s.clouds = s.clouds.map(move).filter(onScreen);
-
-  // Storm clouds: each touch removes the cloud; it costs a heart unless the dog is invulnerable.
-  const touchedClouds = s.clouds.filter((c) => hit(s.dog, c));
-  if (touchedClouds.length) {
-    s.clouds = s.clouds.filter((c) => !touchedClouds.includes(c));
-    if (s.invulnerable <= 0) {
-      s.hearts -= 1;
-      s.invulnerable = INVULNERABLE_SECONDS;
-      if (s.hearts <= 0) {
-        s.status = 'gameover';
-        return s;
+  const builder = {
+    role(v) { data.role = v; return builder; },
+    species(v) { data.species = v; return builder; },
+    name(v) { data.name = copy(v); return builder; },
+    description(v) { data.description = copy(v); return builder; },
+    palette(v) { data.palette = copy(v); return builder; },
+    parts(v) { data.parts = copy(v); return builder; },
+    scale(v) { data.scale = v; return builder; },
+    defaultLook(v) { data.defaultLook = copy(v); return builder; },
+    build() {
+      if (typeof id !== 'string' || !ID.test(id)) fail('id', 'is invalid');
+      if (!ROLES.includes(data.role)) fail('role', 'must be "player" or "creature"');
+      if (typeof data.species !== 'string' || !data.species) fail('species', 'is required');
+      for (const lang of ['es', 'en']) {
+        if (typeof data.name?.[lang] !== 'string' || !data.name[lang]) fail(`name.${lang}`, 'is required');
       }
-    }
-  }
-
-  // Crystals: points, and the color counts toward the level.
-  const touched = s.crystals.filter((c) => hit(s.dog, c));
-  if (touched.length) {
-    s.crystals = s.crystals.filter((c) => !touched.includes(c));
-    for (const c of touched) {
-      s.score += POINTS;
-      if (!s.collected.includes(c.color)) s.collected.push(c.color);
-    }
-    if (COLORS.every((c) => s.collected.includes(c))) s.status = s.level >= MAX_LEVEL ? 'won' : 'levelComplete';
-  }
-  return s;
+      if (typeof data.scale !== 'number' || !Number.isFinite(data.scale) || data.scale <= 0) fail('scale', 'must be a finite number above 0');
+      return deepFreeze({ id, role: data.role, species: data.species, name: copy(data.name), description: copy(data.description), palette: copy(data.palette), parts: copy(data.parts), scale: data.scale, defaultLook: copy(data.defaultLook) });
+    },
+  };
+  return builder;
 }
 
-// ---- src/game/main.js @ 0c63901 (import line, export keywords and the final start() line dropped) ----
-// Browser side of Rainbow Paws: canvas rendering and input. The rules live in logic.js.
-// UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
-// All art is original canvas code: no image files, no web fonts, no network.
+return { ID, ROLES, deepFreeze, copy, characterBuilder };
+})();
 
-const W = 960;
-const H = 540;
-const MAX_DT = 0.05; // clamp so a background tab does not teleport objects
-const HEX = { red: '#ef3b4b', orange: '#ff9330', yellow: '#ffd92e', green: '#3fc95a', blue: '#3a8bff', indigo: '#5a3fd0', violet: '#b45ae8' };
-const CARDS = [
-  { id: 'barbie', x: 150, y: 150, w: 300, h: 300 },
-  { id: 'lula', x: 510, y: 150, w: 300, h: 300 },
-];
-const INK = '#2b1b25';
-const FLASH_PERIOD = 2.2; // seconds between lightning flickers: well under 3 per second
-const FLASH_LENGTH = 0.14;
+// ---- src/game/characters/factory.js @ 0272257 ----
+const M_src_game_characters_factory_js = (() => {
+// Character factory (S3): registry of built characters plus a renderer registry per species.
+// Games depend on this API, not on the species drawing code.
 
-// ---- Small helpers ----
-const mod = (a, n) => ((a % n) + n) % n;
+// A field path such as 'palette.fur' counts as present when it resolves to a non-empty value.
+const present = (character, path) => {
+  const value = path.split('.').reduce((o, key) => o?.[key], character);
+  return value !== undefined && value !== null && value !== '';
+};
 
-function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+const FIELDS = ['id', 'role', 'species', 'name', 'description', 'palette', 'parts', 'scale', 'defaultLook'];
+
+function createCharacterFactory() {
+  const byId = new Map();
+  const renderers = new Map();
+  // A bad definition must fail when it is registered, never when it is drawn.
+  const check = (character, renderer) => {
+    for (const path of renderer.requires) {
+      if (!present(character, path)) throw new Error(`character "${character.id}": ${path} is required by the ${renderer.species} renderer`);
+    }
+  };
+  const get = (id) => {
+    const c = byId.get(id);
+    if (!c) throw new Error(`unknown character "${id}"`);
+    return c;
+  };
+  const render = (ctx, id, x, y, r, scaled, time, look) => {
+    const c = get(id);
+    const renderer = renderers.get(c.species);
+    if (!renderer) throw new Error(`no renderer for species "${c.species}"`);
+    renderer.fn(ctx, c, x, y, scaled ? r * c.scale : r, time, look);
+  };
+  return {
+    register(character) {
+      if (!character || typeof character !== 'object' || !Object.isFrozen(character) || !FIELDS.every((f) => Object.hasOwn(character, f))) {
+        throw new Error('register needs a character made by characterBuilder().build()');
+      }
+      if (byId.has(character.id)) throw new Error(`duplicate character "${character.id}"`);
+      const renderer = renderers.get(character.species);
+      if (renderer) check(character, renderer);
+      byId.set(character.id, character);
+      return character;
+    },
+    get,
+    list({ role } = {}) {
+      const all = [...byId.values()];
+      return role ? all.filter((c) => c.role === role) : all;
+    },
+    // `requires` lists the dotted character fields (e.g. 'palette.fur') the renderer reads.
+    registerRenderer(species, fn, { requires = [] } = {}) {
+      const renderer = { species, fn, requires };
+      for (const character of byId.values()) if (character.species === species) check(character, renderer);
+      renderers.set(species, renderer);
+    },
+    // draw: `r` is the base radius, the character's scale is applied (characters shown together).
+    draw(ctx, id, x, y, r, time, look) {
+      render(ctx, id, x, y, r, true, time, look);
+    },
+    // drawFitted: `r` is the drawn radius whatever the scale (a single character fitted to its frame).
+    drawFitted(ctx, id, x, y, r, time, look) {
+      render(ctx, id, x, y, r, false, time, look);
+    },
   };
 }
+
+return { present, FIELDS, createCharacterFactory };
+})();
+
+// ---- src/game/characters/definitions.js @ 0272257 ----
+const M_src_game_characters_definitions_js = (() => {
+// Every character definition, registered in order (S4). Adding a character = adding one definition here.
+// A new species also needs its renderer registered in index.js (drawing code lives in dog.js and creatures.js).
+const { characterBuilder } = M_src_game_characters_builder_js;
+const { createCharacterFactory } = M_src_game_characters_factory_js;
+
+const characters = createCharacterFactory();
+
+const dog = (id) => characterBuilder(id).role('player').species('dog');
+const creature = (id, species, name, es, en) => characterBuilder(id).role('creature').species(species).name({ es: name, en: name }).description({ es, en });
+const lookOf = (bow) => ({ bow, wings: 'rainbow', collar: 'none', accessory: 'none' });
+
+const DEFINITIONS = [
+  dog('barbie')
+    .name({ es: 'Barbie', en: 'Barbie' })
+    .description({ es: 'Maltés blanca y esponjosa', en: 'White, fluffy Maltese' })
+    .palette({ fur: '#fffdfa', hi: '#ffffff', shade: '#e6dff0', ear: '#f6f0fb', earShade: '#d9cfe8', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' })
+    .parts({ bow: 'topknot' })
+    .defaultLook(lookOf('pink')),
+  dog('lula')
+    .name({ es: 'Lula', en: 'Lula' })
+    .description({ es: 'Parecida a una maltés, de pelo negro', en: 'Maltese-like, with black hair' })
+    .palette({ fur: '#2c2933', hi: '#5b6288', shade: '#16141b', ear: '#1d1b24', earShade: '#0f0e13', bow: '#b45ae8', eye: '#5a4a86', blush: '255,130,190', glow: '190,150,255', rim: 'rgba(120,130,190,0.6)' })
+    .parts({ bow: 'topknot' })
+    .defaultLook(lookOf('violet')),
+  dog('milo')
+    .name({ es: 'Milo', en: 'Milo' })
+    .description({ es: 'Perrito rubio y grandote, el doble de grande', en: 'Big blond pup, twice the size' })
+    .palette({ fur: '#f5c35a', hi: '#ffe7a3', shade: '#d28f2c', ear: '#e8ab45', earShade: '#b97a1f', bow: '#4aa8ff', eye: '#5a3a1e', blush: '255,150,110', glow: '255,215,120', rim: 'rgba(214,160,70,0.7)' })
+    .parts({ bow: 'tie' })
+    .scale(2)
+    .defaultLook(lookOf('sky')),
+  creature('rufo', 'hedgehog', 'Rufo', 'erizo panadero', 'hedgehog baker'),
+  creature('tina', 'turtle', 'Tina', 'tortuga cartera', 'mail turtle'),
+  creature('lumi', 'firefly', 'Lumi', 'luciérnaga', 'firefly'),
+  creature('coco', 'rabbit', 'Coco', 'conejo jardinero', 'gardener rabbit'),
+  creature('olmo', 'owl', 'Olmo', 'búho bibliotecario', 'owl librarian'),
+];
+
+for (const definition of DEFINITIONS) characters.register(definition.build());
+
+return { characters, dog, creature, lookOf, DEFINITIONS };
+})();
+
+// ---- src/game/dog.js @ 0272257 ----
+const M_src_game_dog_js = (() => {
+// Fairy-dog art shared by every original game (Rainbow Paws and the six mini-games).
+// All art is original canvas code: no image files, no web fonts, no network.
+// drawDog(ctx, kind, x, y, r, time, look): without `look` it draws the classic Rainbow Paws dog;
+// `look` is a look.js look ({ bow, wings, collar, accessory } ids).
+
+const { characters } = M_src_game_characters_definitions_js;
 
 // Lighten (t > 0) or darken (t < 0) a #rrggbb colour; returns an rgba() string.
 function mix(hex, t, a = 1) {
@@ -369,37 +348,16 @@ function sparkle(ctx, x, y, size, fill) {
   ctx.fill();
 }
 
-function panel(ctx, x, y, w, h, radius, fill, stroke) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-}
-
-// Offscreen cache for static layers, so a frame only blits them.
-const layers = new Map();
-function layer(key, w, h, paint) {
-  let c = layers.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    paint(c.getContext('2d'));
-    layers.set(key, c);
-  }
-  return c;
-}
-
-// ---- Dogs (original fluffy Maltese fairies, drawn with canvas paths) ----
-const FUR = {
-  barbie: { fur: '#fffdfa', hi: '#ffffff', shade: '#e6dff0', ear: '#f6f0fb', earShade: '#d9cfe8', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' },
-  lula: { fur: '#2c2933', hi: '#5b6288', shade: '#16141b', ear: '#1d1b24', earShade: '#0f0e13', bow: '#b45ae8', eye: '#5a4a86', blush: '255,130,190', glow: '190,150,255', rim: 'rgba(120,130,190,0.6)' },
+// ---- Dogs (original fluffy fairy pups, drawn with canvas paths; palettes and parts come from the character) ----
+// Drawing colours for the ids in look.js (LOOK_OPTIONS).
+const BOW = { pink: '#ff5fa8', violet: '#b45ae8', sky: '#4aa8ff', mint: '#3fd6a0', gold: '#ffc83a' };
+const WINGS = {
+  rainbow: [[0, 'rgba(255,255,255,0.7)'], [0.4, 'rgba(255,170,230,0.45)'], [0.7, 'rgba(150,220,255,0.42)'], [1, 'rgba(190,150,255,0.45)']],
+  sky: [[0, 'rgba(255,255,255,0.75)'], [0.4, 'rgba(160,220,255,0.55)'], [0.7, 'rgba(110,180,255,0.5)'], [1, 'rgba(150,170,255,0.5)']],
+  rose: [[0, 'rgba(255,255,255,0.75)'], [0.4, 'rgba(255,190,215,0.55)'], [0.7, 'rgba(255,140,185,0.5)'], [1, 'rgba(230,130,220,0.5)']],
+  gold: [[0, 'rgba(255,255,255,0.75)'], [0.4, 'rgba(255,240,170,0.58)'], [0.7, 'rgba(255,205,110,0.52)'], [1, 'rgba(255,170,120,0.5)']],
 };
+const COLLAR_BAND = { pearls: '#f3d9ee', hearts: '#ff8fb8', stars: '#7a6ad8', bell: '#e0407a' };
 
 function fluff(ctx, x, y, rad, c) {
   const g = ctx.createRadialGradient(x - rad * 0.3, y - rad * 0.35, rad * 0.1, x, y, rad);
@@ -410,13 +368,13 @@ function fluff(ctx, x, y, rad, c) {
   ctx.fill();
 }
 
-function drawWing(ctx, x, y, len, wid, side, angle, lw) {
+function drawWing(ctx, x, y, len, wid, side, angle, lw, palette) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(side, 1);
   ctx.rotate(angle);
   const g = ctx.createLinearGradient(0, 0, len, -wid);
-  stops(g, [[0, 'rgba(255,255,255,0.7)'], [0.4, 'rgba(255,170,230,0.45)'], [0.7, 'rgba(150,220,255,0.42)'], [1, 'rgba(190,150,255,0.45)']]);
+  stops(g, palette);
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.bezierCurveTo(len * 0.2, -wid * 1.1, len * 0.9, -wid * 1.0, len, -wid * 0.1);
@@ -458,8 +416,34 @@ function drawBow(ctx, x, y, r, color) {
   ctx.restore();
 }
 
-function drawDog(ctx, kind, x, y, r, time = 0) {
-  const c = FUR[kind] || FUR.barbie;
+function drawBowTie(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  const g = ctx.createLinearGradient(-r * 0.3, -r * 0.1, r * 0.3, r * 0.1);
+  stops(g, [[0, mix(color, 0.4)], [0.5, color], [1, mix(color, -0.25)]]);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(side * r * 0.04, 0);
+    ctx.quadraticCurveTo(side * r * 0.16, -r * 0.16, side * r * 0.3, -r * 0.12);
+    ctx.quadraticCurveTo(side * r * 0.35, 0, side * r * 0.3, r * 0.12);
+    ctx.quadraticCurveTo(side * r * 0.16, r * 0.16, side * r * 0.04, 0);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = mix(color, -0.3, 0.8);
+    ctx.lineWidth = Math.max(1, r * 0.015);
+    ctx.stroke();
+  }
+  circle(ctx, 0, 0, r * 0.07, mix(color, -0.15));
+  circle(ctx, -r * 0.02, -r * 0.02, r * 0.025, 'rgba(255,255,255,0.6)');
+  ctx.restore();
+}
+
+// Draws the dog `character` (palette and parts come from its definition) at radius r.
+function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
+  const c = character.palette;
+  const bow = look ? BOW[look.bow] || c.bow : c.bow;
+  const wings = WINGS[look?.wings] || WINGS.rainbow;
   const flap = Math.sin(time * 10);
   const bob = Math.sin(time * 4) * r * 0.05;
   const lw = Math.max(1, r * 0.025);
@@ -469,8 +453,8 @@ function drawDog(ctx, kind, x, y, r, time = 0) {
   glow(ctx, 0, r * 0.1, r * 1.5, c.glow, 0.38);
   // two pairs of translucent iridescent wings
   for (const side of [-1, 1]) {
-    drawWing(ctx, side * r * 0.22, r * 0.12, r * 0.8, r * 0.34, side, 0.35 - flap * 0.22, lw);
-    drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75 + flap * 0.3, lw);
+    drawWing(ctx, side * r * 0.22, r * 0.12, r * 0.8, r * 0.34, side, 0.35 - flap * 0.22, lw, wings);
+    drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75 + flap * 0.3, lw, wings);
   }
   // plume tail curling over the back
   for (let i = 0; i <= 6; i++) {
@@ -552,11 +536,614 @@ function drawDog(ctx, kind, x, y, r, time = 0) {
   ctx.moveTo(0, -r * 0.04);
   ctx.arc(r * 0.05, -r * 0.04, r * 0.05, Math.PI * 0.2, Math.PI);
   ctx.stroke();
-  // top-knot with a bow
-  fluff(ctx, -r * 0.04, -r * 0.88, r * 0.2, c);
-  fluff(ctx, r * 0.08, -r * 0.96, r * 0.15, c);
-  drawBow(ctx, r * 0.14, -r * 0.86, r, c.bow);
+  if (look?.accessory === 'glasses') drawGlasses(ctx, r, lw);
+  if (look?.accessory === 'flowerCrown') drawFlowerCrown(ctx, r);
+  if (character.parts.bow === 'tie') {
+    // fluffy quiff on top; the bow tie sits at the neck
+    fluff(ctx, -r * 0.12, -r * 0.86, r * 0.2, c);
+    fluff(ctx, r * 0.1, -r * 0.92, r * 0.17, c);
+    fluff(ctx, -r * 0.02, -r * 0.94, r * 0.14, c);
+  } else {
+    // top-knot with a bow
+    fluff(ctx, -r * 0.04, -r * 0.88, r * 0.2, c);
+    fluff(ctx, r * 0.08, -r * 0.96, r * 0.15, c);
+    drawBow(ctx, r * 0.14, -r * 0.86, r, bow);
+  }
+  if (look?.accessory === 'starClip') drawStarClip(ctx, r);
+  if (look?.collar) drawCollar(ctx, r, look.collar);
+  if (character.parts.bow === 'tie') drawBowTie(ctx, 0, r * 0.4, r, bow);
+  if (look?.accessory === 'scarf') drawScarf(ctx, r, time);
   ctx.restore();
+}
+
+// The classic entry point: `kind` is a player id; an unknown kind draws Barbie. Draws at radius r as given
+// (use characters.draw to apply the character's scale).
+function drawDog(ctx, kind, x, y, r, time = 0, look) {
+  let character = characters.list({ role: 'player' }).find((c) => c.id === kind);
+  character ??= characters.get('barbie');
+  drawDogCharacter(ctx, character, x, y, r, time, look);
+}
+
+function drawGlasses(ctx, r, lw) {
+  ctx.strokeStyle = '#3a2a4a';
+  ctx.lineWidth = Math.max(1.5, r * 0.035);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(side * r * 0.24, -r * 0.3, r * 0.17, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(190,230,255,0.25)';
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.lineWidth = lw * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.07, -r * 0.32);
+  ctx.quadraticCurveTo(0, -r * 0.38, r * 0.07, -r * 0.32);
+  ctx.stroke();
+}
+
+function drawFlowerCrown(ctx, r) {
+  const petals = ['#ff7eb6', '#ffd23f', '#ffffff', '#b45ae8', '#7fd6ff'];
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI * (1.12 + (i / 6) * 0.76);
+    const fx = Math.cos(a) * r * 0.6;
+    const fy = -r * 0.28 + Math.sin(a) * r * 0.6;
+    const pc = petals[i % petals.length];
+    for (let k = 0; k < 5; k++) circle(ctx, fx + Math.cos((k / 5) * 6.28) * r * 0.05, fy + Math.sin((k / 5) * 6.28) * r * 0.05, r * 0.04, pc);
+    circle(ctx, fx, fy, r * 0.035, '#ffb400');
+  }
+}
+
+function drawStarClip(ctx, r) {
+  sparkle(ctx, -r * 0.42, -r * 0.78, r * 0.2, '#ffd23f');
+  sparkle(ctx, -r * 0.42, -r * 0.78, r * 0.09, '#fffbe0');
+  circle(ctx, -r * 0.42, -r * 0.78, r * 0.025, '#fff');
+}
+
+function drawCollar(ctx, r, id) {
+  if (id === 'none' || !COLLAR_BAND[id]) return;
+  const band = COLLAR_BAND[id];
+  const pts = (n) => Array.from({ length: n }, (_, i) => {
+    const t = (i + 0.5) / n; // along the curve from left to right
+    return [(t - 0.5) * r * 0.62, r * 0.3 + Math.sin(t * Math.PI) * r * 0.12];
+  });
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = band;
+  ctx.lineWidth = Math.max(2, r * 0.07);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.31, r * 0.3);
+  ctx.quadraticCurveTo(0, r * 0.54, r * 0.31, r * 0.3);
+  ctx.stroke();
+  if (id === 'pearls') for (const [x, y] of pts(7)) { circle(ctx, x, y, r * 0.05, '#fffafc'); circle(ctx, x - r * 0.015, y - r * 0.015, r * 0.015, '#fff'); }
+  if (id === 'hearts') for (const [x, y] of pts(3)) heart(ctx, x, y, r * 0.075, '#ff3b7f');
+  if (id === 'stars') for (const [x, y] of pts(3)) sparkle(ctx, x, y, r * 0.09, '#ffd23f');
+  if (id === 'bell') {
+    const y = r * 0.43;
+    circle(ctx, 0, y, r * 0.07, '#ffc83a');
+    ctx.strokeStyle = '#b8860b';
+    ctx.lineWidth = Math.max(1, r * 0.012);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.06, y + r * 0.015);
+    ctx.lineTo(r * 0.06, y + r * 0.015);
+    ctx.stroke();
+    circle(ctx, 0, y + r * 0.04, r * 0.015, '#8a5a00');
+  }
+}
+
+function heart(ctx, x, y, size, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.35);
+  ctx.bezierCurveTo(-size, -size * 0.3, -size * 0.4, -size, 0, -size * 0.4);
+  ctx.bezierCurveTo(size * 0.4, -size, size, -size * 0.3, 0, size * 0.35);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawScarf(ctx, r, time) {
+  const sway = Math.sin(time * 4) * r * 0.03;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.34, r * 0.26);
+  ctx.quadraticCurveTo(0, r * 0.6, r * 0.34, r * 0.26);
+  ctx.lineTo(r * 0.32, r * 0.38);
+  ctx.quadraticCurveTo(0, r * 0.7, -r * 0.32, r * 0.38);
+  ctx.closePath();
+  ctx.fillStyle = '#ff6f91';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(r * 0.14, r * 0.52);
+  ctx.lineTo(r * 0.3 + sway, r * 0.9);
+  ctx.lineTo(r * 0.14 + sway, r * 0.93);
+  ctx.lineTo(r * 0.04, r * 0.56);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#ffe3ec';
+  ctx.lineWidth = Math.max(1, r * 0.025);
+  ctx.beginPath();
+  for (const t of [0.25, 0.5, 0.75]) {
+    ctx.moveTo((t - 0.5) * r * 0.62, r * 0.32 + Math.sin(t * Math.PI) * r * 0.1);
+    ctx.lineTo((t - 0.5) * r * 0.62, r * 0.44 + Math.sin(t * Math.PI) * r * 0.12);
+  }
+  ctx.stroke();
+}
+
+return { mix, circle, ellipse, stops, glow, sparkle, BOW, WINGS, COLLAR_BAND, fluff, drawWing, drawBow, drawBowTie, drawDogCharacter, drawDog, drawGlasses, drawFlowerCrown, drawStarClip, drawCollar, heart, drawScarf };
+})();
+
+// ---- src/game/characters/creatures.js @ 0272257 ----
+const M_src_game_characters_creatures_js = (() => {
+// Paw Valley creature art (S4), one renderer per species (hedgehog, turtle, firefly, rabbit, owl), copied from paw-valley/main.js drawCreature.
+// Each draws around (x, y) at the art's native size when r = 20 (the radius Paw Valley draws its dog at).
+const { circle, ellipse, glow } = M_src_game_dog_js;
+
+// Shared frame: gentle bob, ground shadow and r-based scaling; `art` draws the species at the origin.
+function creature(art) {
+  return (ctx, character, x, y, r, time) => {
+    const bob = Math.sin(time * 2.4 + x) * 1.5 * (r / 20);
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.scale(r / 20, r / 20);
+    ellipse(ctx, 0, 14, 13, 4, 'rgba(60,30,90,0.18)');
+    art(ctx, time);
+    ctx.restore();
+  };
+}
+
+const hedgehog = creature((ctx) => {
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 4 - 3, -2);
+    ctx.lineTo(i * 4 - 8, -16 - Math.abs(i));
+    ctx.lineTo(i * 4 + 2, -4);
+    ctx.fillStyle = '#6b4a35';
+    ctx.fill();
+  }
+  ellipse(ctx, 0, 2, 14, 12, '#946a4a');
+  ellipse(ctx, 7, 6, 8, 7, '#f2d3b0');
+  circle(ctx, 11, 3, 1.8, '#2a1a30');
+  circle(ctx, 15, 6, 2.2, '#2a1a30');
+  ellipse(ctx, 0, -14, 8, 5, '#fff'); // chef hat
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(-7, -14, 14, 6);
+});
+
+const turtle = creature((ctx) => {
+  ellipse(ctx, -2, 4, 15, 11, '#3d9a6a');
+  ellipse(ctx, -2, 2, 11, 7, '#58bd88');
+  circle(ctx, 14, 6, 6, '#a6dca0');
+  circle(ctx, 16, 4, 1.6, '#2a1a30');
+  ellipse(ctx, -2, -2, 7, 4, '#e0218a'); // mail bag
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(-7, -5, 10, 6);
+});
+
+const firefly = creature((ctx, time) => {
+  ellipse(ctx, -8, -8 + Math.sin(time * 14) * 2, 9, 4, 'rgba(200,235,255,0.8)', -0.6);
+  ellipse(ctx, 0, -9 + Math.sin(time * 14 + 1) * 2, 9, 4, 'rgba(200,235,255,0.8)', 0.4);
+  glow(ctx, -7, 6, 24, '255,235,120', 0.55 + Math.sin(time * 4) * 0.15);
+  ellipse(ctx, -7, 6, 8, 6, '#ffe46a');
+  ellipse(ctx, 4, 0, 9, 7, '#5b4a78');
+  circle(ctx, 11, -1, 1.6, '#fff');
+});
+
+const rabbit = creature((ctx) => {
+  ellipse(ctx, -5, -20, 3.5, 11, '#f4ece6', -0.15);
+  ellipse(ctx, 5, -20, 3.5, 11, '#f4ece6', 0.15);
+  ellipse(ctx, -5, -20, 1.6, 8, '#f7b7d2', -0.15);
+  ellipse(ctx, 5, -20, 1.6, 8, '#f7b7d2', 0.15);
+  ellipse(ctx, 0, 4, 13, 12, '#f4ece6');
+  circle(ctx, -4, 0, 1.8, '#2a1a30');
+  circle(ctx, 4, 0, 1.8, '#2a1a30');
+  circle(ctx, 0, 4, 2, '#f08cb4');
+  ellipse(ctx, 0, -9, 13, 3.5, '#e8c46a'); // straw hat brim
+  ellipse(ctx, 0, -12, 7, 5, '#f0d27c');
+});
+
+const owl = creature((ctx) => {
+  ellipse(ctx, 0, 2, 13, 15, '#8a6a52');
+  ellipse(ctx, 0, 6, 8, 9, '#d8bf9f');
+  circle(ctx, -5, -4, 6, '#fff');
+  circle(ctx, 5, -4, 6, '#fff');
+  circle(ctx, -5, -4, 2.6, '#2a1a30');
+  circle(ctx, 5, -4, 2.6, '#2a1a30');
+  ctx.strokeStyle = '#4a2a5e';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(-5, -4, 6, 0, Math.PI * 2);
+  ctx.arc(5, -4, 6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-3, 0);
+  ctx.lineTo(0, 4);
+  ctx.lineTo(3, 0);
+  ctx.fillStyle = '#f2b44a';
+  ctx.fill();
+});
+
+const CREATURE_RENDERERS = { hedgehog, turtle, firefly, rabbit, owl };
+
+return { creature, hedgehog, turtle, firefly, rabbit, owl, CREATURE_RENDERERS };
+})();
+
+// ---- src/game/characters/index.js @ 0272257 ----
+const M_src_game_characters_index_js = (() => {
+// The default character factory (S4): every definition and renderer registered.
+// Renderers are registered here, keyed by species, with the character fields each one reads;
+// definitions.js has already registered the characters, so registerRenderer checks them.
+const { characters } = M_src_game_characters_definitions_js;
+const { drawDogCharacter } = M_src_game_dog_js;
+const { CREATURE_RENDERERS } = M_src_game_characters_creatures_js;
+
+const DOG_REQUIRES = [
+  ...['fur', 'hi', 'shade', 'ear', 'earShade', 'bow', 'eye', 'blush', 'glow', 'rim'].map((k) => `palette.${k}`),
+  'parts.bow',
+];
+
+characters.registerRenderer('dog', drawDogCharacter, { requires: DOG_REQUIRES });
+// The creature renderers draw fixed art and read no character field.
+for (const [species, render] of Object.entries(CREATURE_RENDERERS)) characters.registerRenderer(species, render, { requires: [] });
+
+return { characters, DOG_REQUIRES };
+})();
+
+// ---- src/game/logic.js @ 0272257 ----
+const M_src_game_logic_js = (() => {
+// Pure game rules for Rainbow Paws: no DOM, no clock, no Math.random (a random function is injected).
+// The dog flies left/right along the lower sky; crystals and storm clouds fall from the top.
+// Statuses: 'select' | 'playing' | 'paused' | 'levelComplete' | 'won' | 'gameover'.
+
+const { characters } = M_src_game_characters_index_js;
+
+const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+// Level contract: wind is px/s (0 = none), bounce makes crystals drift sideways, cloudEvery is seconds.
+const LEVELS = [
+  { theme: 'meadow', speed: 150, wind: 0, bounce: false, cloudEvery: 1.6 },
+  { theme: 'clouds', speed: 180, wind: 120, bounce: false, cloudEvery: 1.5 },
+  { theme: 'sunset', speed: 210, wind: 0, bounce: true, cloudEvery: 1.4 },
+  { theme: 'night', speed: 240, wind: 150, bounce: false, cloudEvery: 1.2 },
+  { theme: 'aurora', speed: 270, wind: 150, bounce: true, cloudEvery: 1.2 },
+];
+const MAX_LEVEL = LEVELS.length;
+const MAX_HEARTS = 3;
+const LEVEL_SPEEDS = LEVELS.map((l) => l.speed); // fall speed in px/s per level
+const WIND_PERIOD = 3; // seconds between wind direction flips
+const BOUNCE_SPEED_X = 90; // sideways crystal speed in px/s on bounce levels
+const SPEED_X = 380; // dog speed in px/s
+const DOG_RADIUS = 30;
+// Half the drawn width of the dog with its wings: keeps the whole drawing on screen.
+const DOG_EDGE_MARGIN = 64;
+const DOG_Y = 450; // dog row for the default 540px height
+const POINTS = 10;
+const INVULNERABLE_SECONDS = 1.5;
+const CRYSTAL_RADIUS = 16;
+const CLOUD_RADIUS = 34;
+const CRYSTAL_EVERY = 0.9;
+
+const scaleOf = (id) => characters.get(id).scale;
+const hit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r;
+
+function createGame({ character, random = Math.random, width = 960, height = 540 } = {}) {
+  return {
+    status: character ? 'playing' : 'select',
+    character: character ?? null,
+    random,
+    width,
+    height,
+    level: 1,
+    hearts: MAX_HEARTS,
+    score: 0,
+    collected: [],
+    dog: { x: width / 2, y: DOG_Y, r: DOG_RADIUS * (character ? scaleOf(character) : 1) },
+    crystals: [],
+    clouds: [],
+    spawnCrystalIn: 0.5,
+    spawnCloudIn: LEVELS[0].cloudEvery,
+    wind: LEVELS[0].wind,
+    windIn: WIND_PERIOD,
+    invulnerable: 0,
+    nextId: 1,
+  };
+}
+
+function selectCharacter(state, character) {
+  if (!characters.list({ role: 'player' }).some((c) => c.id === character)) throw new Error(`unknown character: ${character}`);
+  return { ...createGame({ character, random: state.random, width: state.width, height: state.height }) };
+}
+
+// Moves a completed level on to the next one; any other state is returned untouched.
+function nextLevel(state) {
+  if (state.status !== 'levelComplete') return state;
+  return {
+    ...state,
+    status: 'playing',
+    level: state.level + 1,
+    collected: [],
+    crystals: [],
+    clouds: [],
+    spawnCrystalIn: 0.5,
+    spawnCloudIn: LEVELS[state.level].cloudEvery,
+    wind: LEVELS[state.level].wind,
+    windIn: WIND_PERIOD,
+  };
+}
+
+function pickColor(state) {
+  const missing = COLORS.filter((c) => !state.collected.includes(c));
+  const pool = missing.length && state.random() < 0.7 ? missing : COLORS;
+  return pool[Math.floor(state.random() * pool.length) % pool.length];
+}
+
+function step(state, input, dt) {
+  if (input.pause && (state.status === 'playing' || state.status === 'paused')) {
+    return { ...state, status: state.status === 'playing' ? 'paused' : 'playing' };
+  }
+  if (state.status !== 'playing') return state;
+
+  const s = { ...state, dog: { ...state.dog }, collected: [...state.collected] };
+  const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const level = LEVELS[s.level - 1];
+  if (level.wind !== 0) {
+    s.windIn -= dt;
+    if (s.windIn <= 0) {
+      s.wind = -s.wind;
+      s.windIn += WIND_PERIOD;
+    }
+  }
+  const margin = DOG_EDGE_MARGIN * scaleOf(s.character);
+  s.dog.x = Math.min(s.width - margin, Math.max(margin, s.dog.x + dir * SPEED_X * dt + s.wind * dt));
+  s.invulnerable = Math.max(0, s.invulnerable - dt);
+
+  // Spawn at the top edge, anywhere across the width.
+  s.crystals = [...s.crystals];
+  s.clouds = [...s.clouds];
+  s.spawnCrystalIn -= dt;
+  s.spawnCloudIn -= dt;
+  const spawnX = (r) => r + s.random() * (s.width - 2 * r);
+  if (s.spawnCrystalIn <= 0) {
+    const x = spawnX(CRYSTAL_RADIUS);
+    const color = pickColor(s);
+    const vx = level.bounce ? (s.random() < 0.5 ? -1 : 1) * BOUNCE_SPEED_X : 0;
+    s.crystals.push({ id: s.nextId++, x, y: -CRYSTAL_RADIUS, r: CRYSTAL_RADIUS, vx, color });
+    s.spawnCrystalIn = CRYSTAL_EVERY;
+  }
+  if (s.spawnCloudIn <= 0) {
+    s.clouds.push({ id: s.nextId++, x: spawnX(CLOUD_RADIUS), y: -CLOUD_RADIUS, r: CLOUD_RADIUS });
+    s.spawnCloudIn = level.cloudEvery;
+  }
+
+  // Fall, then drop what left the bottom.
+  const fall = level.speed * dt;
+  const move = (o) => ({ ...o, y: o.y + fall });
+  const onScreen = (o) => o.y - o.r <= s.height + 100;
+  const drift = (c) => {
+    const x = c.x + (c.vx ?? 0) * dt;
+    if (x < c.r) return { ...c, x: c.r, vx: -c.vx };
+    if (x > s.width - c.r) return { ...c, x: s.width - c.r, vx: -c.vx };
+    return { ...c, x };
+  };
+  s.crystals = s.crystals.map(move).map(drift).filter(onScreen);
+  s.clouds = s.clouds.map(move).filter(onScreen);
+
+  // Storm clouds: each touch removes the cloud; it costs a heart unless the dog is invulnerable.
+  const touchedClouds = s.clouds.filter((c) => hit(s.dog, c));
+  if (touchedClouds.length) {
+    s.clouds = s.clouds.filter((c) => !touchedClouds.includes(c));
+    if (s.invulnerable <= 0) {
+      s.hearts -= 1;
+      s.invulnerable = INVULNERABLE_SECONDS;
+      if (s.hearts <= 0) {
+        s.status = 'gameover';
+        return s;
+      }
+    }
+  }
+
+  // Crystals: points, and the color counts toward the level.
+  const touched = s.crystals.filter((c) => hit(s.dog, c));
+  if (touched.length) {
+    s.crystals = s.crystals.filter((c) => !touched.includes(c));
+    for (const c of touched) {
+      s.score += POINTS;
+      if (!s.collected.includes(c.color)) s.collected.push(c.color);
+    }
+    if (COLORS.every((c) => s.collected.includes(c))) s.status = s.level >= MAX_LEVEL ? 'won' : 'levelComplete';
+  }
+  return s;
+}
+
+return { COLORS, LEVELS, MAX_LEVEL, MAX_HEARTS, LEVEL_SPEEDS, WIND_PERIOD, BOUNCE_SPEED_X, SPEED_X, DOG_RADIUS, DOG_EDGE_MARGIN, DOG_Y, POINTS, INVULNERABLE_SECONDS, CRYSTAL_RADIUS, CLOUD_RADIUS, CRYSTAL_EVERY, scaleOf, hit, createGame, selectCharacter, nextLevel, pickColor, step };
+})();
+
+// ---- src/game/look.js @ 0272257 ----
+const M_src_game_look_js = (() => {
+// The dogs' wardrobe look and the chosen dog, shared by every original game (S3).
+// Pure: storage is injected (localStorage in the browser); drawing colours live in dog.js.
+
+const { characters } = M_src_game_characters_index_js;
+
+const LOOK_OPTIONS = {
+  bow: ['pink', 'violet', 'sky', 'mint', 'gold'],
+  wings: ['rainbow', 'sky', 'rose', 'gold'],
+  collar: ['none', 'pearls', 'hearts', 'stars', 'bell'],
+  accessory: ['none', 'flowerCrown', 'starClip', 'scarf', 'glasses'],
+};
+
+const DOGS = characters.list({ role: 'player' }).map((c) => c.id);
+
+const DOG_KEY = 'rainbow-paws-dog';
+const lookKey = (kind) => `rainbow-paws-look-${kind}`;
+
+// A fresh copy of the character's own default look; an unknown kind gets Barbie's.
+function defaultLook(kind) {
+  const id = DOGS.includes(kind) ? kind : 'barbie';
+  return { ...characters.get(id).defaultLook };
+}
+
+// Accepts an object or a JSON string; every invalid or missing field falls back to the default.
+function parseLook(value, kind) {
+  const base = defaultLook(kind);
+  let data = value;
+  if (typeof data === 'string') {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return base;
+    }
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return base;
+  for (const key of Object.keys(LOOK_OPTIONS)) {
+    const v = Object.hasOwn(data, key) ? data[key] : undefined;
+    if (typeof v === 'string' && LOOK_OPTIONS[key].includes(v)) base[key] = v;
+  }
+  return base;
+}
+
+// Reading window.localStorage itself throws (SecurityError) when the browser blocks storage for the site.
+function getStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function loadLooks(storage) {
+  return Object.fromEntries(DOGS.map((id) => [id, loadLook(storage, id)]));
+}
+
+function loadLook(storage, kind) {
+  try {
+    return parseLook(storage.getItem(lookKey(kind)), kind);
+  } catch {
+    return defaultLook(kind);
+  }
+}
+
+// Writes only a validated look; returns whether it was stored.
+function saveLook(storage, kind, look) {
+  if (!DOGS.includes(kind)) return false;
+  try {
+    storage.setItem(lookKey(kind), JSON.stringify(parseLook(look, kind)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function loadDog(storage) {
+  try {
+    const kind = storage.getItem(DOG_KEY);
+    return DOGS.includes(kind) ? kind : 'barbie';
+  } catch {
+    return 'barbie';
+  }
+}
+
+function saveDog(storage, kind) {
+  if (!DOGS.includes(kind)) return false;
+  try {
+    storage.setItem(DOG_KEY, kind);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+return { LOOK_OPTIONS, DOGS, DOG_KEY, lookKey, defaultLook, parseLook, getStorage, loadLooks, loadLook, saveLook, loadDog, saveDog };
+})();
+
+// ---- src/game/characters/pick.js @ 0272257 ----
+const M_src_game_characters_pick_js = (() => {
+// Pick-screen layout (S6): one card per player in a row, sharing a base radius chosen so the
+// largest character fits its card; each card's r = base x scale and `base` is exposed so
+// callers can pass it to characters.draw (which applies the scale itself).
+
+// A drawn dog spans about 1.1 radii each way (wings, tail, top-knot), so the largest fits in 2.2 radii + margin.
+const FIT = 2.4;
+
+function pickLayout(players, area) {
+  const n = players.length;
+  if (!n) return [];
+  const w = (area.w - area.gap * (n - 1)) / n;
+  const h = area.h;
+  const maxScale = Math.max(...players.map((p) => p.scale));
+  const base = Math.min(w, h) / FIT / maxScale;
+  return players.map((p, i) => {
+    const x = area.x + i * (w + area.gap);
+    return { id: p.id, x, y: area.y, w, h, cx: x + w / 2, cy: area.y + h / 2, r: base * p.scale, base };
+  });
+}
+
+return { FIT, pickLayout };
+})();
+
+// ---- src/game/main.js @ 0272257 ----
+const M_src_game_main_js = (() => {
+// Browser side of Rainbow Paws: canvas rendering and input. The rules live in logic.js.
+// UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
+// All art is original canvas code: no image files, no web fonts, no network.
+const { createGame, step, selectCharacter, nextLevel, COLORS, MAX_HEARTS, LEVELS } = M_src_game_logic_js;
+const { drawDog, heart, mix, circle, ellipse, stops, glow, sparkle } = M_src_game_dog_js;
+const { getStorage, loadLooks } = M_src_game_look_js;
+const { characters } = M_src_game_characters_index_js;
+const { pickLayout } = M_src_game_characters_pick_js;
+
+
+const W = 960;
+const H = 540;
+const MAX_DT = 0.05; // clamp so a background tab does not teleport objects
+const HEX = { red: '#ef3b4b', orange: '#ff9330', yellow: '#ffd92e', green: '#3fc95a', blue: '#3a8bff', indigo: '#5a3fd0', violet: '#b45ae8' };
+// One card per player (S6): the characters fill the top of each card, their name and description sit below.
+const PLAYERS = characters.list({ role: 'player' });
+const CARD_TEXT = 90; // card height below the character area
+const CARDS = pickLayout(PLAYERS, { x: 60, y: 150, w: 840, h: 210, gap: 24 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
+const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
+const INK = '#2b1b25';
+// Saved looks, read once at start (S3); empty means the classic dogs.
+let looks = {};
+const FLASH_PERIOD = 2.2; // seconds between lightning flickers: well under 3 per second
+const FLASH_LENGTH = 0.14;
+
+// ---- Small helpers ----
+const mod = (a, n) => ((a % n) + n) % n;
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function panel(ctx, x, y, w, h, radius, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+// Offscreen cache for static layers, so a frame only blits them.
+const layers = new Map();
+function layer(key, w, h, paint) {
+  let c = layers.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    paint(c.getContext('2d'));
+    layers.set(key, c);
+  }
+  return c;
 }
 
 // ---- Crystals ----
@@ -872,18 +1459,6 @@ function drawWind(ctx, wind, time) {
 }
 
 // ---- HUD, text and overlays ----
-function heart(ctx, x, y, size, fill) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.beginPath();
-  ctx.moveTo(0, size * 0.35);
-  ctx.bezierCurveTo(-size, -size * 0.3, -size * 0.4, -size, 0, -size * 0.4);
-  ctx.bezierCurveTo(size * 0.4, -size, size, -size * 0.3, 0, size * 0.35);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.restore();
-}
-
 // maxWidth shrinks the font until the line fits, so long or translated strings stay inside their panel.
 function text(ctx, str, x, y, size, align = 'center', fill = INK, maxWidth = Infinity) {
   ctx.font = `bold ${size}px system-ui, sans-serif`;
@@ -943,9 +1518,10 @@ function drawSelect(ctx, strings, chosen, time) {
       ctx.lineWidth = 5;
       ctx.stroke();
     }
-    drawDog(ctx, card.id, card.x + card.w / 2, card.y + 120, 85, time + i);
-    text(ctx, strings[card.id], card.x + card.w / 2, card.y + 250, 30);
-    text(ctx, strings[`${card.id}Desc`], card.x + card.w / 2, card.y + 282, 16, 'center', INK, card.w - 32);
+    const player = characters.get(card.id);
+    characters.draw(ctx, card.id, card.cx, card.cy, card.base, time + i, looks[card.id]);
+    text(ctx, player.name[lang()], card.cx, card.y + card.h - 56, 30, 'center', INK, card.w - 32);
+    text(ctx, player.description[lang()], card.cx, card.y + card.h - 26, 16, 'center', INK, card.w - 32);
   });
 }
 
@@ -956,7 +1532,7 @@ function render(ctx, s, strings, chosen, time) {
   drawWind(ctx, s.wind || 0, time);
   s.clouds.forEach((c) => drawStorm(ctx, c, time));
   s.crystals.forEach((c) => drawCrystal(ctx, c, time));
-  if (s.invulnerable <= 0 || Math.floor(time * 12) % 2 === 0) drawDog(ctx, s.character, s.dog.x, s.dog.y - 20, 40, time);
+  if (s.invulnerable <= 0 || Math.floor(time * 12) % 2 === 0) characters.draw(ctx, s.character, s.dog.x, s.dog.y - 20 * characters.get(s.character).scale, 40, time, looks[s.character]);
   drawHud(ctx, s, strings, theme);
   if (s.status === 'paused') overlay(ctx, [[strings.paused, 48], [strings.resume, 22]]);
   if (s.status === 'levelComplete') {
@@ -978,6 +1554,8 @@ function start() {
   if (!root || !canvas) return;
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
+  const storage = getStorage();
+  looks = loadLooks(storage);
   let state = createGame({ random: Math.random, width: W, height: H });
   let chosen = 0;
   const keys = new Set();
@@ -1001,8 +1579,8 @@ function start() {
     if (['arrowleft', 'arrowright', 'a', 'd', 'p', 'escape', 'enter', ' '].includes(k)) e.preventDefault();
     if (k === 'p' || k === 'escape') pausePressed = true;
     else if (k === 'enter') confirm();
-    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = 0;
-    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = 1;
+    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = mod(chosen - 1, CARDS.length);
+    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = mod(chosen + 1, CARDS.length);
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -1039,7 +1617,11 @@ function start() {
   requestAnimationFrame(frame);
 }
 
+// auto start() dropped by the scratch bundler
 // ---- 01 gallery code (artboard code, uses the game's own drawing functions) ----
+const { WIND_PERIOD, BOUNCE_SPEED_X, DOG_Y } = M_src_game_logic_js;
+const DOGS_SHOWN = characters.list({ role: 'player' }).map((c) => c.id); // barbie, lula, milo
+const DOG_BASE = 40; // shared base radius: characters.draw applies each scale, so Milo is drawn twice as big
 const POSE = 2.4; // time of the posed frame under reduced motion
 const VIEW_X = 264; // the card shows the central 432x540 slice of the 960x540 scene
 const VIEW_W = 432;
@@ -1048,7 +1630,6 @@ const cardsLive = [...document.querySelectorAll('canvas[data-level]')].map((cv, 
   ctx: cv.getContext('2d'),
   i,
   level: LEVELS[Number(cv.dataset.level) - 1],
-  kind: ['barbie', 'lula'][i % 2],
   shift: 0,
   crystals: [0, 1, 2, 3].map((k) => ({ x: VIEW_X + 50 + ((k * 97 + i * 41) % (VIEW_W - 100)), y0: k * 150 + i * 23, color: COLORS[(k * 2 + i) % COLORS.length], r: 16, id: k + 1 })),
   storm: { x: VIEW_X + 70 + ((i * 131) % (VIEW_W - 140)), y0: 210 + i * 17, r: 34, id: i + 2 },
@@ -1078,7 +1659,9 @@ function paint(t, dt) {
       drawCrystal(ctx, { id: k.id, x: level.bounce ? bounceX(k.x, vx, t, k.r) : k.x, y: wrapY(k.y0, t, level.speed), r: k.r, vx, color: k.color }, t);
     }
     const dogX = 480 + Math.sin(t * 0.9 + c.i) * 70;
-    drawDog(ctx, c.kind, dogX, DOG_Y - 20, 40, t);
+    // each card cycles Barbie, Lula and Milo (3 s each); the cards start on different dogs
+    const kind = DOGS_SHOWN[(Math.floor(t / 3) + c.i) % DOGS_SHOWN.length];
+    characters.draw(ctx, kind, dogX, DOG_Y - 20 * characters.get(kind).scale, DOG_BASE, t);
   }
 }
 
@@ -1109,6 +1692,9 @@ reduceMotion.addEventListener('change', () => {
 paint(POSE, 0);
 run();
 
+
+return { drawDog, W, H, MAX_DT, HEX, PLAYERS, CARD_TEXT, CARDS, lang, INK, looks, FLASH_PERIOD, FLASH_LENGTH, mod, rng, panel, layers, layer, drawCrystal, rgbOf, drawStorm, hillsLayer, skyLayer, cloudSprite, cloudRow, drawHillSet, starField, starCache, drawStars, drawMeadow, drawCloudsLevel, drawSunset, drawNight, drawAurora, SCENES, drawBackground, windShift, lastTime, drawWind, text, levelName, levelHint, overlay, drawHud, drawSelect, render, start };
+})();
 </script>
 </body>
 </html>
