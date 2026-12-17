@@ -50,8 +50,9 @@ design demos) stay untouched and out of these commits. Read until `## Log`.
 
 ## Tasks
 
-- T1 [S1-S5] Header, unified card with cover and favorite button, categories, favorites module, CSP — worker A. Commit: pending.
+- T1 [S1-S5] Header, unified card with cover and favorite button, categories, favorites module, CSP — worker A. Commit: d6f35ed (+ 43674ec fix).
 - T2 [S1, S6] Screen-fitted players with minimum sizes, validated at five viewports — worker B (after T1: same stylesheet and shell). Commit: pending.
+- T2b [S2-S5] Review follow-ups: home-filter visibility rule as a pure tested function; cover paths from the page's own root; cover size defined once; clearer names and test comments; distinct original-game covers taken from gameplay — worker (after T2). Commit: pending.
 - T3 [S1-S6] Integration: full tests and build, screenshots, independent verify, README section, native review. Commit: pending.
 
 ## Log
@@ -64,3 +65,4 @@ design demos) stay untouched and out of these commits. Read until `## Log`.
   so `img-src https://archive.org` is enough. 149 playable catalog games (10 with more than one playable item).
 - L4 (decisions): the featured section stays only while no filter is active; original games get covers from their
   own start screens; T2 runs after T1 because both edit `src/assets/style.css` and the page shell.
+- L5 (evidence): T1 d6f35ed — RED (favorites module missing; 11 new site tests failing); GREEN 233/233, build 314 pages; parent screenshot of the home at 1366 px: compact header, covers from archive.org load under the new CSP, hearts on every card, "156 de 156 juegos". Native review (escalated item 2, CSP) approved with advisories: favorites `read()` hides a failure flag; original-cover path hardcodes page depth; card cover size duplicated in CSS without a link; `missing()` name; untraceable test comment; client filtering in app.js untested; home pages loaded app.js twice. The last one was real (`dist/index.html` had a module and a classic app.js tag, the classic one throwing on `import`): fixed in 43674ec with a RED→GREEN test that every page loads app.js once, as a module. Parent observation: the seven original covers look alike (all are the three-dog pick screen).
