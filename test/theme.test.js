@@ -125,3 +125,10 @@ test('colours appear only in the palette blocks, never as literals in the rules'
   const rules = css.replace(/:root(\[[^\]]*\])? \{[^}]*\}/g, '').replace(/:root:not\(\[data-theme\]\) \{[^}]*\}/g, '');
   assert.doesNotMatch(rules.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|(?<![-\w])(white|black)(?![-\w])/i);
 });
+
+test('placeholder text uses the themed muted ink (ink at 0.75), so it meets AA in every theme', () => {
+  const rule = css.match(/::placeholder\s*\{([^}]*)\}/);
+  assert.ok(rule, 'a ::placeholder rule exists');
+  assert.match(rule[1], /color:\s*var\(--ink\)/);
+  assert.match(rule[1], /opacity:\s*0\.75/);
+});
