@@ -102,3 +102,11 @@ test('the facade lists files in the usual order and renders the home page', () =
   assert.equal(catalog.home('es'), files.get('index.html'));
   assert.equal(catalog.home('en'), files.get('en/index.html'));
 });
+
+test('every page loads app.js exactly once, as a module', () => {
+  for (const { path, html } of createCatalog([game]).files()) {
+    const tags = html.match(/<script[^>]*\bsrc="[^"]*app\.js"[^>]*>/g) ?? [];
+    assert.equal(tags.length, 1, `${path}: ${tags.join(' ')}`);
+    assert.match(tags[0], /type="module"/, path);
+  }
+});

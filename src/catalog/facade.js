@@ -39,7 +39,7 @@ ${items}
 </ul>
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, script: 'app.js' });
+  return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body });
 }
 
 // The sources of the site today: Rainbow Paws, each registry game, then the playable catalog games (S8).
