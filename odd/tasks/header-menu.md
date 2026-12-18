@@ -72,8 +72,8 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
 - [x] T3 (S7) Docs and demos: README, design/system.md and system.html, design/barbie-games-overview recorrido. Commit: f37e1e0
 - [x] T4 (S8) Menu and header refinements: shell.js, strings.js, style.css, app.js if needed, site and theme tests. Commit: 187b11e
 - [x] T5 (S9) Group titles on the home page, filters on top of the menu, switcher size, one-row desktop header. Commit: 800fbaf
-- [ ] T6 (S10) Scroll-direction header (app.js + style.css + tests). Commit: -
-- [ ] T7 (S11) Header components shrink while scrolled on phones. Commit: -
+- [x] T6 (S10) Scroll-direction header (app.js + style.css + tests). Commit: d6782b2, 81ce562
+- [x] T7 (S11) Header components shrink while scrolled on phones. Commit: baa1326
 
 ## Log
 
@@ -93,3 +93,4 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
 - L9 (verification): headless Chrome via CDP. Desktop 1280: title, search and burger share one row (top 31/20/20). Mobile 390: two rows, menu filters at the top, themes at the bottom, switcher 28 px. Group titles Propios / Juegos de Barbie in Destacado (h3) and in the list (h2); searching "fairytopia" hides the Propios list group and the featured section and keeps Juegos de Barbie. 282 tests pass.
 - L10 (user): "cua do scrolle para abajo solo debe quedar el hero del search, si lo hago para arriba aparece el titulo y el menu"
 - L11 (user): "tambien al scrollear se achica esos xomponentes del header, esto siempre en mobile" (interpreted: title, burger and search shrink once scrolled, phones only).
+- L12 (verification): headless Chrome via CDP at 390x844: top = title 20px / burger 39 / input 44 / header 109; scrolled down = compact (header top -36, only the search at top 2) with title 15.2px / burger 32 / input 36; scrolling up restores title and menu; back at the top restores full sizes. Two real bugs found only by running it: build.js did not copy header-scroll.js (app.js failed to load in dist; fixed 81ce562 with a test) and the min-width block sat before the base rules so desktop got burger 39 and the slide (fixed baa1326 with an order test).
