@@ -37,6 +37,13 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
 - **S7 Quality.** Every control is at least 44 px to touch, has a visible focus style, works with the keyboard, respects
   `prefers-reduced-motion` (no panel animation then), and the three themes keep AA contrast (test/theme.test.js rules).
   Spanish and English pages both get everything. Help text, README and the design system document the new header.
+- **S8 Refinements** (L6). (a) The close X is smaller. (b) The open menu card takes almost the full viewport height.
+  (c) Its controls sit centered, in the middle of the card, with the three theme icon buttons at the bottom. (d) A
+  subtitle "Filtros" / "Filters" heads the filter controls (home page). (e) The language is a two-state switcher
+  "ESP | ENG" placed in the card header, to the LEFT of the X, replacing the language link at the bottom; the current
+  language is marked (`aria-current`), the other is the link to the other-language page. (f) When the page scrolls, the
+  header with the search stays pinned at the top (sticky), so the search stays reachable like a hero; it keeps an opaque
+  `--bg` background and a bottom rule so content does not show through. Game pages keep fitting the screen.
 
 ## Tasks
 
@@ -45,6 +52,7 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
 - [x] T2 (S2-S5, S7) Header markup (shell.js, strings.js), burger panel and theme icons (app.js, style.css), move the
   platform/decade selects out of entries.js; site and theme tests. Commit: 4631bee
 - [x] T3 (S7) Docs and demos: README, design/system.md and system.html, design/barbie-games-overview recorrido. Commit: f37e1e0
+- [x] T4 (S8) Menu and header refinements: shell.js, strings.js, style.css, app.js if needed, site and theme tests. Commit: 187b11e
 
 ## Log
 
@@ -58,3 +66,5 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
   three CSS bars that turn into an X, overlay `bg-background/80 backdrop-blur-md`, panel `rounded-2xl` card with its own
   header and close button, scroll lock; it has NO Escape handling, no focus trap and no dialog role, so S3 adds them.
 - L5 (slice boundary): T1 19bf449 + T2 4631bee are one 454-line slice (feat), T3 is docs; push/merge is the user's decision. Verified in headless Chrome via CDP: burger opens with focus in the panel, Escape closes and restores focus, favorites-only switch and ?q=&fav=1 params work, game page keeps --game-top.
+- L6 (user): "1. Acjicame la X de cierre del menu. 2. el menu al abrir que ocupe casi todo la pantalla de alto. 3. dejalo centrado y al medio, abajo los modos. 4. agrega un subtitle Filtros. 5. Los idiomas que sea un switcher a la izq. de la X ESP|ENG. 6. cuando scrolle debe quedar como hero el search"
+- L7 (verification): headless Chrome via CDP at 390x844: panel 820 of 844 px high, close hit area 44x44 with a 28 px circle, ESP|ENG left of the X, Filtros subtitle, theme icons pinned at the bottom, header pinned at top 0 after scrolling 900 px, game page still fits (game bottom 456 of 844). On pages without filters the full-height card is mostly empty.
