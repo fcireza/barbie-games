@@ -44,7 +44,7 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
   worker. Commit: 19bf449
 - [x] T2 (S2-S5, S7) Header markup (shell.js, strings.js), burger panel and theme icons (app.js, style.css), move the
   platform/decade selects out of entries.js; site and theme tests. Commit: 4631bee
-- [ ] T3 (S7) Docs and demos: README, design/system.md and system.html, design/barbie-games-overview recorrido. Commit: -
+- [x] T3 (S7) Docs and demos: README, design/system.md and system.html, design/barbie-games-overview recorrido. Commit: f37e1e0
 
 ## Log
 
@@ -57,3 +57,4 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
 - L4 (evidence): portfolio Navbar (`~/dev/my/portfolio/src/components/layout/Navbar.tsx`): floating pill, burger of
   three CSS bars that turn into an X, overlay `bg-background/80 backdrop-blur-md`, panel `rounded-2xl` card with its own
   header and close button, scroll lock; it has NO Escape handling, no focus trap and no dialog role, so S3 adds them.
+- L5 (slice boundary): T1 19bf449 + T2 4631bee are one 454-line slice (feat), T3 is docs; push/merge is the user's decision. Verified in headless Chrome via CDP: burger opens with focus in the panel, Escape closes and restores focus, favorites-only switch and ?q=&fav=1 params work, game page keeps --game-top.
