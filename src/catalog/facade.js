@@ -14,7 +14,6 @@ function homePage(entries, t, prefix) {
   const listed = entries.filter((e) => e.group === 'list');
   const platforms = [...new Set(listed.flatMap((e) => e.facets?.platforms ?? []))].sort((a, b) => a.localeCompare(b));
   const decades = [...new Set(listed.map((e) => e.facets?.decade).filter(Boolean))].sort();
-  const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
   const items = listed.map((e) => e.card(t)).join('\n');
   const featured = entries.flatMap((e) => (e.group === 'featured' ? [e.card(t)] : e.featuredCard ? [e.featuredCard(t)] : []));
   const body = `<div class="intro">
@@ -28,10 +27,6 @@ function homePage(entries, t, prefix) {
 ${featured.join('\n')}
 </ul>
 </section>
-<div class="filters">
-<select id="platform" aria-label="${t.platform}"><option value="">${t.allPlatforms}</option>${platforms.map((p) => option(p, p)).join('')}</select>
-<select id="decade" aria-label="${t.decadeLabel}"><option value="">${t.allDecades}</option>${decades.map((d) => option(d, fill(t.decade, { d }))).join('')}</select>
-</div>
 <p id="count" aria-live="polite" data-template="${escapeHtml(t.count)}"></p>
 <p id="empty" hidden>${escapeHtml(t.favEmpty)}</p>
 <ul class="games">
@@ -39,7 +34,7 @@ ${items}
 </ul>
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body });
+  return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, facets: { platforms, decades } });
 }
 
 // The sources of the site today: Rainbow Paws, each registry game, then the playable catalog games (S8).

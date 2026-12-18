@@ -1,4 +1,4 @@
-// The page shell shared by every page: CSP, header (title, search, theme selector, language switch), favorites notice, stylesheet
+// The page shell shared by every page: CSP, header (title, burger, search) and menu panel (filters, theme, language), favorites notice, stylesheet
 // and scripts. Only Internet Archive embeds may load in frames and only its covers may load as images.
 
 export const CSP = "default-src 'self'; frame-src https://archive.org; img-src 'self' https://archive.org";
@@ -14,26 +14,53 @@ export function escapeHtml(value) {
 
 export const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, k) => values[k]);
 
-// The compact header. `root` is the site root seen from the page; the search form submits to the home page of the
-// page's language, which applies ?q=&cat= on load.
-function header(t, root, switchHref) {
+const svg = (body) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+const ICONS = {
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  light: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  dark: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  reading: svg('<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/>'),
+};
+
+// The filter controls of the panel (home page only). `facets` is { platforms, decades } built from the listed entries.
+function filterControls(t, { platforms, decades }) {
+  const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
+  const cats = [['all', t.catAll], ['original', t.catOriginal], ['catalog', t.catCatalog]];
+  return `<div class="menu-filters">
+<select id="cat" name="cat" aria-label="${escapeHtml(t.category)}">${cats.map(([v, l]) => option(v, l)).join('')}</select>
+<select id="platform" name="platform" aria-label="${escapeHtml(t.platform)}"><option value="">${escapeHtml(t.allPlatforms)}</option>${platforms.map((p) => option(p, p)).join('')}</select>
+<select id="decade" name="decade" aria-label="${escapeHtml(t.decadeLabel)}"><option value="">${escapeHtml(t.allDecades)}</option>${decades.map((d) => option(d, fill(t.decade, { d }))).join('')}</select>
+<label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>${escapeHtml(t.favoritesOnly)}</span></label>
+</div>
+`;
+}
+
+// The compact header: row 1 the title and the burger, row 2 the centered search (one input + icon button). The burger
+// opens the panel (dialog) that app.js shows: filters on the home page (`facets`), then theme and language everywhere.
+// `root` is the site root seen from the page; the search form submits to the home page of the page's language.
+function header(t, root, switchHref, facets) {
   const home = `${root || './'}${t.lang === 'en' ? 'en/' : ''}`;
-  const cats = [['all', t.catAll], ['original', t.catOriginal], ['catalog', t.catCatalog], ['favorites', t.catFavorites]];
   const themes = [['light', t.themeLight], ['dark', t.themeDark], ['reading', t.themeReading]];
   return `<header class="site-header">
+<div class="site-bar">
 <a class="site-title" href="${home}">${escapeHtml(t.siteTitle)}</a>
+<button type="button" id="menu-toggle" class="burger" aria-expanded="false" aria-controls="menu-panel" aria-label="${escapeHtml(t.openMenu)}" data-open="${escapeHtml(t.openMenu)}" data-close="${escapeHtml(t.closeMenu)}"><span class="bar"></span><span class="bar"></span><span class="bar"></span></button>
+</div>
 <form class="site-search" role="search" method="get" action="${home}">
 <input type="search" id="q" name="q" placeholder="${escapeHtml(t.search)}" aria-label="${escapeHtml(t.search)}">
-<select id="cat" name="cat" aria-label="${escapeHtml(t.category)}">${cats.map(([v, l]) => `<option value="${v}">${escapeHtml(l)}</option>`).join('')}</select>
-<button type="submit">${escapeHtml(t.searchButton)}</button>
+<button type="submit" aria-label="${escapeHtml(t.searchButton)}">${ICONS.search}</button>
 </form>
-<select id="theme" class="theme-select" aria-label="${escapeHtml(t.theme)}">${themes.map(([v, l]) => `<option value="${v}">${escapeHtml(l)}</option>`).join('')}</select>
-<nav class="lang-switch"><a href="${switchHref}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.switchLabel}</a></nav>
 </header>
+<div id="menu-overlay" class="menu-overlay" hidden></div>
+<div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.menu)}" tabindex="-1" hidden>
+<div class="menu-head"><h2>${escapeHtml(t.menu)}</h2><button type="button" id="menu-close" class="menu-close" aria-label="${escapeHtml(t.closeMenu)}">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>
+${facets ? filterControls(t, facets) : ''}<div class="theme-group" role="group" aria-label="${escapeHtml(t.theme)}">${themes.map(([v, l]) => `<button type="button" class="theme-btn" data-mode="${v}" aria-pressed="false" aria-label="${escapeHtml(l)}">${ICONS[v]}</button>`).join('')}</div>
+<nav class="lang-switch"><a href="${switchHref}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.switchLabel}</a></nav>
+</div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="${escapeHtml(t.favUnavailable)}"></p>`;
 }
 
-export function page({ t, title, root, switchHref, body, script, module }) {
+export function page({ t, title, root, switchHref, body, script, module, facets }) {
   return `<!doctype html>
 <html lang="${t.lang}">
 <head>
@@ -45,7 +72,7 @@ export function page({ t, title, root, switchHref, body, script, module }) {
 <link rel="stylesheet" href="${root}style.css">
 </head>
 <body>
-${header(t, root, switchHref)}
+${header(t, root, switchHref, facets)}
 ${body}
 <script type="module" src="${root}app.js"></script>
 ${script ? `<script${module ? ' type="module"' : ''} src="${root}${script}"></script>` : ''}

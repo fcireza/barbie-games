@@ -1,5 +1,5 @@
 // Client script loaded on every page (an external module, as the CSP requires): favorites, covers that fail to
-// load, the theme selector and, on the home page, the filters of the list. The favorites rules live in favorites.js and the theme rules in theme.js.
+// load, the burger menu, the theme icons and, on the home page, the filters of the list. The favorites rules live in favorites.js and the theme rules in theme.js.
 import { createFavorites } from './favorites.js';
 import { activeTheme, readTheme, saveTheme } from './theme.js';
 import { isVisible, readParams, showFavoritesEmpty, showFeatured } from './filters.js';
@@ -18,7 +18,7 @@ const home = $('count');
 const cards = [...document.querySelectorAll('.games .game')];
 
 function apply() {
-  const filter = { q: $('q').value, cat: $('cat').value, platform: $('platform').value, decade: $('decade').value, favorites };
+  const filter = { q: $('q').value, cat: $('cat').value, platform: $('platform').value, decade: $('decade').value, fav: $('fav').checked, favorites };
   let shown = 0;
   let favoriteCards = 0;
   for (const li of cards) {
@@ -62,11 +62,14 @@ document.addEventListener('error', (e) => e.target.matches?.('.cover img') && ma
 for (const img of document.querySelectorAll('.cover img')) if (img.complete && img.naturalWidth === 0) markNoCover(img);
 
 if (home) {
-  // The header form filters live here; on other pages it submits to the home page with ?q=&cat=.
-  const { q, cat } = readParams(location.search);
-  $('q').value = q;
-  $('cat').value = cat;
-  for (const id of ['q', 'cat', 'platform', 'decade']) $(id).addEventListener('input', apply);
+  // The header search and the panel controls filter live here; on other pages the form submits to the home page with ?q=.
+  const params = readParams(location.search);
+  $('q').value = params.q;
+  $('cat').value = params.cat;
+  $('platform').value = params.platform;
+  $('decade').value = params.decade;
+  $('fav').checked = params.fav;
+  for (const id of ['q', 'cat', 'platform', 'decade', 'fav']) $(id).addEventListener('input', apply);
   document.querySelector('.site-search').addEventListener('submit', (e) => e.preventDefault());
 }
 render();
@@ -83,11 +86,37 @@ if (game) {
   window.addEventListener('load', measure);
 }
 
-// The header theme selector shows the mode in force (the system's until the user chooses), applies a change to the
-// whole page at once and remembers it; other open pages pick it up on their next load.
-const themeSelect = $('theme');
-themeSelect.value = activeTheme(readTheme(storage), window.matchMedia('(prefers-color-scheme: dark)').matches);
-themeSelect.addEventListener('change', () => {
-  document.documentElement.dataset.theme = themeSelect.value;
-  saveTheme(storage, themeSelect.value);
+// The burger menu: a dialog panel over a blurred overlay. Opening locks the page scroll and moves focus into the
+// panel; closing (close button, overlay, Escape) puts focus back on the burger.
+const burger = $('menu-toggle');
+const panel = $('menu-panel');
+const overlay = $('menu-overlay');
+function setMenu(open) {
+  burger.setAttribute('aria-expanded', String(open));
+  burger.setAttribute('aria-label', open ? burger.dataset.close : burger.dataset.open);
+  panel.hidden = overlay.hidden = !open;
+  document.documentElement.classList.toggle('menu-open', open);
+  (open ? panel : burger).focus();
+}
+const menuOpen = () => !panel.hidden;
+burger.addEventListener('click', () => setMenu(!menuOpen()));
+$('menu-close').addEventListener('click', () => setMenu(false));
+overlay.addEventListener('click', () => setMenu(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && menuOpen()) setMenu(false);
 });
+
+// The theme icon buttons show the mode in force (the system's until the user chooses), apply a change to the
+// whole page at once and remember it; other open pages pick it up on their next load.
+const themeButtons = [...document.querySelectorAll('.theme-btn')];
+const markTheme = (mode) => {
+  for (const b of themeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+};
+markTheme(activeTheme(readTheme(storage), window.matchMedia('(prefers-color-scheme: dark)').matches));
+for (const b of themeButtons) {
+  b.addEventListener('click', () => {
+    document.documentElement.dataset.theme = b.dataset.mode;
+    saveTheme(storage, b.dataset.mode);
+    markTheme(b.dataset.mode);
+  });
+}

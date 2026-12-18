@@ -132,3 +132,44 @@ test('placeholder text uses the themed muted ink (ink at 0.75), so it meets AA i
   assert.match(rule[1], /color:\s*var\(--ink\)/);
   assert.match(rule[1], /opacity:\s*0\.75/);
 });
+
+// --- The header and the burger panel (S3, S5, S7) ---
+const rule = (selector) => {
+  const start = css.search(new RegExp(`(^|\\n)${selector.replace(/[.[\]()]/g, '\\$&')} \\{`));
+  assert.ok(start >= 0, `${selector} rule missing`);
+  return css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
+};
+
+test('the header search is one centered control capped near 36rem; the input keeps 5px, the buttons 999px', () => {
+  assert.match(rule('.site-search'), /max-width:\s*36rem/);
+  assert.match(rule('.site-search'), /margin:[^;]*auto/);
+  assert.match(rule(".site-search input[type='search']"), /border-radius:\s*5px 0 0 5px/);
+  assert.match(rule(".site-search button[type='submit']"), /border-radius:\s*0 5px 5px 0/);
+});
+
+test('the burger, close, theme and switch controls are at least 44px and have a visible focus ring', () => {
+  assert.match(rule('.burger'), /width:\s*44px;\s*height:\s*44px/);
+  assert.match(rule('.menu-close, .theme-btn'), /min-width:\s*44px;\s*min-height:\s*44px/);
+  assert.match(rule('.switch'), /min-height:\s*44px/);
+  const focus = css.match(/([^{}]*):focus-visible[^{]*\{([^}]*)\}/g).join('\n');
+  for (const part of ['.burger', '.menu-close', '.theme-btn', '.switch:has(input:focus-visible)', '.menu-panel select']) assert.ok(focus.includes(part), `${part} focus ring`);
+});
+
+test('the open burger turns into an X and the pressed theme button is marked with the accent', () => {
+  assert.match(css, /\.burger\[aria-expanded='true'\] \.bar:nth-child\(1\) \{[^}]*rotate\(45deg\)/);
+  assert.match(css, /\.burger\[aria-expanded='true'\] \.bar:nth-child\(3\) \{[^}]*rotate\(-45deg\)/);
+  assert.match(rule(".theme-btn[aria-pressed='true']"), /background:\s*var\(--accent\);\s*color:\s*var\(--on-accent\)/);
+});
+
+test('the overlay is a blurred dim of --bg and the panel a 16px floating card; the page scroll locks while open', () => {
+  assert.match(rule('.menu-overlay'), /color-mix\(in srgb, var\(--bg\)/);
+  assert.match(rule('.menu-overlay'), /backdrop-filter:\s*blur\(/);
+  assert.match(rule('.menu-panel'), /position:\s*fixed;[^}]*border-radius:\s*16px/);
+  assert.match(rule('html.menu-open'), /overflow:\s*hidden/);
+});
+
+test('the panel animates only when the user does not ask for reduced motion', () => {
+  const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}\n/, '');
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{[^}]*\.menu-panel[^}]*animation:/);
+  assert.doesNotMatch(outside.replace(/@keyframes[^}]*\{[^}]*\}[^}]*\}/, ''), /animation:|transition:/);
+});

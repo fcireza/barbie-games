@@ -235,8 +235,8 @@ test('both home pages list the original games in registry order after Rainbow Pa
 // --- Header, unified card, favorites and covers ---
 const CSP_VALUE = "default-src 'self'; frame-src https://archive.org; img-src 'self' https://archive.org";
 const CATEGORIES = {
-  es: [['all', 'Todos'], ['original', 'Juegos originales'], ['catalog', 'Catálogo del Internet Archive'], ['favorites', 'Favoritos']],
-  en: [['all', 'All'], ['original', 'Original games'], ['catalog', 'Internet Archive catalog'], ['favorites', 'Favorites']],
+  es: [['all', 'Todos'], ['original', 'Juegos originales'], ['catalog', 'Catálogo del Internet Archive']],
+  en: [['all', 'All'], ['original', 'Original games'], ['catalog', 'Internet Archive catalog']],
 };
 const listOf = (html) => html.match(/<ul class="games">([\s\S]*?)<\/ul>/)[1].match(/<li\b[\s\S]*?<\/li>/g);
 const featuredOf = (html) => html.match(/<section class="featured">([\s\S]*?)<\/section>/)[1].match(/<li\b[\s\S]*?<\/li>/g);
@@ -249,20 +249,71 @@ test('the CSP is exactly the Internet Archive frame plus archive.org images, on 
   }
 });
 
-test('every page has the compact header with the title, search form, four categories and the language switch', () => {
+const MENU = {
+  es: { menu: 'Menú', open: 'Abrir el menú', close: 'Cerrar el menú', search: 'Buscar', fav: 'Solo favoritos', theme: 'Tema', modes: ['Claro', 'Oscuro', 'Lectura'] },
+  en: { menu: 'Menu', open: 'Open the menu', close: 'Close the menu', search: 'Search', fav: 'Favorites only', theme: 'Theme', modes: ['Light', 'Dark', 'Reading'] },
+};
+const headerOf = (html) => html.match(/<header class="site-header">([\s\S]*?)<\/header>/)?.[1];
+const panelOf = (html) => html.match(/<div id="menu-panel"[^>]*>[\s\S]*?<\/nav>\s*<\/div>/)?.[0];
+const isHome = (path) => path === 'index.html' || path === 'en/index.html';
+
+test('every page has the header: title and burger on row 1, one centered search control on row 2', () => {
   for (const [path, html] of site()) {
     const lang = path.startsWith('en/') ? 'en' : 'es';
-    const header = html.match(/<header class="site-header">([\s\S]*?)<\/header>/)?.[1];
+    const m = MENU[lang];
+    const header = headerOf(html);
     assert.ok(header, `${path}: header missing`);
     assert.ok(html.indexOf('<header class="site-header">') < html.indexOf('<main'), path);
-    assert.match(header, /<a class="site-title" href="[^"]*">/);
+    const bar = header.match(/<div class="site-bar">([\s\S]*?)<\/div>/)[1];
+    assert.match(bar, /^\s*<a class="site-title" href="[^"]*">[^<]+<\/a>/, path);
+    assert.match(bar, new RegExp(`<button type="button" id="menu-toggle" class="burger" aria-expanded="false" aria-controls="menu-panel" aria-label="${m.open}"[^>]*>(<span class="bar"></span>){3}</button>`), path);
+    assert.ok(header.indexOf('class="site-bar"') < header.indexOf('class="site-search"'), path);
     assert.match(header, /<form class="site-search" role="search" method="get" action="[^"]*">/);
     assert.match(header, /<input type="search" id="q" name="q"[^>]* aria-label="[^"]+"/);
-    assert.match(header, /<select id="cat" name="cat" aria-label="[^"]+">/);
-    const cat = header.match(/<select id="cat"[\s\S]*?<\/select>/)[0];
-    assert.deepEqual([...cat.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]), CATEGORIES[lang]);
-    assert.match(header, /<button type="submit">/);
-    assert.match(header, new RegExp(`hreflang="${lang === 'es' ? 'en' : 'es'}"`));
+    assert.doesNotMatch(header, /<select|id="cat"|id="theme"/, `${path}: filters and theme live in the panel`);
+    assert.match(header, new RegExp(`<button type="submit" aria-label="${m.search}"><svg [^>]*aria-hidden="true"[\\s\\S]*?</svg></button>`), path);
+    assert.equal(header.match(/<button type="submit"[^>]*>([\s\S]*?)<\/button>/)[1].replace(/<svg[\s\S]*?<\/svg>/, '').trim(), '', `${path}: the search button shows no word`);
+    assert.doesNotMatch(header, /hreflang/, path);
+  }
+});
+
+test('every page has the burger panel: a labelled dialog with a header, a close button and an overlay, hidden at first', () => {
+  for (const [path, html] of site()) {
+    const m = MENU[path.startsWith('en/') ? 'en' : 'es'];
+    assert.match(html, /<div id="menu-overlay" class="menu-overlay" hidden><\/div>/, path);
+    const panel = panelOf(html);
+    assert.ok(panel, `${path}: panel missing`);
+    assert.match(panel, new RegExp(`^<div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="${m.menu}" tabindex="-1" hidden>`), path);
+    assert.match(panel, new RegExp(`<h2>${m.menu}</h2><button type="button" id="menu-close" class="menu-close" aria-label="${m.close}">`), path);
+    assert.ok(html.indexOf('id="menu-toggle"') < html.indexOf('id="menu-panel"'), path);
+  }
+});
+
+test('on the home page the panel holds the category, platform, decade and favorites-only controls, then theme and language', () => {
+  for (const path of ['index.html', 'en/index.html']) {
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    const html = site().get(path);
+    const panel = panelOf(html);
+    const cat = panel.match(/<select id="cat" name="cat" aria-label="[^"]+">[\s\S]*?<\/select>/)[0];
+    assert.deepEqual([...cat.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]), CATEGORIES[lang]);
+    assert.match(panel, /<select id="platform" name="platform" aria-label="[^"]+"><option value="">[^<]+<\/option>(<option value="[^"]+">[^<]+<\/option>)+<\/select>/);
+    assert.match(panel, /<option value="1990">(Década de 1990|1990s)<\/option>/);
+    assert.match(panel, new RegExp(`<label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>${MENU[lang].fav}</span></label>`));
+    assert.ok(panel.indexOf('id="decade"') < panel.indexOf('class="theme-group"') && panel.indexOf('class="theme-group"') < panel.indexOf('class="lang-switch"'));
+    assert.doesNotMatch(html.replace(panel, ''), /id="(platform|decade|cat|fav)"|<div class="filters">/, 'the controls live only in the panel');
+    assert.match(html, /<p id="count" aria-live="polite"/);
+    assert.match(html, /<p id="empty" hidden>/);
+  }
+});
+
+test('on every other page the panel holds only the theme group and the language link', () => {
+  for (const [path, html] of site()) {
+    if (isHome(path)) continue;
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    const panel = panelOf(html);
+    assert.doesNotMatch(panel, /<select|type="checkbox"|id="(cat|platform|decade|fav)"/, path);
+    assert.match(panel, /class="theme-group"/, path);
+    assert.match(panel, new RegExp(`<nav class="lang-switch"><a href="[^"]*" hreflang="${lang === 'es' ? 'en' : 'es'}"`), path);
   }
 });
 
@@ -334,11 +385,8 @@ test('the featured section reuses the very same card as the list', () => {
   }
 });
 
-test('the home page has the platform and decade filters below the header and the empty-state text', () => {
+test('the home page keeps the empty-state text and the count outside the panel', () => {
   const es = site().get('index.html');
-  assert.match(es, /<select id="platform"/);
-  assert.match(es, /<select id="decade"/);
-  assert.ok(es.indexOf('class="site-header"') < es.indexOf('id="platform"'));
   assert.match(es, /<p id="empty" hidden>Todavía no tenés favoritos: tocá el corazón de un juego\.<\/p>/);
   assert.match(site().get('en/index.html'), /<p id="empty" hidden>No favorites yet: tap a game&#39;s heart\.<\/p>/);
 });
@@ -389,21 +437,15 @@ test('every play page has the game frame before the how-to text and every catalo
   }
 });
 
-const THEME_OPTIONS = {
-  es: ['Tema', [['light', 'Claro'], ['dark', 'Oscuro'], ['reading', 'Lectura']]],
-  en: ['Theme', [['light', 'Light'], ['dark', 'Dark'], ['reading', 'Reading']]],
-};
-
-test('every page has the labelled theme selector (light, dark, reading) in the header', () => {
+test('every page has the theme as three icon buttons (light, dark, reading) with aria-pressed and no mode word', () => {
   for (const [path, html] of site()) {
-    const lang = path.startsWith('en/') ? 'en' : 'es';
-    const header = html.match(/<header class="site-header">([\s\S]*?)<\/header>/)[1];
-    const [label, options] = THEME_OPTIONS[lang];
-    const select = header.match(/<select id="theme" class="theme-select" aria-label="([^"]+)">([\s\S]*?)<\/select>/);
-    assert.ok(select, `${path}: theme selector missing`);
-    assert.equal(select[1], label, path);
-    assert.deepEqual([...select[2].matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]), options, path);
-    assert.ok(!/<form[^>]*>[^]*id="theme"[^]*<\/form>/.test(header.match(/<form[\s\S]*?<\/form>/)[0]), `${path}: selector must not sit in the search form`);
+    const m = MENU[path.startsWith('en/') ? 'en' : 'es'];
+    assert.doesNotMatch(html, /id="theme"|<select[^>]*theme/, path);
+    const group = panelOf(html).match(new RegExp(`<div class="theme-group" role="group" aria-label="${m.theme}">([\\s\\S]*?)</div>`))?.[1];
+    assert.ok(group, `${path}: theme group missing`);
+    const buttons = [...group.matchAll(/<button type="button" class="theme-btn" data-mode="(\w+)" aria-pressed="false" aria-label="([^"]+)">([\s\S]*?)<\/button>/g)];
+    assert.deepEqual(buttons.map((b) => [b[1], b[2]]), [['light', m.modes[0]], ['dark', m.modes[1]], ['reading', m.modes[2]]], path);
+    for (const b of buttons) assert.match(b[3], /^<svg [^>]*aria-hidden="true"[\s\S]*<\/svg>$/, `${path}: icon only`);
   }
 });
 
@@ -439,7 +481,6 @@ test('style.css is mobile-first: no max-width media query, the hint shows only o
   const { readFile } = await import('node:fs/promises');
   const css = await readFile(new URL('../src/assets/style.css', import.meta.url), 'utf8');
   assert.ok(!css.includes('@media (max-width'));
-  assert.match(css, /@media \(min-width: 641px\)/);
   assert.match(css, /\.rotate-hint \{[^}]*\}\s*@media \(min-width: 640px\), \(orientation: landscape\) \{\s*\.rotate-hint \{ display: none; \}/);
   assert.match(css, /\.games, \.featured ul \{[^}]*minmax\(min\(300px, 100%\), 1fr\)/);
   assert.doesNotMatch(css, /max\(640px/);
