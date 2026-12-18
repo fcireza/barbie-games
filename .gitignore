@@ -1,2 +1,5 @@
 node_modules/
 dist/
+
+# gentle-design canvas artboard positions
+design/*/layout.json
