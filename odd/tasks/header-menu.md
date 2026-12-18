@@ -1,0 +1,59 @@
+# Header redesign: title + burger menu, centered search, theme as icons
+
+A portfolio-style header: title row with a burger that opens the filters, and one centered search control below it.
+Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local until the user asks for a push. Read until
+`## Log`.
+
+## Specs
+
+- **S1 Request.** Verbatim (L1, L2): "necesitamos mejorar la ux. Arranquemos por el header, similiar al del portfolio.
+  Que el buscador este en el medio y swa uno solo el Input y el boton (ahora icono), arriba del mismo el titulo con el
+  menu burger de los filtros: los filtros actuales, mas uno de para filtrar los favs" and "los modos que sean iconos,
+  no la palabra". Decisions, verbatim: theme and language → "Dentro del menú burger"; favorites filter → "Interruptor
+  aparte: 'Solo favoritos'"; apply → "En vivo, como ahora".
+- **S2 Header layout** (every page, es and en). Row 1: the site title (link to the home page) on the left and the burger
+  button on the right. Row 2: the search, centered, as ONE control: the text input `q` and a submit button that shows
+  an icon (magnifier, inline SVG) with an accessible name ("Buscar" / "Search"); no word on the button. The header
+  stays inside the page width; the search is centered and capped in width (about 36rem).
+- **S3 Burger menu** (portfolio style: overlay + floating card). The burger is a `<button>` with `aria-expanded`,
+  `aria-controls` and an accessible name; three bars that turn into an X when open. Opening shows a dim, blurred
+  overlay and a rounded card panel with a header (menu title + close button), the controls, and locks page scroll.
+  It closes with the close button, the overlay, and Escape; focus moves into the panel on open and returns to the burger
+  on close; the panel has `role="dialog"` and a label. The panel exists on every page.
+- **S4 Panel contents.** On the home page: the current filters, live as now (no Apply button): category select `cat`
+  (Todos / Juegos originales / Catálogo del Internet Archive; Favoritos leaves this list), platform `platform`, decade
+  `decade`, and a new switch "Solo favoritos" / "Favorites only" (`fav`) that combines with all the others. Then, on
+  every page, the theme and the language. On pages other than the home page the panel holds only theme and language.
+  The platform and decade selects move out of the home page body into the panel.
+- **S5 Theme as icons.** The three modes (Claro, Oscuro, Lectura) are icon buttons (sun, moon, open book), a
+  radio-style group with `aria-pressed` or radios, each with an accessible name from the existing theme strings. No mode
+  word is shown. Behavior as today: applies at once, remembers the choice, shows the mode in force. Language switch
+  keeps its link.
+- **S6 Filter rules.** `src/assets/filters.js` stays pure. The favorites-only rule hides every card that is not a
+  favorite, in any category; the featured section shows only with no filter active (favorites-only counts as active);
+  the empty state ("Todavía no tenés favoritos…") shows when favorites-only is on and there are no favorites.
+  Params from other pages: `?q=&cat=&platform=&decade=&fav=1`, applied on load; unknown values fall back to the
+  default. The submit of the header search on other pages opens the home page with `?q=…`.
+- **S7 Quality.** Every control is at least 44 px to touch, has a visible focus style, works with the keyboard, respects
+  `prefers-reduced-motion` (no panel animation then), and the three themes keep AA contrast (test/theme.test.js rules).
+  Spanish and English pages both get everything. Help text, README and the design system document the new header.
+
+## Tasks
+
+- [x] T1 (S6) Pure filter rules and URL params: favorites-only, params, empty state; tests first. Route: inline-able
+  worker. Commit: 19bf449
+- [x] T2 (S2-S5, S7) Header markup (shell.js, strings.js), burger panel and theme icons (app.js, style.css), move the
+  platform/decade selects out of entries.js; site and theme tests. Commit: 4631bee
+- [ ] T3 (S7) Docs and demos: README, design/system.md and system.html, design/barbie-games-overview recorrido. Commit: -
+
+## Log
+
+- L1 (user): "necesitamos mejorar la ux. Arranquemos por el header, similiar al del portfolio. Que el buscador este en
+  el medio y swa uno solo el Input y el boton (ahora icono), arriba del mismo el titulo con el menu burger de los
+  filtros: los filtros actuales, mas uno de para filtrar los favs"
+- L2 (user): "los modos que sean iconos, no la palabra"
+- L3 (decisions, user answers): theme and language inside the burger menu; favorites as a separate switch "Solo
+  favoritos"; filters applied live.
+- L4 (evidence): portfolio Navbar (`~/dev/my/portfolio/src/components/layout/Navbar.tsx`): floating pill, burger of
+  three CSS bars that turn into an X, overlay `bg-background/80 backdrop-blur-md`, panel `rounded-2xl` card with its own
+  header and close button, scroll lock; it has NO Escape handling, no focus trap and no dialog role, so S3 adds them.
