@@ -9,3 +9,6 @@ export function nextState({ y, lastY, open, compact }) {
   if (lastY - y >= DELTA) return false;
   return compact;
 }
+
+// S11: the header shrinks on phones as soon as the page is more than TOP px from the top (independent of compact).
+export const isScrolled = (y) => y > TOP;

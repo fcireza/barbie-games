@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DELTA, TOP, nextState } from '../src/assets/header-scroll.js';
+import { DELTA, TOP, isScrolled, nextState } from '../src/assets/header-scroll.js';
 
 const s = (o) => nextState({ y: 0, lastY: 0, open: false, compact: false, ...o });
 
@@ -35,4 +35,12 @@ test('while the menu is open the header is never compact', () => {
 test('the thresholds are about 6px and 10px', () => {
   assert.equal(DELTA, 6);
   assert.equal(TOP, 10);
+});
+
+test('isScrolled is true only when more than TOP px from the top, whatever the direction or menu', () => {
+  assert.equal(isScrolled(TOP), false);
+  assert.equal(isScrolled(TOP + 1), true);
+  assert.equal(isScrolled(0), false);
+  assert.equal(isScrolled(-20), false);
+  assert.equal(isScrolled(500), true);
 });

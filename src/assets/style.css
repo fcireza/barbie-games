@@ -76,6 +76,16 @@ a { color: var(--accent); }
 /* Hint text in the themed muted ink, the same as card meta lines (contrast checked in test/theme.test.js). */
 .site-search input::placeholder { color: var(--ink); opacity: 0.75; }
 .site-search button[type='submit'] { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; padding: 0 0.9rem; border: 2px solid var(--accent); border-radius: 0 5px 5px 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+/* S10: scrolling down slides the header up by the title row (--bar-h, measured by app.js) so only the search stays; the
+   header keeps its height in the flow, and the hidden title and burger cannot be focused. */
+.site-header.compact { transform: translateY(calc(-1 * var(--bar-h, 3.25rem))); }
+.site-header.compact .site-bar { visibility: hidden; }
+/* The burger: three bars that turn into an X while the panel is open. */
+.burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 39px; height: 39px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
+.bar { display: block; width: 20px; height: 3px; border-radius: 2px; background: var(--accent); }
+.burger[aria-expanded='true'] .bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.burger[aria-expanded='true'] .bar:nth-child(2) { opacity: 0; }
+.burger[aria-expanded='true'] .bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 /* From 641px wide the header is one row: the title left, the search centered and capped, the burger right. */
 @media (min-width: 641px) {
   .site-header { display: grid; grid-template-columns: 1fr minmax(0, 36rem) 1fr; align-items: center; column-gap: 1rem; }
@@ -87,16 +97,17 @@ a { color: var(--accent); }
   .site-header.compact { transform: none; }
   .site-header.compact .site-title, .site-header.compact .burger { visibility: hidden; }
 }
-/* S10: scrolling down slides the header up by the title row (--bar-h, measured by app.js) so only the search stays; the
-   header keeps its height in the flow, and the hidden title and burger cannot be focused. */
-.site-header.compact { transform: translateY(calc(-1 * var(--bar-h, 3.25rem))); }
-.site-header.compact .site-bar { visibility: hidden; }
-/* The burger: three bars that turn into an X while the panel is open. */
-.burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 39px; height: 39px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
-.bar { display: block; width: 20px; height: 3px; border-radius: 2px; background: var(--accent); }
-.burger[aria-expanded='true'] .bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
-.burger[aria-expanded='true'] .bar:nth-child(2) { opacity: 0; }
-.burger[aria-expanded='true'] .bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+/* S11: on phones the header components shrink while the page is scrolled (app.js marks the header past about 10px).
+   The scroll anchor is off so the few pixels the header loses cannot move the scroll back across that threshold. */
+@media not all and (min-width: 641px) {
+  html { overflow-anchor: none; }
+  .site-header.scrolled { padding: 0.1rem 0 0.4rem; }
+  .site-header.scrolled .site-title { font-size: 0.95rem; }
+  .site-header.scrolled .burger { width: 32px; height: 32px; }
+  .site-header.scrolled .site-search { margin-top: 0.3rem; }
+  .site-header.scrolled .site-search input[type='search'],
+  .site-header.scrolled .site-search button[type='submit'] { min-height: 36px; }
+}
 /* The panel: a dim, blurred overlay and a rounded floating card inset from the edges. */
 html.menu-open { overflow: hidden; }
 .menu-overlay { position: fixed; inset: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -134,7 +145,11 @@ html.menu-open { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .menu-panel:not([hidden]) { animation: menu-in 0.18s ease-out; }
   .bar { transition: transform 0.18s, opacity 0.18s; }
-  .site-header { transition: transform 0.2s ease; }
+  .site-header { transition: transform 0.2s ease, padding 0.2s ease; }
+  .site-title { transition: font-size 0.2s ease; }
+  .burger { transition: width 0.2s ease, height 0.2s ease; }
+  .site-search { transition: margin-top 0.2s ease; }
+  .site-search input[type='search'], .site-search button[type='submit'] { transition: min-height 0.2s ease; }
   .site-header.compact .site-bar { transition: visibility 0s 0.2s; }
 }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-0.5rem); } }

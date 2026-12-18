@@ -222,7 +222,7 @@ test('the panel animates only when the user does not ask for reduced motion', ()
 });
 
 // --- Direction-aware header (S10) ---
-const desktop = css.slice(css.indexOf('@media (min-width: 641px) {'), css.indexOf('/* The burger:'));
+const desktop = css.match(/@media \(min-width: 641px\) \{[\s\S]*?\n\}\n/)[0];
 const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}\n/)[0];
 
 test('a compact header slides up by the title row (--bar-h) and keeps its height in the flow', () => {
@@ -244,4 +244,38 @@ test('the slide moves only when motion is allowed', () => {
   assert.match(motion, /\.site-header\.compact \.site-bar \{[^}]*transition:\s*visibility 0s 0\.2s/);
   const outside = css.replace(motion, '');
   assert.doesNotMatch(outside.replace(/@keyframes[^}]*\{[^}]*\}[^}]*\}/, ''), /animation:|transition:/);
+});
+
+// --- Shrinking header on phones (S11) ---
+const phones = css.match(/@media not all and \(min-width: 641px\) \{([\s\S]*?)\n\}\n/)[1];
+
+test('on phones a scrolled header gets a smaller title, burger, search and padding; desktop is untouched', () => {
+  assert.match(phones, /\.site-header\.scrolled \{[^}]*padding:/);
+  assert.match(phones, /\.site-header\.scrolled \.site-title \{[^}]*font-size:\s*0\.95rem/);
+  assert.match(phones, /\.site-header\.scrolled \.burger \{[^}]*width:\s*32px;\s*height:\s*32px/);
+  assert.match(phones, /\.site-header\.scrolled \.site-search input\[type='search'\],\s*\.site-header\.scrolled \.site-search button\[type='submit'\] \{[^}]*min-height:\s*36px/);
+  assert.doesNotMatch(desktop, /scrolled/);
+  assert.doesNotMatch(css.replace(phones, '').replace(motion, ''), /\.scrolled/);
+});
+
+test('the shrink keeps the joined 5px search control and only the burger box changes size', () => {
+  assert.doesNotMatch(phones, /scrolled[^{]*\{[^}]*border-radius/);
+  assert.doesNotMatch(phones, /scrolled[^{]*\.bar[^{]*\{[^}]*(width|height)/);
+});
+
+test('the scrolled sizes animate only when motion is allowed, and without colours', () => {
+  assert.match(motion, /\.site-header \{[^}]*transition:[^;}]*padding 0\.2s ease/);
+  assert.match(motion, /\.site-title \{[^}]*transition:\s*font-size 0\.2s ease/);
+  assert.match(motion, /\.burger \{[^}]*transition:\s*width 0\.2s ease,\s*height 0\.2s ease/);
+  assert.match(motion, /min-height 0\.2s ease/);
+  assert.doesNotMatch(phones, /#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
+});
+
+// Same specificity, so the later rule wins: the wide-viewport header block must come after the base burger and compact
+// rules it overrides, or phones' sizes and the slide leak onto desktop.
+test('the min-width: 641px header block comes after the base burger and compact rules', () => {
+  const wide = css.indexOf('@media (min-width: 641px) {');
+  for (const base of ['.burger {', '.site-header.compact {', '.site-header.compact .site-bar {']) {
+    assert.ok(css.indexOf(`\n${base}`) < wide, `${base} must come before the wide-viewport block`);
+  }
 });

@@ -2,7 +2,7 @@
 // load, the burger menu, the theme icons and, on the home page, the filters of the list. The favorites rules live in favorites.js and the theme rules in theme.js.
 import { createFavorites } from './favorites.js';
 import { activeTheme, readTheme, saveTheme } from './theme.js';
-import { DELTA, nextState } from './header-scroll.js';
+import { DELTA, isScrolled, nextState } from './header-scroll.js';
 import { isVisible, readParams, showFavoritesEmpty, showFeatured } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -125,6 +125,7 @@ for (const b of themeButtons) {
   });
 }
 
+// S11 adds a .scrolled class (phones shrink the header past about 10px from the top, whatever compact is).
 // S10: scrolling down leaves only the search pinned; scrolling up, the top of the page or an open menu bring the full
 // header back. --bar-h is the height the header slides up by (the title row plus its gap), measured on load and resize.
 const header = document.querySelector('.site-header');
@@ -133,12 +134,25 @@ function updateHeader() {
   const y = window.scrollY;
   const compact = nextState({ y, lastY, open: burger.getAttribute('aria-expanded') === 'true', compact: header.classList.contains('compact') });
   header.classList.toggle('compact', compact);
+  const scrolled = isScrolled(y);
+  const changed = scrolled !== header.classList.contains('scrolled');
+  header.classList.toggle('scrolled', scrolled);
+  if (changed) measureBar(); // the shrink changes the title row, so the slide distance is measured again
   if (Math.abs(y - lastY) >= DELTA) lastY = y;
 }
 const measureBar = () => header.style.setProperty('--bar-h', `${header.querySelector('.site-search').offsetTop - header.querySelector('.site-bar').offsetTop}px`);
+updateHeader();
 measureBar();
-window.addEventListener('resize', measureBar);
-window.addEventListener('load', measureBar);
+// With motion the sizes change over 0.2s; measure again once they settle so --bar-h matches the final layout.
+header.addEventListener('transitionend', measureBar);
+window.addEventListener('resize', () => {
+  updateHeader();
+  measureBar();
+});
+window.addEventListener('load', () => {
+  updateHeader();
+  measureBar();
+});
 let ticking = false;
 window.addEventListener('scroll', () => {
   if (ticking) return;
