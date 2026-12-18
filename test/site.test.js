@@ -156,12 +156,13 @@ test('renderSite also emits the play pages in both languages', () => {
   assert.ok(paths.includes('en/play/index.html'));
 });
 
-test('the Spanish play page has the canvas, an external module script, a back link and the language switch', () => {
+test('the Spanish play page has the canvas, the game module path, a back link and the language switch', () => {
   const html = site().get('play/index.html');
   assert.match(html, /<html lang="es">/);
   assert.match(html, /<title>Patitas del Arcoíris — Juegos de Barbie<\/title>/);
   assert.match(html, /<canvas id="game-canvas" width="960" height="540"/);
-  assert.match(html, /<script type="module" src="\.\.\/game\/main\.js"><\/script>/);
+  assert.match(html, /data-game-module="\.\.\/game\/main\.js"/);
+  assert.doesNotMatch(html, /<script[^>]*game\/main\.js/);
   assert.match(html, /href="\.\.\/style\.css"/);
   assert.match(html, /<a href="\.\.\/">&larr; Volver<\/a>/);
   assert.match(html, /<a href="\.\.\/en\/play\/" hreflang="en" lang="en">ENG<\/a>/);
@@ -173,7 +174,8 @@ test('the English play page mirrors it with its own paths', () => {
   const html = site().get('en/play/index.html');
   assert.match(html, /<html lang="en">/);
   assert.match(html, /<title>Rainbow Paws — Barbie Games<\/title>/);
-  assert.match(html, /<script type="module" src="\.\.\/\.\.\/game\/main\.js"><\/script>/);
+  assert.match(html, /data-game-module="\.\.\/\.\.\/game\/main\.js"/);
+  assert.doesNotMatch(html, /<script[^>]*game\/main\.js/);
   assert.match(html, /href="\.\.\/\.\.\/style\.css"/);
   assert.match(html, /<a href="\.\.\/">&larr; Back<\/a>/);
   assert.match(html, /<a href="\.\.\/\.\.\/play\/" hreflang="es" lang="es">ESP<\/a>/);
@@ -237,7 +239,8 @@ test('every original game has a Spanish and an English page with the shared shel
       const root = prefix ? '../../../' : '../../';
       assert.match(html, new RegExp(`<html lang="${lang}">`));
       assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org"/);
-      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script src="${root}theme-init.js">`, `<script type="module" src="${root}app.js">`, `<script type="module" src="${root}game/${slug}/main.js">`]);
+      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script src="${root}theme-init.js">`, `<script type="module" src="${root}app.js">`]);
+      assert.match(html, new RegExp(`<div class="game-frame" id="game" data-strings="[^"]*" data-game-module="${root}game/${slug}/main.js">`));
       assert.match(html, /<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="[^"]+"><\/canvas>/);
       assert.match(html, new RegExp(`<title>${TITLES[slug][i]} — `));
       const raw = html.match(/<div class="game-frame" id="game" data-strings="([^"]*)"/)?.[1];
@@ -491,7 +494,7 @@ test('every game page orders back link, title row, description/details, rotate h
     const at = (needle) => html.indexOf(needle);
     const game = play ? at('<div class="game-frame"') : at('<figure class="player">');
     if (play) {
-      assert.match(html, /<div class="game-frame" id="game"[^>]*>\s*<canvas id="game-canvas" width="960" height="540"/, path);
+      assert.match(html, /<div class="game-frame" id="game"[^>]*>\s*<div class="game-poster" data-state="idle"[^>]*>[^]*?<\/div>\s*<\/div>\s*<canvas id="game-canvas" width="960" height="540"/, path);
       const text = html.slice(at('</div>', at('<div class="title-row">')), game);
       assert.equal((text.match(/<p>/g) ?? []).length, 2, `${path}: description and controls paragraphs before the game`);
     } else {
@@ -601,11 +604,11 @@ const toggle = (lang) => `<button type="button" class="fs-toggle" aria-pressed="
 test('every original game frame has the fullscreen toggle and the controls overlay with the page controls text (S5, S6)', () => {
   let checked = 0;
   for (const [path, html] of site()) {
-    const frame = html.match(/<div class="game-frame"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/)?.[1];
+    const frame = html.match(/<div class="game-frame"[^>]*>([\s\S]*?)<div class="fs-hint">/)?.[1];
     if (!frame) continue;
     checked++;
     const lang = path.startsWith('en/') ? 'en' : 'es';
-    assert.match(frame, /^\s*<canvas [^>]*><\/canvas>\s*<p class="game-controls">/, `${path}: overlay right after the canvas`);
+    assert.match(frame, /<\/div>\s*<canvas [^>]*><\/canvas>\s*<p class="game-controls">/, `${path}: overlay right after the canvas`);
     const overlay = frame.match(/<p class="game-controls">([^]*?)<\/p>/)[1];
     const above = [...html.slice(0, html.indexOf('<div class="game-frame"')).matchAll(/<p>([^]*?)<\/p>/g)].map((m) => m[1]);
     assert.equal(above.length, 2, path);
@@ -619,11 +622,10 @@ test('every original game frame has the fullscreen toggle and the controls overl
     assert.doesNotMatch(pause[1].replace(/<svg[^]*?<\/svg>/g, ''), /\S/, path);
     assert.ok(frame.indexOf('class="game-controls"') < frame.indexOf('class="pause-toggle"'), `${path}: pause after the canvas and controls`);
     assert.ok(frame.indexOf('class="pause-toggle"') < frame.indexOf('class="fs-toggle"'), `${path}: pause before the fullscreen toggle`);
-    assert.ok(frame.indexOf('class="pause-toggle"') < frame.indexOf('class="fs-hint"'), `${path}: pause before the hint`);
-    const button = frame.match(/<button type="button" class="fs-toggle"[^>]*>([^]*?)<\/button>/)[1];
+        const button = frame.match(/<button type="button" class="fs-toggle"[^>]*>([^]*?)<\/button>/)[1];
     assert.equal((button.match(/<svg [^>]*aria-hidden="true"/g) ?? []).length, 2, `${path}: expand and compress icons, no text`);
     assert.doesNotMatch(button.replace(/<svg[^]*?<\/svg>/g, ''), /\S/, path);
-    assert.ok(frame.endsWith(`<div class="fs-hint">${FS[lang].hint}`), `${path}: in-game rotate hint last in the frame`);
+    assert.ok(html.includes(`<div class="fs-hint">${FS[lang].hint}</div>\n</div>`), `${path}: in-game rotate hint last in the frame`);
   }
   assert.ok(checked >= 2 * GAMES.length + 2);
 });
@@ -648,4 +650,33 @@ test('the toggle and the controls overlay exist only on game pages', () => {
     if (html.includes('class="game-frame"') || html.includes('<figure class="player">')) continue;
     assert.doesNotMatch(html, /fs-toggle|game-controls|fs-hint|pause-toggle/, path);
   }
+});
+
+// S2, S3 (T14a): the start screen of every original game.
+test('every original game page starts with a poster: cover, title, Play button and a polite status, and loads no game script', () => {
+  const T = { es: { play: 'Jugar', loading: 'Cargando…', loadError: 'No se pudo cargar el juego.', retry: 'Reintentar' }, en: { play: 'Play', loading: 'Loading…', loadError: 'The game could not be loaded.', retry: 'Retry' } };
+  const pages = [['', 'play/', 'rainbow-paws', 0, 'game/main.js']].concat(GAMES.filter((g) => g !== 'rainbow-paws').map((g) => ['', `play/${g}/`, g, 0, `game/${g}/main.js`]));
+  let checked = 0;
+  for (const prefix of ['', 'en/']) {
+    const lang = prefix ? 'en' : 'es';
+    for (const [, dir, slug, , script] of pages) {
+      const path = `${prefix}${dir}index.html`;
+      const html = site().get(path);
+      const root = '../'.repeat(dir.split('/').length - 1 + (prefix ? 1 : 0));
+      checked++;
+      const frame = html.match(/<div class="game-frame"[^>]*>/)[0];
+      assert.ok(frame.includes(`data-game-module="${root}${script}"`), `${path}: module path`);
+      const poster = html.match(/<div class="game-poster" data-state="idle"([^>]*)>([^]*?)<canvas /);
+      assert.ok(poster, `${path}: poster before the canvas`);
+      for (const [k, v] of [['loading', T[lang].loading], ['load-error', T[lang].loadError], ['play', T[lang].play], ['retry', T[lang].retry]]) assert.ok(poster[1].includes(` data-${k}="${v}"`), `${path}: data-${k}`);
+      assert.ok(poster[2].includes(`<img class="poster-art" src="${root}covers/${slug}.png" alt="">`), `${path}: same-origin cover`);
+      const title = poster[2].match(/<p class="poster-title">([^<]+)<\/p>/)?.[1];
+      assert.ok(title && html.includes(`<h1>${title}</h1>`), `${path}: poster title is the game title`);
+      assert.ok(poster[2].includes(`<button type="button" class="poster-play">${T[lang].play}</button>`), `${path}: Play button`);
+      assert.ok(poster[2].includes('<p class="poster-status" role="status" aria-live="polite"></p>'), `${path}: status`);
+      assert.ok(html.includes('<p class="game-controls">'), `${path}: controls strip`);
+      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]).filter((s) => /game\//.test(s)), [], `${path}: no game script tag`);
+    }
+  }
+  assert.equal(checked, 2 * (GAMES.length + 1));
 });

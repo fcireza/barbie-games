@@ -366,3 +366,37 @@ test('the in-game rotate hint shows only in fullscreen on narrow portrait screen
   assert.match(rule('.fs-hint'), /display:\s*none/);
   assert.match(css, /@media \(orientation: portrait\) and \(pointer: coarse\) \{\s*\.is-fullscreen \.fs-hint \{[^}]*display:\s*block/);
 });
+
+// --- S2/S3 start screen of the original games ---
+test('the poster fills the frame with a full-bleed cover under a --bg scrim, below the pause and fullscreen buttons (S2)', () => {
+  const p = rule('.game-poster');
+  assert.match(p, /position:\s*absolute/);
+  assert.match(p, /inset:\s*0/);
+  assert.match(p, /display:\s*grid/);
+  assert.match(p, /place-items:\s*center/);
+  assert.match(rule('.poster-art'), /object-fit:\s*cover/);
+  assert.match(rule('.game-poster::before'), /background:\s*color-mix\(in srgb,\s*var\(--bg\)/);
+  assert.match(rule('.poster-body'), /background:\s*color-mix\(in srgb,\s*var\(--bg\) (8|9)\d%/);
+  assert.doesNotMatch(p, /z-index/);
+  assert.match(rule('.game-poster ~ p.game-controls'), /display:\s*none/);
+  assert.match(rule('.game-frame'), /aspect-ratio:\s*16 \/ 9/);
+  for (const [name, t] of Object.entries(palettes)) {
+    assert.ok(ratio(t['--ink'], t['--bg']) >= 4.5, `${name}: title and status on the panel`);
+    assert.ok(ratio(t['--on-accent'], t['--accent']) >= 4.5, `${name}: Play label on the button`);
+  }
+});
+
+test('the Play button is at least 44px, token coloured, with a visible focus ring (S2)', () => {
+  const b = rule('.poster-play');
+  assert.match(b, /min-height:\s*44px/);
+  assert.match(b, /background:\s*var\(--accent\)/);
+  assert.match(b, /color:\s*var\(--on-accent\)/);
+  assert.match(rule('.poster-play:focus-visible'), /outline:\s*3px solid var\(--ink\)/);
+});
+
+test('the loading spinner is a static ring that turns only when motion is allowed (S3)', () => {
+  const ring = rule(".game-poster[data-state='loading'] .poster-status::before");
+  assert.match(ring, /border-radius:\s*50%/);
+  assert.doesNotMatch(ring, /animation/);
+  assert.match(motion, /\.game-poster\[data-state='loading'\] \.poster-status::before \{ animation: poster-spin/);
+});

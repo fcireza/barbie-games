@@ -146,6 +146,7 @@ html.menu-open { overflow: hidden; }
 /* No panel or burger motion for people who ask for less. */
 @media (prefers-reduced-motion: no-preference) {
   .menu-panel:not([hidden]) { animation: menu-in 0.18s ease-out; }
+  .game-poster[data-state='loading'] .poster-status::before { animation: poster-spin 0.9s linear infinite; }
   .back a { transition: background-color 0.15s ease, transform 0.15s ease; }
   .back a:hover, .back a:focus-visible { transform: translateX(-3px); }
   .bar { transition: transform 0.18s, opacity 0.18s; }
@@ -199,6 +200,22 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .game-frame { position: relative; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
 .game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--tint); }
+
+/* S2/S3: the start screen of an original game. It fills the frame above the canvas and below the pause and fullscreen
+   buttons (they come later in the markup); the cover is full-bleed under a --bg scrim, the title and Play stack centered. */
+.game-poster { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--ink); }
+.poster-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.game-poster::before { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 45%, transparent); }
+.poster-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; box-sizing: border-box; max-width: min(90%, 32rem); padding: 1rem 1.5rem; border-radius: 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); text-align: center; }
+.game-frame p.poster-title { max-width: none; margin: 0; color: var(--ink); font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+.poster-play { min-width: 44px; min-height: 44px; padding: 0.6rem 2.2rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+.poster-play:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+.game-frame p.poster-status { max-width: none; margin: 0; color: var(--ink); font-size: 1rem; }
+.poster-status:empty { display: none; }
+.game-poster[data-state='loading'] .poster-status::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: 0.5em; vertical-align: -0.15em; box-sizing: border-box; border: 3px solid var(--tint); border-top-color: var(--accent); border-radius: 50%; }
+@keyframes poster-spin { to { transform: rotate(360deg); } }
+/* The strip of controls shows only once the game runs. */
+.game-poster ~ p.game-controls { display: none; }
 
 /* S6: the controls of the game as a faint strip at the bottom of the frame; it never takes a pointer event. The
    selector is as specific as the reading theme's `p` rule so max-width: none wins there. */

@@ -53,7 +53,7 @@ screen a hint suggests turning the phone for a bigger game. Every game has a ful
 (`src/assets/fullscreen.js`): it uses the Fullscreen API on the game container and, on phones, locks the screen to
 landscape; where the API is missing (iPhone Safari) it simulates fullscreen with a fixed, scroll-locking container (no
 CSS rotation, so canvas input stays exact). Esc or the same button exit. The original games also show their controls
-text as a faint, click-through strip at the bottom of the game, in fullscreen too. Original game pages also have a pause button next to the fullscreen one (`src/assets/pause-button.js`): it asks the game to pause or resume through the `game:pause-request` event and shows the state the game reports with `game:pause-state` (shared helper `src/game/pause.js`). The stylesheet is mobile-first: phone rules first, larger
+text as a faint, click-through strip at the bottom of the game, in fullscreen too. Original game pages also have a pause button next to the fullscreen one (`src/assets/pause-button.js`): it asks the game to pause or resume through the `game:pause-request` event and shows the state the game reports with `game:pause-state` (shared helper `src/game/pause.js`). Each original game opens on a start screen (cover, title and a Play button, `src/assets/game-launcher.js`): its module is imported only after the click, with a loading state, and a failed import offers Retry. The stylesheet is mobile-first: phone rules first, larger
 layouts through `min-width` breakpoints. The filter rules live
 in `src/assets/filters.js` and the favorites rules in `src/assets/favorites.js`, both pure modules tested with
 `node:test`.

@@ -5,6 +5,7 @@ import { activeTheme, readTheme, saveTheme } from './theme.js';
 import { DELTA, isScrolled, nextState } from './header-scroll.js';
 import { initFullscreen } from './fullscreen.js';
 import { initPauseButton } from './pause-button.js';
+import { initGameLauncher } from './game-launcher.js';
 import { isVisible, readParams, showFavoritesEmpty, showFeatured } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -97,6 +98,7 @@ if (game) {
   window.addEventListener('load', measure);
   initFullscreen(document, window, measure);
   initPauseButton(document);
+  initGameLauncher(document);
 }
 
 // The burger menu: a dialog panel over a blurred overlay. Opening locks the page scroll and moves focus into the

@@ -81,13 +81,13 @@ test('an original-game entry renders Rainbow Paws at play/ and a registry game a
   assert.match(slugEntry.card(tFor('en')), new RegExp(`<a href="play/${GAMES[0]}/">[^]*<span class="title">Cloud Glide</span>`));
   const [es] = paws.pages(tFor('es'), '');
   assert.equal(es.path, 'play/index.html');
-  assert.match(es.html, /<script type="module" src="\.\.\/game\/main\.js">/);
+  assert.match(es.html, /data-game-module="\.\.\/game\/main\.js"/);
   const [en] = paws.pages(tFor('en'), 'en/');
   assert.equal(en.path, 'en/play/index.html');
   assert.match(en.html, /<a href="\.\.\/\.\.\/play\/" hreflang="es"/);
   const [slugEs] = slugEntry.pages(tFor('es'), '');
   assert.equal(slugEs.path, `play/${GAMES[0]}/index.html`);
-  assert.match(slugEs.html, new RegExp(`src="\\.\\./\\.\\./game/${GAMES[0]}/main\\.js"`));
+  assert.match(slugEs.html, new RegExp(`data-game-module="\\.\\./\\.\\./game/${GAMES[0]}/main\\.js"`));
   const [slugEn] = slugEntry.pages(tFor('en'), 'en/');
   assert.equal(slugEn.path, `en/play/${GAMES[0]}/index.html`);
   assert.match(slugEn.html, /<title>Cloud Glide — Barbie Games<\/title>/);

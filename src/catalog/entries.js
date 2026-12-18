@@ -85,9 +85,9 @@ function catalogGame(game) {
   return entry;
 }
 
-// The original browser games (src/game/): one page per language, the script loaded as an external module (CSP).
+// The original browser games (src/game/): one page per language, the game module is imported by game-launcher.js after the Jugar click (data-game-module; the CSP forbids inline scripts).
 // `dir` is the folder under the site root ('play/' or 'play/<slug>/').
-function playPage(t, prefix, { dir, script, id, title, howTo, controls, canvasLabel, game }) {
+function playPage(t, prefix, { dir, script, slug, id, title, howTo, controls, canvasLabel, game }) {
   const depth = dir.split('/').length - 1;
   const root = '../'.repeat(depth + (prefix ? 1 : 0));
   const switchHref = prefix ? `${root}${dir}` : `${root}en/${dir}`;
@@ -100,7 +100,15 @@ ${favButton(t, id)}
 <p>${howTo}</p>
 <p>${controls}</p>
 <p class="rotate-hint">${t.rotateHint}</p>
-<div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}">
+<div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}" data-game-module="${root}${script}">
+<div class="game-poster" data-state="idle" data-loading="${escapeHtml(t.loading)}" data-load-error="${escapeHtml(t.loadError)}" data-play="${escapeHtml(t.play)}" data-retry="${escapeHtml(t.retry)}">
+<img class="poster-art" src="${root}covers/${slug}.png" alt="">
+<div class="poster-body">
+<p class="poster-title">${escapeHtml(title)}</p>
+<button type="button" class="poster-play">${escapeHtml(t.play)}</button>
+<p class="poster-status" role="status" aria-live="polite"></p>
+</div>
+</div>
 <canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(canvasLabel)}"></canvas>
 <p class="game-controls">${controls}</p>
 ${pauseControl(t)}
@@ -108,7 +116,7 @@ ${fullscreenControls(t)}
 </div>
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: `${title} — ${t.siteTitle}`, root, switchHref, body, script, module: true });
+  return page({ t, title: `${title} — ${t.siteTitle}`, root, switchHref, body });
 }
 
 // An original browser game at `dir`, listed in the home list and featured. `slug` makes its favorite id
@@ -134,7 +142,7 @@ function playEntry({ slug, dir, script, strings }) {
     },
     pages: (t, prefix) => {
       const { cardTitle, cardMeta, ...text } = strings(t);
-      return [{ path: `${prefix}${dir}index.html`, html: playPage(t, prefix, { dir, script, id, ...text }) }];
+      return [{ path: `${prefix}${dir}index.html`, html: playPage(t, prefix, { dir, script, slug, id, ...text }) }];
     },
   };
   entry.featuredCard = entry.card;
