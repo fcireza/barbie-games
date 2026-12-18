@@ -19,6 +19,12 @@ Read until `## Log`.
   stops under reduced motion) until the original game has started (its first frame) or the iframe fired `load`; then the
   poster is removed and focus goes to the canvas (originals) or stays on the frame. An import failure shows a clear
   retry message with a "Reintentar"/"Retry" button instead of a blank frame.
+  **Emulator loading presentation (L4).** For the Internet Archive players the loading state is richer: the poster
+  becomes a loading scene (the cover blurred as a backdrop, the title, a clear "Cargando emulador…" / "Loading
+  emulator…" line, an animated progress indicator that is a static bar under reduced motion) that stays over the
+  iframe until it fires `load`, then fades out (no fade under reduced motion). If `load` has not fired after about 20
+  seconds it adds a hint line ("Tarda más de lo normal…" / "Taking longer than usual…") and an "Abrir en archive.org"
+  link; the emulator keeps loading behind it.
 - **S4 Pause button, originals.** A pause toggle button in the game area (next to the fullscreen toggle, icon only,
   >= 44px, accessible name "Pausa"/"Reanudar" ("Pause"/"Resume"), `aria-pressed`) works for ALL 7 original games.
   The 4 games that already pause (rainbow-paws, cloud-glide, rainbow-beat, paw-valley) keep their own P/Esc behavior
@@ -53,3 +59,4 @@ Read until `## Log`.
   pauses on blur; the game script is one external module per page (entries.js, shell.js:93); catalog iframe is
   `loading="lazy"` with no facade; tests pin the frame as `<canvas>`, `.game-controls`, one `.fs-toggle`, ending with
   `.fs-hint`, and the iframe `src` regexes (test/site.test.js ~159-190, 480-510, 597-625; test/catalog.test.js:71).
+- L4 (user): "los juegos de emulador. mientras caega el mismo se puede mejorar la oresentacion? del emulador" (added to S3: a richer loading scene for emulator games).

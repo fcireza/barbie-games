@@ -316,6 +316,19 @@ test('the controls overlay is a translucent token strip at the bottom of the fra
   for (const [name, p] of Object.entries(palettes)) assert.ok(ratio(p['--ink'], p['--bg']) >= 4.5, `${name}: overlay text on its own background`);
 });
 
+test('the pause toggle is a 44px icon button left of the fullscreen toggle with token colours, a visible focus ring and one icon per state (S4)', () => {
+  const b = rule('.pause-toggle');
+  assert.match(b, /position:\s*absolute/);
+  assert.match(b, /top:\s*0\.5rem/);
+  assert.match(b, /right:\s*4rem/);
+  assert.match(b, /width:\s*44px/);
+  assert.match(b, /height:\s*44px/);
+  assert.match(b, /background:\s*var\(--surface\)/);
+  assert.match(b, /color:\s*var\(--accent\)/);
+  assert.match(rule('.pause-toggle:focus-visible'), /outline:\s*3px solid var\(--ink\)/);
+  assert.match(rule(".pause-toggle[aria-pressed='false'] .pause-play, .pause-toggle[aria-pressed='true'] .pause-bars"), /display:\s*none/);
+});
+
 test('the fullscreen toggle is a 44px icon button in the top-right corner with token colours and a visible focus ring (S5)', () => {
   const b = rule('.fs-toggle');
   assert.match(b, /position:\s*absolute/);

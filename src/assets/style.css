@@ -208,7 +208,10 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .fs-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
 .fs-toggle[aria-pressed='false'] .fs-compress, .fs-toggle[aria-pressed='true'] .fs-expand { display: none; }
 /* The rotate hint inside the game, only in fullscreen on a narrow portrait screen (simulated fullscreen covers the page hint). */
-.fs-hint { display: none; position: absolute; top: 0.5rem; left: 0.5rem; right: 4rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); color: var(--ink); font-size: 0.9rem; pointer-events: none; }
+.pause-toggle { position: absolute; top: 0.5rem; right: 4rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.pause-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+.pause-toggle[aria-pressed='false'] .pause-play, .pause-toggle[aria-pressed='true'] .pause-bars { display: none; }
+.fs-hint { display: none; position: absolute; top: 0.5rem; left: 0.5rem; right: 7.5rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); color: var(--ink); font-size: 0.9rem; pointer-events: none; }
 @media (orientation: portrait) and (pointer: coarse) {
   .is-fullscreen .fs-hint { display: block; }
 }

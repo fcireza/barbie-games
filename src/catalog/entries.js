@@ -6,7 +6,7 @@
 // so the home page and the files include it without editing the factory or the facade logic.
 import { normalize } from '../assets/filters.js'; // the same rule the home page applies to what you type
 import { card, favButton, homeRoot } from './card.js';
-import { escapeHtml, fill, fullscreenControls, page } from './shell.js';
+import { escapeHtml, fill, fullscreenControls, page, pauseControl } from './shell.js';
 import { GAME_STRINGS } from './strings.js';
 
 // The user's star franchise, shown above the full list (S7).
@@ -103,6 +103,7 @@ ${favButton(t, id)}
 <div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}">
 <canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(canvasLabel)}"></canvas>
 <p class="game-controls">${controls}</p>
+${pauseControl(t)}
 ${fullscreenControls(t)}
 </div>
 </main>

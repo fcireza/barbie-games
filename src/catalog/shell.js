@@ -24,6 +24,9 @@ const ICONS = {
 
 // S5: the fullscreen toggle (icon only; fullscreen.js flips aria-pressed and the label) and the in-game rotate hint
 // that CSS shows only in fullscreen on a narrow portrait screen. Both go inside the container that goes fullscreen.
+// S4: the pause toggle of the original game pages (pause-button.js flips aria-pressed and the label from the game's reports).
+export const pauseControl = (t) => `<button type="button" class="pause-toggle" aria-pressed="false" aria-label="${escapeHtml(t.pause)}" data-pause="${escapeHtml(t.pause)}" data-resume="${escapeHtml(t.resume)}">${svg('<path d="M9 5v14M15 5v14"/>', 'pause-bars')}${svg('<path d="M8 5l11 7-11 7z"/>', 'pause-play')}</button>`;
+
 export const fullscreenControls = (t) => `<button type="button" class="fs-toggle" aria-pressed="false" aria-label="${escapeHtml(t.fullscreen)}" data-enter="${escapeHtml(t.fullscreen)}" data-exit="${escapeHtml(t.exitFullscreen)}">${svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'fs-expand')}${svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>', 'fs-compress')}</button>
 <div class="fs-hint">${t.rotateHint}</div>`;
 

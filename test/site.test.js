@@ -592,6 +592,10 @@ const FS = {
   es: { enter: 'Pantalla completa', exit: 'Salir de pantalla completa', hint: 'Girá el teléfono para ver el juego más grande.' },
   en: { enter: 'Fullscreen', exit: 'Exit fullscreen', hint: 'Turn your phone sideways for a bigger game.' },
 };
+const PAUSE = {
+  es: { pause: 'Pausa', resume: 'Reanudar' },
+  en: { pause: 'Pause', resume: 'Resume' },
+};
 const toggle = (lang) => `<button type="button" class="fs-toggle" aria-pressed="false" aria-label="${FS[lang].enter}" data-enter="${FS[lang].enter}" data-exit="${FS[lang].exit}">`;
 
 test('every original game frame has the fullscreen toggle and the controls overlay with the page controls text (S5, S6)', () => {
@@ -608,6 +612,14 @@ test('every original game frame has the fullscreen toggle and the controls overl
     assert.equal(overlay, above[1], `${path}: same controls text as the paragraph above the game`);
     assert.match(overlay, lang === 'en' ? /^Controls: / : /^Controles: /, path);
     assert.equal(frame.split(toggle(lang)).length - 1, 1, `${path}: one toggle`);
+    const pause = frame.match(/<button type="button" class="pause-toggle"[^>]*>([^]*?)<\/button>/);
+    assert.ok(pause, `${path}: pause button`);
+    assert.ok(pause[0].startsWith(`<button type="button" class="pause-toggle" aria-pressed="false" aria-label="${PAUSE[lang].pause}" data-pause="${PAUSE[lang].pause}" data-resume="${PAUSE[lang].resume}">`), path);
+    assert.equal((pause[1].match(/<svg [^>]*aria-hidden="true"/g) ?? []).length, 2, `${path}: pause and play icons`);
+    assert.doesNotMatch(pause[1].replace(/<svg[^]*?<\/svg>/g, ''), /\S/, path);
+    assert.ok(frame.indexOf('class="game-controls"') < frame.indexOf('class="pause-toggle"'), `${path}: pause after the canvas and controls`);
+    assert.ok(frame.indexOf('class="pause-toggle"') < frame.indexOf('class="fs-toggle"'), `${path}: pause before the fullscreen toggle`);
+    assert.ok(frame.indexOf('class="pause-toggle"') < frame.indexOf('class="fs-hint"'), `${path}: pause before the hint`);
     const button = frame.match(/<button type="button" class="fs-toggle"[^>]*>([^]*?)<\/button>/)[1];
     assert.equal((button.match(/<svg [^>]*aria-hidden="true"/g) ?? []).length, 2, `${path}: expand and compress icons, no text`);
     assert.doesNotMatch(button.replace(/<svg[^]*?<\/svg>/g, ''), /\S/, path);
@@ -624,7 +636,7 @@ test('every catalog player figure has the fullscreen toggle and no controls over
       const lang = path.startsWith('en/') ? 'en' : 'es';
       assert.match(figure[1], /^\s*<iframe [^>]*><\/iframe>\s*<button type="button" class="fs-toggle"/, path);
       assert.ok(figure[1].includes(toggle(lang)), path);
-      assert.doesNotMatch(figure[1], /game-controls/, path);
+      assert.doesNotMatch(figure[1], /game-controls|pause-toggle/, path);
       assert.ok(figure[1].includes(`<div class="fs-hint">${FS[lang].hint}</div>`), path);
     }
   }
@@ -634,6 +646,6 @@ test('every catalog player figure has the fullscreen toggle and no controls over
 test('the toggle and the controls overlay exist only on game pages', () => {
   for (const [path, html] of site()) {
     if (html.includes('class="game-frame"') || html.includes('<figure class="player">')) continue;
-    assert.doesNotMatch(html, /fs-toggle|game-controls|fs-hint/, path);
+    assert.doesNotMatch(html, /fs-toggle|game-controls|fs-hint|pause-toggle/, path);
   }
 });

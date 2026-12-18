@@ -4,6 +4,8 @@
 // and the page scroll is locked (html.fs-lock). Never rotates with CSS: the canvas pointer mapping must stay true.
 
 export const chooseMode = ({ hasApi }) => (hasApi ? 'native' : 'simulated');
+// S6: one Esc = one action. In simulated fullscreen Esc only exits it; the game's own Esc/pause never sees it.
+export const shouldSwallowEscape = ({ key, mode, active }) => key === 'Escape' && mode === 'simulated' && Boolean(active);
 export const shouldLockOrientation = ({ coarse, canLock }) => Boolean(coarse && canLock);
 
 const requestOf = (el) => el.requestFullscreen?.bind(el) ?? el.webkitRequestFullscreen?.bind(el);
@@ -80,7 +82,14 @@ export function initFullscreen(doc, win, onChange = ignore) {
   });
   doc.addEventListener('fullscreenchange', sync);
   doc.addEventListener('webkitfullscreenchange', sync);
-  doc.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && mode === 'simulated') exit();
-  });
+  // Capture phase: runs before the game's own keydown handlers.
+  doc.addEventListener(
+    'keydown',
+    (event) => {
+      if (!shouldSwallowEscape({ key: event.key, mode, active })) return;
+      exit();
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
 }
