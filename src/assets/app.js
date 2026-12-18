@@ -30,6 +30,8 @@ function apply() {
     li.hidden = !visible;
     if (visible) shown++;
   }
+  // A group (featured or list) hides when none of its cards is visible.
+  for (const group of document.querySelectorAll('.game-group')) group.hidden = !group.querySelector('.game:not([hidden])');
   document.querySelector('.featured').hidden = !showFeatured(filter);
   $('empty').hidden = !showFavoritesEmpty(filter, favoriteCards);
   $('count').textContent = $('count').dataset.template.replace('{shown}', shown).replace('{total}', cards.length);

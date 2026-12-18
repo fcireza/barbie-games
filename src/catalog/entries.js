@@ -63,6 +63,7 @@ const coverUrl = (game) => `https://archive.org/services/img/${game.play[0].iden
 // A playable item of data/games.json. Its cover is the Internet Archive thumbnail of its first playable item.
 function catalogGame(game) {
   const entry = {
+    kind: 'catalog',
     group: 'list',
     facets: { platforms: game.platforms, decade: decade(game.year) },
     card: (t) =>
@@ -108,6 +109,7 @@ ${favButton(t, id)}
 function playEntry({ slug, dir, script, strings }) {
   const id = `original:${slug}`;
   const entry = {
+    kind: 'original',
     group: 'list',
     facets: { platforms: [], decade: '' },
     card: (t) => {

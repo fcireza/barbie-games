@@ -77,6 +77,14 @@ a { color: var(--accent); }
 /* Hint text in the themed muted ink, the same as card meta lines (contrast checked in test/theme.test.js). */
 .site-search input::placeholder { color: var(--ink); opacity: 0.75; }
 .site-search button[type='submit'] { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; padding: 0 0.9rem; border: 2px solid var(--accent); border-radius: 0 5px 5px 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+/* From 641px wide the header is one row: the title left, the search centered and capped, the burger right. */
+@media (min-width: 641px) {
+  .site-header { display: grid; grid-template-columns: 1fr minmax(0, 36rem) 1fr; align-items: center; column-gap: 1rem; }
+  .site-bar { display: contents; }
+  .site-title { grid-column: 1; grid-row: 1; }
+  .site-search { grid-column: 2; grid-row: 1; max-width: none; margin: 0; }
+  .burger { grid-column: 3; grid-row: 1; justify-self: end; }
+}
 /* The burger: three bars that turn into an X while the panel is open. */
 .burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .bar { display: block; width: 20px; height: 3px; border-radius: 2px; background: var(--accent); }
@@ -96,12 +104,16 @@ html.menu-open { overflow: hidden; }
 .menu-close { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
 .menu-close::before { content: ''; position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%); box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); }
 .menu-close svg { position: relative; width: 16px; height: 16px; }
-/* The middle grows and centers its controls both ways; the theme buttons sit at the bottom. */
-.menu-middle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; }
+/* The filters sit at the top, centered across the card; the theme buttons are pinned at the bottom (margin-top: auto). */
+.menu-middle { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
 .menu-subtitle { margin: 0; font-size: 1.05rem; color: var(--accent); }
 .menu-filters { display: grid; gap: 0.75rem; width: 100%; }
-.lang-toggle { display: inline-flex; border: 2px solid var(--accent); border-radius: 999px; overflow: hidden; }
-.lang-toggle a, .lang-toggle span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.75rem; font-weight: 700; font-size: 0.9rem; text-decoration: none; }
+/* Same 28px visible height as the X circle; each link gets a 44px hit area from ::after. */
+.lang-toggle { display: inline-flex; height: 28px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; }
+.lang-toggle a, .lang-toggle span { position: relative; display: inline-flex; align-items: center; padding: 0 0.75rem; font-weight: 700; font-size: 0.9rem; text-decoration: none; }
+.lang-toggle > :first-child { border-radius: 999px 0 0 999px; }
+.lang-toggle > :last-child { border-radius: 0 999px 999px 0; }
+.lang-toggle a::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 .lang-toggle [aria-current='true'] { background: var(--accent); color: var(--on-accent); }
 .switch { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 44px; cursor: pointer; }
 .switch input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
@@ -136,6 +148,8 @@ html.menu-open { overflow: hidden; }
 .meta { font-size: 0.85rem; opacity: 0.75; }
 .featured { background: var(--tint); border-radius: 16px; padding: 1rem; margin-bottom: 1.5rem; }
 .featured h2 { margin-top: 0; color: var(--accent); }
+.featured h3 { margin: 0.75rem 0 0.25rem; font-size: 1.1rem; color: var(--accent); }
+.game-group h2 { margin: 1rem 0 0.5rem; font-size: 1.25rem; color: var(--accent); }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .details dt { font-weight: 600; }
 .player { margin: 0 0 1rem; }

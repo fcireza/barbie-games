@@ -27,13 +27,13 @@ DVD images that need Windows, so they cannot run in the browser.
 
 ## Browsing the site
 
-Every page has a header with two rows: the site title with a burger button, and below it one centered search control
-(a text box joined to a magnifier button). The burger opens a menu card with an overlay (close it with its button, the
+Every page has a sticky header: on desktop (641px wide and up) one row with the site title on the left, one centered search control
+(a text box joined to a magnifier button) and the burger button on the right; on phones two rows, the title with the burger and the search below. The burger opens a menu card with an overlay (close it with its button, the
 overlay or Escape). On the home page the menu holds the filters, which apply as you change them: category (All,
 Original games, Internet Archive catalog), platform, decade and a **Favorites only** switch that combines with the
 rest. On every page it also holds the theme (three icon buttons at the bottom). Its header holds the **ESP | ENG** language switcher, left of the close button. The header with the search stays pinned at the top while the page scrolls. The search filters as you
 type on the home page; from any other page it opens the home page with `?q=…`, and the home page also reads
-`?cat=`, `?platform=`, `?decade=` and `?fav=1`. Each game appears once in the list as
+`?cat=`, `?platform=`, `?decade=` and `?fav=1`. The home page groups the games, both in the featured section and in the list: originals ("Propios" / "Originals") first, then catalog games ("Juegos de Barbie" / "Barbie games"); a group hides when none of its cards matches. Each game appears once in the list as
 the same card: a mini cover (the Internet Archive thumbnail of its playable item, or a gameplay shot of an original game
 from `src/assets/covers/`), its title, a meta line and a heart. The site's CSP allows images from `https://archive.org`
 for those thumbnails.

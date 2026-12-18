@@ -64,6 +64,31 @@ test('the index lists only playable games with filter data', () => {
   assert.doesNotMatch(html, /id="playable"/);
 });
 
+const GROUP_TITLES = { es: ['Propios', 'Juegos de Barbie'], en: ['Originals', 'Barbie games'] };
+const kindOf = (card) => card.match(/data-kind="([^"]+)"/)[1];
+
+test('the home page splits Destacado and the main list into originals then catalog groups, each with its title', () => {
+  for (const [path, lang] of [['index.html', 'es'], ['en/index.html', 'en']]) {
+    const html = site().get(path);
+    const [own, catalog] = GROUP_TITLES[lang];
+    const featured = html.match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
+    const groups = [...featured.matchAll(/<div class="game-group" data-group="(original|catalog)">\s*<h3>([^<]+)<\/h3>\s*<ul>([\s\S]*?)<\/ul>\s*<\/div>/g)];
+    assert.deepEqual(groups.map((g) => [g[1], g[2]]), [['original', own], ['catalog', catalog]], `${path}: featured groups`);
+    assert.ok(groups[0][3].match(/<li\b/g).length > 0 && [...groups[0][3].matchAll(/data-kind="([^"]+)"/g)].every((m) => m[1] === 'original'));
+    assert.ok([...groups[1][3].matchAll(/data-kind="([^"]+)"/g)].every((m) => m[1] === 'catalog'));
+    const rest = html.slice(html.indexOf('</section>', html.indexOf('<section class="featured">')));
+    const lists = [...rest.matchAll(/<section class="game-group" data-group="(original|catalog)">\s*<h2>([^<]+)<\/h2>\s*<ul class="games">([\s\S]*?)<\/ul>\s*<\/section>/g)];
+    assert.deepEqual(lists.map((g) => [g[1], g[2]]), [['original', own], ['catalog', catalog]], `${path}: list groups`);
+    assert.equal([...html.matchAll(new RegExp(`<h[23]>${own}</h[23]>`, 'g'))].length, 2, `${path}: title "${own}" twice`);
+    assert.equal([...html.matchAll(new RegExp(`<h[23]>${catalog}</h[23]>`, 'g'))].length, 2, `${path}: title "${catalog}" twice`);
+    const cards = listOf(html);
+    assert.deepEqual(cards.map(kindOf), [...cards.map(kindOf)].sort((a, b) => (a === b ? 0 : a === 'original' ? -1 : 1)), 'originals first');
+    const ids = cards.map((c) => c.match(/data-id="([^"]+)"/)[1]);
+    assert.equal(new Set(ids).size, ids.length, 'every card exactly once');
+    assert.equal(ids.length, 9);
+  }
+});
+
 test('the English index mirrors the Spanish one with its own paths', () => {
   const html = site().get('en/index.html');
   assert.match(html, /<html lang="en">/);
@@ -238,7 +263,7 @@ const CATEGORIES = {
   es: [['all', 'Todos'], ['original', 'Juegos originales'], ['catalog', 'Catálogo del Internet Archive']],
   en: [['all', 'All'], ['original', 'Original games'], ['catalog', 'Internet Archive catalog']],
 };
-const listOf = (html) => html.match(/<ul class="games">([\s\S]*?)<\/ul>/)[1].match(/<li\b[\s\S]*?<\/li>/g);
+const listOf = (html) => [...html.matchAll(/<ul class="games">([\s\S]*?)<\/ul>/g)].flatMap((m) => m[1].match(/<li\b[\s\S]*?<\/li>/g));
 const featuredOf = (html) => html.match(/<section class="featured">([\s\S]*?)<\/section>/)[1].match(/<li\b[\s\S]*?<\/li>/g);
 const multi = { ...racer, id: 'barbie-two-players', title: 'Barbie Two Players', play: [{ ...racer.play[0], identifier: 'first_item' }, { ...racer.play[0], identifier: 'second_item' }] };
 const siteWithMulti = () => new Map(renderSite([archivedOnly, racer, playable, multi]).map((f) => [f.path, f.html]));

@@ -14,8 +14,25 @@ function homePage(entries, t, prefix) {
   const listed = entries.filter((e) => e.group === 'list');
   const platforms = [...new Set(listed.flatMap((e) => e.facets?.platforms ?? []))].sort((a, b) => a.localeCompare(b));
   const decades = [...new Set(listed.map((e) => e.facets?.decade).filter(Boolean))].sort();
-  const items = listed.map((e) => e.card(t)).join('\n');
-  const featured = entries.flatMap((e) => (e.group === 'featured' ? [e.card(t)] : e.featuredCard ? [e.featuredCard(t)] : []));
+  // Home groups (S9): original games first, then the catalog games; an entry of another kind stays with the originals.
+  const GROUPS = [['original', t.groupOriginal], ['catalog', t.groupCatalog]];
+  const inGroup = (e, id) => (e.kind === 'catalog') === (id === 'catalog');
+  const featuredCards = (id) => entries.filter((e) => inGroup(e, id)).flatMap((e) => (e.group === 'featured' ? [e.card(t)] : e.featuredCard ? [e.featuredCard(t)] : []));
+  const listCards = (id) => listed.filter((e) => inGroup(e, id)).map((e) => e.card(t));
+  const featured = GROUPS.map(([id, title]) => [id, title, featuredCards(id)]).filter(([, , cards]) => cards.length > 0)
+    .map(([id, title, cards]) => `<div class="game-group" data-group="${id}">
+<h3>${escapeHtml(title)}</h3>
+<ul>
+${cards.join('\n')}
+</ul>
+</div>`).join('\n');
+  const lists = GROUPS.map(([id, title]) => [id, title, listCards(id)]).filter(([, , cards]) => cards.length > 0)
+    .map(([id, title, cards]) => `<section class="game-group" data-group="${id}">
+<h2>${escapeHtml(title)}</h2>
+<ul class="games">
+${cards.join('\n')}
+</ul>
+</section>`).join('\n');
   const body = `<div class="intro">
 <h1>${t.siteTitle}</h1>
 <p>${fill(t.summary, { n: listed.length })}</p>
@@ -23,15 +40,11 @@ function homePage(entries, t, prefix) {
 <main>
 <section class="featured">
 <h2>${t.featured}</h2>
-<ul>
-${featured.join('\n')}
-</ul>
+${featured}
 </section>
 <p id="count" aria-live="polite" data-template="${escapeHtml(t.count)}"></p>
 <p id="empty" hidden>${escapeHtml(t.favEmpty)}</p>
-<ul class="games">
-${items}
-</ul>
+${lists}
 </main>
 <footer><p>${t.footer}</p></footer>`;
   return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, facets: { platforms, decades } });

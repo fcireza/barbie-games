@@ -168,14 +168,14 @@ test('the overlay is a blurred dim of --bg and the panel a 16px floating card; t
   assert.match(rule('html.menu-open'), /overflow:\s*hidden/);
 });
 
-test('the menu card is almost full height, a flex column with a growing centered middle and the theme buttons at the bottom', () => {
+test('the menu card is almost full height, a flex column with the filters on top and the theme buttons pinned at the bottom', () => {
   assert.match(rule('.menu-panel'), /top:\s*0\.75rem;[^}]*bottom:\s*0\.75rem/);
   assert.match(rule('.menu-panel'), /display:\s*flex;\s*flex-direction:\s*column/);
   assert.match(rule('.menu-panel'), /max-height:\s*calc\(100dvh/);
-  assert.match(rule('.menu-middle'), /flex:\s*1/);
-  assert.match(rule('.menu-middle'), /justify-content:\s*center/);
+  assert.doesNotMatch(rule('.menu-middle'), /flex:\s*1|justify-content:\s*center/);
   assert.match(rule('.menu-middle'), /align-items:\s*center/);
   assert.match(rule('.theme-group'), /justify-content:\s*center/);
+  assert.match(rule('.theme-group'), /margin-top:\s*auto/);
 });
 
 test('the close X is a smaller visible circle with a hit area of at least 44px', () => {
@@ -186,7 +186,25 @@ test('the close X is a smaller visible circle with a hit area of at least 44px',
 
 test('the language switcher marks the current item and keeps 44px targets', () => {
   assert.match(rule(".lang-toggle [aria-current='true']"), /background:\s*var\(--accent\);\s*color:\s*var\(--on-accent\)/);
-  assert.match(rule('.lang-toggle a, .lang-toggle span'), /min-height:\s*44px/);
+  assert.match(rule('.lang-toggle'), /height:\s*28px/);
+  assert.match(rule('.lang-toggle a::after'), /height:\s*44px/);
+  assert.doesNotMatch(rule('.lang-toggle a, .lang-toggle span'), /min-height:\s*44px/);
+});
+
+test('from 641px wide the header is one grid row: title left, search centered and capped, burger right; phones keep two rows', () => {
+  const m = css.match(/@media \(min-width: 641px\) \{([\s\S]*?)\n\}\n/);
+  assert.ok(m, 'desktop header media query missing');
+  const inner = m[1];
+  assert.match(inner, /\.site-header \{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*1fr minmax\(0, 36rem\) 1fr/);
+  assert.match(inner, /\.site-bar \{[^}]*display:\s*contents/);
+  assert.match(inner, /\.site-search \{[^}]*grid-column:\s*2/);
+  assert.match(inner, /\.burger \{[^}]*grid-column:\s*3[^}]*justify-self:\s*end/);
+  assert.doesNotMatch(css.replace(m[0], ''), /grid-template-columns:\s*1fr minmax\(0, 36rem\)/);
+});
+
+test('each home group has a title style and the featured groups list their cards in the same grid', () => {
+  assert.match(css, /\.featured h3 \{[^}]*color:\s*var\(--accent\)/);
+  assert.match(css, /\.game-group h2 \{[^}]*color:\s*var\(--accent\)/);
 });
 
 test('the header is sticky below the overlay, opaque and ruled', () => {
