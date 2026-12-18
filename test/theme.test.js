@@ -114,6 +114,10 @@ test('the dark palette also applies with no stored choice when the system prefer
   assert.deepEqual(tokens(media[1]), palettes.dark);
 });
 
+test('the reading theme keeps the same typeface as the other themes (only size and line height change)', () => {
+  assert.doesNotMatch(block(":root[data-theme='reading']"), /font-family/);
+});
+
 test('the reading palette has larger text, a taller line height and a comfortable measure', () => {
   const body = block(":root[data-theme='reading']");
   assert.match(body, /font-size:\s*1\.125rem/);

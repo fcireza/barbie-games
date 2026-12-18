@@ -58,8 +58,7 @@ Layout tokens (not colors), same source:
 
 | Role | Value | Source |
 | --- | --- | --- |
-| Family (light, dark) | `system-ui, sans-serif` | `src/assets/style.css` (`:root`) |
-| Family (reading) | `ui-serif, Georgia, serif` | `src/assets/style.css` (`[data-theme='reading']`) |
+| Family (all themes) | `system-ui, sans-serif` | `src/assets/style.css` (`:root`; the reading theme does not change it) |
 | Reading size and rhythm | `1.125rem`, line-height `1.7`; `p` and `dd` capped at `68ch` | `src/assets/style.css` |
 | Intro title (`.intro h1`) | `2rem`, color `--accent` | `src/assets/style.css` |
 | Site title (`.site-title`) | `1.1rem`, weight `700`, no underline | `src/assets/style.css` |
