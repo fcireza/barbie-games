@@ -88,44 +88,78 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .site.dk[data-theme='reading'] p, .site.dk[data-theme='reading'] dd { max-width: 68ch; }
 .site.dk { margin: 0 auto; max-width: 1100px; padding: 1rem; }
 .site.dk [hidden] { display: none !important; }
-.site.dk .intro h1 { color: var(--accent); font-size: 2rem; margin: 0.5rem 0 0; }
 .site.dk .intro p { margin: 0.25rem 0 1rem; }
 .site.dk .back { margin: 0.75rem 0 0; }
+.site.dk .back a { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 5px; text-decoration: none; }
+.site.dk .back a:hover, .site.dk .back a:focus-visible { background: var(--tint); }
 .site.dk a { color: var(--accent); }
 .site.dk .menu-panel select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; }
-.site.dk .site-header { padding: 0.25rem 0 0.75rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
+.site.dk .site-header { position: sticky; top: 0; z-index: 9; background: var(--bg); padding: 0.25rem 0 0.75rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
 .site.dk .site-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .site.dk .site-title { font-weight: 700; font-size: 1.25rem; text-decoration: none; }
 .site.dk .site-search { display: flex; max-width: 36rem; margin: 0.5rem auto 0; }
 .site.dk .site-search input[type='search'] { flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-right: 0; border-radius: 5px 0 0 5px; background: var(--surface); color: var(--ink); font: inherit; }
 .site.dk .site-search input::placeholder { color: var(--ink); opacity: 0.75; }
 .site.dk .site-search button[type='submit'] { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; padding: 0 0.9rem; border: 2px solid var(--accent); border-radius: 0 5px 5px 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-.site.dk .burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
+.site.dk .site-header.compact { transform: translateY(calc(-1 * var(--bar-h, 3.25rem))); }
+.site.dk .site-header.compact .site-bar { visibility: hidden; }
+.site.dk .burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 39px; height: 39px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .site.dk .bar { display: block; width: 20px; height: 3px; border-radius: 2px; background: var(--accent); }
 .site.dk .burger[aria-expanded='true'] .bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
 .site.dk .burger[aria-expanded='true'] .bar:nth-child(2) { opacity: 0; }
 .site.dk .burger[aria-expanded='true'] .bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+.site.dk .site-header { display: grid; grid-template-columns: 1fr minmax(0, 36rem) 1fr; align-items: center; column-gap: 1rem; }
+.site.dk .site-bar { display: contents; }
+.site.dk .site-title { grid-column: 1; grid-row: 1; }
+.site.dk .site-search { grid-column: 2; grid-row: 1; max-width: none; margin: 0; }
+.site.dk .burger { grid-column: 3; grid-row: 1; justify-self: end; width: 44px; height: 44px; }
+.site.dk .site-header.compact { transform: none; }
+.site.dk .site-header.compact .site-title, .site.dk .site-header.compact .burger { visibility: hidden; }
+.site.dk html { overflow-anchor: none; }
+.site.dk .site-header.scrolled { padding: 0.1rem 0 0.4rem; }
+.site.dk .site-header.scrolled .site-title { font-size: 0.95rem; }
+.site.dk .site-header.scrolled .burger { width: 32px; height: 32px; }
+.site.dk .site-header.scrolled .site-search { margin-top: 0.3rem; }
+.site.dk .site-header.scrolled .site-search input[type='search'], .site.dk .site-header.scrolled .site-search button[type='submit'] { min-height: 36px; }
 .site.dk html.menu-open { overflow: hidden; }
 .site.dk .menu-overlay { position: fixed; inset: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.site.dk .menu-panel { position: fixed; z-index: 11; top: 0.75rem; right: 0.75rem; left: 0.75rem; max-width: 24rem; max-height: calc(100dvh - 1.5rem); margin-left: auto; box-sizing: border-box; overflow-y: auto; display: grid; gap: 0.75rem; padding: 1rem; border: 2px solid var(--tint); border-radius: 16px; background: var(--surface); color: var(--ink); }
+.site.dk .menu-panel { position: fixed; z-index: 11; top: 0.75rem; right: 0.75rem; bottom: 0.75rem; left: 0.75rem; max-width: 24rem; max-height: calc(100dvh - 1.5rem); margin-left: auto; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; border: 2px solid var(--tint); border-radius: 16px; background: var(--surface); color: var(--ink); }
 .site.dk .menu-panel:focus { outline: none; }
 .site.dk .menu-head { display: flex; align-items: center; justify-content: space-between; }
 .site.dk .menu-head h2 { margin: 0; font-size: 1.25rem; color: var(--accent); }
-.site.dk .menu-close, .site.dk .theme-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
-.site.dk .menu-filters { display: grid; gap: 0.75rem; }
+.site.dk .theme-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.site.dk .menu-head-end { display: flex; align-items: center; gap: 0.5rem; }
+.site.dk .menu-close { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
+.site.dk .menu-close::before { content: ''; position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%); box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); }
+.site.dk .menu-close svg { position: relative; width: 16px; height: 16px; }
+.site.dk .menu-middle { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+.site.dk .menu-subtitle { margin: 0; font-size: 1.05rem; color: var(--accent); }
+.site.dk .menu-filters { display: grid; gap: 0.75rem; width: 100%; }
+.site.dk .lang-toggle { display: inline-flex; height: 28px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; }
+.site.dk .lang-toggle a, .site.dk .lang-toggle span { position: relative; display: inline-flex; align-items: center; padding: 0 0.75rem; font-weight: 700; font-size: 0.9rem; text-decoration: none; }
+.site.dk .lang-toggle > :first-child { border-radius: 999px 0 0 999px; }
+.site.dk .lang-toggle > :last-child { border-radius: 0 999px 999px 0; }
+.site.dk .lang-toggle a::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+.site.dk .lang-toggle [aria-current='true'] { background: var(--accent); color: var(--on-accent); }
 .site.dk .switch { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 44px; cursor: pointer; }
 .site.dk .switch input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .site.dk .switch-track { position: relative; flex: none; width: 48px; height: 28px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; background: var(--tint); }
 .site.dk .switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); }
 .site.dk .switch:has(input:checked) .switch-track { background: var(--accent); }
 .site.dk .switch:has(input:checked) .switch-track::after { left: 23px; background: var(--on-accent); }
-.site.dk .theme-group { display: flex; gap: 0.5rem; }
+.site.dk .theme-group { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
 .site.dk .theme-btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
-.site.dk .lang-switch { margin: 0; display: flex; }
-.site.dk .lang-switch a { display: inline-flex; align-items: center; min-height: 44px; }
-.site.dk .site-search :focus-visible, .site.dk .burger:focus-visible, .site.dk .menu-close:focus-visible, .site.dk .theme-btn:focus-visible, .site.dk .menu-panel select:focus-visible, .site.dk .menu-panel a:focus-visible, .site.dk .switch:has(input:focus-visible), .site.dk .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.site.dk .site-search :focus-visible, .site.dk .burger:focus-visible, .site.dk .menu-close:focus-visible, .site.dk .theme-btn:focus-visible, .site.dk .lang-toggle a:focus-visible, .site.dk .menu-panel select:focus-visible, .site.dk .menu-panel a:focus-visible, .site.dk .switch:has(input:focus-visible), .site.dk .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .site.dk .menu-panel:not([hidden]) { animation: menu-in 0.18s ease-out; }
+.site.dk .back a { transition: background-color 0.15s ease, transform 0.15s ease; }
+.site.dk .back a:hover, .site.dk .back a:focus-visible { transform: translateX(-3px); }
 .site.dk .bar { transition: transform 0.18s, opacity 0.18s; }
+.site.dk .site-header { transition: transform 0.2s ease, padding 0.2s ease; }
+.site.dk .site-title { transition: font-size 0.2s ease; }
+.site.dk .burger { transition: width 0.2s ease, height 0.2s ease; }
+.site.dk .site-search { transition: margin-top 0.2s ease; }
+.site.dk .site-search input[type='search'], .site.dk .site-search button[type='submit'] { transition: min-height 0.2s ease; }
+.site.dk .site-header.compact .site-bar { transition: visibility 0s 0.2s; }
 .site.dk @keyframes menu-in { from { opacity: 0; transform: translateY(-0.5rem); } }
 .site.dk .games, .site.dk .featured ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0.75rem; }
 .site.dk .game { position: relative; }
@@ -144,9 +178,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .site.dk .meta { font-size: 0.85rem; opacity: 0.75; }
 .site.dk .featured { background: var(--tint); border-radius: 16px; padding: 1rem; margin-bottom: 1.5rem; }
 .site.dk .featured h2 { margin-top: 0; color: var(--accent); }
+.site.dk .featured h3 { margin: 0.75rem 0 0.25rem; font-size: 1.1rem; color: var(--accent); }
+.site.dk .game-group h2 { margin: 1rem 0 0.5rem; font-size: 1.25rem; color: var(--accent); }
 .site.dk .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .site.dk .details dt { font-weight: 600; }
-.site.dk .player { margin: 0 0 1rem; }
+.site.dk .player { position: relative; width: min(100%, calc(var(--game-room) * 4 / 3)); margin: 0 auto 1rem; }
 .site.dk .player iframe { display: block; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 4 / 3)); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
 .site.dk:has(.game-frame, .site.dk .player) { max-width: none; }
 .site.dk .rotate-hint { margin: 0 0 0.5rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); font-size: 0.9rem; }
@@ -155,11 +191,22 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .site.dk footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .site.dk .play { margin: 0 auto; }
 .site.dk .play h1 { color: var(--accent); }
-.site.dk main > h1 { display: inline-block; margin: 0.5rem 0.25rem 0.5rem 0; }
-.site.dk main > .fav { vertical-align: middle; }
-.site.dk .game-frame { box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
+.site.dk .title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.site.dk .title-row h1 { margin: 0.5rem 0; }
+.site.dk .game-frame { position: relative; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
 .site.dk .game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .site.dk .game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--tint); }
+.site.dk .game-frame p.game-controls { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-width: none; margin: 0; padding: 0.3rem 0.75rem; background: color-mix(in srgb, var(--bg) 50%, transparent); color: var(--ink); font-size: 0.8rem; line-height: 1.3; pointer-events: none; }
+.site.dk .fs-toggle { position: absolute; top: 0.5rem; right: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.site.dk .fs-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+.site.dk .fs-toggle[aria-pressed='false'] .fs-compress, .site.dk .fs-toggle[aria-pressed='true'] .fs-expand { display: none; }
+.site.dk .fs-hint { display: none; position: absolute; top: 0.5rem; left: 0.5rem; right: 4rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); color: var(--ink); font-size: 0.9rem; pointer-events: none; }
+.site.dk .is-fullscreen .fs-hint { display: block; }
+.site.dk html.fs-lock { overflow: hidden; }
+.site.dk .game-frame:fullscreen, .site.dk .game-frame.is-fullscreen, .site.dk .player:fullscreen, .site.dk .player.is-fullscreen { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--player-bg); }
+.site.dk .game-frame:fullscreen canvas, .site.dk .game-frame.is-fullscreen canvas { width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
+.site.dk .player:fullscreen iframe, .site.dk .player.is-fullscreen iframe { width: min(100vw, calc(100dvh * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
+.site.dk .player:fullscreen figcaption, .site.dk .player.is-fullscreen figcaption { display: none; }
 .site.dk .wardrobe { margin-top: 1rem; display: grid; gap: 0.75rem; }
 .site.dk .wardrobe-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 0.75rem; }
 .site.dk .wardrobe-group { margin: 0; padding: 0.5rem 0.75rem 0.75rem; border: 2px solid var(--tint); border-radius: 12px; background: var(--surface); }
@@ -224,42 +271,55 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .site.ph[data-theme='reading'] p, .site.ph[data-theme='reading'] dd { max-width: 68ch; }
 .site.ph { margin: 0 auto; max-width: 1100px; padding: 1rem; }
 .site.ph [hidden] { display: none !important; }
-.site.ph .intro h1 { color: var(--accent); font-size: 2rem; margin: 0.5rem 0 0; }
 .site.ph .intro p { margin: 0.25rem 0 1rem; }
 .site.ph .back { margin: 0.75rem 0 0; }
+.site.ph .back a { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 5px; text-decoration: none; }
+.site.ph .back a:hover, .site.ph .back a:focus-visible { background: var(--tint); }
 .site.ph a { color: var(--accent); }
 .site.ph .menu-panel select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; }
-.site.ph .site-header { padding: 0.25rem 0 0.75rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
+.site.ph .site-header { position: sticky; top: 0; z-index: 9; background: var(--bg); padding: 0.25rem 0 0.75rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
 .site.ph .site-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .site.ph .site-title { font-weight: 700; font-size: 1.25rem; text-decoration: none; }
 .site.ph .site-search { display: flex; max-width: 36rem; margin: 0.5rem auto 0; }
 .site.ph .site-search input[type='search'] { flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-right: 0; border-radius: 5px 0 0 5px; background: var(--surface); color: var(--ink); font: inherit; }
 .site.ph .site-search input::placeholder { color: var(--ink); opacity: 0.75; }
 .site.ph .site-search button[type='submit'] { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; padding: 0 0.9rem; border: 2px solid var(--accent); border-radius: 0 5px 5px 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
-.site.ph .burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
+.site.ph .site-header.compact { transform: translateY(calc(-1 * var(--bar-h, 3.25rem))); }
+.site.ph .site-header.compact .site-bar { visibility: hidden; }
+.site.ph .burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 39px; height: 39px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .site.ph .bar { display: block; width: 20px; height: 3px; border-radius: 2px; background: var(--accent); }
 .site.ph .burger[aria-expanded='true'] .bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
 .site.ph .burger[aria-expanded='true'] .bar:nth-child(2) { opacity: 0; }
 .site.ph .burger[aria-expanded='true'] .bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 .site.ph html.menu-open { overflow: hidden; }
 .site.ph .menu-overlay { position: fixed; inset: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.site.ph .menu-panel { position: fixed; z-index: 11; top: 0.75rem; right: 0.75rem; left: 0.75rem; max-width: 24rem; max-height: calc(100dvh - 1.5rem); margin-left: auto; box-sizing: border-box; overflow-y: auto; display: grid; gap: 0.75rem; padding: 1rem; border: 2px solid var(--tint); border-radius: 16px; background: var(--surface); color: var(--ink); }
+.site.ph .menu-panel { position: fixed; z-index: 11; top: 0.75rem; right: 0.75rem; bottom: 0.75rem; left: 0.75rem; max-width: 24rem; max-height: calc(100dvh - 1.5rem); margin-left: auto; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; border: 2px solid var(--tint); border-radius: 16px; background: var(--surface); color: var(--ink); }
 .site.ph .menu-panel:focus { outline: none; }
 .site.ph .menu-head { display: flex; align-items: center; justify-content: space-between; }
 .site.ph .menu-head h2 { margin: 0; font-size: 1.25rem; color: var(--accent); }
-.site.ph .menu-close, .site.ph .theme-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
-.site.ph .menu-filters { display: grid; gap: 0.75rem; }
+.site.ph .theme-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.site.ph .menu-head-end { display: flex; align-items: center; gap: 0.5rem; }
+.site.ph .menu-close { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
+.site.ph .menu-close::before { content: ''; position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%); box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); }
+.site.ph .menu-close svg { position: relative; width: 16px; height: 16px; }
+.site.ph .menu-middle { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
+.site.ph .menu-subtitle { margin: 0; font-size: 1.05rem; color: var(--accent); }
+.site.ph .menu-filters { display: grid; gap: 0.75rem; width: 100%; }
+.site.ph .lang-toggle { display: inline-flex; height: 28px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; }
+.site.ph .lang-toggle a, .site.ph .lang-toggle span { position: relative; display: inline-flex; align-items: center; padding: 0 0.75rem; font-weight: 700; font-size: 0.9rem; text-decoration: none; }
+.site.ph .lang-toggle > :first-child { border-radius: 999px 0 0 999px; }
+.site.ph .lang-toggle > :last-child { border-radius: 0 999px 999px 0; }
+.site.ph .lang-toggle a::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+.site.ph .lang-toggle [aria-current='true'] { background: var(--accent); color: var(--on-accent); }
 .site.ph .switch { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 44px; cursor: pointer; }
 .site.ph .switch input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .site.ph .switch-track { position: relative; flex: none; width: 48px; height: 28px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; background: var(--tint); }
 .site.ph .switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); }
 .site.ph .switch:has(input:checked) .switch-track { background: var(--accent); }
 .site.ph .switch:has(input:checked) .switch-track::after { left: 23px; background: var(--on-accent); }
-.site.ph .theme-group { display: flex; gap: 0.5rem; }
+.site.ph .theme-group { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
 .site.ph .theme-btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
-.site.ph .lang-switch { margin: 0; display: flex; }
-.site.ph .lang-switch a { display: inline-flex; align-items: center; min-height: 44px; }
-.site.ph .site-search :focus-visible, .site.ph .burger:focus-visible, .site.ph .menu-close:focus-visible, .site.ph .theme-btn:focus-visible, .site.ph .menu-panel select:focus-visible, .site.ph .menu-panel a:focus-visible, .site.ph .switch:has(input:focus-visible), .site.ph .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.site.ph .site-search :focus-visible, .site.ph .burger:focus-visible, .site.ph .menu-close:focus-visible, .site.ph .theme-btn:focus-visible, .site.ph .lang-toggle a:focus-visible, .site.ph .menu-panel select:focus-visible, .site.ph .menu-panel a:focus-visible, .site.ph .switch:has(input:focus-visible), .site.ph .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .site.ph @keyframes menu-in { from { opacity: 0; transform: translateY(-0.5rem); } }
 .site.ph .games, .site.ph .featured ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0.75rem; }
 .site.ph .game { position: relative; }
@@ -278,9 +338,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .site.ph .meta { font-size: 0.85rem; opacity: 0.75; }
 .site.ph .featured { background: var(--tint); border-radius: 16px; padding: 1rem; margin-bottom: 1.5rem; }
 .site.ph .featured h2 { margin-top: 0; color: var(--accent); }
+.site.ph .featured h3 { margin: 0.75rem 0 0.25rem; font-size: 1.1rem; color: var(--accent); }
+.site.ph .game-group h2 { margin: 1rem 0 0.5rem; font-size: 1.25rem; color: var(--accent); }
 .site.ph .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .site.ph .details dt { font-weight: 600; }
-.site.ph .player { margin: 0 0 1rem; }
+.site.ph .player { position: relative; width: min(100%, calc(var(--game-room) * 4 / 3)); margin: 0 auto 1rem; }
 .site.ph .player iframe { display: block; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 4 / 3)); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
 .site.ph:has(.game-frame, .site.ph .player) { max-width: none; }
 .site.ph .rotate-hint { margin: 0 0 0.5rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); font-size: 0.9rem; }
@@ -288,11 +350,21 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .site.ph footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .site.ph .play { margin: 0 auto; }
 .site.ph .play h1 { color: var(--accent); }
-.site.ph main > h1 { display: inline-block; margin: 0.5rem 0.25rem 0.5rem 0; }
-.site.ph main > .fav { vertical-align: middle; }
-.site.ph .game-frame { box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
+.site.ph .title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.site.ph .title-row h1 { margin: 0.5rem 0; }
+.site.ph .game-frame { position: relative; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
 .site.ph .game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .site.ph .game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--tint); }
+.site.ph .game-frame p.game-controls { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-width: none; margin: 0; padding: 0.3rem 0.75rem; background: color-mix(in srgb, var(--bg) 50%, transparent); color: var(--ink); font-size: 0.8rem; line-height: 1.3; pointer-events: none; }
+.site.ph .fs-toggle { position: absolute; top: 0.5rem; right: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.site.ph .fs-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+.site.ph .fs-toggle[aria-pressed='false'] .fs-compress, .site.ph .fs-toggle[aria-pressed='true'] .fs-expand { display: none; }
+.site.ph .fs-hint { display: none; position: absolute; top: 0.5rem; left: 0.5rem; right: 4rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); color: var(--ink); font-size: 0.9rem; pointer-events: none; }
+.site.ph html.fs-lock { overflow: hidden; }
+.site.ph .game-frame:fullscreen, .site.ph .game-frame.is-fullscreen, .site.ph .player:fullscreen, .site.ph .player.is-fullscreen { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--player-bg); }
+.site.ph .game-frame:fullscreen canvas, .site.ph .game-frame.is-fullscreen canvas { width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
+.site.ph .player:fullscreen iframe, .site.ph .player.is-fullscreen iframe { width: min(100vw, calc(100dvh * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
+.site.ph .player:fullscreen figcaption, .site.ph .player.is-fullscreen figcaption { display: none; }
 .site.ph .wardrobe { margin-top: 1rem; display: grid; gap: 0.75rem; }
 .site.ph .wardrobe-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 0.75rem; }
 .site.ph .wardrobe-group { margin: 0; padding: 0.5rem 0.75rem 0.75rem; border: 2px solid var(--tint); border-radius: 12px; background: var(--surface); }
@@ -338,24 +410,27 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </header>
 <div id="menu-overlay" class="menu-overlay" hidden></div>
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú" tabindex="-1" hidden>
-<div class="menu-head"><h2>Menú</h2><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="menu-head"><h2>Menú</h2><div class="menu-head-end"><div class="lang-toggle" role="group" aria-label="Idioma"><span aria-current="true">ESP</span><a href="#" hreflang="en" lang="en">ENG</a></div><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+<div class="menu-middle">
+<h3 class="menu-subtitle">Filtros</h3>
 <div class="menu-filters">
 <select id="cat" name="cat" aria-label="Categoría"><option value="all">Todos</option><option value="original">Juegos originales</option><option value="catalog">Catálogo del Internet Archive</option></select>
 <select id="platform" name="platform" aria-label="Plataforma"><option value="">Todas las plataformas</option><option value="Atari 2600">Atari 2600</option><option value="Commodore 64">Commodore 64</option><option value="Game Boy">Game Boy</option><option value="Game Boy Advance">Game Boy Advance</option><option value="Game Boy Color">Game Boy Color</option><option value="Game Gear">Game Gear</option><option value="Gameboy Color">Gameboy Color</option><option value="Genesis">Genesis</option><option value="MS-DOS">MS-DOS</option><option value="NES">NES</option><option value="Nintendo 3DS">Nintendo 3DS</option><option value="Nintendo DS">Nintendo DS</option><option value="PlayStation">PlayStation</option><option value="PlayStation 2">PlayStation 2</option><option value="Sega Genesis">Sega Genesis</option><option value="SNES">SNES</option><option value="TRS-80 MC-10">TRS-80 MC-10</option><option value="Web (Flash)">Web (Flash)</option><option value="Wii">Wii</option><option value="Windows">Windows</option></select>
 <select id="decade" name="decade" aria-label="Década"><option value="">Todas las décadas</option><option value="1980">Década de 1980</option><option value="1990">Década de 1990</option><option value="2000">Década de 2000</option><option value="2010">Década de 2010</option><option value="2020">Década de 2020</option></select>
 <label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>Solo favoritos</span></label>
 </div>
+</div>
 <div class="theme-group" role="group" aria-label="Tema"><button type="button" class="theme-btn" data-mode="light" aria-pressed="true" aria-label="Claro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" class="theme-btn" data-mode="dark" aria-pressed="false" aria-label="Oscuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button type="button" class="theme-btn" data-mode="reading" aria-pressed="false" aria-label="Lectura"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg></button></div>
-<nav class="lang-switch"><a href="#" hreflang="en" lang="en">English</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"></p>
 <div class="intro">
-<h1>Juegos de Barbie</h1>
 <p>156 juegos para jugar en el navegador.</p>
 </div>
 <main>
 <section class="featured">
-<h2>Destacado: Barbie: Fairytopia</h2>
+<h2>Destacados</h2>
+<div class="game-group" data-group="original">
+<h3>Propios</h3>
 <ul>
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -392,6 +467,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <span class="meta">Juego original · vestí a Barbie, Lula y Milo · en el navegador</span></span></a>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="true" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
+</ul>
+</div>
+<div class="game-group" data-group="catalog">
+<h3>Juegos de Barbie</h3>
+<ul>
 <li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia-catalog" data-title="barbie fairytopia mermaidia catalog" data-platforms="Web (Flash)" data-decade="2000">
 <a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie Fairytopia Mermaidia Catalog</span>
 <span class="meta">2006 · Web (Flash)</span></span></a>
@@ -408,9 +488,12 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <button type="button" class="fav" data-id="barbie-fairytopia-mermaidia" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</div>
 </section>
 <p id="count" aria-live="polite">166 juegos en la página</p>
 <p id="empty" hidden>Todavía no tenés favoritos: tocá el corazón de un juego.</p>
+<section class="game-group" data-group="original">
+<h2>Propios</h2>
 <ul class="games">
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -447,17 +530,9 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <span class="meta">Juego original · vestí a Barbie, Lula y Milo · en el navegador</span></span></a>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="true" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
-<li class="game" data-kind="catalog" data-id="barbie-1984" data-title="barbie" data-platforms="Commodore 64" data-decade="1980">
-<a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie</span>
-<span class="meta">1984 · Commodore 64</span></span></a>
-<button type="button" class="fav" data-id="barbie-1984" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
-</li>
-<li class="game" data-kind="catalog" data-id="barbie-1991" data-title="barbie" data-platforms="MS-DOS|NES" data-decade="1990">
-<a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie</span>
-<span class="meta">1991 · MS-DOS, NES</span></span></a>
-<button type="button" class="fav" data-id="barbie-1991" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</section>
 </main><footer><p>Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.</p></footer>
 
 
@@ -476,24 +551,27 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </header>
 <div id="menu-overlay" class="menu-overlay" hidden></div>
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú" tabindex="-1" hidden>
-<div class="menu-head"><h2>Menú</h2><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="menu-head"><h2>Menú</h2><div class="menu-head-end"><div class="lang-toggle" role="group" aria-label="Idioma"><span aria-current="true">ESP</span><a href="#" hreflang="en" lang="en">ENG</a></div><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+<div class="menu-middle">
+<h3 class="menu-subtitle">Filtros</h3>
 <div class="menu-filters">
 <select id="cat" name="cat" aria-label="Categoría"><option value="all">Todos</option><option value="original">Juegos originales</option><option value="catalog">Catálogo del Internet Archive</option></select>
 <select id="platform" name="platform" aria-label="Plataforma"><option value="">Todas las plataformas</option><option value="Atari 2600">Atari 2600</option><option value="Commodore 64">Commodore 64</option><option value="Game Boy">Game Boy</option><option value="Game Boy Advance">Game Boy Advance</option><option value="Game Boy Color">Game Boy Color</option><option value="Game Gear">Game Gear</option><option value="Gameboy Color">Gameboy Color</option><option value="Genesis">Genesis</option><option value="MS-DOS">MS-DOS</option><option value="NES">NES</option><option value="Nintendo 3DS">Nintendo 3DS</option><option value="Nintendo DS">Nintendo DS</option><option value="PlayStation">PlayStation</option><option value="PlayStation 2">PlayStation 2</option><option value="Sega Genesis">Sega Genesis</option><option value="SNES">SNES</option><option value="TRS-80 MC-10">TRS-80 MC-10</option><option value="Web (Flash)">Web (Flash)</option><option value="Wii">Wii</option><option value="Windows">Windows</option></select>
 <select id="decade" name="decade" aria-label="Década"><option value="">Todas las décadas</option><option value="1980">Década de 1980</option><option value="1990">Década de 1990</option><option value="2000">Década de 2000</option><option value="2010">Década de 2010</option><option value="2020">Década de 2020</option></select>
 <label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>Solo favoritos</span></label>
 </div>
+</div>
 <div class="theme-group" role="group" aria-label="Tema"><button type="button" class="theme-btn" data-mode="light" aria-pressed="false" aria-label="Claro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" class="theme-btn" data-mode="dark" aria-pressed="true" aria-label="Oscuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button type="button" class="theme-btn" data-mode="reading" aria-pressed="false" aria-label="Lectura"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg></button></div>
-<nav class="lang-switch"><a href="#" hreflang="en" lang="en">English</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"></p>
 <div class="intro">
-<h1>Juegos de Barbie</h1>
 <p>156 juegos para jugar en el navegador.</p>
 </div>
 <main>
 <section class="featured">
-<h2>Destacado: Barbie: Fairytopia</h2>
+<h2>Destacados</h2>
+<div class="game-group" data-group="original">
+<h3>Propios</h3>
 <ul>
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -530,6 +608,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <span class="meta">Juego original · vestí a Barbie, Lula y Milo · en el navegador</span></span></a>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="true" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
+</ul>
+</div>
+<div class="game-group" data-group="catalog">
+<h3>Juegos de Barbie</h3>
+<ul>
 <li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia-catalog" data-title="barbie fairytopia mermaidia catalog" data-platforms="Web (Flash)" data-decade="2000">
 <a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie Fairytopia Mermaidia Catalog</span>
 <span class="meta">2006 · Web (Flash)</span></span></a>
@@ -546,9 +629,12 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <button type="button" class="fav" data-id="barbie-fairytopia-mermaidia" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</div>
 </section>
 <p id="count" aria-live="polite">166 juegos en la página</p>
 <p id="empty" hidden>Todavía no tenés favoritos: tocá el corazón de un juego.</p>
+<section class="game-group" data-group="original">
+<h2>Propios</h2>
 <ul class="games">
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -585,17 +671,9 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <span class="meta">Juego original · vestí a Barbie, Lula y Milo · en el navegador</span></span></a>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="true" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
-<li class="game" data-kind="catalog" data-id="barbie-1984" data-title="barbie" data-platforms="Commodore 64" data-decade="1980">
-<a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie</span>
-<span class="meta">1984 · Commodore 64</span></span></a>
-<button type="button" class="fav" data-id="barbie-1984" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
-</li>
-<li class="game" data-kind="catalog" data-id="barbie-1991" data-title="barbie" data-platforms="MS-DOS|NES" data-decade="1990">
-<a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie</span>
-<span class="meta">1991 · MS-DOS, NES</span></span></a>
-<button type="button" class="fav" data-id="barbie-1991" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</section>
 </main><footer><p>Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.</p></footer>
 
 
@@ -614,24 +692,27 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </header>
 <div id="menu-overlay" class="menu-overlay" hidden></div>
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú" tabindex="-1" hidden>
-<div class="menu-head"><h2>Menú</h2><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="menu-head"><h2>Menú</h2><div class="menu-head-end"><div class="lang-toggle" role="group" aria-label="Idioma"><span aria-current="true">ESP</span><a href="#" hreflang="en" lang="en">ENG</a></div><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+<div class="menu-middle">
+<h3 class="menu-subtitle">Filtros</h3>
 <div class="menu-filters">
 <select id="cat" name="cat" aria-label="Categoría"><option value="all">Todos</option><option value="original">Juegos originales</option><option value="catalog">Catálogo del Internet Archive</option></select>
 <select id="platform" name="platform" aria-label="Plataforma"><option value="">Todas las plataformas</option><option value="Atari 2600">Atari 2600</option><option value="Commodore 64">Commodore 64</option><option value="Game Boy">Game Boy</option><option value="Game Boy Advance">Game Boy Advance</option><option value="Game Boy Color">Game Boy Color</option><option value="Game Gear">Game Gear</option><option value="Gameboy Color">Gameboy Color</option><option value="Genesis">Genesis</option><option value="MS-DOS">MS-DOS</option><option value="NES">NES</option><option value="Nintendo 3DS">Nintendo 3DS</option><option value="Nintendo DS">Nintendo DS</option><option value="PlayStation">PlayStation</option><option value="PlayStation 2">PlayStation 2</option><option value="Sega Genesis">Sega Genesis</option><option value="SNES">SNES</option><option value="TRS-80 MC-10">TRS-80 MC-10</option><option value="Web (Flash)">Web (Flash)</option><option value="Wii">Wii</option><option value="Windows">Windows</option></select>
 <select id="decade" name="decade" aria-label="Década"><option value="">Todas las décadas</option><option value="1980">Década de 1980</option><option value="1990">Década de 1990</option><option value="2000">Década de 2000</option><option value="2010">Década de 2010</option><option value="2020">Década de 2020</option></select>
 <label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>Solo favoritos</span></label>
 </div>
+</div>
 <div class="theme-group" role="group" aria-label="Tema"><button type="button" class="theme-btn" data-mode="light" aria-pressed="false" aria-label="Claro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" class="theme-btn" data-mode="dark" aria-pressed="false" aria-label="Oscuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button type="button" class="theme-btn" data-mode="reading" aria-pressed="true" aria-label="Lectura"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg></button></div>
-<nav class="lang-switch"><a href="#" hreflang="en" lang="en">English</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"></p>
 <div class="intro">
-<h1>Juegos de Barbie</h1>
 <p>156 juegos para jugar en el navegador.</p>
 </div>
 <main>
 <section class="featured">
-<h2>Destacado: Barbie: Fairytopia</h2>
+<h2>Destacados</h2>
+<div class="game-group" data-group="original">
+<h3>Propios</h3>
 <ul>
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -668,6 +749,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <span class="meta">Juego original · vestí a Barbie, Lula y Milo · en el navegador</span></span></a>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="true" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
+</ul>
+</div>
+<div class="game-group" data-group="catalog">
+<h3>Juegos de Barbie</h3>
+<ul>
 <li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia-catalog" data-title="barbie fairytopia mermaidia catalog" data-platforms="Web (Flash)" data-decade="2000">
 <a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie Fairytopia Mermaidia Catalog</span>
 <span class="meta">2006 · Web (Flash)</span></span></a>
@@ -684,9 +770,12 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <button type="button" class="fav" data-id="barbie-fairytopia-mermaidia" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</div>
 </section>
 <p id="count" aria-live="polite">166 juegos en la página</p>
 <p id="empty" hidden>Todavía no tenés favoritos: tocá el corazón de un juego.</p>
+<section class="game-group" data-group="original">
+<h2>Propios</h2>
 <ul class="games">
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -723,17 +812,9 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <span class="meta">Juego original · vestí a Barbie, Lula y Milo · en el navegador</span></span></a>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="true" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
-<li class="game" data-kind="catalog" data-id="barbie-1984" data-title="barbie" data-platforms="Commodore 64" data-decade="1980">
-<a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie</span>
-<span class="meta">1984 · Commodore 64</span></span></a>
-<button type="button" class="fav" data-id="barbie-1984" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
-</li>
-<li class="game" data-kind="catalog" data-id="barbie-1991" data-title="barbie" data-platforms="MS-DOS|NES" data-decade="1990">
-<a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie</span>
-<span class="meta">1991 · MS-DOS, NES</span></span></a>
-<button type="button" class="fav" data-id="barbie-1991" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</section>
 </main><footer><p>Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.</p></footer>
 
 
@@ -753,24 +834,27 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </header>
 <div id="menu-overlay" class="menu-overlay" hidden></div>
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú" tabindex="-1" hidden>
-<div class="menu-head"><h2>Menú</h2><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="menu-head"><h2>Menú</h2><div class="menu-head-end"><div class="lang-toggle" role="group" aria-label="Idioma"><span aria-current="true">ESP</span><a href="#" hreflang="en" lang="en">ENG</a></div><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+<div class="menu-middle">
+<h3 class="menu-subtitle">Filtros</h3>
 <div class="menu-filters">
 <select id="cat" name="cat" aria-label="Categoría"><option value="all">Todos</option><option value="original">Juegos originales</option><option value="catalog">Catálogo del Internet Archive</option></select>
 <select id="platform" name="platform" aria-label="Plataforma"><option value="">Todas las plataformas</option><option value="Atari 2600">Atari 2600</option><option value="Commodore 64">Commodore 64</option><option value="Game Boy">Game Boy</option><option value="Game Boy Advance">Game Boy Advance</option><option value="Game Boy Color">Game Boy Color</option><option value="Game Gear">Game Gear</option><option value="Gameboy Color">Gameboy Color</option><option value="Genesis">Genesis</option><option value="MS-DOS">MS-DOS</option><option value="NES">NES</option><option value="Nintendo 3DS">Nintendo 3DS</option><option value="Nintendo DS">Nintendo DS</option><option value="PlayStation">PlayStation</option><option value="PlayStation 2">PlayStation 2</option><option value="Sega Genesis">Sega Genesis</option><option value="SNES">SNES</option><option value="TRS-80 MC-10">TRS-80 MC-10</option><option value="Web (Flash)">Web (Flash)</option><option value="Wii">Wii</option><option value="Windows">Windows</option></select>
 <select id="decade" name="decade" aria-label="Década"><option value="">Todas las décadas</option><option value="1980">Década de 1980</option><option value="1990">Década de 1990</option><option value="2000">Década de 2000</option><option value="2010">Década de 2010</option><option value="2020">Década de 2020</option></select>
 <label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>Solo favoritos</span></label>
 </div>
+</div>
 <div class="theme-group" role="group" aria-label="Tema"><button type="button" class="theme-btn" data-mode="light" aria-pressed="true" aria-label="Claro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" class="theme-btn" data-mode="dark" aria-pressed="false" aria-label="Oscuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button type="button" class="theme-btn" data-mode="reading" aria-pressed="false" aria-label="Lectura"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg></button></div>
-<nav class="lang-switch"><a href="#" hreflang="en" lang="en">English</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"></p>
 <div class="intro">
-<h1>Juegos de Barbie</h1>
 <p>156 juegos para jugar en el navegador.</p>
 </div>
 <main>
 <section class="featured">
-<h2>Destacado: Barbie: Fairytopia</h2>
+<h2>Destacados</h2>
+<div class="game-group" data-group="original">
+<h3>Propios</h3>
 <ul>
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -807,6 +891,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <span class="meta">Juego original · vestí a Barbie, Lula y Milo · en el navegador</span></span></a>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
+</ul>
+</div>
+<div class="game-group" data-group="catalog">
+<h3>Juegos de Barbie</h3>
+<ul>
 <li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia-catalog" data-title="barbie fairytopia mermaidia catalog" data-platforms="Web (Flash)" data-decade="2000">
 <a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie Fairytopia Mermaidia Catalog</span>
 <span class="meta">2006 · Web (Flash)</span></span></a>
@@ -823,9 +912,12 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <button type="button" class="fav" data-id="barbie-fairytopia-mermaidia" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</div>
 </section>
 <p id="count" aria-live="polite" data-template="{shown} de {total} juegos"></p>
 <p id="empty" hidden>Todavía no tenés favoritos: tocá el corazón de un juego.</p>
+<section class="game-group" data-group="original">
+<h2>Propios</h2>
 <ul class="games">
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -858,6 +950,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <button type="button" class="fav" data-id="original:paw-valley" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</section>
 </main><footer><p>Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.</p></footer>
 
 
@@ -876,24 +969,27 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </header>
 
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú" tabindex="-1">
-<div class="menu-head"><h2>Menú</h2><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="menu-head"><h2>Menú</h2><div class="menu-head-end"><div class="lang-toggle" role="group" aria-label="Idioma"><span aria-current="true">ESP</span><a href="#" hreflang="en" lang="en">ENG</a></div><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+<div class="menu-middle">
+<h3 class="menu-subtitle">Filtros</h3>
 <div class="menu-filters">
 <select id="cat" name="cat" aria-label="Categoría"><option value="all">Todos</option><option value="original">Juegos originales</option><option value="catalog">Catálogo del Internet Archive</option></select>
 <select id="platform" name="platform" aria-label="Plataforma"><option value="">Todas las plataformas</option><option value="Atari 2600">Atari 2600</option><option value="Commodore 64">Commodore 64</option><option value="Game Boy">Game Boy</option><option value="Game Boy Advance">Game Boy Advance</option><option value="Game Boy Color">Game Boy Color</option><option value="Game Gear">Game Gear</option><option value="Gameboy Color">Gameboy Color</option><option value="Genesis">Genesis</option><option value="MS-DOS">MS-DOS</option><option value="NES">NES</option><option value="Nintendo 3DS">Nintendo 3DS</option><option value="Nintendo DS">Nintendo DS</option><option value="PlayStation">PlayStation</option><option value="PlayStation 2">PlayStation 2</option><option value="Sega Genesis">Sega Genesis</option><option value="SNES">SNES</option><option value="TRS-80 MC-10">TRS-80 MC-10</option><option value="Web (Flash)">Web (Flash)</option><option value="Wii">Wii</option><option value="Windows">Windows</option></select>
 <select id="decade" name="decade" aria-label="Década"><option value="">Todas las décadas</option><option value="1980">Década de 1980</option><option value="1990">Década de 1990</option><option value="2000">Década de 2000</option><option value="2010">Década de 2010</option><option value="2020">Década de 2020</option></select>
 <label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>Solo favoritos</span></label>
 </div>
+</div>
 <div class="theme-group" role="group" aria-label="Tema"><button type="button" class="theme-btn" data-mode="light" aria-pressed="false" aria-label="Claro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" class="theme-btn" data-mode="dark" aria-pressed="true" aria-label="Oscuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button type="button" class="theme-btn" data-mode="reading" aria-pressed="false" aria-label="Lectura"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg></button></div>
-<nav class="lang-switch"><a href="#" hreflang="en" lang="en">English</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"></p>
 <div class="intro">
-<h1>Juegos de Barbie</h1>
 <p>156 juegos para jugar en el navegador.</p>
 </div>
 <main>
 <section class="featured">
-<h2>Destacado: Barbie: Fairytopia</h2>
+<h2>Destacados</h2>
+<div class="game-group" data-group="original">
+<h3>Propios</h3>
 <ul>
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -930,6 +1026,11 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <span class="meta">Juego original · vestí a Barbie, Lula y Milo · en el navegador</span></span></a>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
+</ul>
+</div>
+<div class="game-group" data-group="catalog">
+<h3>Juegos de Barbie</h3>
+<ul>
 <li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia-catalog" data-title="barbie fairytopia mermaidia catalog" data-platforms="Web (Flash)" data-decade="2000">
 <a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie Fairytopia Mermaidia Catalog</span>
 <span class="meta">2006 · Web (Flash)</span></span></a>
@@ -946,9 +1047,12 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <button type="button" class="fav" data-id="barbie-fairytopia-mermaidia" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</div>
 </section>
 <p id="count" aria-live="polite" data-template="{shown} de {total} juegos"></p>
 <p id="empty" hidden>Todavía no tenés favoritos: tocá el corazón de un juego.</p>
+<section class="game-group" data-group="original">
+<h2>Propios</h2>
 <ul class="games">
 <li class="game" data-kind="original" data-id="original:rainbow-paws" data-title="juga patitas del arcoiris" data-platforms="" data-decade="">
 <a href="#"><span class="cover cv-rainbow-paws"></span><span class="text"><span class="title">Jugá Patitas del Arcoíris</span>
@@ -981,11 +1085,12 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 <button type="button" class="fav" data-id="original:paw-valley" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
 </li>
 </ul>
+</section>
 </main><footer><p>Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.</p></footer>
 
 
 </div></div></figure></li>
-<li class="m phone"><h3>Celular · juego</h3><p class="n">El juego ocupa el alto disponible y un aviso pide girar el teléfono.</p>
+<li class="m phone"><h3>Celular · juego</h3><p class="n">Volver, título con el favorito a la derecha, descripción antes del juego, botón de pantalla completa y controles tenues abajo.</p>
 <figure class="frame" style="width:359px"><div class="vp" style="height:600px"><div class="site ph" data-theme="light" inert style="width:390px;zoom:0.9;--game-room:230px;">
 <header class="site-header">
 <div class="site-bar">
@@ -999,28 +1104,32 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </header>
 <div id="menu-overlay" class="menu-overlay" hidden></div>
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú" tabindex="-1" hidden>
-<div class="menu-head"><h2>Menú</h2><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="menu-head"><h2>Menú</h2><div class="menu-head-end"><div class="lang-toggle" role="group" aria-label="Idioma"><span aria-current="true">ESP</span><a href="#" hreflang="en" lang="en">ENG</a></div><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
 <div class="theme-group" role="group" aria-label="Tema"><button type="button" class="theme-btn" data-mode="light" aria-pressed="true" aria-label="Claro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" class="theme-btn" data-mode="dark" aria-pressed="false" aria-label="Oscuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button type="button" class="theme-btn" data-mode="reading" aria-pressed="false" aria-label="Lectura"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg></button></div>
-<nav class="lang-switch"><a href="#" hreflang="en" lang="en">English</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"></p>
-<p class="back"><a href="#">&larr; Volver a Juegos de Barbie</a></p>
+<p class="back"><a href="#">&larr; Volver</a></p>
 <main class="play">
+<div class="title-row">
 <h1>Vestidor de Patitas</h1>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
-<p class="rotate-hint">Girá el teléfono para ver el juego más grande.</p>
-<div class="game-frame" id="game" data-strings="{&quot;title&quot;:&quot;Vestidor de Patitas&quot;,&quot;save&quot;:&quot;Guardar&quot;,&quot;reset&quot;:&quot;Restablecer&quot;,&quot;saved&quot;:&quot;¡Look guardado! Ya aparece en todos los juegos.&quot;,&quot;unsaved&quot;:&quot;Cambios sin guardar.&quot;,&quot;clean&quot;:&quot;Elegí una opción para probar el look.&quot;,&quot;noStorage&quot;:&quot;No se pudo guardar: el almacenamiento del navegador no está disponible.&quot;,&quot;previewLabel&quot;:&quot;Vista previa del look&quot;,&quot;groups&quot;:{&quot;dog&quot;:&quot;Personaje&quot;,&quot;bow&quot;:&quot;Moño&quot;,&quot;wings&quot;:&quot;Alas&quot;,&quot;collar&quot;:&quot;Collar&quot;,&quot;accessory&quot;:&quot;Accesorio&quot;},&quot;options&quot;:{&quot;bow&quot;:{&quot;pink&quot;:&quot;Rosa&quot;,&quot;violet&quot;:&quot;Violeta&quot;,&quot;sky&quot;:&quot;Celeste&quot;,&quot;mint&quot;:&quot;Menta&quot;,&quot;gold&quot;:&quot;Dorado&quot;},&quot;wings&quot;:{&quot;rainbow&quot;:&quot;Arcoíris&quot;,&quot;sky&quot;:&quot;Celeste&quot;,&quot;rose&quot;:&quot;Rosa&quot;,&quot;gold&quot;:&quot;Dorado&quot;},&quot;collar&quot;:{&quot;none&quot;:&quot;Ninguno&quot;,&quot;pearls&quot;:&quot;Perlas&quot;,&quot;hearts&quot;:&quot;Corazones&quot;,&quot;stars&quot;:&quot;Estrellas&quot;,&quot;bell&quot;:&quot;Cascabel&quot;},&quot;accessory&quot;:{&quot;none&quot;:&quot;Ninguno&quot;,&quot;flowerCrown&quot;:&quot;Corona de flores&quot;,&quot;starClip&quot;:&quot;Broche de estrella&quot;,&quot;scarf&quot;:&quot;Bufanda&quot;,&quot;glasses&quot;:&quot;Anteojos&quot;}}}">
-<div class="poster cv-paw-wardrobe" role="img" aria-label="Vista del Vestidor de Patitas"></div>
 </div>
 <p>Elegí a Barbie, Lula o Milo y probale moños, alas, collares y accesorios mientras mirás cómo le quedan. Guardá el look y lo vas a ver en todos los juegos originales de este sitio.</p>
 <p>Controles: elegí cada opción con el mouse, un toque o las flechas y el teclado. Guardar conserva el look y Restablecer vuelve al original.</p>
+<p class="rotate-hint">Girá el teléfono para ver el juego más grande.</p>
+<div class="game-frame" id="game" data-strings="{&quot;title&quot;:&quot;Vestidor de Patitas&quot;,&quot;save&quot;:&quot;Guardar&quot;,&quot;reset&quot;:&quot;Restablecer&quot;,&quot;saved&quot;:&quot;¡Look guardado! Ya aparece en todos los juegos.&quot;,&quot;unsaved&quot;:&quot;Cambios sin guardar.&quot;,&quot;clean&quot;:&quot;Elegí una opción para probar el look.&quot;,&quot;noStorage&quot;:&quot;No se pudo guardar: el almacenamiento del navegador no está disponible.&quot;,&quot;previewLabel&quot;:&quot;Vista previa del look&quot;,&quot;groups&quot;:{&quot;dog&quot;:&quot;Personaje&quot;,&quot;bow&quot;:&quot;Moño&quot;,&quot;wings&quot;:&quot;Alas&quot;,&quot;collar&quot;:&quot;Collar&quot;,&quot;accessory&quot;:&quot;Accesorio&quot;},&quot;options&quot;:{&quot;bow&quot;:{&quot;pink&quot;:&quot;Rosa&quot;,&quot;violet&quot;:&quot;Violeta&quot;,&quot;sky&quot;:&quot;Celeste&quot;,&quot;mint&quot;:&quot;Menta&quot;,&quot;gold&quot;:&quot;Dorado&quot;},&quot;wings&quot;:{&quot;rainbow&quot;:&quot;Arcoíris&quot;,&quot;sky&quot;:&quot;Celeste&quot;,&quot;rose&quot;:&quot;Rosa&quot;,&quot;gold&quot;:&quot;Dorado&quot;},&quot;collar&quot;:{&quot;none&quot;:&quot;Ninguno&quot;,&quot;pearls&quot;:&quot;Perlas&quot;,&quot;hearts&quot;:&quot;Corazones&quot;,&quot;stars&quot;:&quot;Estrellas&quot;,&quot;bell&quot;:&quot;Cascabel&quot;},&quot;accessory&quot;:{&quot;none&quot;:&quot;Ninguno&quot;,&quot;flowerCrown&quot;:&quot;Corona de flores&quot;,&quot;starClip&quot;:&quot;Broche de estrella&quot;,&quot;scarf&quot;:&quot;Bufanda&quot;,&quot;glasses&quot;:&quot;Anteojos&quot;}}}">
+<div class="poster cv-paw-wardrobe" role="img" aria-label="Vista del Vestidor de Patitas"></div>
+<p class="game-controls">Controles: elegí cada opción con el mouse, un toque o las flechas y el teclado. Guardar conserva el look y Restablecer vuelve al original.</p>
+<button type="button" class="fs-toggle" aria-pressed="false" aria-label="Pantalla completa" data-enter="Pantalla completa" data-exit="Salir de pantalla completa"><svg class="fs-expand" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-compress" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+<div class="fs-hint">Girá el teléfono para ver el juego más grande.</div>
+</div>
 </main>
 <footer><p>Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.</p></footer>
 
 
 </div></div></figure></li>
 </ul>
-<h3 style="margin-top:0.75rem">Qué cambia en pantallas chicas</h3><ul style="padding-left:1.1rem;font-size:0.88rem;margin:0.25rem 0;columns:2;max-width:1000px"><li>Los juegos se ajustan al alto visible (<code>--game-room</code>) sin scroll lateral.</li><li>El buscador ocupa su propia fila, centrado, y los filtros, el tema y el idioma viven en el menú burger.</li><li>Un aviso pide girar el teléfono; desaparece en horizontal o desde 640 px.</li><li>Botones y favoritos miden al menos 44 px.</li></ul>
+<h3 style="margin-top:0.75rem">Qué cambia en pantallas chicas</h3><ul style="padding-left:1.1rem;font-size:0.88rem;margin:0.25rem 0;columns:2;max-width:1000px"><li>Los juegos se ajustan al alto visible (<code>--game-room</code>) sin scroll lateral.</li><li>El buscador ocupa su propia fila, centrado, y los filtros, el tema y el idioma viven en el menú burger.</li><li>Un aviso pide girar el teléfono; desaparece en horizontal o desde 640 px.</li><li>Al bajar queda solo el buscador; al subir vuelven el título y el menú. Mientras se scrollea, el header se achica.</li><li>Pantalla completa en cualquier juego: real donde existe, simulada en iPhone.</li></ul>
 <h2>Ficha y juego original</h2>
 <ul class="row"><li class="m desktop"><h3>Ficha de un juego del catálogo</h3><p class="n">Datos, favoritos y emulador de Internet Archive; la ficha existe en español e inglés.</p>
 <figure class="frame" style="width:660px"><div class="vp" style="height:480px"><div class="site dk" data-theme="light" inert style="width:1000px;zoom:0.66;--game-room:420px;">
@@ -1036,48 +1145,35 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </header>
 <div id="menu-overlay" class="menu-overlay" hidden></div>
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú" tabindex="-1" hidden>
-<div class="menu-head"><h2>Menú</h2><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="menu-head"><h2>Menú</h2><div class="menu-head-end"><div class="lang-toggle" role="group" aria-label="Idioma"><span aria-current="true">ESP</span><a href="#" hreflang="en" lang="en">ENG</a></div><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
 <div class="theme-group" role="group" aria-label="Tema"><button type="button" class="theme-btn" data-mode="light" aria-pressed="true" aria-label="Claro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" class="theme-btn" data-mode="dark" aria-pressed="false" aria-label="Oscuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button type="button" class="theme-btn" data-mode="reading" aria-pressed="false" aria-label="Lectura"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg></button></div>
-<nav class="lang-switch"><a href="#" hreflang="en" lang="en">English</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"></p>
-<p class="back"><a href="#">&larr; Todos los juegos de Barbie</a></p>
+<p class="back"><a href="#">&larr; Volver</a></p>
 <main>
+<div class="title-row">
 <h1>Barbie: Super Model</h1>
-<button type="button" class="fav" data-id="barbie-super-model" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button><figure class="player"><div class="frame-ph"><b>Emulador de Internet Archive</b>Genesis · se carga desde archive.org</div><figcaption>Corre en el emulador de Internet Archive (genesis).</figcaption></figure>
-<p class="rotate-hint">Girá el teléfono para ver el juego más grande.</p>
-
-
-
-
-
-
-
-
-
-
+<button type="button" class="fav" data-id="barbie-super-model" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
+</div>
 <dl class="details"><dt>Año</dt><dd>1993</dd><dt>Plataformas</dt><dd>Genesis, MS-DOS, SNES, Sega Genesis, Game Gear</dd><dt>Editora</dt><dd>Hi-Tech Entertainment</dd><dt>Desarrolladora</dt><dd>Tahoe Software Productions</dd></dl>
 <h2>Copias archivadas</h2><ul><li><a href="#" rel="noopener">archive.org/details/TRSI-BAR_trainer</a></li></ul>
-<h2>Fuentes</h2>
-<ul><li><a href="#" rel="noopener">Wikipedia</a></li>
-<li><a href="#" rel="noopener">Wikipedia</a></li>
-<li><a href="#" rel="noopener">Wikidata</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li>
-<li><a href="#" rel="noopener">Internet Archive</a></li></ul>
+
+<p class="rotate-hint">Girá el teléfono para ver el juego más grande.</p><figure class="player"><div class="frame-ph"><b>Emulador de Internet Archive</b>Genesis · se carga desde archive.org</div><figcaption>Corre en el emulador de Internet Archive (genesis).</figcaption></figure>
+
+
+
+
+
+
+
+
+
+
 </main>
 
 
 </div></div></figure></li>
-<li class="m desktop"><h3>Página de un juego original</h3><p class="n">Marco 16:9 con el juego dibujado en canvas; aquí se muestra su portada como vista previa.</p>
+<li class="m desktop"><h3>Página de un juego original</h3><p class="n">Marco 16:9 con el juego en canvas (aquí su portada), pantalla completa arriba a la derecha y los controles tenues abajo.</p>
 <figure class="frame" style="width:660px"><div class="vp" style="height:480px"><div class="site dk" data-theme="light" inert style="width:1000px;zoom:0.66;--game-room:420px;">
 <header class="site-header">
 <div class="site-bar">
@@ -1091,21 +1187,25 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 </header>
 <div id="menu-overlay" class="menu-overlay" hidden></div>
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú" tabindex="-1" hidden>
-<div class="menu-head"><h2>Menú</h2><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="menu-head"><h2>Menú</h2><div class="menu-head-end"><div class="lang-toggle" role="group" aria-label="Idioma"><span aria-current="true">ESP</span><a href="#" hreflang="en" lang="en">ENG</a></div><button type="button" id="menu-close" class="menu-close" aria-label="Cerrar el menú"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
 <div class="theme-group" role="group" aria-label="Tema"><button type="button" class="theme-btn" data-mode="light" aria-pressed="true" aria-label="Claro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><button type="button" class="theme-btn" data-mode="dark" aria-pressed="false" aria-label="Oscuro"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button><button type="button" class="theme-btn" data-mode="reading" aria-pressed="false" aria-label="Lectura"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/></svg></button></div>
-<nav class="lang-switch"><a href="#" hreflang="en" lang="en">English</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"></p>
-<p class="back"><a href="#">&larr; Volver a Juegos de Barbie</a></p>
+<p class="back"><a href="#">&larr; Volver</a></p>
 <main class="play">
+<div class="title-row">
 <h1>Vestidor de Patitas</h1>
 <button type="button" class="fav" data-id="original:paw-wardrobe" aria-pressed="false" aria-label="Agregar a favoritos" data-add="Agregar a favoritos" data-remove="Quitar de favoritos"></button>
-<p class="rotate-hint">Girá el teléfono para ver el juego más grande.</p>
-<div class="game-frame" id="game" data-strings="{&quot;title&quot;:&quot;Vestidor de Patitas&quot;,&quot;save&quot;:&quot;Guardar&quot;,&quot;reset&quot;:&quot;Restablecer&quot;,&quot;saved&quot;:&quot;¡Look guardado! Ya aparece en todos los juegos.&quot;,&quot;unsaved&quot;:&quot;Cambios sin guardar.&quot;,&quot;clean&quot;:&quot;Elegí una opción para probar el look.&quot;,&quot;noStorage&quot;:&quot;No se pudo guardar: el almacenamiento del navegador no está disponible.&quot;,&quot;previewLabel&quot;:&quot;Vista previa del look&quot;,&quot;groups&quot;:{&quot;dog&quot;:&quot;Personaje&quot;,&quot;bow&quot;:&quot;Moño&quot;,&quot;wings&quot;:&quot;Alas&quot;,&quot;collar&quot;:&quot;Collar&quot;,&quot;accessory&quot;:&quot;Accesorio&quot;},&quot;options&quot;:{&quot;bow&quot;:{&quot;pink&quot;:&quot;Rosa&quot;,&quot;violet&quot;:&quot;Violeta&quot;,&quot;sky&quot;:&quot;Celeste&quot;,&quot;mint&quot;:&quot;Menta&quot;,&quot;gold&quot;:&quot;Dorado&quot;},&quot;wings&quot;:{&quot;rainbow&quot;:&quot;Arcoíris&quot;,&quot;sky&quot;:&quot;Celeste&quot;,&quot;rose&quot;:&quot;Rosa&quot;,&quot;gold&quot;:&quot;Dorado&quot;},&quot;collar&quot;:{&quot;none&quot;:&quot;Ninguno&quot;,&quot;pearls&quot;:&quot;Perlas&quot;,&quot;hearts&quot;:&quot;Corazones&quot;,&quot;stars&quot;:&quot;Estrellas&quot;,&quot;bell&quot;:&quot;Cascabel&quot;},&quot;accessory&quot;:{&quot;none&quot;:&quot;Ninguno&quot;,&quot;flowerCrown&quot;:&quot;Corona de flores&quot;,&quot;starClip&quot;:&quot;Broche de estrella&quot;,&quot;scarf&quot;:&quot;Bufanda&quot;,&quot;glasses&quot;:&quot;Anteojos&quot;}}}">
-<div class="poster cv-paw-wardrobe" role="img" aria-label="Vista del Vestidor de Patitas"></div>
 </div>
 <p>Elegí a Barbie, Lula o Milo y probale moños, alas, collares y accesorios mientras mirás cómo le quedan. Guardá el look y lo vas a ver en todos los juegos originales de este sitio.</p>
 <p>Controles: elegí cada opción con el mouse, un toque o las flechas y el teclado. Guardar conserva el look y Restablecer vuelve al original.</p>
+<p class="rotate-hint">Girá el teléfono para ver el juego más grande.</p>
+<div class="game-frame" id="game" data-strings="{&quot;title&quot;:&quot;Vestidor de Patitas&quot;,&quot;save&quot;:&quot;Guardar&quot;,&quot;reset&quot;:&quot;Restablecer&quot;,&quot;saved&quot;:&quot;¡Look guardado! Ya aparece en todos los juegos.&quot;,&quot;unsaved&quot;:&quot;Cambios sin guardar.&quot;,&quot;clean&quot;:&quot;Elegí una opción para probar el look.&quot;,&quot;noStorage&quot;:&quot;No se pudo guardar: el almacenamiento del navegador no está disponible.&quot;,&quot;previewLabel&quot;:&quot;Vista previa del look&quot;,&quot;groups&quot;:{&quot;dog&quot;:&quot;Personaje&quot;,&quot;bow&quot;:&quot;Moño&quot;,&quot;wings&quot;:&quot;Alas&quot;,&quot;collar&quot;:&quot;Collar&quot;,&quot;accessory&quot;:&quot;Accesorio&quot;},&quot;options&quot;:{&quot;bow&quot;:{&quot;pink&quot;:&quot;Rosa&quot;,&quot;violet&quot;:&quot;Violeta&quot;,&quot;sky&quot;:&quot;Celeste&quot;,&quot;mint&quot;:&quot;Menta&quot;,&quot;gold&quot;:&quot;Dorado&quot;},&quot;wings&quot;:{&quot;rainbow&quot;:&quot;Arcoíris&quot;,&quot;sky&quot;:&quot;Celeste&quot;,&quot;rose&quot;:&quot;Rosa&quot;,&quot;gold&quot;:&quot;Dorado&quot;},&quot;collar&quot;:{&quot;none&quot;:&quot;Ninguno&quot;,&quot;pearls&quot;:&quot;Perlas&quot;,&quot;hearts&quot;:&quot;Corazones&quot;,&quot;stars&quot;:&quot;Estrellas&quot;,&quot;bell&quot;:&quot;Cascabel&quot;},&quot;accessory&quot;:{&quot;none&quot;:&quot;Ninguno&quot;,&quot;flowerCrown&quot;:&quot;Corona de flores&quot;,&quot;starClip&quot;:&quot;Broche de estrella&quot;,&quot;scarf&quot;:&quot;Bufanda&quot;,&quot;glasses&quot;:&quot;Anteojos&quot;}}}">
+<div class="poster cv-paw-wardrobe" role="img" aria-label="Vista del Vestidor de Patitas"></div>
+<p class="game-controls">Controles: elegí cada opción con el mouse, un toque o las flechas y el teclado. Guardar conserva el look y Restablecer vuelve al original.</p>
+<button type="button" class="fs-toggle" aria-pressed="false" aria-label="Pantalla completa" data-enter="Pantalla completa" data-exit="Salir de pantalla completa"><svg class="fs-expand" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-compress" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+<div class="fs-hint">Girá el teléfono para ver el juego más grande.</div>
+</div>
 </main>
 <footer><p>Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.</p></footer>
 

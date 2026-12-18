@@ -111,6 +111,11 @@ No CSS durations, easings or transitions in the sources. Game animation runs in 
 - **Featured section** (`.featured`): `--tint` surface, `16px` radius, `1rem` padding, heading in `--accent`.
 - **Details list** (`.details`): two-column grid, terms bold.
 - **Notice** (`.notice`): `--tint`, `0.75rem` padding, `8px` radius.
+- **Back link** (`.back a`): "← Volver", no underline; hover and keyboard focus show a `--tint` background with a `5px` radius.
+- **Title row** (`.title-row`): the game title on the left and the favorite heart pushed to the far right of the same row.
+- **Controls strip** (`.game-controls`): a faint bottom strip inside the game frame, `color-mix` of `--bg` at 50%, `--ink` text at `0.8rem`, `pointer-events: none`; shown only for the original games.
+- **Fullscreen toggle** (`.fs-toggle`): `44px` round icon button in the top-right corner of the game area (expand / compress icons), `aria-pressed`; uses the Fullscreen API and a fixed full-viewport fallback on phones without it.
+- **Pinned header on scroll**: the header is sticky; scrolling down leaves only the search (the title row slides away; from 641px the title and burger hide in place), scrolling up brings them back, and on phones the title, burger and search shrink while the page is scrolled.
 - **Rotate hint** (`.rotate-hint`): `--tint`, `8px` radius; shown only on portrait phones narrower than `640px`.
 - **Player** (`.player iframe`): 4:3, fills the room left below the header (`--game-room`), `12px` radius, `--player-bg`.
 - **Game frame** (`.game-frame`): 16:9, fits `--game-room`, `16px` radius, `3px solid --accent` border, `--frame-bg`, canvas fills it; focus ring as above.
