@@ -41,7 +41,7 @@ catalog game pages, es and en). Read until `## Log`.
   + tests. Commit: 75878cd
 - [x] T9 (S5, S6) Fullscreen button, simulated fullscreen fallback, controls overlay: client code + CSS + tests.
   Commit: fae0642
-- [ ] T10 (S7) README, design system and demo refresh. Commit: -
+- [x] T10 (S7) README, design system and demo refresh. Commit: 2908707
 
 ## Log
 
