@@ -123,13 +123,13 @@ test('game pages embed the Internet Archive emulator in each language', () => {
   assert.match(es, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org/);
   assert.match(es, /<h1>Barbie: Race &amp; Ride &lt;USA&gt;<\/h1>/);
   assert.match(es, /<dt>Año<\/dt><dd>1999<\/dd>/);
-  assert.match(es, /<a href="\.\.\/\.\.\/">&larr; Todos los juegos de Barbie<\/a>/);
+  assert.match(es, /<a href="\.\.\/\.\.\/">&larr; Volver<\/a>/);
   assert.match(es, /<a href="\.\.\/\.\.\/en\/games\/barbie-race-and-ride\/" hreflang="en" lang="en">ENG<\/a>/);
 
   const en = site().get('en/games/barbie-race-and-ride/index.html');
   assert.match(en, /<dt>Year<\/dt><dd>1999<\/dd>/);
   assert.match(en, /href="\.\.\/\.\.\/\.\.\/style\.css"/);
-  assert.match(en, /<a href="\.\.\/\.\.\/">&larr; All Barbie games<\/a>/);
+  assert.match(en, /<a href="\.\.\/\.\.\/">&larr; Back<\/a>/);
   assert.match(en, /<a href="\.\.\/\.\.\/\.\.\/games\/barbie-race-and-ride\/" hreflang="es" lang="es">ESP<\/a>/);
 });
 
@@ -163,7 +163,7 @@ test('the Spanish play page has the canvas, an external module script, a back li
   assert.match(html, /<canvas id="game-canvas" width="960" height="540"/);
   assert.match(html, /<script type="module" src="\.\.\/game\/main\.js"><\/script>/);
   assert.match(html, /href="\.\.\/style\.css"/);
-  assert.match(html, /<a href="\.\.\/">&larr; Volver a Juegos de Barbie<\/a>/);
+  assert.match(html, /<a href="\.\.\/">&larr; Volver<\/a>/);
   assert.match(html, /<a href="\.\.\/en\/play\/" hreflang="en" lang="en">ENG<\/a>/);
   assert.match(html, /Volá a izquierda y derecha/);
   assert.match(html, /Content-Security-Policy" content="default-src 'self'/);
@@ -175,7 +175,7 @@ test('the English play page mirrors it with its own paths', () => {
   assert.match(html, /<title>Rainbow Paws — Barbie Games<\/title>/);
   assert.match(html, /<script type="module" src="\.\.\/\.\.\/game\/main\.js"><\/script>/);
   assert.match(html, /href="\.\.\/\.\.\/style\.css"/);
-  assert.match(html, /<a href="\.\.\/">&larr; Back to Barbie Games<\/a>/);
+  assert.match(html, /<a href="\.\.\/">&larr; Back<\/a>/);
   assert.match(html, /<a href="\.\.\/\.\.\/play\/" hreflang="es" lang="es">ESP<\/a>/);
   assert.match(html, /Fly left and right/);
 });
@@ -480,18 +480,62 @@ test('the stylesheet sizes .cover with the same width and height as the cover ma
   assert.match(rule, new RegExp(`height: ${COVER.height}px`));
 });
 
-test('every play page has the game frame before the how-to text and every catalog page its player before the details', () => {
+test('every game page orders back link, title row, description/details, rotate hint, game (S4)', () => {
   const pages = site();
+  let checked = 0;
   for (const [path, html] of pages) {
-    if (/(^|\/)play\/(.+\/)?index\.html$/.test(path)) {
+    const play = /(^|\/)play\/(.+\/)?index\.html$/.test(path);
+    const catalog = /(^|\/)games\/[^/]+\/index\.html$/.test(path) && html.includes('<iframe');
+    if (!play && !catalog) continue;
+    checked++;
+    const at = (needle) => html.indexOf(needle);
+    const game = play ? at('<div class="game-frame"') : at('<figure class="player">');
+    if (play) {
       assert.match(html, /<div class="game-frame" id="game"[^>]*>\s*<canvas id="game-canvas" width="960" height="540"/, path);
-      assert.ok(html.indexOf('class="game-frame"') < html.indexOf('<p>', html.indexOf('</h1>')), path);
-    }
-    if (/(^|\/)games\/[^/]+\/index\.html$/.test(path) && html.includes('<iframe')) {
+      const text = html.slice(at('</div>', at('<div class="title-row">')), game);
+      assert.equal((text.match(/<p>/g) ?? []).length, 2, `${path}: description and controls paragraphs before the game`);
+    } else {
       assert.match(html, /<figure class="player">\s*<iframe /, path);
-      assert.ok(html.indexOf('<figure class="player">') < html.indexOf('<dl'), path);
+      assert.ok(at('<dl class="details">') < game, path);
+      assert.ok(at('<h2>', at('<dl class="details">')) < game, `${path}: sources before the players`);
     }
+    const order = [at('<p class="back">'), at('<div class="title-row">'), at('</h1>'), at('class="fav"'), play ? at('<p>', at('</h1>')) : at('<dl class="details">'), at('class="rotate-hint"'), game];
+    assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), `${path}: ${order}`);
+    assert.equal(at('<p class="rotate-hint">') + html.slice(at('<p class="rotate-hint">')).indexOf('</p>') + 4 <= game, true, path);
   }
+  assert.ok(checked >= 2 * (GAMES.length + 3), 'original games and catalog players in both languages');
+});
+
+test('every game page has the back link "← Volver" / "← Back" to the language home (S2)', () => {
+  let checked = 0;
+  for (const [path, html] of site()) {
+    if (!/(^|\/)play\/(.+\/)?index\.html$/.test(path) && !/(^|\/)games\/[^/]+\/index\.html$/.test(path)) continue;
+    checked++;
+    const en = path.startsWith('en/');
+    const depth = path.split('/').length - 1 - (en ? 1 : 0);
+    assert.ok(html.includes(`<p class="back"><a href="${'../'.repeat(depth)}">&larr; ${en ? 'Back' : 'Volver'}</a></p>`), path);
+  }
+  assert.ok(checked >= 2 * (GAMES.length + 3));
+});
+
+test('on game pages the title and its favorite button share a title row, the button outside any link (S3)', () => {
+  const button = (id, add, remove) => `<button type="button" class="fav" data-id="${id}" aria-pressed="false" aria-label="${add}" data-add="${add}" data-remove="${remove}">`;
+  const row = (html) => html.match(/<div class="title-row">([\s\S]*?)<\/div>/)?.[1];
+  const cases = [
+    ['games/barbie-race-and-ride/index.html', 'barbie-race-and-ride', 'Agregar a favoritos', 'Quitar de favoritos'],
+    ['en/games/barbie-race-and-ride/index.html', 'barbie-race-and-ride', 'Add to favorites', 'Remove from favorites'],
+    ['play/index.html', 'original:rainbow-paws', 'Agregar a favoritos', 'Quitar de favoritos'],
+    ['en/play/index.html', 'original:rainbow-paws', 'Add to favorites', 'Remove from favorites'],
+    ...GAMES.flatMap((slug) => [[`play/${slug}/index.html`, `original:${slug}`, 'Agregar a favoritos', 'Quitar de favoritos'], [`en/play/${slug}/index.html`, `original:${slug}`, 'Add to favorites', 'Remove from favorites']]),
+  ];
+  for (const [path, id, add, remove] of cases) {
+    const inner = row(site().get(path));
+    assert.ok(inner, path);
+    assert.match(inner, /^\s*<h1>[^<]*<\/h1>\s*<button /, path);
+    assert.ok(inner.includes(button(id, add, remove)), path);
+    assert.doesNotMatch(inner, /<a /, path);
+  }
+  assert.doesNotMatch(site().get('index.html'), /title-row/);
 });
 
 test('every page has the theme as three icon buttons (light, dark, reading) with aria-pressed and no mode word', () => {

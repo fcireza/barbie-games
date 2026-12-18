@@ -279,3 +279,19 @@ test('the min-width: 641px header block comes after the base burger and compact 
     assert.ok(css.indexOf(`\n${base}`) < wide, `${base} must come before the wide-viewport block`);
   }
 });
+
+test('the back link has no underline, a hover and focus-visible effect with tokens, and the arrow nudge only when motion is allowed (S2)', () => {
+  assert.match(rule('.back a'), /text-decoration:\s*none/);
+  const effect = rule('.back a:hover, .back a:focus-visible');
+  assert.match(effect, /background:\s*var\(--tint\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{[^@]*\.back a:hover, \.back a:focus-visible \{[^}]*transform:\s*translateX\(-/);
+  assert.doesNotMatch(rule('.back a:hover, .back a:focus-visible'), /transform/);
+});
+
+test('the title row puts the title left and the favorite at the far right; the old main > h1 / main > .fav rules are gone (S3)', () => {
+  const row = rule('.title-row');
+  assert.match(row, /display:\s*flex/);
+  assert.match(row, /align-items:\s*center/);
+  assert.match(row, /justify-content:\s*space-between/);
+  assert.doesNotMatch(css, /main > h1|main > \.fav/);
+});
