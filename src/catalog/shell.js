@@ -22,6 +22,9 @@ const ICONS = {
   reading: svg('<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/>'),
 };
 
+// S5: the Detener / Stop button of a catalog player; hidden until game-launcher.js shows it while the emulator loads or runs.
+export const stopControl = (t) => `<button type="button" class="player-stop" hidden>${svg('<rect x="6" y="6" width="12" height="12" rx="1"/>')}<span>${escapeHtml(t.stop)}</span></button>`;
+
 // S5: the fullscreen toggle (icon only; fullscreen.js flips aria-pressed and the label) and the in-game rotate hint
 // that CSS shows only in fullscreen on a narrow portrait screen. Both go inside the container that goes fullscreen.
 // S4: the pause toggle of the original game pages (pause-button.js flips aria-pressed and the label from the game's reports).

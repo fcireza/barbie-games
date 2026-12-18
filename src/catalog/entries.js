@@ -6,7 +6,7 @@
 // so the home page and the files include it without editing the factory or the facade logic.
 import { normalize } from '../assets/filters.js'; // the same rule the home page applies to what you type
 import { card, favButton, homeRoot } from './card.js';
-import { escapeHtml, fill, fullscreenControls, page, pauseControl } from './shell.js';
+import { escapeHtml, fill, fullscreenControls, page, pauseControl, stopControl } from './shell.js';
 import { GAME_STRINGS } from './strings.js';
 
 // The user's star franchise, shown above the full list (S7).
@@ -36,7 +36,19 @@ function gamePage(game, t, prefix) {
   const switchHref = prefix ? `${up}games/${game.id}/` : `${up}en/games/${game.id}/`;
   const players = game.play
     .map((p) => `<figure class="player">
-<iframe src="${escapeHtml(p.embedUrl)}" title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allowfullscreen loading="lazy"></iframe>
+<div class="game-poster player-poster" data-state="idle" data-loading="${escapeHtml(t.loadingEmulator)}">
+<img class="poster-art" src="https://archive.org/services/img/${escapeHtml(p.identifier)}" alt="">
+<div class="poster-body">
+<p class="poster-title">${escapeHtml(game.title)}</p>
+<button type="button" class="poster-play">${escapeHtml(t.play)}</button>
+<p class="poster-status" role="status" aria-live="polite"></p>
+<div class="poster-progress" aria-hidden="true"><span></span></div>
+<p class="poster-slow" hidden>${escapeHtml(t.slow)}</p>
+<a class="poster-open" href="${escapeHtml(p.url)}" rel="noopener" hidden>${t.open}</a>
+</div>
+</div>
+<iframe data-src="${escapeHtml(p.embedUrl)}" title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allowfullscreen></iframe>
+${stopControl(t)}
 ${fullscreenControls(t)}
 <figcaption>${escapeHtml(fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
 </figure>`)

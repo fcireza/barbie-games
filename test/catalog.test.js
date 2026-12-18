@@ -68,7 +68,7 @@ test('a catalog-game entry has a list card and a page per language', () => {
     const pages = entry.pages(tFor(lang), prefix);
     assert.deepEqual(pages.map((p) => p.path), [`${prefix}games/barbie-race-and-ride/index.html`]);
     assert.match(pages[0].html, new RegExp(`<dt>${year}</dt><dd>1999</dd>`));
-    assert.match(pages[0].html, /<iframe src="https:\/\/archive\.org\/embed\/psx_barbierr"/);
+    assert.match(pages[0].html, /<iframe data-src="https:\/\/archive\.org\/embed\/psx_barbierr"/);
   }
 });
 

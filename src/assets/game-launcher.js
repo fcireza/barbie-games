@@ -1,10 +1,72 @@
-// Start screen of the original games: Play imports the game module (data-game-module) and the poster goes away once the
+// Start screen of the games: Play imports the game module (data-game-module) and the poster goes away once the
 // first frame is drawn. Thin DOM wiring with no test harness (the rules are in launcher-state.js, the markup in site.test.js).
-import { nextState } from './launcher-state.js';
+import { SLOW_MS, nextState } from './launcher-state.js';
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
+const FADE_MS = 300;
+
+// A catalog player (figure.player): Play sets the iframe src from data-src, the poster stays over it until the iframe
+// fires load, then fades out; Stop clears the src and brings the poster back. Cross-origin failures cannot be detected,
+// so there is no error path, only the slow-load hint after SLOW_MS.
+function initPlayer(figure, win) {
+  const poster = figure.querySelector(':scope > .player-poster');
+  const iframe = figure.querySelector(':scope > iframe[data-src]');
+  const stop = figure.querySelector(':scope > .player-stop');
+  if (!poster || !iframe || !stop) return;
+  const play = poster.querySelector('.poster-play');
+  const status = poster.querySelector('.poster-status');
+  const slow = poster.querySelector('.poster-slow');
+  const open = poster.querySelector('.poster-open');
+  let state = 'idle';
+  let slowTimer = 0;
+  let fadeTimer = 0;
+
+  const send = (event) => {
+    state = nextState(state, event);
+    poster.dataset.state = state;
+    poster.setAttribute('aria-busy', String(state === 'loading'));
+    play.hidden = state !== 'idle';
+    status.textContent = state === 'loading' ? poster.dataset.loading : '';
+    stop.hidden = state === 'idle';
+    if (state !== 'loading') {
+      win.clearTimeout(slowTimer);
+      slow.hidden = true;
+      open.hidden = true;
+    }
+  };
+
+  play.addEventListener('click', () => {
+    if (state !== 'idle') return;
+    win.clearTimeout(fadeTimer);
+    send('play');
+    poster.hidden = false;
+    iframe.src = iframe.dataset.src;
+    slowTimer = win.setTimeout(() => {
+      slow.hidden = false;
+      open.hidden = false;
+    }, SLOW_MS);
+  });
+
+  iframe.addEventListener('load', () => {
+    if (state !== 'loading') return;
+    send('loaded');
+    const calm = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    fadeTimer = win.setTimeout(() => { poster.hidden = true; }, calm ? 0 : FADE_MS);
+    iframe.focus();
+  });
+
+  stop.addEventListener('click', () => {
+    win.clearTimeout(fadeTimer);
+    iframe.removeAttribute('src');
+    send('stop');
+    poster.hidden = false;
+    play.focus();
+  });
+}
+
 export function initGameLauncher(doc) {
+  for (const figure of doc.querySelectorAll('figure.player')) initPlayer(figure, doc.defaultView);
   const frame = doc.getElementById('game');
   const poster = frame?.querySelector('.game-poster');
   const path = frame?.dataset.gameModule;

@@ -147,6 +147,8 @@ html.menu-open { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .menu-panel:not([hidden]) { animation: menu-in 0.18s ease-out; }
   .game-poster[data-state='loading'] .poster-status::before { animation: poster-spin 0.9s linear infinite; }
+  .player-poster { transition: opacity 0.3s ease; }
+  .poster-progress span { width: 40%; animation: poster-slide 1.2s ease-in-out infinite alternate; }
   .back a { transition: background-color 0.15s ease, transform 0.15s ease; }
   .back a:hover, .back a:focus-visible { transform: translateX(-3px); }
   .bar { transition: transform 0.18s, opacity 0.18s; }
@@ -214,6 +216,26 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .poster-status:empty { display: none; }
 .game-poster[data-state='loading'] .poster-status::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: 0.5em; vertical-align: -0.15em; box-sizing: border-box; border: 3px solid var(--tint); border-top-color: var(--accent); border-radius: 50%; }
 @keyframes poster-spin { to { transform: rotate(360deg); } }
+.game-poster[hidden] { display: none; }
+.player-poster p.poster-title { max-width: none; margin: 0; color: var(--ink); font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+.player-poster p.poster-status { max-width: none; margin: 0; color: var(--ink); font-size: 1rem; }
+/* T14b: the poster of a catalog player is the loading scene of the emulator. It covers the same 4:3 box as the iframe, above it
+   (z-index 1; the stop and fullscreen buttons are 2), with the cover blurred as backdrop; it fades out once the iframe fires load. */
+.player-poster { inset: 0 0 auto 0; z-index: 1; width: min(100%, calc(var(--game-room) * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0 auto; border-radius: 12px; }
+.player-poster .poster-art { filter: blur(14px); transform: scale(1.1); }
+.player-poster[data-state='running'] { opacity: 0; pointer-events: none; }
+.poster-progress { display: none; width: 100%; height: 6px; border-radius: 999px; overflow: hidden; background: var(--tint); }
+.game-poster[data-state='loading'] .poster-progress { display: block; }
+.poster-progress span { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--accent); }
+@keyframes poster-slide { from { transform: translateX(0); } to { transform: translateX(150%); } }
+.game-frame p.poster-slow, .player-poster p.poster-slow { max-width: none; margin: 0; color: var(--ink); font-size: 0.95rem; }
+.poster-open { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
+.poster-open[hidden], .poster-slow[hidden] { display: none; }
+.poster-open:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.player .fs-toggle { z-index: 2; }
+.player-stop { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 2; display: inline-flex; align-items: center; gap: 0.4rem; min-width: 44px; min-height: 44px; padding: 0 1rem 0 0.8rem; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+.player-stop[hidden] { display: none; }
+.player-stop:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
 /* The strip of controls shows only once the game runs. */
 .game-poster ~ p.game-controls { display: none; }
 
@@ -238,6 +260,7 @@ html.fs-lock { overflow: hidden; }
 .game-frame:fullscreen, .game-frame.is-fullscreen, .player:fullscreen, .player.is-fullscreen { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--player-bg); }
 .game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas { width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
 .player:fullscreen iframe, .player.is-fullscreen iframe { width: min(100vw, calc(100dvh * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
+.player:fullscreen .player-poster, .player.is-fullscreen .player-poster { inset: 0; width: min(100vw, calc(100dvh * 4 / 3)); height: min(100dvh, calc(100vw * 3 / 4)); aspect-ratio: auto; border-radius: 0; }
 .player:fullscreen figcaption, .player.is-fullscreen figcaption { display: none; }
 
 /* Paw Wardrobe controls */

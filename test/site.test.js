@@ -119,7 +119,7 @@ test('the index features playable Fairytopia games before the list', () => {
 
 test('game pages embed the Internet Archive emulator in each language', () => {
   const es = site().get('games/barbie-race-and-ride/index.html');
-  assert.match(es, /<iframe src="https:\/\/archive\.org\/embed\/psx_barbierr"/);
+  assert.match(es, /<iframe data-src="https:\/\/archive\.org\/embed\/psx_barbierr"/);
   assert.match(es, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org/);
   assert.match(es, /<h1>Barbie: Race &amp; Ride &lt;USA&gt;<\/h1>/);
   assert.match(es, /<dt>Año<\/dt><dd>1999<\/dd>/);
@@ -498,7 +498,7 @@ test('every game page orders back link, title row, description/details, rotate h
       const text = html.slice(at('</div>', at('<div class="title-row">')), game);
       assert.equal((text.match(/<p>/g) ?? []).length, 2, `${path}: description and controls paragraphs before the game`);
     } else {
-      assert.match(html, /<figure class="player">\s*<iframe /, path);
+      assert.match(html, /<figure class="player">\s*<div class="game-poster player-poster" data-state="idle"[^>]*>[^]*?<\/div>\s*<\/div>\s*<iframe /, path);
       assert.ok(at('<dl class="details">') < game, path);
       assert.ok(at('<h2>', at('<dl class="details">')) < game, `${path}: sources before the players`);
     }
@@ -636,7 +636,7 @@ test('every catalog player figure has the fullscreen toggle and no controls over
     for (const figure of html.matchAll(/<figure class="player">([^]*?)<\/figure>/g)) {
       checked++;
       const lang = path.startsWith('en/') ? 'en' : 'es';
-      assert.match(figure[1], /^\s*<iframe [^>]*><\/iframe>\s*<button type="button" class="fs-toggle"/, path);
+      assert.match(figure[1], /<\/div>\s*<\/div>\s*<iframe [^>]*><\/iframe>\s*<button type="button" class="player-stop" hidden>[^]*?<\/button>\s*<button type="button" class="fs-toggle"/, path);
       assert.ok(figure[1].includes(toggle(lang)), path);
       assert.doesNotMatch(figure[1], /game-controls|pause-toggle/, path);
       assert.ok(figure[1].includes(`<div class="fs-hint">${FS[lang].hint}</div>`), path);
@@ -679,4 +679,43 @@ test('every original game page starts with a poster: cover, title, Play button a
     }
   }
   assert.equal(checked, 2 * (GAMES.length + 1));
+});
+
+// S2, S3, S5 (T14b): the click-to-load poster of every catalog player.
+test('every catalog player has a poster with the cover, title and Jugar, a data-src iframe and a hidden Detener button, in both languages', () => {
+  const T = {
+    es: { play: 'Jugar', loading: 'Cargando emulador…', slow: 'Tarda más de lo normal…', open: 'Abrir en archive.org', stop: 'Detener' },
+    en: { play: 'Play', loading: 'Loading emulator…', slow: 'Taking longer than usual…', open: 'Open on archive.org', stop: 'Stop' },
+  };
+  let checked = 0;
+  for (const [path, html] of site()) {
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    for (const figure of html.matchAll(/<figure class="player">([^]*?)<\/figure>/g)) {
+      checked++;
+      const f = figure[1];
+      const iframe = f.match(/<iframe [^>]*>/)[0];
+      assert.match(iframe, / data-src="https:\/\/archive\.org\/embed\/[^"]+"/, path);
+      assert.doesNotMatch(iframe, /\ssrc=/, `${path}: nothing loads before the click`);
+      assert.match(iframe, / title="[^"]+" width="800" height="600" allowfullscreen/, path);
+      const id = iframe.match(/embed\/([^"]+)"/)[1];
+      const poster = f.match(/<div class="game-poster player-poster" data-state="idle"([^>]*)>([^]*?)<iframe /);
+      assert.ok(poster, `${path}: poster before the iframe`);
+      assert.ok(poster[1].includes(` data-loading="${T[lang].loading}"`), `${path}: loading text`);
+      assert.ok(poster[2].includes(`<img class="poster-art" src="https://archive.org/services/img/${id}" alt="">`), `${path}: cover`);
+      assert.match(poster[2], /<p class="poster-title">[^<]+<\/p>/, path);
+      assert.ok(poster[2].includes(`<button type="button" class="poster-play">${T[lang].play}</button>`), `${path}: Play`);
+      assert.ok(poster[2].includes('<p class="poster-status" role="status" aria-live="polite"></p>'), `${path}: status`);
+      assert.ok(poster[2].includes('<div class="poster-progress" aria-hidden="true"><span></span></div>'), `${path}: progress bar`);
+      assert.ok(poster[2].includes(`<p class="poster-slow" hidden>${T[lang].slow}</p>`), `${path}: slow hint hidden`);
+      const caption = f.match(/<figcaption>[^]*?<a href="([^"]+)"/)[1];
+      assert.ok(poster[2].includes(`<a class="poster-open" href="${caption}" rel="noopener" hidden>${T[lang].open}</a>`), `${path}: same link as the caption`);
+      const stop = f.match(/<button type="button" class="player-stop" hidden>([^]*?)<\/button>/);
+      assert.ok(stop, `${path}: Stop hidden by default`);
+      assert.ok(stop[1].replace(/<svg[^]*?<\/svg>/g, '').trim() === `<span>${T[lang].stop}</span>`, `${path}: icon and word`);
+      assert.ok(f.indexOf('class="player-stop"') < f.indexOf('class="fs-toggle"'), path);
+      assert.match(f, /<figcaption>[^]*<a href="https:\/\/archive\.org\/details\/[^"]+" rel="noopener">/, `${path}: caption link`);
+    }
+    assert.doesNotMatch(html, /<iframe[^>]* src="/, path);
+  }
+  assert.ok(checked >= 4);
 });

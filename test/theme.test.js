@@ -400,3 +400,37 @@ test('the loading spinner is a static ring that turns only when motion is allowe
   assert.doesNotMatch(ring, /animation/);
   assert.match(motion, /\.game-poster\[data-state='loading'\] \.poster-status::before \{ animation: poster-spin/);
 });
+
+// --- S3/S5 (T14b) the catalog player poster, loading scene and Detener ---
+test('the player poster covers the 4:3 box above the iframe, blurs the cover and hides when asked (L4)', () => {
+  const p = rule('.player-poster');
+  assert.match(p, /aspect-ratio:\s*4 \/ 3/);
+  assert.match(p, /width:\s*min\(100%, calc\(var\(--game-room\) \* 4 \/ 3\)\)/);
+  assert.match(p, /z-index:\s*1/);
+  assert.match(rule('.player-poster .poster-art'), /filter:\s*blur\(/);
+  assert.match(rule(".player-poster[data-state='running']"), /opacity:\s*0/);
+  assert.match(rule('.game-poster[hidden]'), /display:\s*none/);
+  assert.match(rule('.player:fullscreen .player-poster, .player.is-fullscreen .player-poster'), /min\(100vw, calc\(100dvh \* 4 \/ 3\)\)/);
+  assert.match(motion, /\.player-poster \{ transition: opacity/);
+});
+
+test('the progress bar shows only while loading, is static and animates only when motion is allowed (L4)', () => {
+  assert.match(rule('.poster-progress'), /display:\s*none/);
+  assert.match(rule(".game-poster[data-state='loading'] .poster-progress"), /display:\s*block/);
+  assert.match(rule('.poster-progress span'), /background:\s*var\(--accent\)/);
+  assert.doesNotMatch(rule('.poster-progress span'), /animation/);
+  assert.match(motion, /\.poster-progress span \{ width: 40%; animation: poster-slide/);
+});
+
+test('the Detener button is at least 44px, token coloured, focus visible and clear of the fullscreen toggle (S5)', () => {
+  const b = rule('.player-stop');
+  assert.match(b, /min-height:\s*44px/);
+  assert.match(b, /left:\s*0\.5rem/);
+  assert.match(b, /background:\s*var\(--surface\)/);
+  assert.match(b, /color:\s*var\(--accent\)/);
+  assert.match(b, /z-index:\s*2/);
+  assert.match(rule('.player-stop:focus-visible'), /outline:\s*3px solid var\(--ink\)/);
+  assert.match(rule('.player-stop[hidden]'), /display:\s*none/);
+  assert.match(rule('.player .fs-toggle'), /z-index:\s*2/);
+  assert.match(rule('.poster-open'), /min-height:\s*44px/);
+});
