@@ -162,9 +162,10 @@ To play a release locally, unzip `barbie-games-site.zip` and serve the folder, f
 `python3 -m http.server 8000` inside it, then open <http://localhost:8000/>. Opening the pages straight
 from disk does not run the original games: browsers do not load JavaScript modules from `file://` pages.
 
-`.github/workflows/pages.yml` deploys `dist/` to GitHub Pages, but only when run by hand
-(`workflow_dispatch`): on a private repository, Pages and branch protection need GitHub Pro. To deploy
-on every push again, restore its `push` trigger and set **Pages → Source** to **GitHub Actions**.
+`.github/workflows/pages.yml` deploys `dist/` to GitHub Pages on every push to `main` (and on demand with
+`workflow_dispatch`), with **Pages → Source** set to **GitHub Actions**. The site is published at
+<https://fcireza.github.io/barbie-games/>. `main` is protected by the `protect-main` ruleset: only the
+repository admin can update it, and nobody can delete it or force-push.
 
 Run `pnpm collect` and commit `data/games.json` to refresh the catalog.
 
