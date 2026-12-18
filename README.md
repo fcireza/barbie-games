@@ -155,7 +155,12 @@ the home page and the files include it without editing the facade.
 `.github/workflows/release.yml` runs on every push to `main`. It tests, picks the next version
 from the Conventional Commits since the last `vX.Y.Z` tag (`feat` → minor; `fix`, `perf` or `revert` →
 patch; `!` or `BREAKING CHANGE` → major; `docs`, `ci` or `chore` alone release nothing), then creates the
-tag and a GitHub Release with generated notes and the built site as `barbie-games-site.zip`.
+tag and a GitHub Release whose notes list the breaking changes, features and fixes since the previous tag
+(`node scripts/next-version.js --notes`), with the built site attached as `barbie-games-site.zip`.
+
+To play a release locally, unzip `barbie-games-site.zip` and serve the folder, for example with
+`python3 -m http.server 8000` inside it, then open <http://localhost:8000/>. Opening the pages straight
+from disk does not run the original games: browsers do not load JavaScript modules from `file://` pages.
 
 `.github/workflows/pages.yml` deploys `dist/` to GitHub Pages, but only when run by hand
 (`workflow_dispatch`): on a private repository, Pages and branch protection need GitHub Pro. To deploy
