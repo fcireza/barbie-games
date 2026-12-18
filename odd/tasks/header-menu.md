@@ -44,6 +44,14 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
   language is marked (`aria-current`), the other is the link to the other-language page. (f) When the page scrolls, the
   header with the search stays pinned at the top (sticky), so the search stays reachable like a hero; it keeps an opaque
   `--bg` background and a bottom rule so content does not show through. Game pages keep fitting the screen.
+- **S9 Second refinements** (L8). (a) The ESP | ENG switcher has the same size as the X (the same 28 px visible control
+  height, hit areas kept at 44 px). (b) The menu card's filters sit at the TOP, right under the header row; only the
+  theme icon buttons stay at the bottom (no vertical centering of the filters). (c) The home page separates the original
+  games from the Barbie catalog games, both in the Destacado section and in the main list: each group has its own
+  title, "Propios" / "Originals" for the original games and "Juegos de Barbie" / "Barbie games" for the catalog games,
+  originals first; a group title hides when none of its cards is visible; filtering and the count keep working across
+  groups. (d) On desktop (from 641px wide) the title, the search and the burger are on ONE header row: title left,
+  search centered (capped width), burger right; on phones they stay on two rows.
 
 ## Tasks
 
@@ -53,6 +61,7 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
   platform/decade selects out of entries.js; site and theme tests. Commit: 4631bee
 - [x] T3 (S7) Docs and demos: README, design/system.md and system.html, design/barbie-games-overview recorrido. Commit: f37e1e0
 - [x] T4 (S8) Menu and header refinements: shell.js, strings.js, style.css, app.js if needed, site and theme tests. Commit: 187b11e
+- [ ] T5 (S9) Group titles on the home page, filters on top of the menu, switcher size, one-row desktop header. Commit: -
 
 ## Log
 
@@ -68,3 +77,4 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
 - L5 (slice boundary): T1 19bf449 + T2 4631bee are one 454-line slice (feat), T3 is docs; push/merge is the user's decision. Verified in headless Chrome via CDP: burger opens with focus in the panel, Escape closes and restores focus, favorites-only switch and ?q=&fav=1 params work, game page keeps --game-top.
 - L6 (user): "1. Acjicame la X de cierre del menu. 2. el menu al abrir que ocupe casi todo la pantalla de alto. 3. dejalo centrado y al medio, abajo los modos. 4. agrega un subtitle Filtros. 5. Los idiomas que sea un switcher a la izq. de la X ESP|ENG. 6. cuando scrolle debe quedar como hero el search"
 - L7 (verification): headless Chrome via CDP at 390x844: panel 820 of 844 px high, close hit area 44x44 with a 28 px circle, ESP|ENG left of the X, Filtros subtitle, theme icons pinned at the bottom, header pinned at top 0 after scrolling 900 px, game page still fits (game bottom 456 of 844). On pages without filters the full-height card is mostly empty.
+- L8 (user): "1. dejal mismo tamaño que la X, los idiomas. 2. sube los filtros arriba, solo los modos quedan abajo. 3.Separame los Juegos de Barbie y los Propios en Destacado asi como en los title del catalogo. 4. en desktop el titulo,search,menu deben estar en la misma linea del header"
