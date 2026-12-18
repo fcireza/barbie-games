@@ -20,7 +20,7 @@ export const STRINGS = {
   es: {
     lang: 'es', langEs: 'ESP', langEn: 'ENG', language: 'Idioma', filters: 'Filtros', groupOriginal: 'Propios', groupCatalog: 'Juegos de Barbie', siteTitle: 'Juegos de Barbie',
     summary: '{n} juegos para jugar en el navegador.',
-    featured: 'Destacado: Barbie: Fairytopia',
+    featured: 'Destacados',
     decade: 'Década de {d}', count: '{shown} de {total} juegos',
     back: 'Todos los juegos de Barbie',
     rotateHint: 'Girá el teléfono para ver el juego más grande.',
@@ -55,7 +55,7 @@ export const STRINGS = {
   en: {
     lang: 'en', langEs: 'ESP', langEn: 'ENG', language: 'Language', filters: 'Filters', groupOriginal: 'Originals', groupCatalog: 'Barbie games', siteTitle: 'Barbie Games',
     summary: '{n} games playable in the browser.',
-    featured: 'Featured: Barbie: Fairytopia',
+    featured: 'Featured',
     decade: '{d}s', count: '{shown} of {total} games',
     back: 'All Barbie games',
     rotateHint: 'Turn your phone sideways for a bigger game.',

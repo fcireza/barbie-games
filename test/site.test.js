@@ -105,7 +105,7 @@ test('the index features playable Fairytopia games before the list', () => {
   const featured = html.match(/<section class="featured">([\s\S]*?)<\/section>/)?.[1];
   assert.ok(featured, 'featured section missing');
   assert.ok(html.indexOf('<section class="featured">') < html.indexOf('<ul class="games">'));
-  assert.match(featured, /<h2>Destacado: Barbie: Fairytopia<\/h2>/);
+  assert.match(featured, /<h2>Destacados<\/h2>/);
   assert.deepEqual([...featured.matchAll(/href="games\/([^/]+)\/"/g)].map((m) => m[1]), ['barbie-fairytopia-mermaidia']);
 });
 
