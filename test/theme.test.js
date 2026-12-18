@@ -149,10 +149,10 @@ test('the header search is one centered control capped near 36rem; the input kee
 
 test('the burger, close, theme and switch controls are at least 44px and have a visible focus ring', () => {
   assert.match(rule('.burger'), /width:\s*44px;\s*height:\s*44px/);
-  assert.match(rule('.menu-close, .theme-btn'), /min-width:\s*44px;\s*min-height:\s*44px/);
+  assert.match(rule('.theme-btn'), /min-width:\s*44px;\s*min-height:\s*44px/);
   assert.match(rule('.switch'), /min-height:\s*44px/);
   const focus = css.match(/([^{}]*):focus-visible[^{]*\{([^}]*)\}/g).join('\n');
-  for (const part of ['.burger', '.menu-close', '.theme-btn', '.switch:has(input:focus-visible)', '.menu-panel select']) assert.ok(focus.includes(part), `${part} focus ring`);
+  for (const part of ['.burger', '.menu-close', '.theme-btn', '.lang-toggle', '.switch:has(input:focus-visible)', '.menu-panel select']) assert.ok(focus.includes(part), `${part} focus ring`);
 });
 
 test('the open burger turns into an X and the pressed theme button is marked with the accent', () => {
@@ -166,6 +166,33 @@ test('the overlay is a blurred dim of --bg and the panel a 16px floating card; t
   assert.match(rule('.menu-overlay'), /backdrop-filter:\s*blur\(/);
   assert.match(rule('.menu-panel'), /position:\s*fixed;[^}]*border-radius:\s*16px/);
   assert.match(rule('html.menu-open'), /overflow:\s*hidden/);
+});
+
+test('the menu card is almost full height, a flex column with a growing centered middle and the theme buttons at the bottom', () => {
+  assert.match(rule('.menu-panel'), /top:\s*0\.75rem;[^}]*bottom:\s*0\.75rem/);
+  assert.match(rule('.menu-panel'), /display:\s*flex;\s*flex-direction:\s*column/);
+  assert.match(rule('.menu-panel'), /max-height:\s*calc\(100dvh/);
+  assert.match(rule('.menu-middle'), /flex:\s*1/);
+  assert.match(rule('.menu-middle'), /justify-content:\s*center/);
+  assert.match(rule('.menu-middle'), /align-items:\s*center/);
+  assert.match(rule('.theme-group'), /justify-content:\s*center/);
+});
+
+test('the close X is a smaller visible circle with a hit area of at least 44px', () => {
+  assert.match(rule('.menu-close'), /min-width:\s*44px;\s*min-height:\s*44px/);
+  assert.match(rule('.menu-close svg'), /width:\s*16px;\s*height:\s*16px/);
+  assert.match(rule('.menu-close::before'), /width:\s*28px;\s*height:\s*28px/);
+});
+
+test('the language switcher marks the current item and keeps 44px targets', () => {
+  assert.match(rule(".lang-toggle [aria-current='true']"), /background:\s*var\(--accent\);\s*color:\s*var\(--on-accent\)/);
+  assert.match(rule('.lang-toggle a, .lang-toggle span'), /min-height:\s*44px/);
+});
+
+test('the header is sticky below the overlay, opaque and ruled', () => {
+  assert.match(rule('.site-header'), /position:\s*sticky;\s*top:\s*0;\s*z-index:\s*9/);
+  assert.match(rule('.site-header'), /background:\s*var\(--bg\)/);
+  assert.match(rule('.site-header'), /border-bottom:\s*2px solid var\(--tint\)/);
 });
 
 test('the panel animates only when the user does not ask for reduced motion', () => {

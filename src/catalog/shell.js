@@ -1,4 +1,4 @@
-// The page shell shared by every page: CSP, header (title, burger, search) and menu panel (filters, theme, language), favorites notice, stylesheet
+// The page shell shared by every page: CSP, header (title, burger, search) and menu panel (language switcher and close in its header, filters, theme), favorites notice, stylesheet
 // and scripts. Only Internet Archive embeds may load in frames and only its covers may load as images.
 
 export const CSP = "default-src 'self'; frame-src https://archive.org; img-src 'self' https://archive.org";
@@ -26,13 +26,24 @@ const ICONS = {
 function filterControls(t, { platforms, decades }) {
   const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
   const cats = [['all', t.catAll], ['original', t.catOriginal], ['catalog', t.catCatalog]];
-  return `<div class="menu-filters">
+  return `<div class="menu-middle">
+<h3 class="menu-subtitle">${escapeHtml(t.filters)}</h3>
+<div class="menu-filters">
 <select id="cat" name="cat" aria-label="${escapeHtml(t.category)}">${cats.map(([v, l]) => option(v, l)).join('')}</select>
 <select id="platform" name="platform" aria-label="${escapeHtml(t.platform)}"><option value="">${escapeHtml(t.allPlatforms)}</option>${platforms.map((p) => option(p, p)).join('')}</select>
 <select id="decade" name="decade" aria-label="${escapeHtml(t.decadeLabel)}"><option value="">${escapeHtml(t.allDecades)}</option>${decades.map((d) => option(d, fill(t.decade, { d }))).join('')}</select>
 <label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>${escapeHtml(t.favoritesOnly)}</span></label>
 </div>
+</div>
 `;
+}
+
+// The two-state ESP | ENG switcher of the panel header: the current language is a marked non-link, the other the link.
+function langToggle(t, switchHref) {
+  const items = [['es', t.langEs], ['en', t.langEn]].map(([lang, label]) => lang === t.lang
+    ? `<span aria-current="true">${escapeHtml(label)}</span>`
+    : `<a href="${switchHref}" hreflang="${lang}" lang="${lang}">${escapeHtml(label)}</a>`);
+  return `<div class="lang-toggle" role="group" aria-label="${escapeHtml(t.language)}">${items.join('')}</div>`;
 }
 
 // The compact header: row 1 the title and the burger, row 2 the centered search (one input + icon button). The burger
@@ -53,9 +64,8 @@ function header(t, root, switchHref, facets) {
 </header>
 <div id="menu-overlay" class="menu-overlay" hidden></div>
 <div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.menu)}" tabindex="-1" hidden>
-<div class="menu-head"><h2>${escapeHtml(t.menu)}</h2><button type="button" id="menu-close" class="menu-close" aria-label="${escapeHtml(t.closeMenu)}">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>
+<div class="menu-head"><h2>${escapeHtml(t.menu)}</h2><div class="menu-head-end">${langToggle(t, switchHref)}<button type="button" id="menu-close" class="menu-close" aria-label="${escapeHtml(t.closeMenu)}">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div></div>
 ${facets ? filterControls(t, facets) : ''}<div class="theme-group" role="group" aria-label="${escapeHtml(t.theme)}">${themes.map(([v, l]) => `<button type="button" class="theme-btn" data-mode="${v}" aria-pressed="false" aria-label="${escapeHtml(l)}">${ICONS[v]}</button>`).join('')}</div>
-<nav class="lang-switch"><a href="${switchHref}" hreflang="${t.other.lang}" lang="${t.other.lang}">${t.other.switchLabel}</a></nav>
 </div>
 <p id="fav-notice" class="notice" role="status" hidden data-text="${escapeHtml(t.favUnavailable)}"></p>`;
 }

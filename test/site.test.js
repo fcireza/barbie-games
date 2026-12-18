@@ -60,7 +60,7 @@ test('the index lists only playable games with filter data', () => {
   assert.match(html, /<li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia" data-title="barbie fairytopia mermaidia" data-platforms="Web \(Flash\)" data-decade="2000">/);
   assert.match(html, /<option value="1990">Década de 1990<\/option>/);
   assert.match(html, /<p id="count" aria-live="polite" data-template="\{shown\} de \{total\} juegos"><\/p>/);
-  assert.match(html, /<a href="en\/" hreflang="en" lang="en">English<\/a>/);
+  assert.match(html, /<a href="en\/" hreflang="en" lang="en">ENG<\/a>/);
   assert.doesNotMatch(html, /id="playable"/);
 });
 
@@ -72,7 +72,7 @@ test('the English index mirrors the Spanish one with its own paths', () => {
   assert.match(html, /href="\.\.\/style\.css"/);
   assert.match(html, /src="\.\.\/app\.js"/);
   assert.match(html, /href="games\/barbie-race-and-ride\/"/);
-  assert.match(html, /<a href="\.\.\/" hreflang="es" lang="es">Español<\/a>/);
+  assert.match(html, /<a href="\.\.\/" hreflang="es" lang="es">ESP<\/a>/);
 });
 
 test('the index features playable Fairytopia games before the list', () => {
@@ -91,13 +91,13 @@ test('game pages embed the Internet Archive emulator in each language', () => {
   assert.match(es, /<h1>Barbie: Race &amp; Ride &lt;USA&gt;<\/h1>/);
   assert.match(es, /<dt>Año<\/dt><dd>1999<\/dd>/);
   assert.match(es, /<a href="\.\.\/\.\.\/">&larr; Todos los juegos de Barbie<\/a>/);
-  assert.match(es, /<a href="\.\.\/\.\.\/en\/games\/barbie-race-and-ride\/" hreflang="en" lang="en">English<\/a>/);
+  assert.match(es, /<a href="\.\.\/\.\.\/en\/games\/barbie-race-and-ride\/" hreflang="en" lang="en">ENG<\/a>/);
 
   const en = site().get('en/games/barbie-race-and-ride/index.html');
   assert.match(en, /<dt>Year<\/dt><dd>1999<\/dd>/);
   assert.match(en, /href="\.\.\/\.\.\/\.\.\/style\.css"/);
   assert.match(en, /<a href="\.\.\/\.\.\/">&larr; All Barbie games<\/a>/);
-  assert.match(en, /<a href="\.\.\/\.\.\/\.\.\/games\/barbie-race-and-ride\/" hreflang="es" lang="es">Español<\/a>/);
+  assert.match(en, /<a href="\.\.\/\.\.\/\.\.\/games\/barbie-race-and-ride\/" hreflang="es" lang="es">ESP<\/a>/);
 });
 
 test('game pages link archived copies and sources, and every link is relative or https', () => {
@@ -131,7 +131,7 @@ test('the Spanish play page has the canvas, an external module script, a back li
   assert.match(html, /<script type="module" src="\.\.\/game\/main\.js"><\/script>/);
   assert.match(html, /href="\.\.\/style\.css"/);
   assert.match(html, /<a href="\.\.\/">&larr; Volver a Juegos de Barbie<\/a>/);
-  assert.match(html, /<a href="\.\.\/en\/play\/" hreflang="en" lang="en">English<\/a>/);
+  assert.match(html, /<a href="\.\.\/en\/play\/" hreflang="en" lang="en">ENG<\/a>/);
   assert.match(html, /Volá a izquierda y derecha/);
   assert.match(html, /Content-Security-Policy" content="default-src 'self'/);
 });
@@ -143,7 +143,7 @@ test('the English play page mirrors it with its own paths', () => {
   assert.match(html, /<script type="module" src="\.\.\/\.\.\/game\/main\.js"><\/script>/);
   assert.match(html, /href="\.\.\/\.\.\/style\.css"/);
   assert.match(html, /<a href="\.\.\/">&larr; Back to Barbie Games<\/a>/);
-  assert.match(html, /<a href="\.\.\/\.\.\/play\/" hreflang="es" lang="es">Español<\/a>/);
+  assert.match(html, /<a href="\.\.\/\.\.\/play\/" hreflang="es" lang="es">ESP<\/a>/);
   assert.match(html, /Fly left and right/);
 });
 
@@ -254,7 +254,7 @@ const MENU = {
   en: { menu: 'Menu', open: 'Open the menu', close: 'Close the menu', search: 'Search', fav: 'Favorites only', theme: 'Theme', modes: ['Light', 'Dark', 'Reading'] },
 };
 const headerOf = (html) => html.match(/<header class="site-header">([\s\S]*?)<\/header>/)?.[1];
-const panelOf = (html) => html.match(/<div id="menu-panel"[^>]*>[\s\S]*?<\/nav>\s*<\/div>/)?.[0];
+const panelOf = (html) => html.match(/<div id="menu-panel"[^>]*>[\s\S]*?<\/div>\s*<p id="fav-notice"/)?.[0];
 const isHome = (path) => path === 'index.html' || path === 'en/index.html';
 
 test('every page has the header: title and burger on row 1, one centered search control on row 2', () => {
@@ -284,7 +284,7 @@ test('every page has the burger panel: a labelled dialog with a header, a close 
     const panel = panelOf(html);
     assert.ok(panel, `${path}: panel missing`);
     assert.match(panel, new RegExp(`^<div id="menu-panel" class="menu-panel" role="dialog" aria-modal="true" aria-label="${m.menu}" tabindex="-1" hidden>`), path);
-    assert.match(panel, new RegExp(`<h2>${m.menu}</h2><button type="button" id="menu-close" class="menu-close" aria-label="${m.close}">`), path);
+    assert.match(panel, new RegExp(`<h2>${m.menu}</h2><div class="menu-head-end">[\\s\\S]*?<button type="button" id="menu-close" class="menu-close" aria-label="${m.close}">`), path);
     assert.ok(html.indexOf('id="menu-toggle"') < html.indexOf('id="menu-panel"'), path);
   }
 });
@@ -299,21 +299,45 @@ test('on the home page the panel holds the category, platform, decade and favori
     assert.match(panel, /<select id="platform" name="platform" aria-label="[^"]+"><option value="">[^<]+<\/option>(<option value="[^"]+">[^<]+<\/option>)+<\/select>/);
     assert.match(panel, /<option value="1990">(Década de 1990|1990s)<\/option>/);
     assert.match(panel, new RegExp(`<label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>${MENU[lang].fav}</span></label>`));
-    assert.ok(panel.indexOf('id="decade"') < panel.indexOf('class="theme-group"') && panel.indexOf('class="theme-group"') < panel.indexOf('class="lang-switch"'));
+    assert.ok(panel.indexOf('id="decade"') < panel.indexOf('class="theme-group"') && panel.indexOf('class="menu-head"') < panel.indexOf('id="cat"'));
+    assert.match(panel, new RegExp(`<h3 class="menu-subtitle">${lang === 'es' ? 'Filtros' : 'Filters'}</h3>\\s*<div class="menu-filters">`));
+    assert.ok(panel.indexOf('class="menu-subtitle"') < panel.indexOf('id="cat"'));
     assert.doesNotMatch(html.replace(panel, ''), /id="(platform|decade|cat|fav)"|<div class="filters">/, 'the controls live only in the panel');
     assert.match(html, /<p id="count" aria-live="polite"/);
     assert.match(html, /<p id="empty" hidden>/);
   }
 });
 
-test('on every other page the panel holds only the theme group and the language link', () => {
+test('the panel header holds the ESP | ENG switcher left of the X: the current language is not a link', () => {
+  for (const [path, html] of site()) {
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    const panel = panelOf(html);
+    assert.doesNotMatch(html, /lang-switch/, path);
+    const head = panel.match(/<div class="menu-head">[\s\S]*?<\/button><\/div><\/div>/)[0];
+    const sw = head.match(/<div class="lang-toggle" role="group" aria-label="(Idioma|Language)">([\s\S]*?)<\/div>/);
+    assert.ok(sw, path);
+    assert.equal(sw[1], lang === 'es' ? 'Idioma' : 'Language');
+    assert.ok(head.indexOf('class="lang-toggle"') < head.indexOf('id="menu-close"'), path);
+    const items = [...sw[2].matchAll(/<(a|span)\b([^>]*)>(ESP|ENG)<\/\1>/g)];
+    assert.deepEqual(items.map((m) => m[3]), ['ESP', 'ENG'], path);
+    const cur = items.find((m) => m[3] === (lang === 'es' ? 'ESP' : 'ENG'));
+    const oth = items.find((m) => m !== cur);
+    assert.equal(cur[1], 'span', path);
+    assert.match(cur[2], /aria-current="true"/);
+    assert.equal(oth[1], 'a', path);
+    assert.match(oth[2], new RegExp(`href="[^"]+" hreflang="${lang === 'es' ? 'en' : 'es'}" lang="${lang === 'es' ? 'en' : 'es'}"`));
+    assert.doesNotMatch(oth[2], /aria-current/);
+  }
+});
+
+test('on every other page the panel holds only the theme group, with no filters, subtitle or bottom language link', () => {
   for (const [path, html] of site()) {
     if (isHome(path)) continue;
-    const lang = path.startsWith('en/') ? 'en' : 'es';
     const panel = panelOf(html);
     assert.doesNotMatch(panel, /<select|type="checkbox"|id="(cat|platform|decade|fav)"/, path);
     assert.match(panel, /class="theme-group"/, path);
-    assert.match(panel, new RegExp(`<nav class="lang-switch"><a href="[^"]*" hreflang="${lang === 'es' ? 'en' : 'es'}"`), path);
+    assert.doesNotMatch(panel, /menu-subtitle|menu-filters/, path);
+    assert.match(panel, /<\/div>\s*<div class="theme-group"[^>]*>(<button[\s\S]*?<\/button>){3}<\/div>\s*<\/div>\s*<p id="fav-notice"/, path);
   }
 });
 

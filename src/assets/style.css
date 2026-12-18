@@ -68,7 +68,7 @@ body { margin: 0 auto; max-width: 1100px; padding: 1rem; }
 .back { margin: 0.75rem 0 0; }
 a { color: var(--accent); }
 .menu-panel select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; }
-.site-header { padding: 0.25rem 0 0.75rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
+.site-header { position: sticky; top: 0; z-index: 9; background: var(--bg); padding: 0.25rem 0 0.75rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
 .site-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .site-title { font-weight: 700; font-size: 1.25rem; text-decoration: none; }
 /* Row 2: one joined control, the text input and the icon button, centered and capped in width. */
@@ -86,23 +86,32 @@ a { color: var(--accent); }
 /* The panel: a dim, blurred overlay and a rounded floating card inset from the edges. */
 html.menu-open { overflow: hidden; }
 .menu-overlay { position: fixed; inset: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.menu-panel { position: fixed; z-index: 11; top: 0.75rem; right: 0.75rem; left: 0.75rem; max-width: 24rem; max-height: calc(100dvh - 1.5rem); margin-left: auto; box-sizing: border-box; overflow-y: auto; display: grid; gap: 0.75rem; padding: 1rem; border: 2px solid var(--tint); border-radius: 16px; background: var(--surface); color: var(--ink); }
+.menu-panel { position: fixed; z-index: 11; top: 0.75rem; right: 0.75rem; bottom: 0.75rem; left: 0.75rem; max-width: 24rem; max-height: calc(100dvh - 1.5rem); margin-left: auto; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; border: 2px solid var(--tint); border-radius: 16px; background: var(--surface); color: var(--ink); }
 .menu-panel:focus { outline: none; }
 .menu-head { display: flex; align-items: center; justify-content: space-between; }
 .menu-head h2 { margin: 0; font-size: 1.25rem; color: var(--accent); }
-.menu-close, .theme-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
-.menu-filters { display: grid; gap: 0.75rem; }
+.theme-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.menu-head-end { display: flex; align-items: center; gap: 0.5rem; }
+/* The X: the hit area stays 44px; only the visible circle (::before) and the glyph are small. */
+.menu-close { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
+.menu-close::before { content: ''; position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%); box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); }
+.menu-close svg { position: relative; width: 16px; height: 16px; }
+/* The middle grows and centers its controls both ways; the theme buttons sit at the bottom. */
+.menu-middle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; }
+.menu-subtitle { margin: 0; font-size: 1.05rem; color: var(--accent); }
+.menu-filters { display: grid; gap: 0.75rem; width: 100%; }
+.lang-toggle { display: inline-flex; border: 2px solid var(--accent); border-radius: 999px; overflow: hidden; }
+.lang-toggle a, .lang-toggle span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.75rem; font-weight: 700; font-size: 0.9rem; text-decoration: none; }
+.lang-toggle [aria-current='true'] { background: var(--accent); color: var(--on-accent); }
 .switch { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 44px; cursor: pointer; }
 .switch input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .switch-track { position: relative; flex: none; width: 48px; height: 28px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; background: var(--tint); }
 .switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); }
 .switch:has(input:checked) .switch-track { background: var(--accent); }
 .switch:has(input:checked) .switch-track::after { left: 23px; background: var(--on-accent); }
-.theme-group { display: flex; gap: 0.5rem; }
+.theme-group { display: flex; justify-content: center; gap: 0.5rem; margin-top: auto; }
 .theme-btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
-.lang-switch { margin: 0; display: flex; }
-.lang-switch a { display: inline-flex; align-items: center; min-height: 44px; }
-.site-search :focus-visible, .burger:focus-visible, .menu-close:focus-visible, .theme-btn:focus-visible, .menu-panel select:focus-visible, .menu-panel a:focus-visible, .switch:has(input:focus-visible), .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.site-search :focus-visible, .burger:focus-visible, .menu-close:focus-visible, .theme-btn:focus-visible, .lang-toggle a:focus-visible, .menu-panel select:focus-visible, .menu-panel a:focus-visible, .switch:has(input:focus-visible), .fav:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* No panel or burger motion for people who ask for less. */
 @media (prefers-reduced-motion: no-preference) {
   .menu-panel:not([hidden]) { animation: menu-in 0.18s ease-out; }

@@ -31,7 +31,7 @@ Every page has a header with two rows: the site title with a burger button, and 
 (a text box joined to a magnifier button). The burger opens a menu card with an overlay (close it with its button, the
 overlay or Escape). On the home page the menu holds the filters, which apply as you change them: category (All,
 Original games, Internet Archive catalog), platform, decade and a **Favorites only** switch that combines with the
-rest. On every page it also holds the theme (three icon buttons) and the language link. The search filters as you
+rest. On every page it also holds the theme (three icon buttons at the bottom). Its header holds the **ESP | ENG** language switcher, left of the close button. The header with the search stays pinned at the top while the page scrolls. The search filters as you
 type on the home page; from any other page it opens the home page with `?q=…`, and the home page also reads
 `?cat=`, `?platform=`, `?decade=` and `?fav=1`. Each game appears once in the list as
 the same card: a mini cover (the Internet Archive thumbnail of its playable item, or a gameplay shot of an original game
