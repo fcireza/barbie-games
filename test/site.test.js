@@ -64,6 +64,14 @@ test('the index lists only playable games with filter data', () => {
   assert.doesNotMatch(html, /id="playable"/);
 });
 
+test('the home page has no big title before the featured section, only the summary line', () => {
+  for (const path of ['index.html', 'en/index.html']) {
+    const html = site().get(path);
+    assert.doesNotMatch(html, /<h1>/, path);
+    assert.match(html, /<div class="intro">\s*<p>\d+ /, path);
+  }
+});
+
 const GROUP_TITLES = { es: ['Propios', 'Juegos de Barbie'], en: ['Originals', 'Barbie games'] };
 const kindOf = (card) => card.match(/data-kind="([^"]+)"/)[1];
 

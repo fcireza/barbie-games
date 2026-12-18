@@ -34,7 +34,6 @@ ${cards.join('\n')}
 </ul>
 </section>`).join('\n');
   const body = `<div class="intro">
-<h1>${t.siteTitle}</h1>
 <p>${fill(t.summary, { n: listed.length })}</p>
 </div>
 <main>
