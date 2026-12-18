@@ -37,13 +37,14 @@ catalog game pages, es and en). Read until `## Log`.
 
 ## Tasks
 
-- [ ] T8 (S2, S3, S4) Back link, favorite beside the title, description before the game: markup (src/catalog/*) and CSS
-  + tests. Commit: -
-- [ ] T9 (S5, S6) Fullscreen button, simulated fullscreen fallback, controls overlay: client code + CSS + tests.
-  Commit: -
+- [x] T8 (S2, S3, S4) Back link, favorite beside the title, description before the game: markup (src/catalog/*) and CSS
+  + tests. Commit: 75878cd
+- [x] T9 (S5, S6) Fullscreen button, simulated fullscreen fallback, controls overlay: client code + CSS + tests.
+  Commit: fae0642
 - [ ] T10 (S7) README, design system and demo refresh. Commit: -
 
 ## Log
 
 - L1 (user): "ahora vamos a modificar la pagina del juego. 1. El Volver atras dejalo con flecha y "Voover" sin decoration y con un holder sobre el mismo. 2. el fav colocalo a la derecha del title del juego.3. la descripcion va antes del juego. 4. el juego debe permitr en desktop como mobile la pantalla completa, en mobile se coloca horizontal. 5. dentro del juego de forma transparente figura los controles en la oarte inferior"
 - L2 (user answers): controls always visible and very faint; iPhone gets a simulated fullscreen.
+- L3 (verification): headless Chrome via CDP at 390x844. Play page order: title row, description, controls text, rotate hint, game. Controls strip inside the frame, fullscreen toggle 44x44 top-right, no console errors or 4xx. Simulated fullscreen (API removed): frame fixed at 0,0 390x844, html.fs-lock, aria-pressed true, Esc restores. Real finding: the in-game rotate hint rule used an invalid media query (`and not all and`) and never showed; fixed to `(orientation: portrait) and (pointer: coarse)` (the hint shows with touch emulation). Catalog players have the toggle too. Real requestFullscreen and orientation lock are NOT verified (headless).
