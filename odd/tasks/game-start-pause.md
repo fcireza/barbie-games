@@ -43,7 +43,7 @@ Read until `## Log`.
 
 ## Tasks
 
-- [ ] T11 (S4) Shared `src/game/pause.js` + page pause button + strings + event protocol + tests (no game wiring yet). Commit: -
+- [x] T11 (S4) Shared `src/game/pause.js` + page pause button + strings + event protocol + tests (no game wiring yet). Commit: 9cadfc2
 - [ ] T12 (S4) Wire the 4 games that already pause (rainbow-paws, cloud-glide, rainbow-beat, paw-valley). Commit: -
 - [ ] T13 (S4) Add pause to color-workshop, crystal-memory and paw-wardrobe. Commit: -
 - [ ] T14 (S2, S3, S5, S6) Poster + Jugar + Cargando for originals (dynamic import) and the catalog (click-to-load, Detener). Commit: -
