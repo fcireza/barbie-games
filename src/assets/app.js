@@ -79,14 +79,18 @@ if (home) {
 }
 render();
 
-// S6: the CSS sizes the game from the viewport height left below the header and title; measure that offset.
+// S6: the CSS sizes the game from the viewport height left under the pinned header (--game-top is the header's height); measure it.
 const game = document.querySelector('.game-frame, .player iframe');
 if (game) {
+  let fullHeader = 0;
   const measure = () => {
     // Fullscreen (real or simulated) moves the game to the top of the screen; the page offset is unchanged.
     if (document.querySelector('.is-fullscreen') || document.fullscreenElement || document.webkitFullscreenElement) return;
-    const top = game.getBoundingClientRect().top + window.scrollY;
-    document.documentElement.style.setProperty('--game-top', `${Math.round(top)}px`);
+    // The game is far below the description, so its own offset says nothing about the room it has once scrolled into view.
+    // The header stays pinned, so the room is the viewport under the header (its full size: it shrinks while the page scrolls).
+    const bar = document.querySelector('.site-header');
+    if (bar && !bar.classList.contains('scrolled')) fullHeader = bar.offsetHeight;
+    document.documentElement.style.setProperty('--game-top', `${Math.round((fullHeader || (bar ? bar.offsetHeight : 0)) + 8)}px`);
   };
   measure();
   window.addEventListener('resize', measure);
