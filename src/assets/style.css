@@ -68,7 +68,7 @@ body { margin: 0 auto; max-width: 1100px; padding: 1rem; }
 .back { margin: 0.75rem 0 0; }
 a { color: var(--accent); }
 .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
-.filters select, .site-search input[type='search'], .site-search select, .theme-select { padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; min-width: 0; }
+.filters select, .site-search input[type='search'], .site-search select, .theme-select { padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; min-width: 0; }
 .site-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0.25rem 0 0.5rem; border-bottom: 2px solid var(--tint); margin-bottom: 0.75rem; }
 .site-title { font-weight: 700; font-size: 1.1rem; text-decoration: none; white-space: nowrap; }
 .site-search { display: flex; order: 3; flex: 1 1 100%; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0; }
