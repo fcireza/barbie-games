@@ -83,10 +83,10 @@ a { color: var(--accent); }
   .site-bar { display: contents; }
   .site-title { grid-column: 1; grid-row: 1; }
   .site-search { grid-column: 2; grid-row: 1; max-width: none; margin: 0; }
-  .burger { grid-column: 3; grid-row: 1; justify-self: end; }
+  .burger { grid-column: 3; grid-row: 1; justify-self: end; width: 44px; height: 44px; }
 }
 /* The burger: three bars that turn into an X while the panel is open. */
-.burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
+.burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 39px; height: 39px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .bar { display: block; width: 20px; height: 3px; border-radius: 2px; background: var(--accent); }
 .burger[aria-expanded='true'] .bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
 .burger[aria-expanded='true'] .bar:nth-child(2) { opacity: 0; }

@@ -148,7 +148,9 @@ test('the header search is one centered control capped near 36rem; the input kee
 });
 
 test('the burger, close, theme and switch controls are at least 44px and have a visible focus ring', () => {
-  assert.match(rule('.burger'), /width:\s*44px;\s*height:\s*44px/);
+  // On phones the burger is 5px smaller (39px) at the user's request; from 641px wide it is back to 44px.
+  assert.match(rule('.burger'), /width:\s*39px;\s*height:\s*39px/);
+  assert.match(css.match(/@media \(min-width: 641px\) \{([\s\S]*?)\n\}\n/)[1], /\.burger \{[^}]*width:\s*44px;\s*height:\s*44px/);
   assert.match(rule('.theme-btn'), /min-width:\s*44px;\s*min-height:\s*44px/);
   assert.match(rule('.switch'), /min-height:\s*44px/);
   const focus = css.match(/([^{}]*):focus-visible[^{]*\{([^}]*)\}/g).join('\n');
