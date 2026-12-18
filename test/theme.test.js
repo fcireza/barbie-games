@@ -220,3 +220,28 @@ test('the panel animates only when the user does not ask for reduced motion', ()
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{[^}]*\.menu-panel[^}]*animation:/);
   assert.doesNotMatch(outside.replace(/@keyframes[^}]*\{[^}]*\}[^}]*\}/, ''), /animation:|transition:/);
 });
+
+// --- Direction-aware header (S10) ---
+const desktop = css.slice(css.indexOf('@media (min-width: 641px) {'), css.indexOf('/* The burger:'));
+const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}\n/)[0];
+
+test('a compact header slides up by the title row (--bar-h) and keeps its height in the flow', () => {
+  assert.match(rule('.site-header.compact'), /transform:\s*translateY\(calc\(-1 \* var\(--bar-h,\s*3\.25rem\)\)\)/);
+  assert.doesNotMatch(rule('.site-header.compact'), /position:|height:|margin|padding|display:/);
+});
+
+test('on phones the hidden title row cannot be focused or clicked', () => {
+  assert.match(rule('.site-header.compact .site-bar'), /visibility:\s*hidden/);
+});
+
+test('from 641px a compact header does not move; only the title and the burger hide', () => {
+  assert.match(desktop, /\.site-header\.compact \{[^}]*transform:\s*none/);
+  assert.match(desktop, /\.site-header\.compact \.site-title,\s*\.site-header\.compact \.burger \{[^}]*visibility:\s*hidden/);
+});
+
+test('the slide moves only when motion is allowed', () => {
+  assert.match(motion, /\.site-header \{[^}]*transition:\s*transform 0\.2s ease/);
+  assert.match(motion, /\.site-header\.compact \.site-bar \{[^}]*transition:\s*visibility 0s 0\.2s/);
+  const outside = css.replace(motion, '');
+  assert.doesNotMatch(outside.replace(/@keyframes[^}]*\{[^}]*\}[^}]*\}/, ''), /animation:|transition:/);
+});

@@ -2,6 +2,7 @@
 // load, the burger menu, the theme icons and, on the home page, the filters of the list. The favorites rules live in favorites.js and the theme rules in theme.js.
 import { createFavorites } from './favorites.js';
 import { activeTheme, readTheme, saveTheme } from './theme.js';
+import { DELTA, nextState } from './header-scroll.js';
 import { isVisible, readParams, showFavoritesEmpty, showFeatured } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -98,6 +99,7 @@ function setMenu(open) {
   burger.setAttribute('aria-label', open ? burger.dataset.close : burger.dataset.open);
   panel.hidden = overlay.hidden = !open;
   document.documentElement.classList.toggle('menu-open', open);
+  updateHeader();
   (open ? panel : burger).focus();
 }
 const menuOpen = () => !panel.hidden;
@@ -122,3 +124,27 @@ for (const b of themeButtons) {
     markTheme(b.dataset.mode);
   });
 }
+
+// S10: scrolling down leaves only the search pinned; scrolling up, the top of the page or an open menu bring the full
+// header back. --bar-h is the height the header slides up by (the title row plus its gap), measured on load and resize.
+const header = document.querySelector('.site-header');
+let lastY = window.scrollY;
+function updateHeader() {
+  const y = window.scrollY;
+  const compact = nextState({ y, lastY, open: burger.getAttribute('aria-expanded') === 'true', compact: header.classList.contains('compact') });
+  header.classList.toggle('compact', compact);
+  if (Math.abs(y - lastY) >= DELTA) lastY = y;
+}
+const measureBar = () => header.style.setProperty('--bar-h', `${header.querySelector('.site-search').offsetTop - header.querySelector('.site-bar').offsetTop}px`);
+measureBar();
+window.addEventListener('resize', measureBar);
+window.addEventListener('load', measureBar);
+let ticking = false;
+window.addEventListener('scroll', () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => {
+    ticking = false;
+    updateHeader();
+  });
+}, { passive: true });

@@ -83,7 +83,14 @@ a { color: var(--accent); }
   .site-title { grid-column: 1; grid-row: 1; }
   .site-search { grid-column: 2; grid-row: 1; max-width: none; margin: 0; }
   .burger { grid-column: 3; grid-row: 1; justify-self: end; width: 44px; height: 44px; }
+  /* Compact: the search stays exactly where it is; only the title and the burger go. */
+  .site-header.compact { transform: none; }
+  .site-header.compact .site-title, .site-header.compact .burger { visibility: hidden; }
 }
+/* S10: scrolling down slides the header up by the title row (--bar-h, measured by app.js) so only the search stays; the
+   header keeps its height in the flow, and the hidden title and burger cannot be focused. */
+.site-header.compact { transform: translateY(calc(-1 * var(--bar-h, 3.25rem))); }
+.site-header.compact .site-bar { visibility: hidden; }
 /* The burger: three bars that turn into an X while the panel is open. */
 .burger { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 39px; height: 39px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .bar { display: block; width: 20px; height: 3px; border-radius: 2px; background: var(--accent); }
@@ -127,6 +134,8 @@ html.menu-open { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .menu-panel:not([hidden]) { animation: menu-in 0.18s ease-out; }
   .bar { transition: transform 0.18s, opacity 0.18s; }
+  .site-header { transition: transform 0.2s ease; }
+  .site-header.compact .site-bar { transition: visibility 0s 0.2s; }
 }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-0.5rem); } }
 .games, .featured ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0.75rem; }
