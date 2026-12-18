@@ -44,9 +44,10 @@ Read until `## Log`.
 ## Tasks
 
 - [x] T11 (S4) Shared `src/game/pause.js` + page pause button + strings + event protocol + tests (no game wiring yet). Commit: 9cadfc2
-- [ ] T12 (S4) Wire the 4 games that already pause (rainbow-paws, cloud-glide, rainbow-beat, paw-valley). Commit: -
-- [ ] T13 (S4) Add pause to color-workshop, crystal-memory and paw-wardrobe. Commit: -
-- [ ] T14 (S2, S3, S5, S6) Poster + Jugar + Cargando for originals (dynamic import) and the catalog (click-to-load, Detener). Commit: -
+- [x] T12 (S4) Wire the 4 games that already pause (rainbow-paws, cloud-glide, rainbow-beat, paw-valley). Commit: ec389bc
+- [x] T13 (S4) Add pause to color-workshop, crystal-memory and paw-wardrobe. Commit: e09bfed
+- [ ] T14a (S2, S3, S6) Poster + Jugar + Cargando for the original games (dynamic import of the game module). Commit: -
+- [ ] T14b (S2, S3, S5, S6, L4) Catalog emulator: click-to-load poster, richer loading scene, slow-load hint, Detener. Commit: -
 - [ ] T15 (S6) README, design system and demo refresh. Commit: -
 
 ## Log
@@ -60,3 +61,4 @@ Read until `## Log`.
   `loading="lazy"` with no facade; tests pin the frame as `<canvas>`, `.game-controls`, one `.fs-toggle`, ending with
   `.fs-hint`, and the iframe `src` regexes (test/site.test.js ~159-190, 480-510, 597-625; test/catalog.test.js:71).
 - L4 (user): "los juegos de emulador. mientras caega el mismo se puede mejorar la oresentacion? del emulador" (added to S3: a richer loading scene for emulator games).
+- L5 (verification): headless Chrome via CDP, no console errors on the 7 play pages; the pause button is a no-op on menu screens (by design) and pauses paw-wardrobe; in cloud-glide after starting a run it goes Pausa -> Reanudar (aria-pressed true) -> Pausa. Real bug found while testing the catalog player: moving the description before the game made --game-top (measured from the game's own offset) collapse the emulator to 25x19 px on phones; fixed in c427822 by measuring from the pinned header.
