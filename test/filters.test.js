@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isVisible, normalize, readParams, showFavoritesEmpty, showFeatured } from '../src/assets/filters.js';
+import { CATEGORIES, isVisible, normalize, readParams, showFavoritesEmpty, showFeatured } from '../src/assets/filters.js';
 
 const card = (over = {}) => ({ id: 'original:rainbow-paws', kind: 'original', title: normalize('Patitas del Arcoíris'), platforms: [], decade: '', ...over });
 const none = new Set();
@@ -25,8 +25,24 @@ test('the category keeps original, catalog or favorite cards', () => {
   assert.equal(isVisible(catalog, { cat: 'catalog', favorites: none }), true);
   assert.equal(isVisible(card(), { cat: 'catalog', favorites: none }), false);
   assert.equal(isVisible(card(), { cat: 'all', favorites: none }), true);
-  assert.equal(isVisible(card(), { cat: 'favorites', favorites: none }), false);
-  assert.equal(isVisible(card(), { cat: 'favorites', favorites: new Set(['original:rainbow-paws']) }), true);
+});
+
+test('favorites-only hides every card that is not a favorite, in any category, and combines with the other filters', () => {
+  const mine = new Set(['original:rainbow-paws']);
+  const catalog = card({ id: 'barbie-race', kind: 'catalog', platforms: ['Mac'], decade: '2000' });
+  assert.equal(isVisible(card(), { fav: true, favorites: none }), false);
+  assert.equal(isVisible(card(), { fav: true, favorites: mine }), true);
+  assert.equal(isVisible(card(), { fav: false, favorites: none }), true);
+  assert.equal(isVisible(card(), { fav: true, cat: 'original', favorites: none }), false);
+  assert.equal(isVisible(card(), { fav: true, cat: 'original', favorites: mine }), true);
+  assert.equal(isVisible(card(), { fav: true, cat: 'catalog', favorites: mine }), false);
+  assert.equal(isVisible(card(), { fav: true, q: 'sirena', favorites: mine }), false);
+  assert.equal(isVisible(catalog, { fav: true, platform: 'Mac', decade: '2000', favorites: new Set(['barbie-race']) }), true);
+  assert.equal(isVisible(catalog, { fav: true, platform: 'PlayStation', favorites: new Set(['barbie-race']) }), false);
+});
+
+test('favorites is no longer a category', () => {
+  assert.deepEqual(CATEGORIES, ['all', 'original', 'catalog']);
 });
 
 test('platform and decade must match the card, together with the text and category', () => {
@@ -40,25 +56,31 @@ test('platform and decade must match the card, together with the text and catego
 });
 
 test('the featured section shows only while no filter is active', () => {
-  assert.equal(showFeatured({ q: '', cat: 'all', platform: '', decade: '' }), true);
+  assert.equal(showFeatured({ q: '', cat: 'all', platform: '', decade: '', fav: false }), true);
   assert.equal(showFeatured({}), true);
   assert.equal(showFeatured({ q: '!!' }), true, 'punctuation alone is not a search');
   assert.equal(showFeatured({ q: 'barbie' }), false);
   assert.equal(showFeatured({ cat: 'original' }), false);
   assert.equal(showFeatured({ platform: 'Mac' }), false);
   assert.equal(showFeatured({ decade: '2000' }), false);
+  assert.equal(showFeatured({ fav: true }), false);
 });
 
-test('the favorites empty state shows only in the Favorites category with no favorite cards', () => {
-  assert.equal(showFavoritesEmpty({ cat: 'favorites' }, 0), true);
-  assert.equal(showFavoritesEmpty({ cat: 'favorites' }, 2), false);
-  assert.equal(showFavoritesEmpty({ cat: 'all' }, 0), false);
+test('the favorites empty state shows only with favorites-only on and no favorite cards', () => {
+  assert.equal(showFavoritesEmpty({ fav: true }, 0), true);
+  assert.equal(showFavoritesEmpty({ fav: true }, 2), false);
+  assert.equal(showFavoritesEmpty({ fav: false, cat: 'all' }, 0), false);
+  assert.equal(showFavoritesEmpty({}, 0), false);
 });
 
-test('readParams hands ?q=&cat= from another page to the home page; an unknown cat falls back to all', () => {
-  assert.deepEqual(readParams('?q=arcoiris&cat=original'), { q: 'arcoiris', cat: 'original' });
-  assert.deepEqual(readParams('?q=Patitas+del&cat=favorites'), { q: 'Patitas del', cat: 'favorites' });
-  assert.deepEqual(readParams('?cat=nope'), { q: '', cat: 'all' });
-  assert.deepEqual(readParams('?cat='), { q: '', cat: 'all' });
-  assert.deepEqual(readParams(''), { q: '', cat: 'all' });
+test('readParams reads ?q=&cat=&platform=&decade=&fav=1 from another page; unknown values fall back', () => {
+  const base = { q: '', cat: 'all', platform: '', decade: '', fav: false };
+  assert.deepEqual(readParams('?q=arcoiris&cat=original'), { ...base, q: 'arcoiris', cat: 'original' });
+  assert.deepEqual(readParams('?q=Patitas+del&platform=Mac&decade=2000&fav=1'), { ...base, q: 'Patitas del', platform: 'Mac', decade: '2000', fav: true });
+  assert.deepEqual(readParams('?cat=nope'), base);
+  assert.deepEqual(readParams('?cat=favorites'), base);
+  assert.deepEqual(readParams('?cat='), base);
+  assert.deepEqual(readParams('?fav=0'), base);
+  assert.deepEqual(readParams('?fav=true'), base);
+  assert.deepEqual(readParams(''), base);
 });
