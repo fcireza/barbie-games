@@ -295,3 +295,61 @@ test('the title row puts the title left and the favorite at the far right; the o
   assert.match(row, /justify-content:\s*space-between/);
   assert.doesNotMatch(css, /main > h1|main > \.fav/);
 });
+
+// --- S5 fullscreen and S6 controls overlay ---
+test('the controls overlay is a translucent token strip at the bottom of the frame that never takes input (S6)', () => {
+  const frame = rule('.game-frame');
+  assert.match(frame, /position:\s*relative/);
+  const o = rule('.game-frame p.game-controls');
+  assert.match(o, /position:\s*absolute/);
+  assert.match(o, /left:\s*0/);
+  assert.match(o, /right:\s*0/);
+  assert.match(o, /bottom:\s*0/);
+  assert.match(o, /pointer-events:\s*none/);
+  assert.match(o, /max-width:\s*none/);
+  assert.match(o, /font-size:\s*0?\.\d+rem/);
+  assert.match(o, /color:\s*var\(--ink\)/);
+  const alpha = o.match(/background:\s*color-mix\(in srgb,\s*var\(--bg\)\s*(\d+)%,\s*transparent\)/);
+  assert.ok(alpha, 'background is --bg mixed with transparent');
+  assert.ok(Number(alpha[1]) <= 60, 'low alpha');
+  assert.doesNotMatch(o, /display:\s*none|visibility|opacity/);
+  for (const [name, p] of Object.entries(palettes)) assert.ok(ratio(p['--ink'], p['--bg']) >= 4.5, `${name}: overlay text on its own background`);
+});
+
+test('the fullscreen toggle is a 44px icon button in the top-right corner with token colours and a visible focus ring (S5)', () => {
+  const b = rule('.fs-toggle');
+  assert.match(b, /position:\s*absolute/);
+  assert.match(b, /top:\s*0\.5rem/);
+  assert.match(b, /right:\s*0\.5rem/);
+  assert.match(b, /width:\s*44px/);
+  assert.match(b, /height:\s*44px/);
+  assert.match(b, /background:\s*var\(--surface\)/);
+  assert.match(b, /color:\s*var\(--accent\)/);
+  assert.match(rule('.fs-toggle:focus-visible'), /outline:\s*3px solid var\(--ink\)/);
+  assert.match(rule(".fs-toggle[aria-pressed='false'] .fs-compress, .fs-toggle[aria-pressed='true'] .fs-expand"), /display:\s*none/);
+  assert.match(rule('.player'), /position:\s*relative/);
+  for (const [name, p] of Object.entries(palettes)) {
+    assert.ok(ratio(p['--accent'], p['--surface']) >= 3, `${name}: icon on its button`);
+    assert.ok(ratio(p['--ink'], p['--surface']) >= 3, `${name}: focus ring on its gap`);
+  }
+});
+
+test('real and simulated fullscreen fit the game by aspect ratio, above the header, with no rotation (S5)', () => {
+  const fit = rule('.game-frame:fullscreen, .game-frame.is-fullscreen, .player:fullscreen, .player.is-fullscreen');
+  assert.match(fit, /position:\s*fixed/);
+  assert.match(fit, /inset:\s*0/);
+  assert.match(fit, /z-index:\s*1[2-9]/);
+  assert.match(fit, /display:\s*grid/);
+  assert.match(fit, /place-items:\s*center/);
+  assert.match(fit, /background:\s*var\(--player-bg\)/);
+  assert.match(fit, /border-radius:\s*0/);
+  assert.match(rule('.game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas'), /width:\s*min\(100vw, calc\(100dvh \* 16 \/ 9\)\)[^}]*aspect-ratio:\s*16 \/ 9/);
+  assert.match(rule('.player:fullscreen iframe, .player.is-fullscreen iframe'), /width:\s*min\(100vw, calc\(100dvh \* 4 \/ 3\)\)[^}]*aspect-ratio:\s*4 \/ 3/);
+  assert.match(rule('html.fs-lock'), /overflow:\s*hidden/);
+  assert.doesNotMatch(css.match(/\.game-frame:fullscreen[^]*?(?=\n\/\* Paw)/)[0], /rotate\(|transform/);
+});
+
+test('the in-game rotate hint shows only in fullscreen on narrow portrait screens (S5)', () => {
+  assert.match(rule('.fs-hint'), /display:\s*none/);
+  assert.match(css, /@media \(orientation: portrait\) and \(pointer: coarse\) \{\s*\.is-fullscreen \.fs-hint \{[^}]*display:\s*block/);
+});

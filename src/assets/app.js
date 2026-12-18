@@ -3,6 +3,7 @@
 import { createFavorites } from './favorites.js';
 import { activeTheme, readTheme, saveTheme } from './theme.js';
 import { DELTA, isScrolled, nextState } from './header-scroll.js';
+import { initFullscreen } from './fullscreen.js';
 import { isVisible, readParams, showFavoritesEmpty, showFeatured } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -81,12 +82,15 @@ render();
 const game = document.querySelector('.game-frame, .player iframe');
 if (game) {
   const measure = () => {
+    // Fullscreen (real or simulated) moves the game to the top of the screen; the page offset is unchanged.
+    if (document.querySelector('.is-fullscreen') || document.fullscreenElement || document.webkitFullscreenElement) return;
     const top = game.getBoundingClientRect().top + window.scrollY;
     document.documentElement.style.setProperty('--game-top', `${Math.round(top)}px`);
   };
   measure();
   window.addEventListener('resize', measure);
   window.addEventListener('load', measure);
+  initFullscreen(document, window, measure);
 }
 
 // The burger menu: a dialog panel over a blurred overlay. Opening locks the page scroll and moves focus into the

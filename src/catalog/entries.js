@@ -6,7 +6,7 @@
 // so the home page and the files include it without editing the factory or the facade logic.
 import { normalize } from '../assets/filters.js'; // the same rule the home page applies to what you type
 import { card, favButton, homeRoot } from './card.js';
-import { escapeHtml, fill, page } from './shell.js';
+import { escapeHtml, fill, fullscreenControls, page } from './shell.js';
 import { GAME_STRINGS } from './strings.js';
 
 // The user's star franchise, shown above the full list (S7).
@@ -37,6 +37,7 @@ function gamePage(game, t, prefix) {
   const players = game.play
     .map((p) => `<figure class="player">
 <iframe src="${escapeHtml(p.embedUrl)}" title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allowfullscreen loading="lazy"></iframe>
+${fullscreenControls(t)}
 <figcaption>${escapeHtml(fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
 </figure>`)
     .join('\n');
@@ -101,6 +102,8 @@ ${favButton(t, id)}
 <p class="rotate-hint">${t.rotateHint}</p>
 <div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}">
 <canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(canvasLabel)}"></canvas>
+<p class="game-controls">${controls}</p>
+${fullscreenControls(t)}
 </div>
 </main>
 <footer><p>${t.footer}</p></footer>`;

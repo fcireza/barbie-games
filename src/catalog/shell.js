@@ -14,13 +14,18 @@ export function escapeHtml(value) {
 
 export const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, k) => values[k]);
 
-const svg = (body) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+const svg = (body, cls = '') => `<svg${cls ? ` class="${cls}"` : ''} viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
 const ICONS = {
   search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
   light: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   dark: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
   reading: svg('<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/>'),
 };
+
+// S5: the fullscreen toggle (icon only; fullscreen.js flips aria-pressed and the label) and the in-game rotate hint
+// that CSS shows only in fullscreen on a narrow portrait screen. Both go inside the container that goes fullscreen.
+export const fullscreenControls = (t) => `<button type="button" class="fs-toggle" aria-pressed="false" aria-label="${escapeHtml(t.fullscreen)}" data-enter="${escapeHtml(t.fullscreen)}" data-exit="${escapeHtml(t.exitFullscreen)}">${svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'fs-expand')}${svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>', 'fs-compress')}</button>
+<div class="fs-hint">${t.rotateHint}</div>`;
 
 // The filter controls of the panel (home page only). `facets` is { platforms, decades } built from the listed entries.
 function filterControls(t, { platforms, decades }) {

@@ -586,3 +586,54 @@ test('style.css is mobile-first: no max-width media query, the hint shows only o
   assert.match(css, /\.games, \.featured ul \{[^}]*minmax\(min\(300px, 100%\), 1fr\)/);
   assert.doesNotMatch(css, /max\(640px/);
 });
+
+// --- S5 fullscreen toggle and S6 controls overlay ---
+const FS = {
+  es: { enter: 'Pantalla completa', exit: 'Salir de pantalla completa', hint: 'Girá el teléfono para ver el juego más grande.' },
+  en: { enter: 'Fullscreen', exit: 'Exit fullscreen', hint: 'Turn your phone sideways for a bigger game.' },
+};
+const toggle = (lang) => `<button type="button" class="fs-toggle" aria-pressed="false" aria-label="${FS[lang].enter}" data-enter="${FS[lang].enter}" data-exit="${FS[lang].exit}">`;
+
+test('every original game frame has the fullscreen toggle and the controls overlay with the page controls text (S5, S6)', () => {
+  let checked = 0;
+  for (const [path, html] of site()) {
+    const frame = html.match(/<div class="game-frame"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/)?.[1];
+    if (!frame) continue;
+    checked++;
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    assert.match(frame, /^\s*<canvas [^>]*><\/canvas>\s*<p class="game-controls">/, `${path}: overlay right after the canvas`);
+    const overlay = frame.match(/<p class="game-controls">([^]*?)<\/p>/)[1];
+    const above = [...html.slice(0, html.indexOf('<div class="game-frame"')).matchAll(/<p>([^]*?)<\/p>/g)].map((m) => m[1]);
+    assert.equal(above.length, 2, path);
+    assert.equal(overlay, above[1], `${path}: same controls text as the paragraph above the game`);
+    assert.match(overlay, lang === 'en' ? /^Controls: / : /^Controles: /, path);
+    assert.equal(frame.split(toggle(lang)).length - 1, 1, `${path}: one toggle`);
+    const button = frame.match(/<button type="button" class="fs-toggle"[^>]*>([^]*?)<\/button>/)[1];
+    assert.equal((button.match(/<svg [^>]*aria-hidden="true"/g) ?? []).length, 2, `${path}: expand and compress icons, no text`);
+    assert.doesNotMatch(button.replace(/<svg[^]*?<\/svg>/g, ''), /\S/, path);
+    assert.ok(frame.endsWith(`<div class="fs-hint">${FS[lang].hint}`), `${path}: in-game rotate hint last in the frame`);
+  }
+  assert.ok(checked >= 2 * GAMES.length + 2);
+});
+
+test('every catalog player figure has the fullscreen toggle and no controls overlay (S5, S6)', () => {
+  let checked = 0;
+  for (const [path, html] of site()) {
+    for (const figure of html.matchAll(/<figure class="player">([^]*?)<\/figure>/g)) {
+      checked++;
+      const lang = path.startsWith('en/') ? 'en' : 'es';
+      assert.match(figure[1], /^\s*<iframe [^>]*><\/iframe>\s*<button type="button" class="fs-toggle"/, path);
+      assert.ok(figure[1].includes(toggle(lang)), path);
+      assert.doesNotMatch(figure[1], /game-controls/, path);
+      assert.ok(figure[1].includes(`<div class="fs-hint">${FS[lang].hint}</div>`), path);
+    }
+  }
+  assert.ok(checked >= 4);
+});
+
+test('the toggle and the controls overlay exist only on game pages', () => {
+  for (const [path, html] of site()) {
+    if (html.includes('class="game-frame"') || html.includes('<figure class="player">')) continue;
+    assert.doesNotMatch(html, /fs-toggle|game-controls|fs-hint/, path);
+  }
+});

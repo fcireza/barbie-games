@@ -49,7 +49,11 @@ and applied before the first paint by `src/assets/theme-init.js`. Every palette 
 
 While you play, the game uses the largest 16:9 box (original games) or 4:3 box (Internet Archive player) that fits the
 screen width and the height left below the header, so it never makes the page scroll sideways; on a narrow portrait
-screen a hint suggests turning the phone for a bigger game. The stylesheet is mobile-first: phone rules first, larger
+screen a hint suggests turning the phone for a bigger game. Every game has a fullscreen button in its top-right corner
+(`src/assets/fullscreen.js`): it uses the Fullscreen API on the game container and, on phones, locks the screen to
+landscape; where the API is missing (iPhone Safari) it simulates fullscreen with a fixed, scroll-locking container (no
+CSS rotation, so canvas input stays exact). Esc or the same button exit. The original games also show their controls
+text as a faint, click-through strip at the bottom of the game, in fullscreen too. The stylesheet is mobile-first: phone rules first, larger
 layouts through `min-width` breakpoints. The filter rules live
 in `src/assets/filters.js` and the favorites rules in `src/assets/favorites.js`, both pure modules tested with
 `node:test`.

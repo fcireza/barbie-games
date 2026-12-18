@@ -179,7 +179,7 @@ html.menu-open { overflow: hidden; }
 .game-group h2 { margin: 1rem 0 0.5rem; font-size: 1.25rem; color: var(--accent); }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .details dt { font-weight: 600; }
-.player { margin: 0 0 1rem; }
+.player { position: relative; width: min(100%, calc(var(--game-room) * 4 / 3)); margin: 0 auto 1rem; }
 /* S6: the largest 4:3 box that fits the width and the height left below the header, hint and title (--game-top is measured in app.js).
    A viewport that can hold 640x480 gets at least that (the height left is then 480 or more); a smaller one gets a smaller box, never a sideways scroll. */
 .player iframe { display: block; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 4 / 3)); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
@@ -196,9 +196,29 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .title-row h1 { margin: 0.5rem 0; }
 /* S6: the largest 16:9 box that fits the width and the height left below the header, hint and title; same rule as the 4:3 player. */
-.game-frame { box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
+.game-frame { position: relative; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
 .game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--tint); }
+
+/* S6: the controls of the game as a faint strip at the bottom of the frame; it never takes a pointer event. The
+   selector is as specific as the reading theme's `p` rule so max-width: none wins there. */
+.game-frame p.game-controls { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-width: none; margin: 0; padding: 0.3rem 0.75rem; background: color-mix(in srgb, var(--bg) 50%, transparent); color: var(--ink); font-size: 0.8rem; line-height: 1.3; pointer-events: none; }
+/* S5: the fullscreen toggle sits in the top-right corner of the game area (the frame or the figure of the player). */
+.fs-toggle { position: absolute; top: 0.5rem; right: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.fs-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
+.fs-toggle[aria-pressed='false'] .fs-compress, .fs-toggle[aria-pressed='true'] .fs-expand { display: none; }
+/* The rotate hint inside the game, only in fullscreen on a narrow portrait screen (simulated fullscreen covers the page hint). */
+.fs-hint { display: none; position: absolute; top: 0.5rem; left: 0.5rem; right: 4rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); color: var(--ink); font-size: 0.9rem; pointer-events: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .is-fullscreen .fs-hint { display: block; }
+}
+/* Fullscreen, real (:fullscreen) or simulated (.is-fullscreen, also set by fullscreen.js in real fullscreen): the container fills
+   the screen above the header (z-index 9), the menu overlay (10) and its panel (11); the game keeps its aspect ratio and fits. No rotation. */
+html.fs-lock { overflow: hidden; }
+.game-frame:fullscreen, .game-frame.is-fullscreen, .player:fullscreen, .player.is-fullscreen { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--player-bg); }
+.game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas { width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
+.player:fullscreen iframe, .player.is-fullscreen iframe { width: min(100vw, calc(100dvh * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
+.player:fullscreen figcaption, .player.is-fullscreen figcaption { display: none; }
 
 /* Paw Wardrobe controls */
 .wardrobe { margin-top: 1rem; display: grid; gap: 0.75rem; }
