@@ -2,8 +2,9 @@
 import { mix, circle, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
+import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
-import { BOARDS, createGame, flip, tick, nextBoard, moveCursor } from './logic.js';
+import { BOARDS, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame } from './logic.js';
 
 export const W = 960;
 const H = 540;
@@ -270,6 +271,10 @@ export function render(ctx, view, strings, time) {
   }
   renderBoard(ctx, view.state, view.anims, strings, view.kind, time, view.looks, view.showCursor);
   if (view.state.status !== 'playing') renderOverlay(ctx, view.state, strings, view.kind, time, view.looks);
+  if (view.state.paused) {
+    drawPauseOverlay(ctx, W, H, strings.paused);
+    text(ctx, strings.resume, W / 2, H / 2 + H / 10, 22, '#ffffff', 'center', W - 60);
+  }
 }
 
 function start() {
@@ -299,6 +304,18 @@ function start() {
       anims = state.cards.map(() => 0);
     } else if (state.status === 'won') screen = 'select';
   };
+  // Pause only exists while a board is being played (not in the menu or between boards).
+  const isPaused = () => screen === 'game' && state.paused;
+  const pause = () => {
+    if (screen !== 'game') return;
+    state = pauseGame(state);
+    pauseBinding.sync();
+  };
+  const resume = () => {
+    state = resumeGame(state);
+    pauseBinding.sync();
+  };
+  const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
@@ -307,6 +324,11 @@ function start() {
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (k === 'p') {
+      if (isPaused()) resume();
+      else pause();
+      return;
+    }
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
     const dirs = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
     if (!(k in dirs) && k !== 'enter' && k !== ' ') return;
@@ -327,6 +349,10 @@ function start() {
   });
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (isPaused()) {
+      resume();
+      return;
+    }
     const p = toCanvas(e);
     const inside = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
     if (screen === 'select') {
@@ -343,17 +369,19 @@ function start() {
   });
 
   let last = performance.now();
+  let clock = 0; // animation time: stands still while paused
   const frame = (now) => {
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
-    if (screen === 'game') {
+    if (!isPaused()) clock += dt;
+    if (screen === 'game' && !isPaused()) {
       state = tick(state, dt);
       anims = anims.map((t, i) => {
         const target = state.cards[i].state === 'down' ? 0 : 1;
         return t < target ? Math.min(target, t + dt * 5) : Math.max(target, t - dt * 5);
       });
     }
-    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor }, strings, now / 1000);
+    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor }, strings, clock);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { characters } from '../src/game/characters/index.js';
 import { es, en } from '../src/game/crystal-memory/strings.js';
-import { BOARDS, FACES, FLIP_BACK_DELAY, shuffle, createBoard, createGame, flip, tick, nextBoard, moveCursor, starsFor } from '../src/game/crystal-memory/logic.js';
+import { BOARDS, FACES, FLIP_BACK_DELAY, shuffle, createBoard, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, starsFor } from '../src/game/crystal-memory/logic.js';
 
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const fresh = (seed) => createGame({ random: seeded(seed) });
@@ -157,4 +157,27 @@ test('the cursor moves with the arrows and stays on the board', () => {
   assert.equal(s.cursor, 4);
   assert.equal(moveCursor(fresh(), 0, -1).cursor, 0);
   assert.equal(moveCursor({ ...fresh(), cursor: 11 }, 0, 1).cursor, 11);
+});
+
+test('pause toggles a running board and a paused board ignores time and inputs', () => {
+  const s = fresh(3);
+  const mismatched = flip(flip(s, 0), mismatchOf(s, 0));
+  const paused = pauseGame(mismatched);
+  assert.equal(paused.paused, true);
+  assert.equal(pauseGame(paused), paused);
+  assert.equal(tick(paused, 5), paused);
+  for (const next of [flip(paused, 5), moveCursor(paused, 1, 0), nextBoard(paused, seeded(1))]) assert.equal(next, paused);
+  const resumed = resumeGame(paused);
+  assert.equal(resumed.paused, false);
+  assert.equal(resumeGame(resumed), resumed);
+  assert.equal(tick(resumed, 5).open.length, 0);
+});
+
+test('pause is a no-op when the board is finished', () => {
+  const done = { ...fresh(1), status: 'boardDone' };
+  assert.equal(pauseGame(done), done);
+});
+
+test('game strings carry the pause labels in both languages', () => {
+  for (const { game } of [es, en]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
 });

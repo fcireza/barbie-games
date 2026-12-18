@@ -2,6 +2,7 @@
 // Rules and persistence live in logic.js; strings come from data-strings on #game.
 import { mix, ellipse, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
+import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, LOOK_OPTIONS, DOGS } from '../look.js';
 import { createWardrobe } from './logic.js';
 
@@ -84,7 +85,8 @@ function start() {
 
   const setStatus = (text) => { status.textContent = text; };
   // With reduced motion the preview only draws on demand, so redraw it after every choice.
-  const redraw = () => { if (motion?.matches) requestAnimationFrame(frame); };
+  // While paused the preview is drawn on demand too.
+  const redraw = () => { if (motion?.matches || wardrobe.paused) requestAnimationFrame(frame); };
 
   function render() {
     groups.replaceChildren();
@@ -123,11 +125,39 @@ function start() {
   render();
   root.after(panel);
 
+  // Only the preview animation pauses; the option controls stay usable. Nothing animates under reduced motion.
+  const pause = () => {
+    if (!motion?.matches && wardrobe.pause()) requestAnimationFrame(frame);
+    pauseBinding.sync();
+  };
+  const resume = () => {
+    if (wardrobe.resume()) requestAnimationFrame(frame);
+    pauseBinding.sync();
+  };
+  const pauseBinding = bindPause({ container: root, isPaused: () => wardrobe.paused, pause, resume });
+  window.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'p' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (wardrobe.paused) resume();
+    else pause();
+  });
+  canvas.addEventListener('pointerdown', () => { if (wardrobe.paused) resume(); });
+
+  let shown = 0; // the animation time of the last frame, held while paused
   function frame(ms) {
-    const time = motion && motion.matches ? 0 : ms / 1000;
+    const time = motion && motion.matches ? 0 : wardrobe.paused ? shown : ms / 1000;
+    shown = time;
     drawBackdrop(ctx, time, motion?.matches);
     characters.drawFitted(ctx, wardrobe.dog, W / 2, H / 2 + 30, PREVIEW_R, time, wardrobe.look);
-    if (!motion?.matches) requestAnimationFrame(frame);
+    if (wardrobe.paused) {
+      drawPauseOverlay(ctx, W, H, strings.paused);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 1)';
+      ctx.font = '600 22px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(strings.resume, W / 2, H / 2 + H / 10);
+      ctx.restore();
+    } else if (!motion?.matches) requestAnimationFrame(frame);
   }
   if (motion && motion.addEventListener) {
     motion.addEventListener('change', () => requestAnimationFrame(frame));

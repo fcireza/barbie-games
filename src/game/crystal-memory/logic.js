@@ -34,6 +34,7 @@ function startBoard(index, random, stars) {
   const board = createBoard(index, random);
   return {
     status: 'playing',
+    paused: false,
     boardIndex: index,
     cols: board.cols,
     rows: board.rows,
@@ -57,7 +58,7 @@ export function starsFor(boardIndex, moves) {
 
 export function flip(state, index) {
   const card = state.cards[index];
-  if (state.status !== 'playing' || !card || card.state !== 'down' || state.open.length >= 2) return state;
+  if (state.status !== 'playing' || state.paused || !card || card.state !== 'down' || state.open.length >= 2) return state;
   const cards = state.cards.map((c, i) => (i === index ? { ...c, state: 'open' } : c));
   const open = [...state.open, index];
   if (open.length === 1) return { ...state, cards, open };
@@ -71,7 +72,7 @@ export function flip(state, index) {
 }
 
 export function tick(state, dt) {
-  if (state.open.length < 2) return state;
+  if (state.paused || state.open.length < 2) return state;
   const wait = state.wait - dt;
   if (wait > 0) return { ...state, wait };
   const cards = state.cards.map((c, i) => (state.open.includes(i) ? { ...c, state: 'down' } : c));
@@ -79,12 +80,22 @@ export function tick(state, dt) {
 }
 
 export function nextBoard(state, random) {
-  if (state.status !== 'boardDone') return state;
+  if (state.status !== 'boardDone' || state.paused) return state;
   return startBoard(state.boardIndex + 1, random, state.stars);
 }
 
 export function moveCursor(state, dx, dy) {
+  if (state.paused) return state;
   const col = Math.min(state.cols - 1, Math.max(0, (state.cursor % state.cols) + dx));
   const row = Math.min(state.rows - 1, Math.max(0, Math.floor(state.cursor / state.cols) + dy));
   return { ...state, cursor: row * state.cols + col };
+}
+
+// A board in progress can be paused; a finished board stays as it is.
+export function pauseGame(state) {
+  return state.status === 'playing' && !state.paused ? { ...state, paused: true } : state;
+}
+
+export function resumeGame(state) {
+  return state.paused ? { ...state, paused: false } : state;
 }

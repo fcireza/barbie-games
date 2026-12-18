@@ -152,3 +152,25 @@ test('milo can be selected, edited, saved and loaded with his own look', () => {
   w.reset();
   assert.deepEqual(w.look, defaultLook('milo'));
 });
+
+test('the preview pauses and resumes; repeating either changes nothing', () => {
+  const w = createWardrobe(fakeStorage());
+  assert.equal(w.paused, false);
+  assert.equal(w.pause(), true);
+  assert.equal(w.paused, true);
+  assert.equal(w.pause(), false);
+  assert.equal(w.resume(), true);
+  assert.equal(w.paused, false);
+  assert.equal(w.resume(), false);
+});
+
+test('pausing the preview leaves the options usable', () => {
+  const w = createWardrobe(fakeStorage());
+  w.pause();
+  assert.equal(w.select('bow', 'gold'), true);
+  assert.equal(w.look.bow, 'gold');
+});
+
+test('strings carry the pause labels in both languages', () => {
+  for (const { game } of [es, en]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
+});

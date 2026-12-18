@@ -2,10 +2,11 @@
 import { mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
+import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import {
   POTS, STRIPE_ORDER, STRIPES, RECIPES, POT_COLORS, STRIPE_COLORS,
-  createGame, addDrop, mixBowl, emptyBowl, currentTarget, mixedColor, starsFor,
+  createGame, addDrop, mixBowl, emptyBowl, pauseGame, resumeGame, currentTarget, mixedColor, starsFor,
 } from './logic.js';
 
 const W = 960;
@@ -297,6 +298,18 @@ function start() {
     g.message = '';
     g.flash = 0;
   };
+  // Pause only exists while a level is on screen (not in the menu or the result).
+  const isPaused = () => g.screen === 'play' && g.s.paused;
+  const pause = () => {
+    if (g.screen !== 'play') return;
+    g.s = pauseGame(g.s);
+    pauseBinding.sync();
+  };
+  const resume = () => {
+    g.s = resumeGame(g.s);
+    pauseBinding.sync();
+  };
+  const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
   const press = (key) => { g.pressed[key] = 0.15; };
   const add = (pot) => {
     const next = addDrop(g.s, pot);
@@ -332,6 +345,13 @@ function start() {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
+    if (k === 'p') {
+      if (isPaused()) resume();
+      else pause();
+      e.preventDefault();
+      return;
+    }
+    if (isPaused()) return;
     let handled = true;
     if (g.screen === 'select') {
       if (k === 'arrowleft' || k === 'a') chosen = Math.max(0, chosen - 1);
@@ -352,6 +372,10 @@ function start() {
   });
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (isPaused()) {
+      resume();
+      return;
+    }
     const p = toCanvas(e);
     if (g.screen === 'select') {
       const i = CARDS.findIndex((c) => inside(p, c));
@@ -365,10 +389,12 @@ function start() {
   });
 
   let last = performance.now();
+  let clock = 0; // game time: stands still while paused so the animations freeze
   const frame = (now) => {
-    const dt = Math.min(MAX_DT, (now - last) / 1000);
+    const dt = isPaused() ? 0 : Math.min(MAX_DT, (now - last) / 1000);
     last = now;
-    const time = now / 1000;
+    clock += dt;
+    const time = clock;
     g.flash = Math.max(0, g.flash - dt * 0.8);
     for (const k of Object.keys(g.pressed)) g.pressed[k] = Math.max(0, g.pressed[k] - dt);
     if (g.drop) {
@@ -378,6 +404,16 @@ function start() {
     if (g.screen === 'select') drawSelect(ctx, strings, chosen, time, looks);
     else if (g.screen === 'play') drawWorkshop(ctx, g, strings, time);
     else drawWon(ctx, g, strings, time);
+    if (isPaused()) {
+      drawPauseOverlay(ctx, W, H, strings.paused);
+      ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 1)';
+    ctx.font = '600 22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(strings.resume, W / 2, H / 2 + H / 10);
+    ctx.restore();
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

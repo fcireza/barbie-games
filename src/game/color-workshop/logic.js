@@ -23,7 +23,7 @@ export const STRIPE_COLORS = {
 const emptyBowlCounts = () => ({ red: 0, yellow: 0, blue: 0 });
 
 export function createGame() {
-  return { status: 'playing', bowl: emptyBowlCounts(), stripes: 0, mistakes: 0, lastResult: null };
+  return { status: 'playing', paused: false, bowl: emptyBowlCounts(), stripes: 0, mistakes: 0, lastResult: null };
 }
 
 export function currentTarget(state) {
@@ -36,25 +36,34 @@ export function matchRecipe(bowl) {
 }
 
 export function addDrop(state, pot) {
-  if (state.status !== 'playing' || !POTS.includes(pot)) return state;
+  if (state.status !== 'playing' || state.paused || !POTS.includes(pot)) return state;
   const total = POTS.reduce((n, p) => n + state.bowl[p], 0);
   if (total >= MAX_DROPS) return state;
   return { ...state, bowl: { ...state.bowl, [pot]: state.bowl[pot] + 1 }, lastResult: null };
 }
 
 export function emptyBowl(state) {
-  if (state.status !== 'playing') return state;
+  if (state.status !== 'playing' || state.paused) return state;
   return { ...state, bowl: emptyBowlCounts(), lastResult: null };
 }
 
 // Checks the bowl against the current target: a match adds a stripe, anything else empties the bowl and counts a mistake.
 export function mixBowl(state) {
-  if (state.status !== 'playing' || POTS.every((p) => state.bowl[p] === 0)) return state;
+  if (state.status !== 'playing' || state.paused || POTS.every((p) => state.bowl[p] === 0)) return state;
   if (matchRecipe(state.bowl) === currentTarget(state)) {
     const stripes = state.stripes + 1;
     return { ...state, bowl: emptyBowlCounts(), stripes, status: stripes >= STRIPES ? 'won' : 'playing', lastResult: 'match' };
   }
   return { ...state, bowl: emptyBowlCounts(), mistakes: state.mistakes + 1, lastResult: 'mismatch' };
+}
+
+// A level in progress can be paused; anything else (finished level) stays as it is.
+export function pauseGame(state) {
+  return state.status === 'playing' && !state.paused ? { ...state, paused: true } : state;
+}
+
+export function resumeGame(state) {
+  return state.paused ? { ...state, paused: false } : state;
 }
 
 export function starsFor(mistakes) {

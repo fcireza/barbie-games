@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { es as stringsEs, en as stringsEn } from '../src/game/color-workshop/strings.js';
 import {
-  RECIPES, STRIPE_ORDER, STRIPES, createGame, addDrop, mixBowl, emptyBowl, matchRecipe, mixedColor, starsFor, currentTarget,
+  RECIPES, STRIPE_ORDER, STRIPES, createGame, addDrop, mixBowl, emptyBowl, pauseGame, resumeGame, matchRecipe, mixedColor, starsFor, currentTarget,
 } from '../src/game/color-workshop/logic.js';
 
 const pour = (state, pots) => pots.reduce((s, p) => addDrop(s, p), state);
@@ -120,4 +120,25 @@ test('drops are capped and unknown pots ignored', () => {
 
 test('game strings carry no per-dog name keys (names come from the character definitions)', () => {
   for (const { game } of [stringsEs, stringsEn]) for (const id of ['barbie', 'lula', 'milo']) assert.equal(Object.hasOwn(game, id), false, id);
+});
+
+test('pause toggles a running game and a paused game ignores the inputs that change the run', () => {
+  const dropped = addDrop(createGame(), 'red');
+  const paused = pauseGame(dropped);
+  assert.equal(paused.paused, true);
+  assert.equal(pauseGame(paused), paused);
+  for (const next of [addDrop(paused, 'blue'), mixBowl(paused), emptyBowl(paused)]) assert.equal(next, paused);
+  const resumed = resumeGame(paused);
+  assert.equal(resumed.paused, false);
+  assert.equal(resumeGame(resumed), resumed);
+  assert.deepEqual(addDrop(resumed, 'blue').bowl, { red: 1, yellow: 0, blue: 1 });
+});
+
+test('pause is a no-op when the level is finished', () => {
+  const won = { ...createGame(), status: 'won' };
+  assert.equal(pauseGame(won), won);
+});
+
+test('game strings carry the pause labels in both languages', () => {
+  for (const { game } of [stringsEs, stringsEn]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
 });

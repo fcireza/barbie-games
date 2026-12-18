@@ -28,6 +28,8 @@ export const es = {
     winStars: 'Estrellas',
     winMistakes: 'Errores',
     again: 'Enter o tocá para jugar otra vez · Esc para cambiar de personaje',
+    paused: 'Pausa',
+    resume: 'Tocá o P para seguir',
   },
 };
 
@@ -59,5 +61,7 @@ export const en = {
     winStars: 'Stars',
     winMistakes: 'Mistakes',
     again: 'Enter or tap to play again · Esc to change pup',
+    paused: 'Paused',
+    resume: 'Tap or P to resume',
   },
 };

@@ -15,6 +15,8 @@ export const es = {
     clean: 'Elegí una opción para probar el look.',
     noStorage: 'No se pudo guardar: el almacenamiento del navegador no está disponible.',
     previewLabel: 'Vista previa del look',
+    paused: 'Pausa',
+    resume: 'Tocá la vista previa o P para seguir',
     groups: { dog: 'Personaje', bow: 'Moño', wings: 'Alas', collar: 'Collar', accessory: 'Accesorio' },
     options: {
       bow: { pink: 'Rosa', violet: 'Violeta', sky: 'Celeste', mint: 'Menta', gold: 'Dorado' },
@@ -40,6 +42,8 @@ export const en = {
     clean: 'Pick an option to try the look.',
     noStorage: 'Could not save: browser storage is unavailable.',
     previewLabel: 'Look preview',
+    paused: 'Paused',
+    resume: 'Tap the preview or P to resume',
     groups: { dog: 'Dog', bow: 'Bow', wings: 'Wings', collar: 'Collar', accessory: 'Accessory' },
     options: {
       bow: { pink: 'Pink', violet: 'Violet', sky: 'Sky blue', mint: 'Mint', gold: 'Gold' },

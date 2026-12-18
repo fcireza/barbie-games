@@ -6,11 +6,23 @@ export function createWardrobe(storage) {
   let dog = loadDog(storage);
   let look = loadLook(storage, dog);
   let dirty = false;
+  let paused = false; // only the preview animation pauses; choosing options keeps working
 
   return {
     get dog() { return dog; },
     get look() { return { ...look }; },
     get dirty() { return dirty; },
+    get paused() { return paused; },
+    pause() {
+      if (paused) return false;
+      paused = true;
+      return true;
+    },
+    resume() {
+      if (!paused) return false;
+      paused = false;
+      return true;
+    },
     select(group, id) {
       if (!Object.hasOwn(LOOK_OPTIONS, group) || !LOOK_OPTIONS[group].includes(id)) return false;
       look[group] = id;
