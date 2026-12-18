@@ -4,8 +4,9 @@ import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import {
-  W, H, DOG_X, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, createGame, startGame, nextStage, step,
+  W, H, DOG_X, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, createGame, startGame, nextStage, step, isPaused, setPaused,
 } from './logic.js';
+import { bindPause } from '../pause.js';
 
 const MAX_DT = 0.05;
 const BEST_KEY = 'cloud-glide-best';
@@ -195,6 +196,17 @@ function start() {
   let pausePressed = false;
   const RISE_KEYS = ['arrowup', 'w', ' '];
 
+  // Page pause button: drives the game's own pause (logic.setPaused is a no-op unless a run is in progress,
+  // so select, stage complete, won and game over screens never pause and report isPaused() === false).
+  // DOM wiring only, no test harness: the pause decision itself is covered in test/cloud-glide.test.js.
+  const binding = bindPause({
+    container: root,
+    isPaused: () => isPaused(state),
+    pause: () => { state = setPaused(state, true); binding.sync(); },
+    resume: () => { state = setPaused(state, false); binding.sync(); },
+  });
+  let reported = false;
+
   const begin = () => {
     saveDog(storage, CARDS[chosen].id);
     state = startGame(state, CARDS[chosen].id);
@@ -245,6 +257,7 @@ function start() {
     last = now;
     state = step(state, { rise: pointerDown || RISE_KEYS.some((k) => keys.has(k)), pause: pausePressed }, dt);
     pausePressed = false;
+    if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); } // P/Esc/tap, game over, restart
     if (state.best > savedBest) {
       savedBest = state.best;
       writeBest(storage, savedBest);

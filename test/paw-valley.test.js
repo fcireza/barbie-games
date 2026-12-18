@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   TILE, COLS, ROWS, MAP, CREATURES, ITEMS, START, QUEST_IDS, DOG_RADIUS, TALK_RANGE, PICKUP_RANGE,
   isWalkable, tileAt, blockedAt, moveDog, findPath, areaAt, createGame, update, talk,
-  nearbyCreature, visibleItems, questsDone, coloredAreas,
+  nearbyCreature, visibleItems, questsDone, coloredAreas, canPause,
 } from '../src/game/paw-valley/logic.js';
 import { es, en } from '../src/game/paw-valley/strings.js';
 import { characters } from '../src/game/characters/index.js';
@@ -405,4 +405,11 @@ test('every screen renders for every dog', () => {
       }
     }
   }
+});
+
+test('page pause: only a run in progress can pause (not the dog select screen, not the won screen)', () => {
+  const gs = createGame();
+  assert.equal(canPause('play', gs), true);
+  assert.equal(canPause('select', gs), false);
+  assert.equal(canPause('play', { ...gs, status: 'won' }), false);
 });

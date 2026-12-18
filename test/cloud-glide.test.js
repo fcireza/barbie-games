@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   W, H, DOG_X, DOG_R, GAP, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, INVULN, STAR_POINTS,
-  createGame, startGame, nextStage, step,
+  createGame, startGame, nextStage, step, isPaused, setPaused,
 } from '../src/game/cloud-glide/logic.js';
 
 const seeded = (seed = 1) => () => {
@@ -185,4 +185,20 @@ test('Milo hits the column and the screen edges with the scaled radius', () => {
   const edge = 270 + GAP / 2 - DOG_R * GAP_HITBOX - 10;
   assert.equal(step(playing({ y: edge, vy: 0, columns: [col], nextId: 2 }), none, 0.001).hearts, 3);
   assert.equal(step(miloAt({ y: edge, vy: 0, columns: [col], nextId: 2 }), none, 0.001).hearts, 2);
+});
+
+test('page pause: pauses a running game, resumes it, and is a no-op on select and game over', () => {
+  const s = playing();
+  assert.equal(isPaused(s), false);
+  const p = setPaused(s, true);
+  assert.equal(p.status, 'paused');
+  assert.equal(isPaused(p), true);
+  assert.equal(setPaused(p, true), p);
+  assert.equal(setPaused(p, false).status, 'playing');
+  assert.equal(setPaused(s, false), s);
+  for (const status of ['select', 'gameover', 'won', 'stageComplete']) {
+    const idle = playing({ status });
+    assert.equal(setPaused(idle, true), idle, status);
+    assert.equal(isPaused(idle), false, status);
+  }
 });

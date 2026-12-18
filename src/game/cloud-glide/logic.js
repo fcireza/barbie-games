@@ -104,3 +104,11 @@ export function step(state, input, dt) {
   }
   return withBest(s);
 }
+
+// Page pause button (S4): only a run in progress ('playing'/'paused') can pause; select, level/stage
+// complete, won and game over screens have nothing to pause, so the request is a no-op there.
+export const isPaused = (state) => state.status === 'paused';
+export function setPaused(state, paused) {
+  const live = state.status === 'playing' || state.status === 'paused';
+  return live && isPaused(state) !== paused ? step(state, { rise: false, pause: true }, 0) : state;
+}

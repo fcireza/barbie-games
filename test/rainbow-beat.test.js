@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { es as stringsEs, en as stringsEn } from '../src/game/rainbow-beat/strings.js';
 import {
   LANES, GOOD_WINDOW, PERFECT_WINDOW, PASS_RATIO, LANE_KEYS, SONGS,
-  laneForKey, judgeDelta, createRun, pressLane, advance, isFinished, meter, summary,
+  pausedScreen, resumedScreen, laneForKey, judgeDelta, createRun, pressLane, advance, isFinished, meter, summary,
 } from '../src/game/rainbow-beat/logic.js';
 
 const mini = (times) => ({
@@ -169,4 +169,15 @@ test('charts are valid: sorted times, lanes 0-3, a pitch per note, deterministic
 
 test('game strings carry no per-dog name keys (names come from the character definitions)', () => {
   for (const { game } of [stringsEs, stringsEn]) for (const id of ['barbie', 'lula', 'milo']) assert.equal(Object.hasOwn(game, id), false, id);
+});
+
+test('page pause: only a song in progress pauses; resume only leaves paused; menus and results are untouched', () => {
+  assert.equal(pausedScreen('play'), 'paused');
+  assert.equal(resumedScreen('paused'), 'play');
+  for (const screen of ['dog', 'songs', 'results']) {
+    assert.equal(pausedScreen(screen), screen, screen);
+    assert.equal(resumedScreen(screen), screen, screen);
+  }
+  assert.equal(pausedScreen('paused'), 'paused');
+  assert.equal(resumedScreen('play'), 'play');
 });

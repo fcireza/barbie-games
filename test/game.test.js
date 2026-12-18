@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createGame, step, selectCharacter, nextLevel,
+  createGame, step, selectCharacter, nextLevel, isPaused, setPaused,
   COLORS, MAX_LEVEL, MAX_HEARTS, LEVEL_SPEEDS, LEVELS, WIND_PERIOD, BOUNCE_SPEED_X, DOG_Y, DOG_RADIUS, DOG_EDGE_MARGIN, SPEED_X, POINTS,
 } from '../src/game/logic.js';
 
@@ -375,4 +375,20 @@ test('a crystal and a cloud that Barbie misses are reached by Milo (the larger h
   assert.equal(step(place(milo, crystal(milo)), none, 0.01).score, POINTS);
   assert.equal(step(place(barbie, cloud(barbie)), none, 0.01).hearts, 3);
   assert.equal(step(place(milo, cloud(milo)), none, 0.01).hearts, 2);
+});
+
+test('page pause: pauses a running game, resumes it, and is a no-op on select and game over', () => {
+  const s = game();
+  assert.equal(isPaused(s), false);
+  const p = setPaused(s, true);
+  assert.equal(p.status, 'paused');
+  assert.equal(isPaused(p), true);
+  assert.equal(setPaused(p, true), p);
+  assert.equal(setPaused(p, false).status, 'playing');
+  assert.equal(setPaused(s, false), s);
+  for (const status of ['select', 'gameover', 'won', 'levelComplete']) {
+    const idle = game({ status });
+    assert.equal(setPaused(idle, true), idle, status);
+    assert.equal(isPaused(idle), false, status);
+  }
 });

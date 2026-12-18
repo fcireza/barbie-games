@@ -122,3 +122,7 @@ export function summary(run) {
   const stars = !passed ? 0 : run.miss === 0 ? 3 : ratio >= 0.85 ? 2 : 1;
   return { hits, total, ratio, passed, stars, score: run.score, maxCombo: run.maxCombo };
 }
+
+// Page pause button (S4): only a song in progress pauses; menus (dog, songs) and results have nothing to pause.
+export const pausedScreen = (screen) => (screen === 'play' ? 'paused' : screen);
+export const resumedScreen = (screen) => (screen === 'paused' ? 'play' : screen);

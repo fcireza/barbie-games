@@ -250,3 +250,6 @@ export function talk(state) {
   else say(s, id, [q === 'done' ? 'olmo_done' : 'olmo_remind']);
   return s;
 }
+
+// Page pause button (S4): only a run in progress pauses (not the dog select screen, not the won screen).
+export const canPause = (screen, gs) => screen === 'play' && gs.status === 'playing';

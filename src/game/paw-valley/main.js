@@ -6,8 +6,9 @@ import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import {
   TILE, COLS, ROWS, MAP, CREATURES, ITEMS, QUEST_IDS,
   createGame, update, talk, findPath, areaAt, tileAt, nearbyCreature, visibleItems,
-  questsDone, litLanterns, seedsFound,
+  questsDone, litLanterns, seedsFound, canPause,
 } from './logic.js';
+import { bindPause } from '../pause.js';
 
 const W = 960;
 const H = 540;
@@ -314,6 +315,16 @@ function start() {
   let flashTime = 0;
   let lastSeq = 0;
 
+  // Page pause button: drives view.paused, only while a run is in progress (canPause); on the dog select
+  // screen and the won screen pause() is a no-op and isPaused() is false.
+  // DOM wiring only, no test harness: the pause decision itself is covered in test/paw-valley.test.js.
+  const binding = bindPause({
+    container: root,
+    isPaused: () => view.paused && canPause(view.screen, view.gs),
+    pause: () => { if (canPause(view.screen, view.gs)) { view.paused = true; binding.sync(); } },
+    resume: () => { view.paused = false; binding.sync(); },
+  });
+
   const begin = (i) => {
     view.chosen = i;
     view.kind = CARDS[i].id;
@@ -324,6 +335,7 @@ function start() {
     view.paused = false;
     lastSeq = 0;
     view.screen = 'play';
+    binding.sync();
   };
   const interact = () => {
     view.path = [];
@@ -350,7 +362,7 @@ function start() {
       return;
     }
     if (view.gs.status === 'won') { if (!e.repeat && k === 'enter') begin(view.chosen); return; }
-    if (k === 'p' || k === 'escape') { if (!e.repeat) view.paused = !view.paused; return; }
+    if (k === 'p' || k === 'escape') { if (!e.repeat) { view.paused = !view.paused; binding.sync(); } return; }
     if (view.paused) return;
     if (k === 'e' || k === 'enter') { if (!e.repeat) interact(); return; }
     keys.add(k);
@@ -367,7 +379,7 @@ function start() {
       return;
     }
     if (view.gs.status === 'won') { begin(view.chosen); return; }
-    if (view.paused) { view.paused = false; return; }
+    if (view.paused) { view.paused = false; binding.sync(); return; }
     if (view.gs.dialogue) { interact(); return; }
     const id = QUEST_IDS.find((q) => Math.hypot(p.x - CREATURES[q].x, p.y - CREATURES[q].y) < 26);
     if (id) {

@@ -4,7 +4,8 @@ import { mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
-import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO } from './logic.js';
+import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen } from './logic.js';
+import { bindPause } from '../pause.js';
 
 const W = 960;
 const H = 540;
@@ -351,16 +352,24 @@ function start() {
       scheduleSong(audio, SONGS[ui.song], audio.t0);
     }
   };
+  // pause()/resume() are no-ops unless a song is in progress / paused (dog, songs and results screens have
+  // nothing to pause), so the blur handler, the page button and the tab-hidden auto-pause never double-pause.
+  // Every change reports to the page button through binding.sync() (DOM wiring only, no test harness: the
+  // screen decision is covered in test/rainbow-beat.test.js).
+  let binding = null;
   const pause = () => {
     if (ui.screen !== 'play') return;
-    ui.screen = 'paused';
+    ui.screen = pausedScreen(ui.screen);
     audio?.ctx.suspend?.();
+    binding?.sync();
   };
   const resume = () => {
     if (ui.screen !== 'paused') return;
-    ui.screen = 'play';
+    ui.screen = resumedScreen(ui.screen);
     audio?.ctx.resume?.();
+    binding?.sync();
   };
+  binding = bindPause({ container: root, isPaused: () => ui.screen === 'paused', pause, resume });
   const chooseDog = (i) => { ui.dog = i; saveDog(storage, DOGS[i]); ui.screen = 'songs'; };
   const finishPrimary = () => {
     if (ui.result.passed && ui.song < SONGS.length - 1) ui.song += 1;

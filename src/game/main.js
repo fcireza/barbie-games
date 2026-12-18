@@ -1,7 +1,8 @@
 // Browser side of Rainbow Paws: canvas rendering and input. The rules live in logic.js.
 // UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
 // All art is original canvas code: no image files, no web fonts, no network.
-import { createGame, step, selectCharacter, nextLevel, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
+import { createGame, step, selectCharacter, nextLevel, isPaused, setPaused, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
+import { bindPause } from './pause.js';
 import { drawDog, heart, mix, circle, ellipse, stops, glow, sparkle } from './dog.js';
 import { getStorage, loadLooks } from './look.js';
 import { characters } from './characters/index.js';
@@ -480,6 +481,17 @@ function start() {
   let pointerSide = 0; // -1 left, 1 right, 0 none
   let pausePressed = false;
 
+  // Page pause button: drives the game's own pause (logic.setPaused is a no-op unless a run is in progress,
+  // so select, level complete, won and game over screens never pause and report isPaused() === false).
+  // DOM wiring only, no test harness: the pause decision itself is covered in test/game.test.js.
+  const binding = bindPause({
+    container: root,
+    isPaused: () => isPaused(state),
+    pause: () => { state = setPaused(state, true); binding.sync(); },
+    resume: () => { state = setPaused(state, false); binding.sync(); },
+  });
+  let reported = false;
+
   const confirm = () => {
     if (state.status === 'select') state = selectCharacter(state, CARDS[chosen].id);
     else if (state.status === 'levelComplete') state = nextLevel(state);
@@ -529,6 +541,7 @@ function start() {
     };
     pausePressed = false;
     state = step(state, input, dt);
+    if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); } // P/Esc/tap, game over, restart
     render(ctx, state, strings, chosen, now / 1000);
     requestAnimationFrame(frame);
   };
