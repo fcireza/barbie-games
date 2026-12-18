@@ -5,60 +5,82 @@
 <meta name="viewport" content="width=1440">
 <title>Barbie Games — design system</title>
 <style>
-  :root { --pink: #e0218a; --pink-light: #fde4f2; --ink: #2b1b25; font-family: system-ui, sans-serif; color: var(--ink); background: #fff7fb; }
+  :root { --bg: #fff7fb; --surface: #ffffff; --tint: #fde4f2; --tint-2: #f3e6ff; --ink: #2b1b25; --accent: #c5167a; --on-accent: #ffffff; --frame-bg: #8fd3ff; font-family: system-ui, sans-serif; color: var(--ink); background: var(--bg); }
   body { margin: 0 auto; width: 1440px; padding: 2rem; box-sizing: border-box; }
-  h1 { color: var(--pink); font-size: 2.5rem; margin: 0 0 0.25rem; }
-  h2 { color: var(--pink); margin: 2rem 0 0.75rem; }
+  h1 { color: var(--accent); font-size: 2rem; margin: 0 0 0.25rem; }
+  h2 { color: var(--accent); margin: 2rem 0 0.75rem; }
+  h3 { margin: 1rem 0 0.5rem; font-size: 1rem; }
   .lede { margin: 0; opacity: 0.75; font-size: 0.85rem; }
   .row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
-  .swatch { width: 200px; border-radius: 12px; background: #fff; border: 1px solid var(--pink-light); overflow: hidden; }
-  .swatch .chip { height: 80px; }
+  .swatch { width: 164px; border-radius: 12px; background: var(--surface); border: 1px solid var(--tint); overflow: hidden; }
+  .swatch .chip { height: 56px; }
   .swatch div:last-child { padding: 0.5rem 0.75rem; font-size: 0.85rem; }
   .swatch code { display: block; font-weight: 600; }
+  .theme { display: flex; gap: 0.5rem; align-items: stretch; margin-bottom: 0.5rem; }
+  .theme strong { width: 6rem; align-self: center; }
+  .theme span { width: 120px; padding: 0.5rem; border-radius: 8px; font-size: 0.85rem; border: 1px solid rgba(0,0,0,0.15); }
   .type > * { margin: 0.25rem 0; }
   .space { display: flex; align-items: flex-end; gap: 1rem; }
-  .space div { background: var(--pink); }
+  .space div { background: var(--accent); }
   .space figure { margin: 0; text-align: center; font-size: 0.85rem; }
-  .radius div { width: 120px; height: 80px; background: var(--pink-light); border: 2px solid var(--pink); display: grid; place-items: center; font-size: 0.85rem; }
-  a { color: var(--pink); }
-  a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .radius div { width: 120px; height: 80px; background: var(--tint); border: 2px solid var(--accent); display: grid; place-items: center; font-size: 0.85rem; }
+  a { color: var(--accent); }
+  a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  .filters input, .filters select { padding: 0.5rem; border: 2px solid var(--pink); border-radius: 999px; background: #fff; font: inherit; }
-  .games { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 240px); gap: 0.75rem; margin: 0; }
-  .game a { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem; border-radius: 12px; background: #fff; border: 1px solid var(--pink-light); text-decoration: none; color: inherit; }
-  .game a:hover, .game a:focus { border-color: var(--pink); }
-  .play-card a { border-color: var(--pink); background: linear-gradient(135deg, #fff, #f3e6ff); }
+  .filters input, .filters select { padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; }
+  .filters button, .btn { min-height: 44px; padding: 0 1.4rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.secondary { background: var(--surface); color: var(--accent); }
+  .option { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem; box-sizing: border-box; border: 2px solid var(--tint); border-radius: 999px; background: var(--surface); }
+  .option.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .games { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 300px); gap: 0.75rem; margin: 0; }
+  .game { position: relative; }
+  .game a { display: flex; align-items: center; gap: 0.75rem; height: 100%; box-sizing: border-box; padding: 0.6rem 3rem 0.6rem 0.6rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--tint); text-decoration: none; color: inherit; }
+  .game a:hover, .game a:focus { border-color: var(--accent); }
+  .cover { flex: none; width: 112px; height: 70px; border-radius: 8px; background: linear-gradient(135deg, var(--tint), var(--tint-2)); }
+  .text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+  .fav { position: absolute; top: 0.2rem; right: 0.2rem; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--accent); font-size: 1.5rem; cursor: pointer; }
   .title { font-weight: 600; }
   .meta { font-size: 0.85rem; opacity: 0.75; }
-  .featured { background: var(--pink-light); border-radius: 16px; padding: 1rem; width: 1010px; }
-  .featured h3 { margin-top: 0; color: var(--pink); }
-  .notice { background: var(--pink-light); padding: 0.75rem; border-radius: 8px; width: 600px; }
+  .featured { background: var(--tint); border-radius: 16px; padding: 1rem; width: 960px; box-sizing: border-box; }
+  .featured h3 { margin-top: 0; color: var(--accent); }
+  .notice { background: var(--tint); padding: 0.75rem; border-radius: 8px; width: 600px; margin: 0; }
   .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
   .details dt { font-weight: 600; }
-  .frame { width: 480px; aspect-ratio: 16 / 9; border-radius: 16px; border: 3px solid var(--pink); background: #8fd3ff; display: grid; place-items: center; font-size: 0.85rem; }
+  .frame { width: 480px; aspect-ratio: 16 / 9; border-radius: 16px; border: 3px solid var(--accent); background: var(--frame-bg); display: grid; place-items: center; font-size: 0.85rem; box-sizing: border-box; }
 </style>
 </head>
 <body>
 <header>
   <h1>Barbie Games — design system</h1>
-  <p class="lede">Tokens and components synced from <code>src/assets/style.css</code>. No values were invented.</p>
+  <p class="lede">Tokens and components synced from <code>src/assets/style.css</code>. No values were invented. The artboard renders the light theme.</p>
 </header>
 <main>
   <section aria-labelledby="colors">
-    <h2 id="colors">Colors</h2>
+    <h2 id="colors">Colors — light (default)</h2>
     <div class="row">
-      <div class="swatch"><div class="chip" style="background:#e0218a"></div><div><code>--pink</code>#e0218a · brand</div></div>
-      <div class="swatch"><div class="chip" style="background:#fde4f2"></div><div><code>--pink-light</code>#fde4f2 · soft surface</div></div>
+      <div class="swatch"><div class="chip" style="background:#fff7fb"></div><div><code>--bg</code>#fff7fb · page</div></div>
+      <div class="swatch"><div class="chip" style="background:#ffffff"></div><div><code>--surface</code>#ffffff · cards, inputs</div></div>
+      <div class="swatch"><div class="chip" style="background:#fde4f2"></div><div><code>--tint</code>#fde4f2 · soft surface</div></div>
+      <div class="swatch"><div class="chip" style="background:#f3e6ff"></div><div><code>--tint-2</code>#f3e6ff · placeholder</div></div>
       <div class="swatch"><div class="chip" style="background:#2b1b25"></div><div><code>--ink</code>#2b1b25 · text</div></div>
-      <div class="swatch"><div class="chip" style="background:#fff7fb"></div><div><code>page</code>#fff7fb · background</div></div>
-      <div class="swatch"><div class="chip" style="background:#8fd3ff"></div><div><code>game frame</code>#8fd3ff</div></div>
-      <div class="swatch"><div class="chip" style="background:linear-gradient(135deg,#fff,#f3e6ff)"></div><div><code>play card</code>#fff → #f3e6ff</div></div>
+      <div class="swatch"><div class="chip" style="background:#c5167a"></div><div><code>--accent</code>#c5167a · brand</div></div>
+      <div class="swatch"><div class="chip" style="background:#ffffff"></div><div><code>--on-accent</code>#ffffff</div></div>
+      <div class="swatch"><div class="chip" style="background:#8fd3ff"></div><div><code>--frame-bg</code>#8fd3ff</div></div>
+      <div class="swatch"><div class="chip" style="background:#000000"></div><div><code>--player-bg</code>#000000 · all themes</div></div>
     </div>
+    <h3>Themes side by side</h3>
+    <div class="theme"><strong>Light</strong>
+      <span style="background:#fff7fb;color:#2b1b25">--bg / --ink</span><span style="background:#ffffff;color:#2b1b25">--surface</span><span style="background:#fde4f2;color:#2b1b25">--tint</span><span style="background:#c5167a;color:#ffffff">--accent</span><span style="background:#8fd3ff;color:#2b1b25">--frame-bg</span></div>
+    <div class="theme"><strong>Dark</strong>
+      <span style="background:#1a1218;color:#f6e9f1">--bg / --ink</span><span style="background:#261a22;color:#f6e9f1">--surface</span><span style="background:#3a2231;color:#f6e9f1">--tint</span><span style="background:#ff8fc8;color:#1a1218">--accent</span><span style="background:#1f3a4d;color:#f6e9f1">--frame-bg</span></div>
+    <div class="theme"><strong>Reading</strong>
+      <span style="background:#f4ecd8;color:#3b2a1e">--bg / --ink</span><span style="background:#fbf5e6;color:#3b2a1e">--surface</span><span style="background:#efe3c9;color:#3b2a1e">--tint</span><span style="background:#93445d;color:#ffffff">--accent</span><span style="background:#cfc3a5;color:#3b2a1e">--frame-bg</span></div>
   </section>
   <section aria-labelledby="type">
-    <h2 id="type">Typography — system-ui, sans-serif</h2>
+    <h2 id="type">Typography — system-ui, sans-serif (reading: ui-serif, Georgia, serif)</h2>
     <div class="type">
-      <p style="color:var(--pink);font-size:2.5rem;font-weight:700">Juegos de Barbie</p>
+      <p style="color:var(--accent);font-size:2rem;font-weight:700">Juegos de Barbie</p>
+      <p style="font-weight:700;font-size:1.1rem">Site title · 1.1rem · 700</p>
       <p class="title">Barbie Fashion Designer</p>
       <p>Body text in --ink on the page background.</p>
       <p class="meta">1996 · PC · Digital Domain</p>
@@ -73,16 +95,23 @@
       <figure><div style="width:16px;height:16px"></div>1rem</figure>
       <figure><div style="width:24px;height:24px"></div>1.5rem</figure>
       <figure><div style="width:32px;height:32px"></div>2rem</figure>
+      <figure><div style="width:44px;height:44px"></div>44px touch target</figure>
     </div>
   </section>
   <section aria-labelledby="radius">
     <h2 id="radius">Radius</h2>
     <div class="row radius">
-      <div style="border-radius:8px">8px notice</div>
+      <div style="border-radius:8px">8px notice, cover</div>
       <div style="border-radius:12px">12px card</div>
       <div style="border-radius:16px">16px section</div>
-      <div style="border-radius:999px">999px pill</div>
+      <div style="border-radius:5px">5px fields</div>
+      <div style="border-radius:999px">999px buttons</div>
+      <div style="border-radius:50%">50% favorite</div>
     </div>
+  </section>
+  <section aria-labelledby="shadow">
+    <h2 id="shadow">Shadows and motion</h2>
+    <p>No elevation shadows and no CSS motion in the sources. The only <code>box-shadow</code> is the canvas focus ring, <code>inset 0 0 0 4px var(--tint)</code>.</p>
   </section>
   <section aria-labelledby="components">
     <h2 id="components">Components</h2>
@@ -90,19 +119,20 @@
       <form class="filters" aria-label="Filters" onsubmit="return false">
         <label for="q">Buscar</label><input id="q" type="search" placeholder="Fairytopia">
         <label for="p">Plataforma</label><select id="p"><option>Todas</option><option>PC</option><option>Game Boy Advance</option></select>
+        <button type="submit">Buscar</button>
       </form>
+      <div class="row"><span class="option on">Barbie</span><span class="option">Lula</span><span class="option">Milo</span><button class="btn" type="button">Jugar</button><button class="btn secondary" type="button">Volver</button></div>
       <section class="featured" aria-labelledby="feat">
         <h3 id="feat">Destacados</h3>
         <ul class="games">
-          <li class="game play-card"><a href="#"><span class="title">Patitas del Arcoíris</span><span class="meta">Juego original · Navegador</span></a></li>
-          <li class="game"><a href="#"><span class="title">Barbie: Fairytopia</span><span class="meta">2005 · Game Boy Advance</span></a></li>
-          <li class="game"><a href="#"><span class="title">Barbie Horse Adventures</span><span class="meta">2003 · PC</span></a></li>
-          <li class="game"><a href="#"><span class="title">Barbie Race &amp; Ride</span><span class="meta">1999 · PC</span></a></li>
+          <li class="game"><a href="#"><span class="cover"></span><span class="text"><span class="title">Patitas del Arcoíris</span><span class="meta">Juego original · Navegador</span></span></a><button class="fav" type="button" aria-label="Favorito" aria-pressed="true">♥</button></li>
+          <li class="game"><a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie: Fairytopia</span><span class="meta">2005 · Game Boy Advance</span></span></a><button class="fav" type="button" aria-label="Favorito" aria-pressed="false">♡</button></li>
+          <li class="game"><a href="#"><span class="cover"></span><span class="text"><span class="title">Barbie Horse Adventures</span><span class="meta">2003 · PC</span></span></a><button class="fav" type="button" aria-label="Favorito" aria-pressed="false">♡</button></li>
         </ul>
       </section>
       <dl class="details"><dt>Año</dt><dd>1999</dd><dt>Plataformas</dt><dd>PC</dd></dl>
       <p class="notice">Este sitio no aloja archivos de juegos: el Internet Archive los ejecuta en el navegador.</p>
-      <div class="frame">Game frame · 16:9 · 3px --pink border</div>
+      <div class="frame">Game frame · 16:9 · 3px --accent border</div>
     </div>
   </section>
 </main>

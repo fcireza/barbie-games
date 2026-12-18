@@ -1,66 +1,113 @@
 # Barbie Games design system
 
 Synced read-only from `src/assets/style.css`. Records only values found there; the game canvas art in
-`src/game/main.js` has its own palette and is not part of these site tokens.
+`src/game/` has its own palette and is not part of these site tokens. Every color is a token and the site has
+three themes: light (the `:root` default), dark and reading. With no stored choice, the system preference
+picks light or dark (the `prefers-color-scheme` block repeats the dark palette).
 
 ## Colors
 
+Light is the default; dark is `:root[data-theme='dark']`; reading is `:root[data-theme='reading']`.
+
 | Token | Value | Usage | Source |
 | --- | --- | --- | --- |
-| `--pink` | `#e0218a` | Brand: headings, links, borders of inputs, featured/play cards and the game frame | `src/assets/style.css` |
-| `--pink-light` | `#fde4f2` | Soft surfaces: featured section, notices, card borders, canvas focus ring | `src/assets/style.css` |
-| `--ink` | `#2b1b25` | Body text | `src/assets/style.css` |
+| `--bg` | `#fff7fb` | Page background (light) | `src/assets/style.css` |
+| `--surface` | `#ffffff` | Card, input, wardrobe group and option surface (light) | `src/assets/style.css` |
+| `--tint` | `#fde4f2` | Soft surface: featured section, notice, hint, card border, header rule, canvas focus ring (light) | `src/assets/style.css` |
+| `--tint-2` | `#f3e6ff` | Second end of the cover placeholder gradient (light) | `src/assets/style.css` |
+| `--ink` | `#2b1b25` | Body text, focus outlines (light) | `src/assets/style.css` |
+| `--accent` | `#c5167a` | Brand: headings, links, input borders, primary buttons, selected options, game frame border (light) | `src/assets/style.css` |
+| `--on-accent` | `#ffffff` | Text on `--accent` (light) | `src/assets/style.css` |
+| `--frame-bg` | `#8fd3ff` | Game frame background before the canvas paints (light) | `src/assets/style.css` |
+| `--player-bg` | `#000000` | Emulator iframe background, all themes | `src/assets/style.css` |
 
-Literal colors (not custom properties), same source `src/assets/style.css`:
+Dark palette (`:root[data-theme='dark']`, same values in the media block):
 
-| Value | Usage |
-| --- | --- |
-| `#fff7fb` | Page background |
-| `#fff` | Card and input surface |
-| `#8fd3ff` | Game frame background before the canvas paints |
-| `#f3e6ff` | End of the play card gradient `linear-gradient(135deg, #fff, #f3e6ff)` |
-| `#000` | Emulator iframe background |
+| Token | Value | Source |
+| --- | --- | --- |
+| `--bg` | `#1a1218` | `src/assets/style.css` |
+| `--surface` | `#261a22` | `src/assets/style.css` |
+| `--tint` | `#3a2231` | `src/assets/style.css` |
+| `--tint-2` | `#2c2240` | `src/assets/style.css` |
+| `--ink` | `#f6e9f1` | `src/assets/style.css` |
+| `--accent` | `#ff8fc8` | `src/assets/style.css` |
+| `--on-accent` | `#1a1218` | `src/assets/style.css` |
+| `--frame-bg` | `#1f3a4d` | `src/assets/style.css` |
+
+Reading palette (`:root[data-theme='reading']`):
+
+| Token | Value | Source |
+| --- | --- | --- |
+| `--bg` | `#f4ecd8` | `src/assets/style.css` |
+| `--surface` | `#fbf5e6` | `src/assets/style.css` |
+| `--tint` | `#efe3c9` | `src/assets/style.css` |
+| `--tint-2` | `#e6dcc3` | `src/assets/style.css` |
+| `--ink` | `#3b2a1e` | `src/assets/style.css` |
+| `--accent` | `#93445d` | `src/assets/style.css` |
+| `--on-accent` | `#ffffff` | `src/assets/style.css` |
+| `--frame-bg` | `#cfc3a5` | `src/assets/style.css` |
+
+Layout tokens (not colors), same source:
+
+| Token | Value | Usage |
+| --- | --- | --- |
+| `--game-top` | `9rem` | First-paint guess of the height above a game; `app.js` measures it on load and resize |
+| `--game-room` | `calc(100dvh - var(--game-top) - 1rem)` | Height left for a game, keeping `1rem` at the bottom |
 
 ## Typography
 
 | Role | Value | Source |
 | --- | --- | --- |
-| Family | `system-ui, sans-serif` | `src/assets/style.css` (`:root`) |
-| Page title (`header h1`) | `2.5rem`, color `--pink` | `src/assets/style.css` |
+| Family (light, dark) | `system-ui, sans-serif` | `src/assets/style.css` (`:root`) |
+| Family (reading) | `ui-serif, Georgia, serif` | `src/assets/style.css` (`[data-theme='reading']`) |
+| Reading size and rhythm | `1.125rem`, line-height `1.7`; `p` and `dd` capped at `68ch` | `src/assets/style.css` |
+| Intro title (`.intro h1`) | `2rem`, color `--accent` | `src/assets/style.css` |
+| Site title (`.site-title`) | `1.1rem`, weight `700`, no underline | `src/assets/style.css` |
 | Card title (`.title`) | weight `600` | `src/assets/style.css` |
-| Meta and footer | `0.85rem`, opacity `0.75` | `src/assets/style.css` |
+| Meta, footer, hint | `0.85rem` (hint `0.9rem`); meta and footer at opacity `0.75` | `src/assets/style.css` |
 | Definition terms (`.details dt`) | weight `600` | `src/assets/style.css` |
 
 ## Spacing
 
-Values used in `src/assets/style.css`: `0.25rem`, `0.5rem`, `0.75rem`, `1rem`, `1.5rem`, `2rem`.
-Page: `max-width: 1100px`, `padding: 1rem`; play page `max-width: 960px`. Card grid: `minmax(240px, 1fr)`, gap `0.75rem`.
+Values used in `src/assets/style.css`: `0.2rem`, `0.25rem`, `0.4rem`, `0.5rem`, `0.6rem`, `0.75rem`, `1rem`, `1.5rem`, `2rem`.
+Page: `max-width: 1100px`, `padding: 1rem`; pages with a game or player drop the max width. Card grid:
+`repeat(auto-fill, minmax(min(300px, 100%), 1fr))`, gap `0.75rem`. Wardrobe groups: `minmax(min(260px, 100%), 1fr)`.
+Touch targets: favorite button `44px`, wardrobe option and button `min-height: 44px`, `min-width: 44px`.
+The header search switches layout at `min-width: 641px`; the rotate hint hides from `640px` wide up and in landscape.
 
 ## Radius
 
 | Value | Usage | Source |
 | --- | --- | --- |
-| `8px` | Notice | `src/assets/style.css` |
-| `12px` | Game card, emulator iframe | `src/assets/style.css` |
+| `8px` | Notice, rotate hint, cover, wardrobe status | `src/assets/style.css` |
+| `12px` | Game card, emulator iframe, wardrobe group | `src/assets/style.css` |
 | `16px` | Featured section, game frame | `src/assets/style.css` |
-| `999px` | Search input and select (pill) | `src/assets/style.css` |
+| `5px` | Search input, selects, theme selector | `src/assets/style.css` |
+| `999px` | Buttons, wardrobe option (pill) | `src/assets/style.css` |
+| `50%` | Favorite button | `src/assets/style.css` |
 
 ## Shadows
 
 No elevation shadows in the sources. The only `box-shadow` is the canvas focus ring:
-`inset 0 0 0 4px var(--pink-light)` on `.game-frame canvas:focus-visible` (`src/assets/style.css`).
+`inset 0 0 0 4px var(--tint)` on `.game-frame canvas:focus-visible` (`src/assets/style.css`).
 
 ## Motion
 
 No CSS durations, easings or transitions in the sources. Game animation runs in canvas code
-(`src/game/main.js`), outside these tokens.
+(`src/game/`), outside these tokens.
 
 ## Components
 
-- **Filters** (`.filters`): wrapped flex row, gap `0.5rem`; search and select are pills with a `2px solid --pink` border on `#fff`.
-- **Game card** (`.game a`, `.featured-game a`): column flex, `0.75rem` padding, `12px` radius, `#fff`, `1px solid --pink-light` border that turns `--pink` on hover/focus.
-- **Featured section** (`.featured`): `--pink-light` surface, `16px` radius, `1rem` padding, heading in `--pink`.
-- **Play card** (`.play-card a`): `--pink` border on the `#fff → #f3e6ff` gradient.
+- **Site header** (`.site-header`): wrapped flex row, gap `0.25rem 1rem`, `2px solid --tint` bottom rule; holds the title, search form, theme selector and language link.
+- **Search and filters** (`.site-search`, `.filters`): `5px` radius fields with a `2px solid --accent` border on `--surface`; submit button filled `--accent` with `--on-accent` text; placeholder in `--ink` at opacity `0.75`.
+- **Theme selector** (`.theme-select`): `5px` radius, pushed right with `margin-left: auto`, `max-width: 8rem`.
+- **Game card** (`.game a`): flex row, `0.6rem` padding (`3rem` on the right for the favorite), `12px` radius, `--surface`, `1px solid --tint` border that turns `--accent` on hover or focus.
+- **Cover** (`.cover`): `112px × 70px`, `8px` radius, `--tint → --tint-2` gradient placeholder; `object-fit: cover`; image hidden when `no-cover`.
+- **Favorite** (`.fav`): `44px` circle, `--accent` heart glyph, outline heart `♡` that fills to `♥` when `aria-pressed='true'`; hover `--tint`; focus outline `3px solid --ink`.
+- **Featured section** (`.featured`): `--tint` surface, `16px` radius, `1rem` padding, heading in `--accent`.
 - **Details list** (`.details`): two-column grid, terms bold.
-- **Notice** (`.notice`): `--pink-light`, `0.75rem` padding, `8px` radius.
-- **Game frame** (`.game-frame`): 16:9, `16px` radius, `3px solid --pink` border, canvas fills it; focus ring as above.
+- **Notice** (`.notice`): `--tint`, `0.75rem` padding, `8px` radius.
+- **Rotate hint** (`.rotate-hint`): `--tint`, `8px` radius; shown only on portrait phones narrower than `640px`.
+- **Player** (`.player iframe`): 4:3, fills the room left below the header (`--game-room`), `12px` radius, `--player-bg`.
+- **Game frame** (`.game-frame`): 16:9, fits `--game-room`, `16px` radius, `3px solid --accent` border, `--frame-bg`, canvas fills it; focus ring as above.
+- **Wardrobe** (`.wardrobe-*`): groups with `2px solid --tint` border on `--surface`; pill options that fill `--accent` when checked; `.wardrobe-button` filled `--accent`, secondary variant `--surface` with `--accent` text; status line on `--tint`.
