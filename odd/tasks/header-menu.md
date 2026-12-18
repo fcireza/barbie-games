@@ -52,6 +52,11 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
   originals first; a group title hides when none of its cards is visible; filtering and the count keep working across
   groups. (d) On desktop (from 641px wide) the title, the search and the burger are on ONE header row: title left,
   search centered (capped width), burger right; on phones they stay on two rows.
+- **S10 Direction-aware header** (L10). Scrolling down leaves ONLY the search pinned at the top (the title and the burger
+  go away); scrolling up brings the title and the menu button back; near the top of the page (about 10 px) the full
+  header always shows; while the burger menu is open the header does not hide. No layout shift while it hides (the
+  header keeps its height in the flow; it is moved or its title/burger are hidden). Motion only under
+  `prefers-reduced-motion: no-preference`.
 
 ## Tasks
 
@@ -62,6 +67,7 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
 - [x] T3 (S7) Docs and demos: README, design/system.md and system.html, design/barbie-games-overview recorrido. Commit: f37e1e0
 - [x] T4 (S8) Menu and header refinements: shell.js, strings.js, style.css, app.js if needed, site and theme tests. Commit: 187b11e
 - [x] T5 (S9) Group titles on the home page, filters on top of the menu, switcher size, one-row desktop header. Commit: 800fbaf
+- [ ] T6 (S10) Scroll-direction header (app.js + style.css + tests). Commit: -
 
 ## Log
 
@@ -79,3 +85,4 @@ Branch `feat/header-menu` from main (bae0395 + 2983813). Commits stay local unti
 - L7 (verification): headless Chrome via CDP at 390x844: panel 820 of 844 px high, close hit area 44x44 with a 28 px circle, ESP|ENG left of the X, Filtros subtitle, theme icons pinned at the bottom, header pinned at top 0 after scrolling 900 px, game page still fits (game bottom 456 of 844). On pages without filters the full-height card is mostly empty.
 - L8 (user): "1. dejal mismo tamaño que la X, los idiomas. 2. sube los filtros arriba, solo los modos quedan abajo. 3.Separame los Juegos de Barbie y los Propios en Destacado asi como en los title del catalogo. 4. en desktop el titulo,search,menu deben estar en la misma linea del header"
 - L9 (verification): headless Chrome via CDP. Desktop 1280: title, search and burger share one row (top 31/20/20). Mobile 390: two rows, menu filters at the top, themes at the bottom, switcher 28 px. Group titles Propios / Juegos de Barbie in Destacado (h3) and in the list (h2); searching "fairytopia" hides the Propios list group and the featured section and keeps Juegos de Barbie. 282 tests pass.
+- L10 (user): "cua do scrolle para abajo solo debe quedar el hero del search, si lo hago para arriba aparece el titulo y el menu"
