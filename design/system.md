@@ -116,6 +116,9 @@ No CSS durations, easings or transitions in the sources. Game animation runs in 
 - **Controls strip** (`.game-controls`): a faint bottom strip inside the game frame, `color-mix` of `--bg` at 50%, `--ink` text at `0.8rem`, `pointer-events: none`; shown only for the original games.
 - **Fullscreen toggle** (`.fs-toggle`): `44px` round icon button in the top-right corner of the game area (expand / compress icons), `aria-pressed`; uses the Fullscreen API and a fixed full-viewport fallback on phones without it.
 - **Pinned header on scroll**: the header is sticky; scrolling down leaves only the search (the title row slides away; from 641px the title and burger hide in place), scrolling up brings them back, and on phones the title, burger and search shrink while the page is scrolled.
+- **Game poster** (`.game-poster`): the start screen inside a game frame or emulator player: the cover full-bleed (blurred on emulator players) under a `--bg` scrim, the game title and a large pill **Jugar** button (`--accent`, `44px` minimum); while loading it shows "Cargando…" with a spinner (originals) or an indeterminate progress bar (emulators), static under reduced motion. Emulators add a slow-load hint and an "Abrir en archive.org" link after 20 seconds.
+- **Pause toggle** (`.pause-toggle`): `44px` round icon button, left of the fullscreen toggle, `aria-pressed`, Pausa / Reanudar; the games draw their own "Pausa" overlay.
+- **Stop button** (`.player-stop`): top-left of an emulator player, icon plus "Detener"; unloads the emulator and shows the poster again.
 - **Rotate hint** (`.rotate-hint`): `--tint`, `8px` radius; shown only on portrait phones narrower than `640px`.
 - **Player** (`.player iframe`): 4:3, fills the room left below the header (`--game-room`), `12px` radius, `--player-bg`.
 - **Game frame** (`.game-frame`): 16:9, fits `--game-room`, `16px` radius, `3px solid --accent` border, `--frame-bg`, canvas fills it; focus ring as above.
