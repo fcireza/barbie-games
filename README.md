@@ -42,7 +42,7 @@ Favorites need no login: the heart keeps the game's id in the browser's `localSt
 validated when read). If the browser blocks storage, hearts still work on the current page and a notice says favorites
 can't be saved.
 
-The menu also has the theme as three icon buttons: Light (sun), Dark (moon) or Reading (open book, warm sepia with larger text and more line spacing; the typeface is the same in every theme). Until you choose,
+The menu also has the theme as three icon buttons: Light (sun), Dark (moon) or Reading (open book, a warm sepia palette; the typeface, text size and line spacing are the same in every theme). Until you choose,
 the site follows the system's light or dark preference; your choice is kept in `localStorage` (`barbie-games-theme`)
 and applied before the first paint by `src/assets/theme-init.js`. Every palette meets WCAG AA contrast, checked in
 `test/theme.test.js`.

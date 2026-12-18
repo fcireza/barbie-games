@@ -118,11 +118,10 @@ test('the reading theme keeps the same typeface as the other themes (only size a
   assert.doesNotMatch(block(":root[data-theme='reading']"), /font-family/);
 });
 
-test('the reading palette has larger text, a taller line height and a comfortable measure', () => {
+test('the reading theme changes only the colours: same type size, line height and measure as the other themes', () => {
   const body = block(":root[data-theme='reading']");
-  assert.match(body, /font-size:\s*1\.125rem/);
-  assert.match(body, /line-height:\s*1\.7/);
-  assert.match(css, /\[data-theme='reading'\][^{]*\bp\b[^{]*\{[^}]*max-width:\s*\d+ch/);
+  assert.doesNotMatch(body, /font-size|line-height|font-family/);
+  assert.doesNotMatch(css, /\[data-theme='reading'\][^{]*\b(p|dd)\b[^{]*\{/);
 });
 
 test('colours appear only in the palette blocks, never as literals in the rules', () => {
