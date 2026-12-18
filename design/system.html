@@ -27,8 +27,18 @@
   a { color: var(--accent); }
   a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  .filters input, .filters select { padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; }
-  .filters button, .btn { min-height: 44px; padding: 0 1.4rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+  .head { width: 460px; }
+  .head-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+  .head-row b { color: var(--accent); }
+  .burger { width: 44px; height: 44px; border: 2px solid var(--accent); border-radius: 50%; background: transparent; color: var(--accent); font-size: 1.2rem; }
+  .search { display: flex; width: 360px; margin: 0 auto; }
+  .search input { flex: 1; min-width: 0; min-height: 44px; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-right: 0; border-radius: 5px 0 0 5px; background: var(--surface); color: var(--ink); font: inherit; }
+  .search button { min-width: 52px; min-height: 44px; border: 2px solid var(--accent); border-radius: 0 5px 5px 0; background: var(--accent); color: var(--on-accent); }
+  .panel { width: 360px; padding: 1rem; border: 1px solid var(--tint); border-radius: 16px; background: var(--surface); display: grid; gap: 0.6rem; }
+  .panel select { min-height: 44px; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; }
+  .theme-btn { width: 44px; height: 44px; border: 2px solid var(--accent); border-radius: 50%; background: transparent; color: var(--accent); }
+  .theme-btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+  .btn { min-height: 44px; padding: 0 1.4rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
   .btn.secondary { background: var(--surface); color: var(--accent); }
   .option { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem; box-sizing: border-box; border: 2px solid var(--tint); border-radius: 999px; background: var(--surface); }
   .option.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
@@ -105,6 +115,7 @@
       <div style="border-radius:12px">12px card</div>
       <div style="border-radius:16px">16px section</div>
       <div style="border-radius:5px">5px fields</div>
+      <div style="border-radius:16px">16px menu card</div>
       <div style="border-radius:999px">999px buttons</div>
       <div style="border-radius:50%">50% favorite</div>
     </div>
@@ -116,11 +127,19 @@
   <section aria-labelledby="components">
     <h2 id="components">Components</h2>
     <div class="row" style="flex-direction:column">
-      <form class="filters" aria-label="Filters" onsubmit="return false">
-        <label for="q">Buscar</label><input id="q" type="search" placeholder="Fairytopia">
-        <label for="p">Plataforma</label><select id="p"><option>Todas</option><option>PC</option><option>Game Boy Advance</option></select>
-        <button type="submit">Buscar</button>
-      </form>
+      <div class="row">
+        <div class="head" aria-label="Header">
+          <div class="head-row"><b>Juegos de Barbie</b><button class="burger" type="button" aria-label="Abrir el menú" aria-expanded="false">☰</button></div>
+          <form class="search" role="search" onsubmit="return false"><input type="search" aria-label="Buscar un título" placeholder="Buscar un título"><button type="submit" aria-label="Buscar">⌕</button></form>
+        </div>
+        <div class="panel" role="group" aria-label="Menú">
+          <b>Menú</b>
+          <select aria-label="Categoría"><option>Todos</option></select>
+          <select aria-label="Plataforma"><option>Todas las plataformas</option></select>
+          <label><input type="checkbox" role="switch"> Solo favoritos</label>
+          <div class="row"><button class="theme-btn" type="button" aria-pressed="true" aria-label="Claro">☀</button><button class="theme-btn" type="button" aria-pressed="false" aria-label="Oscuro">☾</button><button class="theme-btn" type="button" aria-pressed="false" aria-label="Lectura">▤</button></div>
+        </div>
+      </div>
       <div class="row"><span class="option on">Barbie</span><span class="option">Lula</span><span class="option">Milo</span><button class="btn" type="button">Jugar</button><button class="btn secondary" type="button">Volver</button></div>
       <section class="featured" aria-labelledby="feat">
         <h3 id="feat">Destacados</h3>

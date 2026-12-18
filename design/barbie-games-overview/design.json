@@ -6,9 +6,9 @@
     {
       "file": "01-recorrido-del-sitio.html",
       "title": "Recorrido del sitio",
-      "tradeoff": "Muestra el sitio actual con su hoja de estilos real: tres temas, celular, ficha y página de juego; son maquetas, no se pueden pulsar",
+      "tradeoff": "Muestra el sitio actual con su hoja de estilos real: tres temas, celular con el menú burger abierto, ficha y página de juego; son maquetas, no se pueden pulsar",
       "width": 1440,
-      "height": 2280
+      "height": 2330
     },
     {
       "file": "02-sala-de-juegos.html",

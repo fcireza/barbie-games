@@ -82,8 +82,9 @@ The header search switches layout at `min-width: 641px`; the rotate hint hides f
 | `8px` | Notice, rotate hint, cover, wardrobe status | `src/assets/style.css` |
 | `12px` | Game card, emulator iframe, wardrobe group | `src/assets/style.css` |
 | `16px` | Featured section, game frame | `src/assets/style.css` |
-| `5px` | Search input, selects, theme selector | `src/assets/style.css` |
+| `5px` | Search input and its icon button, selects | `src/assets/style.css` |
 | `999px` | Buttons, wardrobe option (pill) | `src/assets/style.css` |
+| `16px` | Burger menu card | `src/assets/style.css` |
 | `50%` | Favorite button | `src/assets/style.css` |
 
 ## Shadows
@@ -98,9 +99,12 @@ No CSS durations, easings or transitions in the sources. Game animation runs in 
 
 ## Components
 
-- **Site header** (`.site-header`): wrapped flex row, gap `0.25rem 1rem`, `2px solid --tint` bottom rule; holds the title, search form, theme selector and language link.
-- **Search and filters** (`.site-search`, `.filters`): `5px` radius fields with a `2px solid --accent` border on `--surface`; submit button filled `--accent` with `--on-accent` text; placeholder in `--ink` at opacity `0.75`.
-- **Theme selector** (`.theme-select`): `5px` radius, pushed right with `margin-left: auto`, `max-width: 8rem`.
+- **Site header** (`.site-header`): two rows, a `2px solid --tint` bottom rule. Row 1: the site title on the left and the burger on the right. Row 2: the search, centered, capped at about `36rem`.
+- **Search** (`.site-search`): one joined control, a `5px`-radius input with a `2px solid --accent` border and an icon-only submit button filled `--accent` with `--on-accent` icon (magnifier, accessible name from the label); placeholder in `--ink` at opacity `0.75`.
+- **Burger** (`.burger`): `44px` round button with three bars that turn into an X while the menu is open; `aria-expanded`, `aria-controls`.
+- **Menu overlay and card** (`.menu-overlay`, `.menu-panel`): a blurred overlay tinted with `--bg`, and a `16px` floating card inset from the edges (`role="dialog"`), with its own title row and close button. Controls are full-width rows; selects keep the `5px` field style. The card opens without animation under `prefers-reduced-motion: reduce`.
+- **Favorites switch** (`Solo favoritos`): a switch row inside the card, `--accent` when on.
+- **Theme buttons** (`.theme-btn`): three `44px` round icon buttons (sun, moon, open book), no mode words; the pressed one is filled `--accent`, with a visible focus ring.
 - **Game card** (`.game a`): flex row, `0.6rem` padding (`3rem` on the right for the favorite), `12px` radius, `--surface`, `1px solid --tint` border that turns `--accent` on hover or focus.
 - **Cover** (`.cover`): `112px × 70px`, `8px` radius, `--tint → --tint-2` gradient placeholder; `object-fit: cover`; image hidden when `no-cover`.
 - **Favorite** (`.fav`): `44px` circle, `--accent` heart glyph, outline heart `♡` that fills to `♥` when `aria-pressed='true'`; hover `--tint`; focus outline `3px solid --ink`.

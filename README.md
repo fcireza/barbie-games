@@ -27,9 +27,13 @@ DVD images that need Windows, so they cannot run in the browser.
 
 ## Browsing the site
 
-Every page has a compact header with the site title, a search box and a category: All, Original games, Internet
-Archive catalog or Favorites. On the home page they filter the list as you type, together with the platform and decade
-filters; from any other page the search opens the home page with `?q=…&cat=…`. Each game appears once in the list as
+Every page has a header with two rows: the site title with a burger button, and below it one centered search control
+(a text box joined to a magnifier button). The burger opens a menu card with an overlay (close it with its button, the
+overlay or Escape). On the home page the menu holds the filters, which apply as you change them: category (All,
+Original games, Internet Archive catalog), platform, decade and a **Favorites only** switch that combines with the
+rest. On every page it also holds the theme (three icon buttons) and the language link. The search filters as you
+type on the home page; from any other page it opens the home page with `?q=…`, and the home page also reads
+`?cat=`, `?platform=`, `?decade=` and `?fav=1`. Each game appears once in the list as
 the same card: a mini cover (the Internet Archive thumbnail of its playable item, or a gameplay shot of an original game
 from `src/assets/covers/`), its title, a meta line and a heart. The site's CSP allows images from `https://archive.org`
 for those thumbnails.
@@ -38,7 +42,7 @@ Favorites need no login: the heart keeps the game's id in the browser's `localSt
 validated when read). If the browser blocks storage, hearts still work on the current page and a notice says favorites
 can't be saved.
 
-The header also has a theme selector: Light, Dark or Reading (warm sepia with larger serif text). Until you choose,
+The menu also has the theme as three icon buttons: Light (sun), Dark (moon) or Reading (open book, warm sepia with larger serif text). Until you choose,
 the site follows the system's light or dark preference; your choice is kept in `localStorage` (`barbie-games-theme`)
 and applied before the first paint by `src/assets/theme-init.js`. Every palette meets WCAG AA contrast, checked in
 `test/theme.test.js`.
