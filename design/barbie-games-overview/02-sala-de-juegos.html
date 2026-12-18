@@ -6,7 +6,7 @@
 <title>Barbie Games: sala de juegos</title>
 <meta name="description" content="Los 7 juegos originales dibujados en vivo con su propio código.">
 <style>
-:root { --pink: #e0218a; --pink-light: #fde4f2; --ink: #2b1b25; }
+:root { --pink: #c5167a; --pink-light: #fde4f2; --ink: #2b1b25; }
 * { box-sizing: border-box; }
 html { background: #fff7fb; }
 body { margin: 0; font-family: system-ui, sans-serif; color: var(--ink); background: #fff7fb; line-height: 1.45; }
@@ -119,7 +119,7 @@ header.top p { max-width: 80ch; }
 <button id="motion" type="button" aria-pressed="false">Pausar animación</button></section></li>
 </ul>
 </main>
-<footer class="foot meta"><p>Las escenas son dibujadas por las funciones render/draw de cada main.js. Contenido tomado del repositorio en el commit 0272257.</p></footer>
+<footer class="foot meta"><p>Las escenas son dibujadas por las funciones render/draw de cada main.js. Contenido tomado del repositorio en el commit bae0395; el código de los juegos es el de 0272257, salvo el Vestidor (bae0395), que es el único archivo de src/game que cambió desde entonces.</p></footer>
 </div>
 <script>
 /* Inlined game code. Sources: src/game/{dog,look,registry,logic,main}.js, src/game/characters/*.js and each game's logic.js and main.js at commit 0272257, each module wrapped in its own function scope by a scratch bundler; copied verbatim except as noted. */
@@ -705,7 +705,7 @@ const turtle = creature((ctx) => {
   ellipse(ctx, -2, 2, 11, 7, '#58bd88');
   circle(ctx, 14, 6, 6, '#a6dca0');
   circle(ctx, 16, 4, 1.6, '#2a1a30');
-  ellipse(ctx, -2, -2, 7, 4, '#e0218a'); // mail bag
+  ellipse(ctx, -2, -2, 7, 4, '#c5167a'); // mail bag
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(-7, -5, 10, 6);
@@ -1499,14 +1499,14 @@ function drawHud(ctx, s, strings, theme) {
 function drawSelect(ctx, strings, chosen, time) {
   drawBackground(ctx, 'meadow', time);
   panel(ctx, W / 2 - 250, 22, 500, 108, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.title, W / 2, 76, 44, 'center', '#e0218a');
+  text(ctx, strings.title, W / 2, 76, 44, 'center', '#c5167a');
   text(ctx, strings.choose, W / 2, 112, 22);
   CARDS.forEach((card, i) => {
     const on = i === chosen;
     if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
-    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? '#e0218a' : 'rgba(224,33,138,0.25)');
+    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? '#c5167a' : 'rgba(224,33,138,0.25)');
     if (on) {
-      ctx.strokeStyle = '#e0218a';
+      ctx.strokeStyle = '#c5167a';
       ctx.lineWidth = 5;
       ctx.stroke();
     }
@@ -1738,7 +1738,7 @@ const { W, H, DOG_X, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, createGame, startG
 const MAX_DT = 0.05;
 const BEST_KEY = 'cloud-glide-best';
 const INK = '#2b1b25';
-const PINK = '#e0218a';
+const PINK = '#c5167a';
 const SKIES = {
   dawn: ['#ffd0e6', '#ffe9c9', '#bfe3ff'],
   afternoon: ['#7ccbff', '#bfe9ff', '#fff3d6'],
@@ -2079,7 +2079,7 @@ const W = 960;
 const H = 540;
 const MAX_DT = 0.05;
 const INK = '#4a2a52';
-const PINK = '#e0218a';
+const PINK = '#c5167a';
 const POT_KEYS = { red: '1', yellow: '2', blue: '3' };
 const POT_POS = { red: { x: 120, y: 210 }, yellow: { x: 290, y: 210 }, blue: { x: 460, y: 210 } };
 const POT_R = 46;
@@ -2605,7 +2605,7 @@ const COUNTDOWN = 3;
 const RESULT_DELAY = 0.8;
 const LANE_COLORS = ['#ff5fa8', '#ffb03b', '#38c995', '#4aa8ff'];
 const RAINBOW = ['#ff4d6d', '#ff9f43', '#ffd93d', '#4cd48b', '#4aa8ff', '#7b6cf6', '#c26cf0'];
-const JUDGE_COLORS = { perfect: '#e0218a', good: '#1c9a6b', miss: '#6b5b7b' };
+const JUDGE_COLORS = { perfect: '#c5167a', good: '#1c9a6b', miss: '#6b5b7b' };
 
 const PLAYERS = characters.list({ role: 'player' });
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
@@ -2662,7 +2662,7 @@ const dogKind = (ui) => DOGS[ui.dog];
 
 function drawTitleBar(ctx, strings, heading, hint) {
   panel(ctx, W / 2 - 330, 20, 660, 112, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.title, W / 2, 66, 40, 'center', '#e0218a', 620);
+  text(ctx, strings.title, W / 2, 66, 40, 'center', '#c5167a', 620);
   text(ctx, heading, W / 2, 98, 24, 'center', '#5b2a5b', 620);
   if (hint) text(ctx, hint, W / 2, 124, 16, 'center', '#6b4a6b', 620);
 }
@@ -2672,15 +2672,15 @@ function drawDogPick(ctx, ui, strings, looks, time) {
   DOG_CARDS.forEach((card, i) => {
     const on = i === ui.dog;
     if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
-    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? '#e0218a' : 'rgba(224,33,138,0.25)');
+    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? '#c5167a' : 'rgba(224,33,138,0.25)');
     if (on) {
-      ctx.strokeStyle = '#e0218a';
+      ctx.strokeStyle = '#c5167a';
       ctx.lineWidth = 5;
       ctx.stroke();
     }
     const c = characters.get(card.id);
     characters.draw(ctx, card.id, card.cx, card.cy, card.base, time + i, looks[card.id]);
-    text(ctx, c.name[lang], card.cx, card.y + card.h - 56, 30, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 30);
+    text(ctx, c.name[lang], card.cx, card.y + card.h - 56, 30, 'center', on ? '#c5167a' : '#5b2a5b', card.w - 30);
     text(ctx, c.description[lang], card.cx, card.y + card.h - 26, 14, 'center', '#6b4a6b', card.w - 30);
   });
 }
@@ -2691,14 +2691,14 @@ function drawSongs(ctx, ui, strings, looks, time) {
     const on = i === ui.song;
     const song = SONGS[i];
     if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 200, '255,120,190', 0.4);
-    panel(ctx, card.x, card.y, card.w, card.h, 26, 'rgba(255,255,255,0.88)', on ? '#e0218a' : 'rgba(224,33,138,0.25)');
+    panel(ctx, card.x, card.y, card.w, card.h, 26, 'rgba(255,255,255,0.88)', on ? '#c5167a' : 'rgba(224,33,138,0.25)');
     if (on) {
-      ctx.strokeStyle = '#e0218a';
+      ctx.strokeStyle = '#c5167a';
       ctx.lineWidth = 5;
       ctx.stroke();
     }
     RAINBOW.forEach((c, k) => { ctx.fillStyle = c; ctx.fillRect(card.x + 40 + k * 26, card.y + 24, 22, 8 + i * 6); });
-    text(ctx, strings.songNames[i], card.x + card.w / 2, card.y + 100, 26, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 24);
+    text(ctx, strings.songNames[i], card.x + card.w / 2, card.y + 100, 26, 'center', on ? '#c5167a' : '#5b2a5b', card.w - 24);
     text(ctx, strings.songLevels[i], card.x + card.w / 2, card.y + 138, 22, 'center', '#5b2a5b', card.w - 24);
     text(ctx, `${song.notes.length} ${strings.notes} · ${song.bpm} BPM`, card.x + card.w / 2, card.y + 176, 18, 'center', '#6b4a6b', card.w - 24);
     for (let k = 0; k <= i; k++) heart(ctx, card.x + card.w / 2 + (k - i / 2) * 34, card.y + 204, 12, '#ff5fa8');
@@ -2756,10 +2756,10 @@ function drawLanes(ctx, ui, strings, now) {
 function drawSidePanel(ctx, ui, strings, now) {
   const x = 700;
   panel(ctx, x, 20, 240, 440, 28, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.songNames[ui.song], x + 120, 52, 20, 'center', '#e0218a', 210);
+  text(ctx, strings.songNames[ui.song], x + 120, 52, 20, 'center', '#c5167a', 210);
   text(ctx, strings.score, x + 120, 88, 18, 'center', '#6b4a6b', 210);
   text(ctx, String(ui.run.score), x + 120, 124, 36, 'center', '#5b2a5b', 210);
-  text(ctx, `${strings.combo} ${ui.run.combo}`, x + 120, 160, 24, 'center', '#e0218a', 210);
+  text(ctx, `${strings.combo} ${ui.run.combo}`, x + 120, 160, 24, 'center', '#c5167a', 210);
   // rainbow meter
   const mx = x + 30;
   const my = 190;
@@ -2778,9 +2778,9 @@ function drawSidePanel(ctx, ui, strings, now) {
     ctx.restore();
   }
   const ty = my + mh * (1 - PASS_RATIO);
-  ctx.fillStyle = '#e0218a';
+  ctx.fillStyle = '#c5167a';
   ctx.fillRect(mx - 6, ty - 1.5, mw + 12, 3);
-  text(ctx, '70%', mx + mw + 12, ty + 6, 16, 'left', '#e0218a', 70);
+  text(ctx, '70%', mx + mw + 12, ty + 6, 16, 'left', '#c5167a', 70);
   text(ctx, strings.meter, mx + mw / 2, my + mh + 20, 15, 'center', '#6b4a6b', 90);
 }
 
@@ -2802,25 +2802,25 @@ function drawPlay(ctx, ui, strings, looks, now) {
   characters.draw(ctx, kind, 140, 360 - bounce, r, now * (ui.screen === 'paused' ? 0.2 : 1.4 + bpm / 120), looks[kind]);
   for (let i = 0; i < ui.run.combo && i < 3; i++) heart(ctx, 90 + i * 50, 360 - r * characters.get(kind).scale * 1.25 - 20 - bounce * 0.5, 14, '#ff5fa8');
   if (ui.time < 0 && ui.screen === 'play') {
-    text(ctx, String(Math.ceil(-ui.time)), LANE_X0 + (LANES * LANE_W) / 2, 250, 120, 'center', '#e0218a', 150);
+    text(ctx, String(Math.ceil(-ui.time)), LANE_X0 + (LANES * LANE_W) / 2, 250, 120, 'center', '#c5167a', 150);
   } else if (ui.time >= 0 && ui.time < 0.7 && ui.screen === 'play') {
-    text(ctx, strings.go, LANE_X0 + (LANES * LANE_W) / 2, 250, 80, 'center', '#e0218a', LANES * LANE_W);
+    text(ctx, strings.go, LANE_X0 + (LANES * LANE_W) / 2, 250, 80, 'center', '#c5167a', LANES * LANE_W);
   }
 }
 
 function drawPaused(ctx, strings) {
   ctx.fillStyle = 'rgba(255,240,250,0.6)';
   ctx.fillRect(0, 0, W, H);
-  panel(ctx, W / 2 - 230, 190, 460, 150, 30, 'rgba(255,255,255,0.92)', '#e0218a');
-  text(ctx, strings.paused, W / 2, 248, 48, 'center', '#e0218a', 420);
+  panel(ctx, W / 2 - 230, 190, 460, 150, 30, 'rgba(255,255,255,0.92)', '#c5167a');
+  text(ctx, strings.paused, W / 2, 248, 48, 'center', '#c5167a', 420);
   text(ctx, strings.pausedHint, W / 2, 300, 22, 'center', '#5b2a5b', 420);
 }
 
 function drawResults(ctx, ui, strings, looks, now) {
   const r = ui.result;
-  panel(ctx, 200, 40, 560, 460, 34, 'rgba(255,255,255,0.88)', r.passed ? '#e0218a' : 'rgba(224,33,138,0.4)');
+  panel(ctx, 200, 40, 560, 460, 34, 'rgba(255,255,255,0.88)', r.passed ? '#c5167a' : 'rgba(224,33,138,0.4)');
   text(ctx, strings.songNames[ui.song], W / 2, 90, 26, 'center', '#6b4a6b', 500);
-  text(ctx, r.passed ? strings.passed : strings.failed, W / 2, 140, r.passed ? 38 : 26, 'center', '#e0218a', 520);
+  text(ctx, r.passed ? strings.passed : strings.failed, W / 2, 140, r.passed ? 38 : 26, 'center', '#c5167a', 520);
   for (let i = 0; i < 3; i++) heart(ctx, W / 2 + (i - 1) * 54, 190, 22, i < r.stars ? '#ff5fa8' : 'rgba(150,120,150,0.3)');
   text(ctx, `${strings.score}: ${r.score}`, W / 2, 250, 30, 'center', '#5b2a5b', 500);
   text(ctx, `${strings.hits}: ${r.hits}/${r.total} (${Math.round(r.ratio * 100)}%)`, W / 2, 292, 24, 'center', '#5b2a5b', 500);
@@ -2829,8 +2829,8 @@ function drawResults(ctx, ui, strings, looks, now) {
   const primary = r.passed && ui.song < SONGS.length - 1 ? strings.next : strings.retry;
   [strings.back, primary].forEach((label, i) => {
     const b = RESULT_BTNS[i];
-    panel(ctx, b.x, b.y, b.w, b.h, 28, i === 1 ? '#e0218a' : 'rgba(255,255,255,0.9)', '#e0218a');
-    text(ctx, label, b.x + b.w / 2, b.y + 36, 22, 'center', i === 1 ? '#ffffff' : '#e0218a', b.w - 20);
+    panel(ctx, b.x, b.y, b.w, b.h, 28, i === 1 ? '#c5167a' : 'rgba(255,255,255,0.9)', '#c5167a');
+    text(ctx, label, b.x + b.w / 2, b.y + 36, 22, 'center', i === 1 ? '#ffffff' : '#c5167a', b.w - 20);
   });
   text(ctx, strings.resultsHint, W / 2, 492, 15, 'center', '#6b4a6b', 500);
   const kind = dogKind(ui);
@@ -3164,7 +3164,7 @@ const GEM_COLORS = {
   red: '#e53935', orange: '#fb8c00', yellow: '#fdd835', green: '#43a047',
   blue: '#1e88e5', indigo: '#3949ab', violet: '#8e24aa',
 };
-const PINK = '#e0218a';
+const PINK = '#c5167a';
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 const FONT = 'system-ui, sans-serif';
 
@@ -3787,7 +3787,7 @@ const W = 960;
 const H = 540;
 const MAX_DT = 0.05;
 const INK = '#4a2a5e';
-const PINK = '#e0218a';
+const PINK = '#c5167a';
 
 // ---- colour helpers: areas are grey until their quest is done, then fade into colour ----
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -3802,7 +3802,7 @@ function tone(hex, f) {
 const PAL = {
   grassA: '#8fd68a', grassB: '#82cc7f', path: '#ecd3a0', bridge: '#c99a62', plank: '#a87a44',
   water: '#6cc4f0', waterHi: '#b8e7fb', canopy: '#3fae6a', canopy2: '#58c47e', trunk: '#8a5a3a',
-  wall: '#f6e3d2', roof: '#e0218a', door: '#a87a44',
+  wall: '#f6e3d2', roof: '#c5167a', door: '#a87a44',
 };
 
 function panel(ctx, x, y, w, h, radius, fill, stroke) {
@@ -4231,7 +4231,7 @@ function createWardrobe(storage) {
 return { createWardrobe };
 })();
 
-// ---- src/game/paw-wardrobe/main.js @ 0272257 ----
+// ---- src/game/paw-wardrobe/main.js @ bae0395 ----
 const M_src_game_paw_wardrobe_main_js = (() => {
 // Paw Wardrobe: DOM controls (radio groups, Save, Reset) next to a live canvas preview.
 // Rules and persistence live in logic.js; strings come from data-strings on #game.
@@ -4318,6 +4318,8 @@ function start() {
   panel.append(groups);
 
   const setStatus = (text) => { status.textContent = text; };
+  // With reduced motion the preview only draws on demand, so redraw it after every choice.
+  const redraw = () => { if (motion?.matches) requestAnimationFrame(frame); };
 
   function render() {
     groups.replaceChildren();
@@ -4325,11 +4327,13 @@ function start() {
       wardrobe.setDog(kind);
       setStatus(strings.clean);
       render();
+      redraw();
     }));
     for (const group of Object.keys(LOOK_OPTIONS)) {
       groups.appendChild(radioGroup(strings, group, LOOK_OPTIONS[group], (id) => strings.options[group][id], wardrobe.look[group], (id) => {
         wardrobe.select(group, id);
         setStatus(strings.unsaved);
+        redraw();
       }));
     }
   }
@@ -4346,6 +4350,7 @@ function start() {
     wardrobe.reset();
     setStatus(strings.unsaved);
     render();
+    redraw();
   });
   actions.append(saveBtn, resetBtn);
   panel.append(actions, status);
