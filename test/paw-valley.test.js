@@ -4,6 +4,7 @@ import {
   TILE, COLS, ROWS, MAP, CREATURES, ITEMS, START, QUEST_IDS, DOG_RADIUS, TALK_RANGE, PICKUP_RANGE,
   isWalkable, tileAt, blockedAt, moveDog, findPath, areaAt, createGame, update, talk,
   nearbyCreature, visibleItems, questsDone, coloredAreas, canPause,
+  newlyDone, helpHop, HELP_HOP_TIME, burstPoint, stepInteractBuffer, INTERACT_BUFFER, tapRadius,
 } from '../src/game/paw-valley/logic.js';
 import { es, en } from '../src/game/paw-valley/strings.js';
 import { characters } from '../src/game/characters/index.js';
@@ -412,4 +413,71 @@ test('page pause: only a run in progress can pause (not the dog select screen, n
   assert.equal(canPause('play', gs), true);
   assert.equal(canPause('select', gs), false);
   assert.equal(canPause('play', { ...gs, status: 'won' }), false);
+});
+
+// ---- polish: feedback, buffered interact, tap target (rules in logic.js) ----
+test('newlyDone lists only the quests that turned done between two states', () => {
+  const a = createGame();
+  assert.deepEqual(newlyDone(a, a), []);
+  const rufo = finishRufo(a);
+  assert.deepEqual(newlyDone(a, rufo), ['rufo']);
+  assert.deepEqual(newlyDone(rufo, rufo), []);
+  const tina = finishTina(rufo);
+  assert.deepEqual(newlyDone(rufo, tina), ['tina']);
+});
+
+test('helpHop is a decaying double hop: zero outside its time, never negative, peaks above zero', () => {
+  assert.equal(helpHop(-0.1), 0);
+  assert.equal(helpHop(0), 0);
+  assert.equal(helpHop(HELP_HOP_TIME), 0);
+  assert.equal(helpHop(HELP_HOP_TIME + 1), 0);
+  let peak = 0;
+  for (let t = 0; t < HELP_HOP_TIME; t += 0.01) { const h = helpHop(t); assert.ok(h >= 0 && h <= 14); peak = Math.max(peak, h); }
+  assert.ok(peak > 6);
+  assert.ok(helpHop(HELP_HOP_TIME * 0.2) > helpHop(HELP_HOP_TIME * 0.7), 'the second hop is lower');
+});
+
+test('burstPoint spreads sparkles outwards and fades them; nothing outside its life', () => {
+  assert.equal(burstPoint(0, 8, -0.1, 1, 50).alpha, 0);
+  assert.equal(burstPoint(0, 8, 1, 1, 50).alpha, 0);
+  const near = burstPoint(2, 8, 0.2, 1, 50);
+  const far = burstPoint(2, 8, 0.8, 1, 50);
+  assert.ok(Math.hypot(far.x, far.y) > Math.hypot(near.x, near.y));
+  assert.ok(far.alpha < near.alpha && far.alpha > 0);
+  assert.ok(Math.hypot(far.x, far.y) <= 50 + 10, 'stays inside the radius (plus its float-up)');
+  assert.notDeepEqual(burstPoint(0, 8, 0.5, 1, 50), burstPoint(1, 8, 0.5, 1, 50));
+});
+
+test('interact buffer: a press just before reaching a creature fires on arrival, once; it expires', () => {
+  let r = stepInteractBuffer(0, true, true, 0.016);
+  assert.deepEqual(r, { left: 0, fire: true }, 'press next to a creature fires at once');
+  assert.deepEqual(stepInteractBuffer(0, false, true, 0.016), { left: 0, fire: false }, 'no press, no fire');
+  r = stepInteractBuffer(0, true, false, 0.016);
+  assert.deepEqual(r, { left: INTERACT_BUFFER, fire: false }, 'too early: remembered, not fired');
+  const arrived = stepInteractBuffer(r.left - 0.05, false, true, 0.016);
+  assert.equal(arrived.fire, true);
+  assert.equal(arrived.left, 0, 'consumed');
+  let left = INTERACT_BUFFER;
+  for (let i = 0; i < 20; i++) left = stepInteractBuffer(left, false, false, 0.016).left;
+  assert.equal(left, 0);
+  assert.equal(stepInteractBuffer(left, false, true, 0.016).fire, false, 'an expired press never fires');
+});
+
+test('tapRadius keeps a 44 CSS px target on small screens and the base radius on big ones', () => {
+  assert.equal(tapRadius(960), 26);
+  assert.equal(tapRadius(1920), 26);
+  assert.equal(tapRadius(390), 22 * 960 / 390);
+  assert.equal(tapRadius(0), 26);
+  assert.equal(tapRadius(NaN), 26);
+});
+
+test('the prompt, HUD and select screen render with a reserved top-right strip and with celebrations', () => {
+  const gs = { ...createGame(), dog: { x: CREATURES.rufo.x - 20, y: CREATURES.rufo.y } };
+  const texts = [];
+  render(fakeCtx(texts), viewFor('barbie', gs, { nearAge: 0.1, cele: [{ id: 'rufo', age: 0.3 }], reduced: false }), es.game, 1);
+  assert.ok(texts.includes(es.game.talk), 'the talk prompt is drawn next to a creature');
+  for (const reduced of [true, false]) {
+    render(fakeCtx([]), viewFor('milo', gs, { cele: [{ id: 'tina', age: 5 }], puffs: [{ x: 100, y: 100, age: 0.1 }], reduced }), en.game, 2);
+    render(fakeCtx([]), viewFor('milo', gs, { screen: 'select' }), en.game, 2);
+  }
 });

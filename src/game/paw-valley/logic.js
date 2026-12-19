@@ -253,3 +253,42 @@ export function talk(state) {
 
 // Page pause button (S4): only a run in progress pauses (not the dog select screen, not the won screen).
 export const canPause = (screen, gs) => screen === 'play' && gs.status === 'playing';
+
+// ---- Feedback and input rules (drawing and DOM wiring stay in main.js) ----
+export const HELP_HOP_TIME = 0.7; // seconds of the happy hop of a creature that was just helped
+export const HELP_FX_TIME = 1.2; // seconds of the glow, ring and sparkles around it
+export const INTERACT_BUFFER = 0.2; // seconds a too-early E / Enter is remembered
+const TAP_BASE = 26; // canvas units: tap radius on a creature at full size
+const TAP_MIN_CSS = 44; // CSS px: smallest comfortable touch target
+
+// Quests that turned done between two states (Tina's is done when Olmo takes her letter).
+export const newlyDone = (before, after) => QUEST_IDS.filter((id) => before.quests[id] !== 'done' && after.quests[id] === 'done');
+
+// Height in canvas px of the creature's double hop, `age` seconds after being helped: 0 outside its time.
+export function helpHop(age, height = 14) {
+  if (!(age > 0) || age >= HELP_HOP_TIME) return 0;
+  const t = age / HELP_HOP_TIME;
+  return height * Math.abs(Math.sin(t * Math.PI * 2)) * (1 - t);
+}
+
+// One of n sparkles: offset from the creature and opacity; it flies out (ease-out) and floats up while it fades.
+export function burstPoint(i, n, age, life, radius) {
+  if (!(age >= 0) || age >= life) return { x: 0, y: 0, alpha: 0 };
+  const t = age / life;
+  const angle = (i / n) * Math.PI * 2 + (i % 2) * 0.3;
+  const r = radius * (1 - (1 - t) ** 3) * (0.75 + 0.25 * (i % 3) / 2);
+  return { x: Math.cos(angle) * r, y: Math.sin(angle) * r - t * 8, alpha: 1 - t };
+}
+
+// A press of E / Enter before the creature is in reach is remembered for INTERACT_BUFFER seconds and fires on arrival.
+// canAct: a dialogue is open or a creature is in reach. Returns the time left in the buffer and whether to act now.
+export function stepInteractBuffer(left, pressed, canAct, dt) {
+  if (canAct) return { left: 0, fire: pressed || left > 0 };
+  return { left: pressed ? INTERACT_BUFFER : Math.max(0, left - dt), fire: false };
+}
+
+// Tap radius on a creature in canvas units, never smaller than a 44 CSS px target (clientW: canvas width in CSS px).
+export function tapRadius(clientW) {
+  if (!(clientW > 0)) return TAP_BASE;
+  return Math.max(TAP_BASE, (TAP_MIN_CSS / 2) * (COLS * TILE) / clientW);
+}
