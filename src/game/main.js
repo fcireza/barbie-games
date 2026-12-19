@@ -8,6 +8,7 @@ import { drawDog, heart, mix, circle, ellipse, stops, glow, sparkle } from './do
 import { getStorage, loadLooks } from './look.js';
 import { characters } from './characters/index.js';
 import { pickLayout } from './characters/pick.js';
+import { measureReserve } from './safe-area.js';
 
 export { drawDog };
 
@@ -23,6 +24,8 @@ const lang = () => (typeof document !== 'undefined' && document.documentElement.
 const INK = '#2b1b25';
 // Saved looks, read once at start (S3); empty means the classic dogs.
 let looks = {};
+// Canvas units kept free on the right of the top row: the page's pause and fullscreen buttons float over it.
+let reserve = 0;
 const FLASH_PERIOD = 2.2; // seconds between lightning flickers: well under 3 per second
 const FLASH_LENGTH = 0.14;
 // Impact feedback (game-feel): a hit is the medium tier (trauma + short hit-stop + flash), a catch is small (squash + popup).
@@ -437,7 +440,9 @@ function overlay(ctx, lines) {
 }
 
 function drawHud(ctx, s, strings, theme, hurt = 0) {
-  panel(ctx, 12, 10, W - 24, 78, 26, 'rgba(255,255,255,0.86)', 'rgba(255,255,255,0.95)');
+  const right = W - 12 - reserve; // right edge of the panel
+  const cx = (12 + right) / 2; // center of the panel (W / 2 when nothing is reserved)
+  panel(ctx, 12, 10, right - 12, 78, 26, 'rgba(255,255,255,0.86)', 'rgba(255,255,255,0.95)');
   for (let i = 0; i < MAX_HEARTS; i++) heart(ctx, 46 + i * 40, 46, 16, i < s.hearts ? '#ff3b7f' : 'rgba(120,90,130,0.3)');
   if (hurt > 0 && s.hearts < MAX_HEARTS) {
     // the heart just lost swells and fades out
@@ -446,10 +451,10 @@ function drawHud(ctx, s, strings, theme, hurt = 0) {
     ctx.globalAlpha = 1;
   }
   const name = levelName(strings, theme);
-  text(ctx, `${strings.level} ${s.level}/${LEVELS.length}${name ? ` · ${name}` : ''}`, W / 2, 40, 22);
-  text(ctx, `${strings.score}: ${s.score}`, W - 36, 46, 24, 'right');
+  text(ctx, `${strings.level} ${s.level}/${LEVELS.length}${name ? ` · ${name}` : ''}`, cx, 40, 22);
+  text(ctx, `${strings.score}: ${s.score}`, right - 24, 46, 24, 'right');
   COLORS.forEach((color, i) => {
-    const x = W / 2 - 105 + i * 35;
+    const x = cx - 105 + i * 35;
     const got = s.collected.includes(color);
     if (got) {
       ctx.drawImage(layer(`dot${color}`, 24, 24, (g) => {
@@ -502,9 +507,10 @@ function drawPopups(ctx, popups) {
 
 function drawSelect(ctx, strings, chosen, time) {
   drawBackground(ctx, 'meadow', time);
-  panel(ctx, W / 2 - 250, 22, 500, 108, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.title, W / 2, 76, 44, 'center', '#e0218a');
-  text(ctx, strings.choose, W / 2, 112, 22);
+  const cx = W / 2 + 250 + 12 <= W - reserve ? W / 2 : (W - reserve) / 2; // moves left only when it would reach the buttons
+  panel(ctx, cx - 250, 22, 500, 108, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.title, cx, 76, 44, 'center', '#e0218a');
+  text(ctx, strings.choose, cx, 112, 22);
   CARDS.forEach((card, i) => {
     const on = i === chosen;
     if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
@@ -674,6 +680,7 @@ function start() {
     fx.hurt = hurtLeft / HURT_SECONDS;
     fx.squash = easeOutCubic(squashLeft / SQUASH_SECONDS) * (fx.reduced ? 0.04 : 0.14) * (hurtLeft > 0 ? 1.5 : 1);
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); } // P/Esc/tap, game over, restart
+    reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
     render(ctx, state, strings, chosen, now / 1000, fx);
     requestAnimationFrame(frame);
   };
