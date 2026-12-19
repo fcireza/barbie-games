@@ -99,3 +99,31 @@ export function pauseGame(state) {
 export function resumeGame(state) {
   return state.paused ? { ...state, paused: false } : state;
 }
+
+// What a flip did, for feedback only: { kind: 'none' | 'first' | 'match' | 'mismatch', cards } (cards = the two cards it involved).
+export function flipResult(before, after) {
+  if (after === before) return { kind: 'none', cards: [] };
+  if (after.moves === before.moves) return { kind: 'first', cards: [] };
+  const matched = after.cards.map((c, i) => (c.state === 'matched' && before.cards[i].state !== 'matched' ? i : -1)).filter((i) => i >= 0);
+  return matched.length ? { kind: 'match', cards: matched } : { kind: 'mismatch', cards: [...after.open] };
+}
+
+// Matches in a row: a mismatch starts over, anything else leaves it alone. Nothing is taken away besides the count.
+export const STREAK_MIN = 2; // the streak cheer shows from this many matches in a row
+export const nextStreak = (streak, kind) => (kind === 'match' ? streak + 1 : kind === 'mismatch' ? 0 : streak);
+
+// Biggest card that fits `cols` x `rows` in the free area; cards may be a bit wider than tall so phones keep big touch targets.
+export function fitCard({ cols, rows, availW, availH, gap, maxH = 150, aspect = 1.1 }) {
+  const h = Math.min(maxH, (availH - gap * (rows - 1)) / rows);
+  const w = Math.min(h * aspect, (availW - gap * (cols - 1)) / cols);
+  return { w, h };
+}
+
+// Launch velocities for a sparkle burst: `count` spread directions, speeds in [0.6, 1] of `speed`. Deterministic in `random`.
+export function burst(count, speed, random) {
+  return Array.from({ length: count }, (_, i) => {
+    const a = ((i + random() * 0.6) / count) * Math.PI * 2;
+    const v = speed * (0.6 + random() * 0.4);
+    return { vx: Math.cos(a) * v, vy: Math.sin(a) * v };
+  });
+}

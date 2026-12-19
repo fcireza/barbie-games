@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { characters } from '../src/game/characters/index.js';
 import { es, en } from '../src/game/crystal-memory/strings.js';
-import { BOARDS, FACES, FLIP_BACK_DELAY, shuffle, createBoard, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, starsFor } from '../src/game/crystal-memory/logic.js';
+import { BOARDS, FACES, FLIP_BACK_DELAY, shuffle, createBoard, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, starsFor, flipResult, nextStreak, STREAK_MIN, fitCard, burst } from '../src/game/crystal-memory/logic.js';
 
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const fresh = (seed) => createGame({ random: seeded(seed) });
@@ -180,4 +180,52 @@ test('pause is a no-op when the board is finished', () => {
 
 test('game strings carry the pause labels in both languages', () => {
   for (const { game } of [es, en]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
+});
+
+test('flipResult tells first flips, matches and mismatches apart and ignores blocked flips', () => {
+  const s = fresh(5);
+  const j = pairOf(s, 0);
+  const k = mismatchOf(s, 0);
+  const one = flip(s, 0);
+  assert.deepEqual(flipResult(s, one), { kind: 'first', cards: [] });
+  assert.deepEqual(flipResult(one, flip(one, j)), { kind: 'match', cards: [0, j] });
+  assert.deepEqual(flipResult(one, flip(one, k)), { kind: 'mismatch', cards: [0, k] });
+  assert.deepEqual(flipResult(one, flip(one, 0)), { kind: 'none', cards: [] });
+  const paused = pauseGame(s);
+  assert.deepEqual(flipResult(paused, flip(paused, 0)), { kind: 'none', cards: [] });
+});
+
+test('the streak grows with matches, a mismatch resets it and first flips leave it alone', () => {
+  assert.equal(nextStreak(0, 'match'), 1);
+  assert.equal(nextStreak(3, 'match'), 4);
+  assert.equal(nextStreak(3, 'mismatch'), 0);
+  assert.equal(nextStreak(3, 'first'), 3);
+  assert.equal(nextStreak(3, 'none'), 3);
+  assert.equal(STREAK_MIN, 2);
+});
+
+test('fitCard keeps cards at least 44 CSS px wide on a 390 px phone for every board', () => {
+  const phone = 390 / 960;
+  for (const b of BOARDS) {
+    const { w, h } = fitCard({ cols: b.cols, rows: b.rows, availW: 880, availH: 438, gap: 12 });
+    assert.ok(w * phone >= 44, `${b.cols}x${b.rows}: ${w * phone}`);
+    assert.ok(h * b.rows + 12 * (b.rows - 1) <= 438 + 1e-9);
+    assert.ok(w * b.cols + 12 * (b.cols - 1) <= 880 + 1e-9);
+  }
+  assert.equal(fitCard({ cols: 2, rows: 1, availW: 880, availH: 438, gap: 12 }).h, 150);
+});
+
+test('burst is deterministic, has one particle per count and respects the speed range', () => {
+  const a = burst(8, 100, seeded(2));
+  assert.deepEqual(a, burst(8, 100, seeded(2)));
+  assert.equal(a.length, 8);
+  for (const p of a) {
+    const v = Math.hypot(p.vx, p.vy);
+    assert.ok(v >= 60 - 1e-9 && v <= 100 + 1e-9);
+  }
+  assert.deepEqual(burst(0, 100, seeded(2)), []);
+});
+
+test('game strings carry the streak label in both languages', () => {
+  for (const { game } of [es, en]) assert.ok(game.streak?.length > 0);
 });

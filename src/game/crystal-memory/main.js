@@ -4,7 +4,9 @@ import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
-import { BOARDS, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame } from './logic.js';
+import { easeInOutQuad, easeOutBack, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
+import { measureReserve } from '../safe-area.js';
+import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst } from './logic.js';
 
 export const W = 960;
 const H = 540;
@@ -118,8 +120,7 @@ export function layout(cols, rows) {
   const gap = 12;
   const top = 78;
   const availH = H - top - 24;
-  const h = Math.min(150, (availH - gap * (rows - 1)) / rows);
-  const w = Math.min(h * 0.9, (W - 80 - gap * (cols - 1)) / cols);
+  const { w, h } = fitCard({ cols, rows, availW: W - 80, availH, gap });
   const x0 = (W - (cols * w + (cols - 1) * gap)) / 2;
   const y0 = top + (availH - (rows * h + (rows - 1) * gap)) / 2;
   return Array.from({ length: cols * rows }, (_, i) => ({
@@ -133,29 +134,59 @@ export function layout(cols, rows) {
 const isPlayer = (face) => DOGS.includes(face);
 const faceName = (face, strings) => (isPlayer(face) ? characters.get(face).name[lang] : strings[face] || face);
 
-function drawCard(ctx, rect, card, t, strings, time, looks) {
+// Card backs, card faces and gems hold gradients: paint each once into a small canvas and blit it (falls back to direct drawing without a DOM).
+const sprites = new Map();
+function blit(ctx, key, x, y, w, h, pad, paint) {
+  let c = sprites.get(key);
+  if (!c && typeof document !== 'undefined') {
+    c = document.createElement('canvas');
+    c.width = Math.ceil(w + pad * 2);
+    c.height = Math.ceil(h + pad * 2);
+    const g = c.getContext('2d');
+    g.translate(pad, pad);
+    paint(g);
+    sprites.set(key, c);
+  }
+  if (c) {
+    ctx.drawImage(c, x - pad, y - pad);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  paint(ctx);
+  ctx.restore();
+}
+
+function paintCardBody(g, w, h, up, matched) {
+  roundRect(g, 0, 0, w, h, 14);
+  const grad = up ? g.createLinearGradient(0, 0, 0, h) : g.createLinearGradient(0, 0, w, h);
+  stops(grad, up ? [[0, '#ffffff'], [1, matched ? '#e9ffe9' : '#fff3fb']] : [[0, '#b47bff'], [1, '#ff7cc4']]);
+  g.fillStyle = grad;
+  g.fill();
+  g.lineWidth = 3;
+  g.strokeStyle = matched ? '#43a047' : up ? PINK : 'rgba(255,255,255,0.85)';
+  g.stroke();
+  if (!up) {
+    sparkle(g, w / 2, h / 2, w * 0.2, 'rgba(255,255,255,0.85)');
+    sparkle(g, w / 2 + w * 0.2, h / 2 - h * 0.2, w * 0.08, 'rgba(255,255,255,0.7)');
+  }
+}
+
+// fx = { dx, scale, ring } from the feedback layer: sideways shake, match pop and the fading match ring.
+function drawCard(ctx, rect, card, t, strings, time, looks, fx = {}) {
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
-  const scale = Math.max(0.04, Math.abs(Math.cos(Math.PI * t)));
-  const up = t > 0.5;
+  const e = easeInOutQuad(t);
+  const mid = Math.sin(Math.PI * e);
+  const squash = fx.reduced ? 0 : 1;
+  const pop = fx.scale || 1;
+  const up = e > 0.5;
+  const matched = card.state === 'matched';
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(scale, 1);
+  ctx.translate(cx + (fx.dx || 0), cy - squash * 7 * mid);
+  ctx.scale(Math.max(0.04, Math.abs(Math.cos(Math.PI * e))) * pop, (1 + squash * 0.1 * mid) * pop);
   ctx.translate(-cx, -cy);
-  roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 14);
-  if (up) {
-    const g = ctx.createLinearGradient(0, rect.y, 0, rect.y + rect.h);
-    stops(g, [[0, '#ffffff'], [1, card.state === 'matched' ? '#e9ffe9' : '#fff3fb']]);
-    ctx.fillStyle = g;
-  } else {
-    const g = ctx.createLinearGradient(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
-    stops(g, [[0, '#b47bff'], [1, '#ff7cc4']]);
-    ctx.fillStyle = g;
-  }
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = card.state === 'matched' ? '#43a047' : up ? PINK : 'rgba(255,255,255,0.85)';
-  ctx.stroke();
+  blit(ctx, `card:${up}:${matched}:${rect.w}:${rect.h}`, rect.x, rect.y, rect.w, rect.h, 4, (g) => paintCardBody(g, rect.w, rect.h, up, matched));
   if (up) {
     const label = faceName(card.face, strings);
     if (isPlayer(card.face)) {
@@ -165,14 +196,20 @@ function drawCard(ctx, rect, card, t, strings, time, looks) {
       characters.drawFitted(ctx, card.face, cx, cy - rect.h * 0.06, rect.w * 0.34, time, looks[card.face]);
       ctx.restore();
     } else {
-      drawFace(ctx, card.face, cx, cy - rect.h * 0.1, Math.min(rect.w * 0.72, rect.h * 0.56));
+      const s = Math.min(rect.w * 0.72, rect.h * 0.56);
+      const box = s * 1.9;
+      blit(ctx, `face:${card.face}:${s}`, cx - box / 2, cy - rect.h * 0.1 - box / 2, box, box, 0, (g) => drawFace(g, card.face, box / 2, box / 2, s));
     }
     text(ctx, label, cx, rect.y + rect.h - 15, 13, '#5a2a6a', 'center', rect.w - 8);
-  } else {
-    sparkle(ctx, cx, cy, rect.w * 0.2, 'rgba(255,255,255,0.85)');
-    sparkle(ctx, cx + rect.w * 0.2, cy - rect.h * 0.2, rect.w * 0.08, 'rgba(255,255,255,0.7)');
   }
   ctx.restore();
+  if (fx.ring > 0) {
+    const grow = (1 - fx.ring) * 10 + 3;
+    roundRect(ctx, rect.x - grow, rect.y - grow, rect.w + grow * 2, rect.h + grow * 2, 14 + grow);
+    ctx.strokeStyle = `rgba(255,214,64,${(fx.ring * 0.9).toFixed(3)})`;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
 }
 
 function drawCursor(ctx, rect, time) {
@@ -217,9 +254,11 @@ function drawStars(ctx, count, x, y, size) {
 
 export const SELECT_CARDS = pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h: 340, gap: 30 });
 
-function renderSelect(ctx, strings, chosen, time, looks) {
-  text(ctx, strings.title, W / 2, 54, 40, PINK);
-  text(ctx, strings.pickTitle, W / 2, 100, 22, '#5a2a6a');
+function renderSelect(ctx, strings, chosen, time, looks, reserve = 0) {
+  const half = strings.title.length * 40 * 0.3; // rough half width of the title: keeps it left of the page buttons
+  const cx = W / 2 + half + 12 <= W - reserve ? W / 2 : (W - reserve) / 2;
+  text(ctx, strings.title, cx, 54, 40, PINK, 'center', W - reserve - 24);
+  text(ctx, strings.pickTitle, cx, 100, 22, '#5a2a6a');
   SELECT_CARDS.forEach((c, i) => {
     const kind = c.id;
     const on = chosen === i;
@@ -238,16 +277,18 @@ function renderSelect(ctx, strings, chosen, time, looks) {
   text(ctx, strings.pickHint, W / 2, 482, 18, '#5a2a6a', 'center', W - 60);
 }
 
-function renderBoard(ctx, state, anims, strings, kind, time, looks, showCursor) {
-  panel(ctx, 20, 12, W - 40, 54, 'rgba(255,255,255,0.7)');
-  text(ctx, strings.title, 40, 39, 22, PINK, 'left');
-  text(ctx, `${strings.board} ${state.boardIndex + 1}/${BOARDS.length}`, 390, 39, 20, '#5a2a6a');
-  text(ctx, `${strings.moves}: ${state.moves}`, 560, 39, 20, '#5a2a6a');
-  text(ctx, `${strings.pairs}: ${state.cards.filter((c) => c.state === 'matched').length / 2}/${state.cards.length / 2}`, 720, 39, 20, '#5a2a6a');
-  characters.drawFitted(ctx, kind, 905, 46, 20, time, looks[kind]);
+function renderBoard(ctx, view, strings, time) {
+  const { state, kind, looks, reserve = 0 } = view;
+  const right = W - Math.max(20, reserve); // the page buttons float over the top-right: the HUD panel stops before them
+  panel(ctx, 20, 12, right - 20, 54, 'rgba(255,255,255,0.7)');
+  if (right - 370 - 65 > 40 + strings.title.length * 22 * 0.58 + 10) text(ctx, strings.title, 40, 39, 22, PINK, 'left');
+  text(ctx, `${strings.board} ${state.boardIndex + 1}/${BOARDS.length}`, right - 370, 39, 20, '#5a2a6a', 'center', 120);
+  text(ctx, `${strings.moves}: ${state.moves}`, right - 250, 39, 20, '#5a2a6a', 'center', 120);
+  text(ctx, `${strings.pairs}: ${state.cards.filter((c) => c.state === 'matched').length / 2}/${state.cards.length / 2}`, right - 120, 39, 20, '#5a2a6a', 'center', 120);
+  characters.drawFitted(ctx, kind, right - 30, 46, 20, time, looks[kind]);
   const rects = layout(state.cols, state.rows);
-  state.cards.forEach((card, i) => drawCard(ctx, rects[i], card, anims[i], strings, time, looks));
-  if (showCursor && state.status === 'playing') drawCursor(ctx, rects[state.cursor], time);
+  state.cards.forEach((card, i) => drawCard(ctx, rects[i], card, view.anims[i], strings, time, looks, view.cardFx?.[i]));
+  if (view.showCursor && state.status === 'playing') drawCursor(ctx, rects[state.cursor], time);
 }
 
 function renderOverlay(ctx, state, strings, kind, time, looks) {
@@ -263,14 +304,49 @@ function renderOverlay(ctx, state, strings, kind, time, looks) {
   text(ctx, won ? strings.again : strings.next, W / 2, 380, 19, '#5a2a6a', 'center', 460);
 }
 
+// Sparkle bursts and floating cheers. `fx` = { particles, floats }; under reduced motion text stays put and there are no particles.
+const SPARK_COLORS = ['#ffd23f', '#ff7cc4', '#7fd6ff', '#b47bff', '#ffffff'];
+function spawn(fx, x, y, count, speed, random = Math.random) {
+  burst(count, speed, random).forEach((v, i) => {
+    if (fx.particles.length < 90) fx.particles.push({ x, y, ...v, age: 0, life: 0.6 + random() * 0.3, size: 5 + random() * 5, color: SPARK_COLORS[i % SPARK_COLORS.length] });
+  });
+}
+function stepFx(fx, dt) {
+  for (const p of fx.particles) {
+    p.age += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 260 * dt;
+  }
+  fx.particles = fx.particles.filter((p) => p.age < p.life);
+  for (const f of fx.floats) f.age += dt;
+  fx.floats = fx.floats.filter((f) => f.age < f.life);
+}
+function drawFx(ctx, fx, reduced) {
+  for (const p of fx.particles) {
+    const k = 1 - p.age / p.life;
+    ctx.globalAlpha = k;
+    sparkle(ctx, p.x, p.y, p.size * (0.4 + k * 0.6), p.color);
+  }
+  ctx.globalAlpha = 1;
+  for (const f of fx.floats) {
+    const k = f.age / f.life;
+    ctx.globalAlpha = 1 - k * k;
+    const rise = reduced ? 0 : easeOutBack(Math.min(1, k * 2)) * 26;
+    text(ctx, f.text, f.x, f.y - rise, 28, '#e0218a', 'center', 300);
+  }
+  ctx.globalAlpha = 1;
+}
+
 export function render(ctx, view, strings, time) {
   background(ctx, time);
   if (view.screen === 'select') {
-    renderSelect(ctx, strings, view.chosen, time, view.looks);
+    renderSelect(ctx, strings, view.chosen, time, view.looks, view.reserve);
     return;
   }
-  renderBoard(ctx, view.state, view.anims, strings, view.kind, time, view.looks, view.showCursor);
+  renderBoard(ctx, view, strings, time);
   if (view.state.status !== 'playing') renderOverlay(ctx, view.state, strings, view.kind, time, view.looks);
+  if (view.fx) drawFx(ctx, view.fx, view.reduced);
   if (view.state.paused) {
     drawPauseOverlay(ctx, W, H, strings.paused);
     text(ctx, strings.resume, W / 2, H / 2 + H / 10, 22, '#ffffff', 'center', W - 60);
@@ -291,17 +367,57 @@ function start() {
   let state = createGame({ random });
   let anims = state.cards.map(() => 0);
   let showCursor = false;
+  let reduced = reducedMotion();
+  let reserve = 0;
+  let streak = 0;
+  let trauma = anims; // per card: mismatch shake
+  let pop = anims; // per card: match pop and ring, 1 -> 0
+  let pending = null; // feedback waiting for both cards to finish turning up
+  let fx = { particles: [], floats: [] };
+  const resetBoardFx = () => {
+    anims = state.cards.map(() => 0);
+    trauma = anims.slice();
+    pop = anims.slice();
+    pending = null;
+    fx = { particles: [], floats: [] };
+  };
+  resetBoardFx();
+
+  // Every flip goes through here so feedback follows what the rules reported.
+  const play = (next) => {
+    const r = flipResult(state, next);
+    state = next;
+    streak = nextStreak(streak, r.kind);
+    if (r.kind === 'match' || r.kind === 'mismatch') pending = { ...r, streak };
+    if (state.status !== 'playing' && !reduced) spawn(fx, W / 2, 190, 36, 320);
+  };
+  const rects = () => layout(state.cols, state.rows);
+  const settle = () => {
+    if (!pending || !pending.cards.every((i) => anims[i] >= 1)) return;
+    const { kind, cards, streak: n } = pending;
+    pending = null;
+    const r = rects();
+    if (kind === 'mismatch') {
+      if (!reduced) for (const i of cards) trauma[i] = addTrauma(trauma[i], 0.7);
+      return;
+    }
+    const mx = cards.reduce((sum, i) => sum + r[i].x + r[i].w / 2, 0) / cards.length;
+    const my = cards.reduce((sum, i) => sum + r[i].y + r[i].h / 2, 0) / cards.length;
+    if (!reduced) for (const i of cards) { pop[i] = 1; spawn(fx, r[i].x + r[i].w / 2, r[i].y + r[i].h / 2, n >= STREAK_MIN ? 12 : 7, 130); }
+    if (n >= STREAK_MIN) fx.floats.push({ x: mx, y: my, age: 0, life: 1.1, text: `${strings.streak} ×${n}` });
+  };
 
   const begin = () => {
     saveDog(storage, DOGS[chosen]);
     state = createGame({ random });
-    anims = state.cards.map(() => 0);
+    streak = 0;
+    resetBoardFx();
     screen = 'game';
   };
   const advance = () => {
     if (state.status === 'boardDone') {
       state = nextBoard(state, random);
-      anims = state.cards.map(() => 0);
+      resetBoardFx();
     } else if (state.status === 'won') screen = 'select';
   };
   // Pause only exists while a board is being played (not in the menu or between boards).
@@ -344,7 +460,7 @@ function start() {
       state = moveCursor(state, ...dirs[k]);
     } else {
       showCursor = true;
-      state = flip(state, state.cursor);
+      play(flip(state, state.cursor));
     }
   });
 
@@ -363,7 +479,7 @@ function start() {
       const i = layout(state.cols, state.rows).findIndex(inside);
       if (i >= 0) {
         showCursor = false;
-        state = flip({ ...state, cursor: i }, i);
+        play(flip({ ...state, cursor: i }, i));
       }
     }
   });
@@ -371,17 +487,30 @@ function start() {
   let last = performance.now();
   let clock = 0; // animation time: stands still while paused
   const frame = (now) => {
+    reduced = reducedMotion();
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
     if (!isPaused()) clock += dt;
     if (screen === 'game' && !isPaused()) {
       state = tick(state, dt);
+      const speed = reduced ? 10 : 5;
       anims = anims.map((t, i) => {
         const target = state.cards[i].state === 'down' ? 0 : 1;
-        return t < target ? Math.min(target, t + dt * 5) : Math.max(target, t - dt * 5);
+        return t < target ? Math.min(target, t + dt * speed) : Math.max(target, t - dt * speed);
       });
+      settle();
+      trauma = trauma.map((v) => decayTrauma(v, dt, 1.6));
+      pop = pop.map((v) => Math.max(0, v - dt * 2.5));
     }
-    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor }, strings, clock);
+    if (!isPaused()) stepFx(fx, dt);
+    const cardFx = screen === 'game' ? state.cards.map((_, i) => ({
+      reduced,
+      dx: shakeOffset(trauma[i], clock, 7).x,
+      scale: pop[i] > 0 ? 1 + 0.12 * Math.sin(Math.PI * (1 - pop[i])) : 1,
+      ring: pop[i],
+    })) : null;
+    reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
+    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, reserve, cardFx, fx: screen === 'game' ? fx : null, reduced }, strings, clock);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
