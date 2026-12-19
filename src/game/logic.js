@@ -25,6 +25,9 @@ export const DOG_EDGE_MARGIN = 64;
 export const DOG_Y = 450; // dog row for the default 540px height
 export const POINTS = 10;
 export const INVULNERABLE_SECONDS = 1.5;
+export const CATCH_SLACK = 8; // px of forgiveness added to a crystal's radius when the dog catches it (clouds get none)
+export const POPUP_SECONDS = 0.8; // life of a floating "+points"
+export const MAX_POPUPS = 12;
 const CRYSTAL_RADIUS = 16;
 const CLOUD_RADIUS = 34;
 const CRYSTAL_EVERY = 0.9;
@@ -149,7 +152,7 @@ export function step(state, input, dt) {
   }
 
   // Crystals: points, and the color counts toward the level.
-  const touched = s.crystals.filter((c) => hit(s.dog, c));
+  const touched = s.crystals.filter((c) => hit(s.dog, { ...c, r: c.r + CATCH_SLACK }));
   if (touched.length) {
     s.crystals = s.crystals.filter((c) => !touched.includes(c));
     for (const c of touched) {
@@ -168,3 +171,17 @@ export function setPaused(state, paused) {
   const live = state.status === 'playing' || state.status === 'paused';
   return live && isPaused(state) !== paused ? step(state, { left: false, right: false, pause: true }, 0) : state;
 }
+
+// What just happened between two steps, for the feedback layer (shake, popups, flash): the crystals caught
+// (they leave the list while still on screen, unlike the ones that fell off the bottom) and whether a heart was lost.
+export function feedbackEvents(prev, next) {
+  const left = new Set(next.crystals.map((c) => c.id));
+  const caught = next.score > prev.score
+    ? prev.crystals.filter((c) => !left.has(c.id) && c.y <= prev.height).map((c) => ({ x: c.x, y: c.y, color: c.color, points: POINTS }))
+    : [];
+  return { caught, hit: next.hearts < prev.hearts };
+}
+
+export const addPopups = (popups, caught) =>
+  [...popups, ...caught.map((c) => ({ x: c.x, y: c.y, color: c.color, text: `+${c.points}`, age: 0, life: POPUP_SECONDS }))].slice(-MAX_POPUPS);
+export const stepPopups = (popups, dt) => popups.map((p) => ({ ...p, age: p.age + dt })).filter((p) => p.age < p.life);

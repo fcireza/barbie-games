@@ -392,3 +392,54 @@ test('page pause: pauses a running game, resumes it, and is a no-op on select an
     assert.equal(isPaused(idle), false, status);
   }
 });
+
+test('catch is forgiving: a crystal just outside the dog is caught, one beyond the slack is not; clouds get no slack', async () => {
+  const { CATCH_SLACK } = await import('../src/game/logic.js');
+  const s = game();
+  const at = (gap, extra) => ({ ...quiet(s), ...extra(s.dog.x + s.dog.r + 14 + gap) });
+  const crystal = (x) => ({ crystals: [{ id: 1, x, y: DOG_Y, r: 14, color: 'green' }] });
+  const cloud = (x) => ({ clouds: [{ id: 2, x, y: DOG_Y, r: 14 }] });
+  assert.equal(step(at(CATCH_SLACK - 1, crystal), none, 0).score, POINTS);
+  assert.equal(step(at(CATCH_SLACK + 1, crystal), none, 0).score, 0);
+  assert.equal(step(at(CATCH_SLACK - 1, cloud), none, 0).hearts, 3);
+});
+
+test('feedbackEvents reports caught crystals (with position and color) and a lost heart, and nothing otherwise', async () => {
+  const { feedbackEvents } = await import('../src/game/logic.js');
+  const prev = crystalOnDog(game(), 'violet');
+  const caught = feedbackEvents(prev, step(prev, none, 0.01));
+  assert.equal(caught.hit, false);
+  assert.equal(caught.caught.length, 1);
+  assert.equal(caught.caught[0].color, 'violet');
+  assert.equal(caught.caught[0].points, POINTS);
+  assert.equal(caught.caught[0].x, prev.crystals[0].x);
+  const stormy = { ...quiet(game()), clouds: [{ id: 2, x: game().dog.x, y: DOG_Y, r: 30 }] };
+  assert.deepEqual(feedbackEvents(stormy, step(stormy, none, 0.01)), { caught: [], hit: true });
+  const calm = quiet(game());
+  assert.deepEqual(feedbackEvents(calm, step(calm, none, 0.1)), { caught: [], hit: false });
+});
+
+test('feedbackEvents ignores crystals that fell off the bottom, a new level and a restart', async () => {
+  const { feedbackEvents } = await import('../src/game/logic.js');
+  const lost = { ...quiet(game()), crystals: [{ id: 1, x: 100, y: H + 99, r: 16, color: 'red' }] };
+  assert.deepEqual(feedbackEvents(lost, step(lost, none, 0.1)), { caught: [], hit: false });
+  const done = { ...crystalOnDog(game(), 'red'), collected: COLORS.filter((c) => c !== 'red') };
+  const complete = step(done, none, 0.01);
+  assert.equal(complete.status, 'levelComplete');
+  assert.deepEqual(feedbackEvents(complete, nextLevel(complete)), { caught: [], hit: false });
+  const over = { ...game(), hearts: 1, status: 'gameover' };
+  assert.deepEqual(feedbackEvents(over, selectCharacter(over, 'barbie')), { caught: [], hit: false });
+});
+
+test('popups: one "+points" per catch, ageing, expiring and capped', async () => {
+  const { addPopups, stepPopups, POPUP_SECONDS, MAX_POPUPS } = await import('../src/game/logic.js');
+  const made = addPopups([], [{ x: 10, y: 20, color: 'red', points: POINTS }]);
+  assert.deepEqual(made, [{ x: 10, y: 20, color: 'red', text: `+${POINTS}`, age: 0, life: POPUP_SECONDS }]);
+  const older = stepPopups(made, POPUP_SECONDS / 2);
+  assert.equal(older[0].age, POPUP_SECONDS / 2);
+  assert.equal(made[0].age, 0);
+  assert.deepEqual(stepPopups(older, POPUP_SECONDS), []);
+  const many = addPopups([], Array.from({ length: MAX_POPUPS + 5 }, (_, i) => ({ x: i, y: 0, color: 'red', points: POINTS })));
+  assert.equal(many.length, MAX_POPUPS);
+  assert.equal(many.at(-1).x, MAX_POPUPS + 4);
+});

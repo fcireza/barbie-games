@@ -1,7 +1,8 @@
 // Browser side of Rainbow Paws: canvas rendering and input. The rules live in logic.js.
 // UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
 // All art is original canvas code: no image files, no web fonts, no network.
-import { createGame, step, selectCharacter, nextLevel, isPaused, setPaused, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
+import { createGame, step, selectCharacter, nextLevel, isPaused, setPaused, feedbackEvents, addPopups, stepPopups, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
+import { easeOutCubic, easeOutBack, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from './feel.js';
 import { bindPause } from './pause.js';
 import { drawDog, heart, mix, circle, ellipse, stops, glow, sparkle } from './dog.js';
 import { getStorage, loadLooks } from './look.js';
@@ -24,6 +25,15 @@ const INK = '#2b1b25';
 let looks = {};
 const FLASH_PERIOD = 2.2; // seconds between lightning flickers: well under 3 per second
 const FLASH_LENGTH = 0.14;
+// Impact feedback (game-feel): a hit is the medium tier (trauma + short hit-stop + flash), a catch is small (squash + popup).
+const HIT_TRAUMA = 0.45;
+const TRAUMA_DECAY = 1.6; // per second: a full trauma is gone in 0.63 s
+const SHAKE_PX = 10;
+const HIT_STOP_MS = 55;
+const HURT_SECONDS = 0.6; // red flash and heart pulse
+const SQUASH_SECONDS = 0.28;
+// What render() needs from the feedback layer; render() without it draws a plain frame.
+const NO_FX = { shake: { x: 0, y: 0 }, hurt: 0, squash: 0, popups: [], reduced: false };
 
 // ---- Small helpers ----
 const mod = (a, n) => ((a % n) + n) % n;
@@ -114,11 +124,11 @@ function rgbOf(hex) {
 }
 
 // ---- Storm clouds ----
-function drawStorm(ctx, c, time) {
+function drawStorm(ctx, c, time, calm) {
   const r = c.r;
   const seed = (Number(c.id) || 0) * 0.77;
   const phase = mod(time + seed, FLASH_PERIOD);
-  const flash = phase < FLASH_LENGTH ? 1 - phase / FLASH_LENGTH : 0;
+  const flash = !calm && phase < FLASH_LENGTH ? 1 - phase / FLASH_LENGTH : 0;
   glow(ctx, c.x, c.y + r * 0.2, r * 2, '120,90,170', 0.25);
   const puff = (dx, dy, k, light, dark) => {
     const px = c.x + dx * r;
@@ -402,9 +412,15 @@ function overlay(ctx, lines) {
   lines.forEach(([str, size], i) => text(ctx, str, W / 2, y + 64 + i * 46, size, 'center', '#fff', 640 - 64));
 }
 
-function drawHud(ctx, s, strings, theme) {
+function drawHud(ctx, s, strings, theme, hurt = 0) {
   panel(ctx, 12, 10, W - 24, 78, 26, 'rgba(255,255,255,0.86)', 'rgba(255,255,255,0.95)');
   for (let i = 0; i < MAX_HEARTS; i++) heart(ctx, 46 + i * 40, 46, 16, i < s.hearts ? '#ff3b7f' : 'rgba(120,90,130,0.3)');
+  if (hurt > 0 && s.hearts < MAX_HEARTS) {
+    // the heart just lost swells and fades out
+    ctx.globalAlpha = hurt;
+    heart(ctx, 46 + s.hearts * 40, 46, 16 * (1 + 0.6 * easeOutBack(1 - hurt)), '#ff3b7f');
+    ctx.globalAlpha = 1;
+  }
   const name = levelName(strings, theme);
   text(ctx, `${strings.level} ${s.level}/${LEVELS.length}${name ? ` · ${name}` : ''}`, W / 2, 40, 22);
   text(ctx, `${strings.score}: ${s.score}`, W - 36, 46, 24, 'right');
@@ -421,6 +437,32 @@ function drawHud(ctx, s, strings, theme) {
     ctx.lineWidth = 2;
     ctx.stroke();
   });
+}
+
+// Floating "+points" with a small sparkle burst, driven by the popups from logic.js.
+function drawPopups(ctx, popups) {
+  for (const p of popups) {
+    const t = p.age / p.life;
+    const rise = easeOutCubic(t) * 46;
+    const pop = easeOutBack(Math.min(1, t * 4));
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1 - t) * 2);
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2 + Math.PI / 4;
+      sparkle(ctx, p.x + Math.cos(a) * easeOutCubic(t) * 34, p.y + Math.sin(a) * easeOutCubic(t) * 34, 7 * (1 - t), '#fff');
+    }
+    ctx.translate(p.x, p.y - rise);
+    ctx.scale(pop, pop);
+    ctx.font = 'bold 28px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.strokeText(p.text, 0, 0);
+    ctx.fillStyle = mix(HEX[p.color] || '#ffffff', -0.35);
+    ctx.fillText(p.text, 0, 0);
+    ctx.restore();
+  }
 }
 
 function drawSelect(ctx, strings, chosen, time) {
@@ -444,15 +486,38 @@ function drawSelect(ctx, strings, chosen, time) {
   });
 }
 
-export function render(ctx, s, strings, chosen, time) {
+export function render(ctx, s, strings, chosen, time, fx = NO_FX) {
   if (s.status === 'select') return drawSelect(ctx, strings, chosen, time);
   const theme = LEVELS[s.level - 1]?.theme ?? 'meadow';
+  const shaking = fx.shake.x !== 0 || fx.shake.y !== 0;
+  ctx.save();
+  if (shaking) {
+    // scaled up a little so the shaken edges never show the canvas border
+    ctx.translate(W / 2 + fx.shake.x, H / 2 + fx.shake.y);
+    ctx.scale(1.02, 1.02);
+    ctx.translate(-W / 2, -H / 2);
+  }
   drawBackground(ctx, theme, time);
   drawWind(ctx, s.wind || 0, time);
-  s.clouds.forEach((c) => drawStorm(ctx, c, time));
+  s.clouds.forEach((c) => drawStorm(ctx, c, time, fx.reduced));
   s.crystals.forEach((c) => drawCrystal(ctx, c, time));
-  if (s.invulnerable <= 0 || Math.floor(time * 12) % 2 === 0) characters.draw(ctx, s.character, s.dog.x, s.dog.y - 20 * characters.get(s.character).scale, 40, time, looks[s.character]);
-  drawHud(ctx, s, strings, theme);
+  // Invulnerable: a soft pulse in opacity, never a hard blink (three flashes per second is the ceiling).
+  const scale = characters.get(s.character).scale;
+  const feet = s.dog.y + 20 * scale;
+  ctx.save();
+  if (s.invulnerable > 0) ctx.globalAlpha = fx.reduced ? 0.6 : 0.65 + 0.3 * Math.sin(time * 14);
+  ctx.translate(s.dog.x, feet);
+  ctx.scale(1 + fx.squash, 1 - fx.squash); // squash and stretch around the paws
+  ctx.translate(-s.dog.x, -feet);
+  characters.draw(ctx, s.character, s.dog.x, s.dog.y - 20 * scale, 40, time, looks[s.character]);
+  ctx.restore();
+  drawPopups(ctx, fx.popups);
+  ctx.restore();
+  if (fx.hurt > 0) {
+    ctx.fillStyle = `rgba(255,60,90,${fx.hurt * (fx.reduced ? 0.1 : 0.28)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  drawHud(ctx, s, strings, theme, fx.hurt);
   if (s.status === 'paused') overlay(ctx, [[strings.paused, 48], [strings.resume, 22]]);
   if (s.status === 'levelComplete') {
     const nextTheme = LEVELS[s.level]?.theme;
@@ -514,7 +579,9 @@ function start() {
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-  window.addEventListener('blur', () => { keys.clear(); pointerSide = 0; });
+  const releaseInput = () => { keys.clear(); pointerSide = 0; };
+  window.addEventListener('blur', releaseInput);
+  document.addEventListener('visibilitychange', releaseInput); // no stuck key when the tab is switched away
 
   canvas.addEventListener('pointerdown', (e) => {
     const p = toCanvas(e);
@@ -530,6 +597,27 @@ function start() {
   canvas.addEventListener('pointermove', (e) => { if (pointerSide) pointerSide = toCanvas(e).x < W / 2 ? -1 : 1; });
   for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { pointerSide = 0; });
 
+  // Feedback layer: runs on real time, so shake, popups and the flash keep going while hit-stop freezes the game.
+  const hitStop = createHitStop();
+  const fx = { ...NO_FX, reduced: reducedMotion() };
+  let trauma = 0;
+  let squashLeft = 0;
+  let hurtLeft = 0;
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  motionQuery?.addEventListener?.('change', () => { fx.reduced = reducedMotion(); });
+  const addImpact = ({ caught, hit }) => {
+    if (caught.length) {
+      fx.popups = addPopups(fx.popups, caught);
+      squashLeft = SQUASH_SECONDS;
+    }
+    if (hit) {
+      hurtLeft = HURT_SECONDS;
+      squashLeft = SQUASH_SECONDS;
+      hitStop.trigger(HIT_STOP_MS);
+      if (!fx.reduced) trauma = addTrauma(trauma, HIT_TRAUMA);
+    }
+  };
+
   let last = performance.now();
   const frame = (now) => {
     const dt = Math.min(MAX_DT, (now - last) / 1000);
@@ -540,9 +628,18 @@ function start() {
       pause: pausePressed,
     };
     pausePressed = false;
-    state = step(state, input, dt);
+    const before = state;
+    state = step(state, input, hitStop.update(dt));
+    if (state !== before) addImpact(feedbackEvents(before, state));
+    trauma = decayTrauma(trauma, dt, TRAUMA_DECAY);
+    squashLeft = Math.max(0, squashLeft - dt);
+    hurtLeft = Math.max(0, hurtLeft - dt);
+    fx.popups = stepPopups(fx.popups, dt);
+    fx.shake = shakeOffset(trauma, now / 1000, SHAKE_PX);
+    fx.hurt = hurtLeft / HURT_SECONDS;
+    fx.squash = easeOutCubic(squashLeft / SQUASH_SECONDS) * (fx.reduced ? 0.04 : 0.14) * (hurtLeft > 0 ? 1.5 : 1);
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); } // P/Esc/tap, game over, restart
-    render(ctx, state, strings, chosen, now / 1000);
+    render(ctx, state, strings, chosen, now / 1000, fx);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
