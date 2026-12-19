@@ -437,3 +437,11 @@ test('the Detener button is at least 44px, token coloured, focus visible and cle
   assert.match(rule('.player .fs-toggle'), /z-index:\s*2/);
   assert.match(rule('.poster-open'), /min-height:\s*44px/);
 });
+
+test('the header logo scales with the title text and uses only theme colours', () => {
+  assert.match(rule('.site-title'), /display:\s*inline-flex[^}]*align-items:\s*center/);
+  assert.match(rule('.site-title'), /white-space:\s*nowrap/);
+  assert.match(rule('.site-logo'), /width:\s*1\.5em;\s*height:\s*1\.5em/);
+  assert.match(rule('.logo-paw'), /fill:\s*currentColor/);
+  assert.match(rule('.logo-bow'), /fill:\s*var\(--accent\)/);
+});

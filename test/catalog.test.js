@@ -90,7 +90,7 @@ test('an original-game entry renders Rainbow Paws at play/ and a registry game a
   assert.match(slugEs.html, new RegExp(`data-game-module="\\.\\./\\.\\./game/${GAMES[0]}/main\\.js"`));
   const [slugEn] = slugEntry.pages(tFor('en'), 'en/');
   assert.equal(slugEn.path, `en/play/${GAMES[0]}/index.html`);
-  assert.match(slugEn.html, /<title>Cloud Glide — Barbie Games<\/title>/);
+  assert.match(slugEn.html, /<title>Cloud Glide — Patitas Pixel<\/title>/);
 });
 
 test('the facade lists files in the usual order and renders the home page', () => {

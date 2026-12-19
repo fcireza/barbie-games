@@ -18,7 +18,7 @@ export const GAME_STRINGS = {
 
 export const STRINGS = {
   es: {
-    lang: 'es', langEs: 'ESP', langEn: 'ENG', language: 'Idioma', filters: 'Filtros', groupOriginal: 'Propios', groupCatalog: 'Juegos de Barbie', siteTitle: 'Juegos de Barbie',
+    lang: 'es', langEs: 'ESP', langEn: 'ENG', language: 'Idioma', filters: 'Filtros', groupOriginal: 'Propios', groupCatalog: 'Juegos de Barbie', siteTitle: 'Patitas Pixel',
     summary: '{n} juegos para jugar en el navegador.',
     featured: 'Destacados',
     decade: 'Década de {d}', count: '{shown} de {total} juegos',
@@ -57,7 +57,7 @@ export const STRINGS = {
     },
   },
   en: {
-    lang: 'en', langEs: 'ESP', langEn: 'ENG', language: 'Language', filters: 'Filters', groupOriginal: 'Originals', groupCatalog: 'Barbie games', siteTitle: 'Barbie Games',
+    lang: 'en', langEs: 'ESP', langEn: 'ENG', language: 'Language', filters: 'Filters', groupOriginal: 'Originals', groupCatalog: 'Barbie games', siteTitle: 'Patitas Pixel',
     summary: '{n} games playable in the browser.',
     featured: 'Featured',
     decade: '{d}s', count: '{shown} of {total} games',

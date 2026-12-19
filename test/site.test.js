@@ -135,7 +135,7 @@ test('game pages embed the Internet Archive emulator in each language', () => {
 
 test('game pages link archived copies and sources, and every link is relative or https', () => {
   const pages = site();
-  const assets = new Set(['style.css', 'app.js', 'favorites.js', 'theme-init.js', 'game/main.js', 'covers/rainbow-paws.png', ...GAMES.flatMap((slug) => [`game/${slug}/main.js`, `covers/${slug}.png`])]);
+  const assets = new Set(['style.css', 'favicon.svg', 'app.js', 'favorites.js', 'theme-init.js', 'game/main.js', 'covers/rainbow-paws.png', ...GAMES.flatMap((slug) => [`game/${slug}/main.js`, `covers/${slug}.png`])]);
   for (const [path, html] of pages) {
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (url.startsWith('https://')) continue;
@@ -159,7 +159,7 @@ test('renderSite also emits the play pages in both languages', () => {
 test('the Spanish play page has the canvas, the game module path, a back link and the language switch', () => {
   const html = site().get('play/index.html');
   assert.match(html, /<html lang="es">/);
-  assert.match(html, /<title>Patitas del Arcoíris — Juegos de Barbie<\/title>/);
+  assert.match(html, /<title>Patitas del Arcoíris — Patitas Pixel<\/title>/);
   assert.match(html, /<canvas id="game-canvas" width="960" height="540"/);
   assert.match(html, /data-game-module="\.\.\/game\/main\.js"/);
   assert.doesNotMatch(html, /<script[^>]*game\/main\.js/);
@@ -173,7 +173,7 @@ test('the Spanish play page has the canvas, the game module path, a back link an
 test('the English play page mirrors it with its own paths', () => {
   const html = site().get('en/play/index.html');
   assert.match(html, /<html lang="en">/);
-  assert.match(html, /<title>Rainbow Paws — Barbie Games<\/title>/);
+  assert.match(html, /<title>Rainbow Paws — Patitas Pixel<\/title>/);
   assert.match(html, /data-game-module="\.\.\/\.\.\/game\/main\.js"/);
   assert.doesNotMatch(html, /<script[^>]*game\/main\.js/);
   assert.match(html, /href="\.\.\/\.\.\/style\.css"/);
@@ -301,7 +301,7 @@ test('every page has the header: title and burger on row 1, one centered search 
     assert.ok(header, `${path}: header missing`);
     assert.ok(html.indexOf('<header class="site-header">') < html.indexOf('<main'), path);
     const bar = header.match(/<div class="site-bar">([\s\S]*?)<\/div>/)[1];
-    assert.match(bar, /^\s*<a class="site-title" href="[^"]*">[^<]+<\/a>/, path);
+    assert.match(bar, /^\s*<a class="site-title" href="[^"]*"><svg class="site-logo"[\s\S]*?<\/svg><span>[^<]+<\/span><\/a>/, path);
     assert.match(bar, new RegExp(`<button type="button" id="menu-toggle" class="burger" aria-expanded="false" aria-controls="menu-panel" aria-label="${m.open}"[^>]*>(<span class="bar"></span>){3}</button>`), path);
     assert.ok(header.indexOf('class="site-bar"') < header.indexOf('class="site-search"'), path);
     assert.match(header, /<form class="site-search" role="search" method="get" action="[^"]*">/);
@@ -718,4 +718,29 @@ test('every catalog player has a poster with the cover, title and Jugar, a data-
     assert.doesNotMatch(html, /<iframe[^>]* src="/, path);
   }
   assert.ok(checked >= 4);
+});
+
+// Brand: the site is called Patitas Pixel in both languages; the header shows its logo (a pixel paw with a bow) next to the name.
+test('every page header shows the Patitas Pixel logo and name, in both languages', () => {
+  for (const [path, html] of site()) {
+    const brand = html.match(/<a class="site-title" href="[^"]*">([\s\S]*?)<\/a>/)?.[1];
+    assert.ok(brand, path);
+    assert.match(brand, /^<svg class="site-logo"[^>]*aria-hidden="true"[^>]*focusable="false">/, path);
+    assert.match(brand, /<span>Patitas Pixel<\/span>$/, path);
+  }
+});
+
+test('every page links the SVG favicon from the site root, next to the theme script', () => {
+  for (const [path, html] of site()) {
+    const root = html.match(/<script src="([^"]*)theme-init\.js">/)[1];
+    assert.ok(html.includes(`<link rel="icon" href="${root}favicon.svg" type="image/svg+xml">`), path);
+  }
+});
+
+test('the favicon is a standalone SVG that the build copies to dist', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const svg = await readFile(new URL('../src/assets/favicon.svg', import.meta.url), 'utf8');
+  assert.match(svg, /^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*viewBox="0 0 \d+ \d+"/);
+  const build = await readFile(new URL('../scripts/build.js', import.meta.url), 'utf8');
+  assert.ok(build.includes("'favicon.svg'"));
 });

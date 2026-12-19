@@ -60,12 +60,15 @@ function langToggle(t, switchHref) {
 // The compact header: row 1 the title and the burger, row 2 the centered search (one input + icon button). The burger
 // opens the panel (dialog) that app.js shows: filters on the home page (`facets`), then theme and language everywhere.
 // `root` is the site root seen from the page; the search form submits to the home page of the page's language.
+// The logo: a pixel paw with a bow. Colours come from the theme (the paw takes the link colour, the bow a soft accent).
+const LOGO = '<svg class="site-logo" viewBox="0 0 112 112" aria-hidden="true" focusable="false"><g class="logo-paw"><rect x="10" y="40" width="20" height="20" rx="6"/><rect x="34" y="20" width="20" height="20" rx="6"/><rect x="58" y="20" width="20" height="20" rx="6"/><rect x="82" y="40" width="20" height="20" rx="6"/><rect x="24" y="62" width="64" height="38" rx="14"/></g><g class="logo-bow"><path d="M56 12 42 4v16z"/><path d="M56 12 70 4v16z"/><circle cx="56" cy="12" r="4"/></g></svg>';
+
 function header(t, root, switchHref, facets) {
   const home = `${root || './'}${t.lang === 'en' ? 'en/' : ''}`;
   const themes = [['light', t.themeLight], ['dark', t.themeDark], ['reading', t.themeReading]];
   return `<header class="site-header">
 <div class="site-bar">
-<a class="site-title" href="${home}">${escapeHtml(t.siteTitle)}</a>
+<a class="site-title" href="${home}">${LOGO}<span>${escapeHtml(t.siteTitle)}</span></a>
 <button type="button" id="menu-toggle" class="burger" aria-expanded="false" aria-controls="menu-panel" aria-label="${escapeHtml(t.openMenu)}" data-open="${escapeHtml(t.openMenu)}" data-close="${escapeHtml(t.closeMenu)}"><span class="bar"></span><span class="bar"></span><span class="bar"></span></button>
 </div>
 <form class="site-search" role="search" method="get" action="${home}">
@@ -90,6 +93,7 @@ export function page({ t, title, root, switchHref, body, script, module, facets 
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
 <title>${escapeHtml(title)}</title>
 <script src="${root}theme-init.js"></script>
+<link rel="icon" href="${root}favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${root}style.css">
 </head>
 <body>
