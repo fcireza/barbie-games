@@ -27,7 +27,8 @@ reviewed by the user before the next starts. Read until `## Log`.
 
 ## Tasks
 
-- [ ] T16 Patitas del Arcoíris (also creates `src/game/feel.js` and `test/feel.test.js`). Commit: -
+- [x] T16 Patitas del Arcoíris (also creates `src/game/feel.js` and `test/feel.test.js`). Commit: b87e0c6, 2320645
+- [x] T16b HUD safe area: the page buttons no longer cover the HUD (`src/game/safe-area.js`, reused by the next games). Commit: 4b1887b
 - [ ] T17 Vuelo entre Nubes. Commit: -
 - [ ] T18 Taller de Colores. Commit: -
 - [ ] T19 Ritmo del Arcoíris. Commit: -
@@ -41,3 +42,5 @@ reviewed by the user before the next starts. Read until `## Log`.
 - L2 (evidence): src/game/main.js (Rainbow Paws) is 551 lines with a 170-line logic.js; no shake, hit-stop or easing exists;
   gradients are created inside the draw functions each frame (main.js:126,157,164,178,309,400,413,433; dog.js:37-222);
   only paw-wardrobe handles reduced motion; seven independent rAF loops, no shared game loop.
+- L3 (T16 verification): headless Chrome via CDP, no console errors. Rainbow Paws now has hit/catch feedback (shake only on hit, 55 ms hit-stop, squash, floating +10, sparkle burst, smooth invulnerability pulse), a 8 px forgiving catch radius for crystals only, keys released on visibilitychange, reduced-motion handling, and cached sprites for glows/clouds/HUD dots: radial gradients per frame 67 -> 22 (counted with a mock context, not frame time). Left out on purpose: a dog pose cache (about 12 MB for Barbie, 48 MB for Milo) and touch-drag steering (it would contradict the controls text).
+- L4 (T16b finding): the pause and fullscreen buttons covered 'Puntos' in the HUD (and the select-screen title on phones). Fixed with `measureReserve`; verified at 1280x800, 844x390 and 390x844. The controls strip (0.8rem, fixed in CSS px) looks large over a small landscape frame and covers the dog's feet: a candidate for a later pass, it belongs to the page, not to a game.
