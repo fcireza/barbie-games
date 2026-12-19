@@ -11,13 +11,25 @@ export function reservedRight({ canvasW, clientW, canvasLeft, buttonsLeft, margi
   return Math.min(canvasW * MAX_SHARE, covered + margin * scale);
 }
 
+// True when the button rect really covers part of the canvas rect (both axes); touching edges do not count.
+export function overlapsCanvas(button, canvas) {
+  const edges = (r) => (r ? [r.left, r.top, r.right, r.bottom] : []);
+  const b = edges(button);
+  const c = edges(canvas);
+  if (b.length !== 4 || c.length !== 4 || ![...b, ...c].every(Number.isFinite)) return false;
+  return b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1];
+}
+
 // Reads the page buttons inside `container` and returns the strip to keep free, in canvas units.
+// Only buttons that overlap the canvas count: in the bar above it (small screens) the reserve is 0.
 export function measureReserve(container, canvas) {
+  const rect = canvas.getBoundingClientRect();
   const lefts = ['.pause-toggle', '.fs-toggle']
     .map((selector) => container.querySelector(selector))
     .filter(Boolean)
-    .map((el) => el.getBoundingClientRect().left);
-  const rect = canvas.getBoundingClientRect();
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => overlapsCanvas(r, rect))
+    .map((r) => r.left);
   return reservedRight({
     canvasW: canvas.width,
     clientW: rect.width,

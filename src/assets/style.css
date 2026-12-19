@@ -5,6 +5,9 @@
   --game-top: 9rem;
   /* Height left for a game below that, keeping 1rem of breathing room at the bottom. */
   --game-room: calc(100dvh - var(--game-top) - 1rem);
+  /* Height of the chrome around a 16:9 canvas on small screens (T23): the 44px bar, the one-line controls strip (about 1.75rem)
+     and the frame's 3px borders. The frame (bar + canvas + strip) must fit --game-room, so the canvas width is derived from room minus this. */
+  --game-chrome: calc(44px + 1.75rem + 6px);
   color-scheme: light;
   --bg: #fff7fb;
   --surface: #ffffff;
@@ -183,10 +186,12 @@ html.menu-open { overflow: hidden; }
 .game-group h2 { margin: 1rem 0 0.5rem; font-size: 1.25rem; color: var(--accent); }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .details dt { font-weight: 600; }
-.player { position: relative; width: min(100%, calc(var(--game-room) * 4 / 3)); margin: 0 auto 1rem; }
+/* Small screens: a column with a 44px bar (Detener left, fullscreen right) above the 4:3 emulator, so the buttons never cover its UI. */
+.player { position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 44px auto auto; width: min(100%, calc((var(--game-room) - 44px) * 4 / 3)); margin: 0 auto 1rem; }
 /* S6: the largest 4:3 box that fits the width and the height left below the header, hint and title (--game-top is measured in app.js).
    A viewport that can hold 640x480 gets at least that (the height left is then 480 or more); a smaller one gets a smaller box, never a sideways scroll. */
-.player iframe { display: block; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 4 / 3)); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
+.player iframe { grid-row: 2; grid-column: 1 / -1; display: block; box-sizing: border-box; width: min(100%, calc((var(--game-room) - 44px) * 4 / 3)); aspect-ratio: 4 / 3; height: auto; margin: 0 auto; border: 0; border-radius: 12px; background: var(--player-bg); }
+.player figcaption { grid-column: 1 / -1; }
 body:has(.game-frame, .player) { max-width: none; }
 /* Phones held upright get a hint to turn the phone; it is gone from 640px wide up and in landscape. */
 .rotate-hint { margin: 0 0 0.5rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); font-size: 0.9rem; }
@@ -200,13 +205,14 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .title-row h1 { margin: 0.5rem 0; }
 /* S6: the largest 16:9 box that fits the width and the height left below the header, hint and title; same rule as the 4:3 player. */
-.game-frame { position: relative; box-sizing: border-box; width: min(100%, calc(var(--game-room) * 16 / 9)); margin: 0 auto 1rem; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
-.game-frame canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+/* T23: on small screens the frame is a column (bar, canvas, strip); the overlay layout is in the large-screen query and in fullscreen. */
+.game-frame { position: relative; display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: 44px auto auto; column-gap: 0.5rem; box-sizing: border-box; width: min(100%, calc((var(--game-room) - var(--game-chrome)) * 16 / 9)); margin: 0 auto 1rem; border-radius: 16px; overflow: hidden; border: 3px solid var(--accent); background: var(--frame-bg); }
+.game-frame canvas { grid-row: 2; grid-column: 1 / -1; display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .game-frame canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--tint); }
 
 /* S2/S3: the start screen of an original game. It fills the frame above the canvas and below the pause and fullscreen
    buttons (they come later in the markup); the cover is full-bleed under a --bg scrim, the title and Play stack centered. */
-.game-poster { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--ink); }
+.game-poster { position: absolute; inset: 0; grid-area: 2 / 1 / 3 / -1; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--ink); }
 .poster-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .game-poster::before { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .poster-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; box-sizing: border-box; max-width: min(90%, 32rem); padding: 1rem 1.5rem; border-radius: 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); text-align: center; }
@@ -222,7 +228,7 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .player-poster p.poster-status { max-width: none; margin: 0; color: var(--ink); font-size: 1rem; }
 /* T14b: the poster of a catalog player is the loading scene of the emulator. It covers the same 4:3 box as the iframe, above it
    (z-index 1; the stop and fullscreen buttons are 2), with the cover blurred as backdrop; it fades out once the iframe fires load. */
-.player-poster { inset: 0 0 auto 0; z-index: 1; width: min(100%, calc(var(--game-room) * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0 auto; border-radius: 12px; }
+.player-poster { inset: 0 0 auto 0; z-index: 1; width: min(100%, calc((var(--game-room) - 44px) * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0 auto; border-radius: 12px; }
 .player-poster .poster-art { filter: blur(14px); transform: scale(1.1); }
 .player-poster[data-state='running'] { opacity: 0; pointer-events: none; }
 .poster-progress { display: none; width: 100%; height: 6px; border-radius: 999px; overflow: hidden; background: var(--tint); }
@@ -233,24 +239,37 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .poster-open { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; }
 .poster-open[hidden], .poster-slow[hidden] { display: none; }
 .poster-open:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.player .fs-toggle { z-index: 2; }
-.player-stop { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 2; display: inline-flex; align-items: center; gap: 0.4rem; min-width: 44px; min-height: 44px; padding: 0 1rem 0 0.8rem; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+.player .fs-toggle { grid-column: 2; justify-self: end; z-index: 2; }
+.player-stop { grid-row: 1; grid-column: 1; justify-self: start; z-index: 2; display: inline-flex; align-items: center; gap: 0.4rem; min-width: 44px; min-height: 44px; padding: 0 1rem 0 0.8rem; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
 .player-stop[hidden] { display: none; }
 .player-stop:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
-/* The strip of controls shows only once the game runs. */
+/* The strip of controls (below the canvas on small screens, over it on large ones) shows only once the game runs. */
 .game-poster ~ p.game-controls { display: none; }
 
-/* S6: the controls of the game as a faint strip at the bottom of the frame; it never takes a pointer event. The
+/* S6: the controls of the game as a faint one-line strip; it never takes a pointer event. The
    selector is as specific as the reading theme's `p` rule so max-width: none wins there. */
-.game-frame p.game-controls { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-width: none; margin: 0; padding: 0.3rem 0.75rem; background: color-mix(in srgb, var(--bg) 50%, transparent); color: var(--ink); font-size: clamp(0.62rem, 1.7vw, 0.8rem); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.game-frame p.game-controls { grid-row: 3; grid-column: 1 / -1; box-sizing: border-box; max-width: none; margin: 0; padding: 0.3rem 0.75rem; color: var(--ink); opacity: 0.8; font-size: clamp(0.62rem, 1.7vw, 0.8rem); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 /* S5: the fullscreen toggle sits in the top-right corner of the game area (the frame or the figure of the player). */
-.fs-toggle { position: absolute; top: 0.5rem; right: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.fs-toggle { grid-row: 1; grid-column: 3; margin-right: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
 .fs-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
 .fs-toggle[aria-pressed='false'] .fs-compress, .fs-toggle[aria-pressed='true'] .fs-expand { display: none; }
 /* The rotate hint inside the game, only in fullscreen on a narrow portrait screen (simulated fullscreen covers the page hint). */
-.pause-toggle { position: absolute; top: 0.5rem; right: 4rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
+.pause-toggle { grid-row: 1; grid-column: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
 .pause-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
 .pause-toggle[aria-pressed='false'] .pause-play, .pause-toggle[aria-pressed='true'] .pause-bars { display: none; }
+/* T23: wide AND tall screens keep the buttons and the strip as an overlay on the game, as before. Mobile-first: the column is the base. */
+@media (min-width: 901px) and (min-height: 521px) {
+  .game-frame { display: block; width: min(100%, calc(var(--game-room) * 16 / 9)); aspect-ratio: 16 / 9; }
+  .game-frame canvas { height: 100%; aspect-ratio: auto; }
+  .game-poster { grid-area: auto; }
+  .game-frame p.game-controls { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--bg) 50%, transparent); opacity: 1; }
+  .fs-toggle { position: absolute; top: 0.5rem; right: 0.5rem; margin-right: 0; }
+  .pause-toggle { position: absolute; top: 0.5rem; right: 4rem; }
+  .player { display: block; width: min(100%, calc(var(--game-room) * 4 / 3)); }
+  .player iframe { width: min(100%, calc(var(--game-room) * 4 / 3)); }
+  .player-poster { width: min(100%, calc(var(--game-room) * 4 / 3)); }
+  .player-stop { position: absolute; top: 0.5rem; left: 0.5rem; }
+}
 .fs-hint { display: none; position: absolute; top: 0.5rem; left: 0.5rem; right: 7.5rem; padding: 0.4rem 0.75rem; border-radius: 8px; background: var(--tint); color: var(--ink); font-size: 0.9rem; pointer-events: none; }
 @media (orientation: portrait) and (pointer: coarse) {
   .is-fullscreen .fs-hint { display: block; }
@@ -258,10 +277,15 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 /* Fullscreen, real (:fullscreen) or simulated (.is-fullscreen, also set by fullscreen.js in real fullscreen): the container fills
    the screen above the header (z-index 9), the menu overlay (10) and its panel (11); the game keeps its aspect ratio and fits. No rotation. */
 html.fs-lock { overflow: hidden; }
-.game-frame:fullscreen, .game-frame.is-fullscreen, .player:fullscreen, .player.is-fullscreen { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--player-bg); }
-.game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas { width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
-.player:fullscreen iframe, .player.is-fullscreen iframe { width: min(100vw, calc(100dvh * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
-.player:fullscreen .player-poster, .player.is-fullscreen .player-poster { inset: 0; width: min(100vw, calc(100dvh * 4 / 3)); height: min(100dvh, calc(100vw * 3 / 4)); aspect-ratio: auto; border-radius: 0; }
+.game-frame:fullscreen, .game-frame.is-fullscreen, .player:fullscreen, .player.is-fullscreen { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--player-bg); grid-template: none; column-gap: 0; }
+.game-frame:fullscreen .pause-toggle, .game-frame.is-fullscreen .pause-toggle, .player:fullscreen .pause-toggle, .player.is-fullscreen .pause-toggle { position: absolute; grid-area: auto; top: 0.5rem; right: 4rem; }
+.game-frame:fullscreen .fs-toggle, .game-frame.is-fullscreen .fs-toggle, .player:fullscreen .fs-toggle, .player.is-fullscreen .fs-toggle { position: absolute; grid-area: auto; top: 0.5rem; right: 0.5rem; margin-right: 0; }
+.player:fullscreen .player-stop, .player.is-fullscreen .player-stop { position: absolute; grid-area: auto; top: 0.5rem; left: 0.5rem; }
+.game-frame:fullscreen p.game-controls, .game-frame.is-fullscreen p.game-controls { position: absolute; grid-area: auto; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--bg) 50%, transparent); opacity: 1; }
+.game-frame:fullscreen .game-poster, .game-frame.is-fullscreen .game-poster { grid-area: auto; }
+.game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas { grid-area: auto; width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
+.player:fullscreen iframe, .player.is-fullscreen iframe { grid-area: auto; width: min(100vw, calc(100dvh * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
+.player:fullscreen .player-poster, .player.is-fullscreen .player-poster { grid-area: auto; inset: 0; width: min(100vw, calc(100dvh * 4 / 3)); height: min(100dvh, calc(100vw * 3 / 4)); aspect-ratio: auto; border-radius: 0; }
 .player:fullscreen figcaption, .player.is-fullscreen figcaption { display: none; }
 
 /* Paw Wardrobe controls */

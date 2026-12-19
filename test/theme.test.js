@@ -137,6 +137,14 @@ test('placeholder text uses the themed muted ink (ink at 0.75), so it meets AA i
 });
 
 // --- The header and the burger panel (S3, S5, S7) ---
+// The overlay layout lives in one query that only large screens match (small screens are the base: a column with a bar).
+const LARGE = '@media (min-width: 901px) and (min-height: 521px)';
+const large = css.slice(css.indexOf(`${LARGE} {`) + LARGE.length + 3, css.indexOf('\n}\n', css.indexOf(`${LARGE} {`)));
+const largeRule = (selector) => {
+  const start = large.search(new RegExp(`(^|\\n)  ${selector.replace(/[.[\]()]/g, '\\$&')} \\{`));
+  assert.ok(start >= 0, `${selector} rule missing from the large-screen query`);
+  return large.slice(large.indexOf('{', start) + 1, large.indexOf('}', start));
+};
 const rule = (selector) => {
   const start = css.search(new RegExp(`(^|\\n)${selector.replace(/[.[\]()]/g, '\\$&')} \\{`));
   assert.ok(start >= 0, `${selector} rule missing`);
@@ -300,30 +308,41 @@ test('the title row puts the title left and the favorite at the far right; the o
 });
 
 // --- S5 fullscreen and S6 controls overlay ---
-test('the controls overlay is a translucent token strip at the bottom of the frame that never takes input (S6)', () => {
-  const frame = rule('.game-frame');
-  assert.match(frame, /position:\s*relative/);
+test('on small screens the controls strip is a faint one-line text below the canvas, in the flow and never taking input (S6)', () => {
   const o = rule('.game-frame p.game-controls');
-  assert.match(o, /position:\s*absolute/);
-  assert.match(o, /left:\s*0/);
-  assert.match(o, /right:\s*0/);
-  assert.match(o, /bottom:\s*0/);
+  assert.doesNotMatch(o, /position:\s*absolute/);
+  assert.match(o, /grid-row:\s*3/);
   assert.match(o, /pointer-events:\s*none/);
   assert.match(o, /max-width:\s*none/);
   assert.match(o, /font-size:\s*(0?\.\d+rem|clamp\()/);
   assert.match(o, /color:\s*var\(--ink\)/);
+  assert.match(o, /opacity:\s*0?\.[5-9]/);
+  assert.doesNotMatch(o, /display:\s*none|visibility/);
+  for (const [name, p] of Object.entries(palettes)) assert.ok(ratio(p['--ink'], p['--bg']) >= 4.5, `${name}: strip text on its own background`);
+});
+
+test('on large screens the controls strip is a translucent token overlay at the bottom of the frame that never takes input (S6)', () => {
+  assert.match(rule('.game-frame'), /position:\s*relative/);
+  const o = largeRule('.game-frame p.game-controls');
+  assert.match(o, /position:\s*absolute/);
+  assert.match(o, /left:\s*0/);
+  assert.match(o, /right:\s*0/);
+  assert.match(o, /bottom:\s*0/);
+  assert.match(o, /opacity:\s*1/);
   const alpha = o.match(/background:\s*color-mix\(in srgb,\s*var\(--bg\)\s*(\d+)%,\s*transparent\)/);
   assert.ok(alpha, 'background is --bg mixed with transparent');
   assert.ok(Number(alpha[1]) <= 60, 'low alpha');
-  assert.doesNotMatch(o, /display:\s*none|visibility|opacity/);
-  for (const [name, p] of Object.entries(palettes)) assert.ok(ratio(p['--ink'], p['--bg']) >= 4.5, `${name}: overlay text on its own background`);
 });
 
 test('the pause toggle is a 44px icon button left of the fullscreen toggle with token colours, a visible focus ring and one icon per state (S4)', () => {
   const b = rule('.pause-toggle');
-  assert.match(b, /position:\s*absolute/);
-  assert.match(b, /top:\s*0\.5rem/);
-  assert.match(b, /right:\s*4rem/);
+  assert.doesNotMatch(b, /position:\s*absolute/);
+  assert.match(b, /grid-row:\s*1/);
+  assert.match(b, /grid-column:\s*2/);
+  const o = largeRule('.pause-toggle');
+  assert.match(o, /position:\s*absolute/);
+  assert.match(o, /top:\s*0\.5rem/);
+  assert.match(o, /right:\s*4rem/);
   assert.match(b, /width:\s*44px/);
   assert.match(b, /height:\s*44px/);
   assert.match(b, /background:\s*var\(--surface\)/);
@@ -334,9 +353,13 @@ test('the pause toggle is a 44px icon button left of the fullscreen toggle with 
 
 test('the fullscreen toggle is a 44px icon button in the top-right corner with token colours and a visible focus ring (S5)', () => {
   const b = rule('.fs-toggle');
-  assert.match(b, /position:\s*absolute/);
-  assert.match(b, /top:\s*0\.5rem/);
-  assert.match(b, /right:\s*0\.5rem/);
+  assert.doesNotMatch(b, /position:\s*absolute/);
+  assert.match(b, /grid-row:\s*1/);
+  assert.match(b, /grid-column:\s*3/);
+  const o = largeRule('.fs-toggle');
+  assert.match(o, /position:\s*absolute/);
+  assert.match(o, /top:\s*0\.5rem/);
+  assert.match(o, /right:\s*0\.5rem/);
   assert.match(b, /width:\s*44px/);
   assert.match(b, /height:\s*44px/);
   assert.match(b, /background:\s*var\(--surface\)/);
@@ -382,7 +405,7 @@ test('the poster fills the frame with a full-bleed cover under a --bg scrim, bel
   assert.match(rule('.poster-body'), /background:\s*color-mix\(in srgb,\s*var\(--bg\) (8|9)\d%/);
   assert.doesNotMatch(p, /z-index/);
   assert.match(rule('.game-poster ~ p.game-controls'), /display:\s*none/);
-  assert.match(rule('.game-frame'), /aspect-ratio:\s*16 \/ 9/);
+  assert.match(largeRule('.game-frame'), /aspect-ratio:\s*16 \/ 9/);
   for (const [name, t] of Object.entries(palettes)) {
     assert.ok(ratio(t['--ink'], t['--bg']) >= 4.5, `${name}: title and status on the panel`);
     assert.ok(ratio(t['--on-accent'], t['--accent']) >= 4.5, `${name}: Play label on the button`);
@@ -408,7 +431,8 @@ test('the loading spinner is a static ring that turns only when motion is allowe
 test('the player poster covers the 4:3 box above the iframe, blurs the cover and hides when asked (L4)', () => {
   const p = rule('.player-poster');
   assert.match(p, /aspect-ratio:\s*4 \/ 3/);
-  assert.match(p, /width:\s*min\(100%, calc\(var\(--game-room\) \* 4 \/ 3\)\)/);
+  assert.match(p, /width:\s*min\(100%, calc\(\(var\(--game-room\) - 44px\) \* 4 \/ 3\)\)/);
+  assert.match(largeRule('.player-poster'), /width:\s*min\(100%, calc\(var\(--game-room\) \* 4 \/ 3\)\)/);
   assert.match(p, /z-index:\s*1/);
   assert.match(rule('.player-poster .poster-art'), /filter:\s*blur\(/);
   assert.match(rule(".player-poster[data-state='running']"), /opacity:\s*0/);
@@ -428,10 +452,13 @@ test('the progress bar shows only while loading, is static and animates only whe
 test('the Detener button is at least 44px, token coloured, focus visible and clear of the fullscreen toggle (S5)', () => {
   const b = rule('.player-stop');
   assert.match(b, /min-height:\s*44px/);
-  assert.match(b, /left:\s*0\.5rem/);
+  assert.doesNotMatch(b, /position:\s*absolute/);
+  assert.match(b, /grid-row:\s*1/);
+  assert.match(b, /justify-self:\s*start/);
   assert.match(b, /background:\s*var\(--surface\)/);
   assert.match(b, /color:\s*var\(--accent\)/);
   assert.match(b, /z-index:\s*2/);
+  assert.match(largeRule('.player-stop'), /position:\s*absolute;\s*top:\s*0\.5rem;\s*left:\s*0\.5rem/);
   assert.match(rule('.player-stop:focus-visible'), /outline:\s*3px solid var\(--ink\)/);
   assert.match(rule('.player-stop[hidden]'), /display:\s*none/);
   assert.match(rule('.player .fs-toggle'), /z-index:\s*2/);
@@ -486,4 +513,66 @@ test('the wardrobe marks the chosen option with a check as well as the accent, a
   assert.match(css, /\.wardrobe-option:has\(input:checked\)::before\s*\{[^}]*content:\s*'\\2713'/);
   assert.match(css, /\.wardrobe-option:hover\s*\{[^}]*border-color:\s*var\(--accent\)/);
   assert.doesNotMatch(css.match(/\.wardrobe-option[^\n]*/g).join('\n'), /transition|transform|animation/);
+});
+
+// --- S6 (T23) chrome outside the canvas on small frames ---
+test('small screens: the frame is a column (44px bar, canvas, strip) sized so the whole of it fits --game-room', () => {
+  assert.match(css, /--game-chrome:\s*calc\(44px \+ [^;]+\);/);
+  const f = rule('.game-frame');
+  assert.match(f, /display:\s*grid/);
+  assert.match(f, /grid-template-rows:\s*44px auto auto/);
+  assert.match(f, /width:\s*min\(100%, calc\(\(var\(--game-room\) - var\(--game-chrome\)\) \* 16 \/ 9\)\)/);
+  assert.doesNotMatch(f, /aspect-ratio/);
+  const c = rule('.game-frame canvas');
+  assert.match(c, /grid-row:\s*2/);
+  assert.match(c, /aspect-ratio:\s*16 \/ 9/);
+  assert.doesNotMatch(c, /height:\s*100%/);
+  const poster = rule('.game-poster');
+  assert.match(poster, /grid-area:\s*2 \/ 1 \/ 3 \/ -1/); // covers the canvas row only, not the bar
+  assert.match(rule('.game-poster ~ p.game-controls'), /display:\s*none/);
+});
+
+test('small screens: the emulator player has the same bar, Detener on the left and fullscreen on the right', () => {
+  const p = rule('.player');
+  assert.match(p, /display:\s*grid/);
+  assert.match(p, /grid-template-rows:\s*44px auto/);
+  assert.match(p, /width:\s*min\(100%, calc\(\(var\(--game-room\) - 44px\) \* 4 \/ 3\)\)/);
+  assert.match(rule('.player iframe'), /grid-row:\s*2/);
+  assert.match(rule('.player iframe'), /width:\s*min\(100%, calc\(\(var\(--game-room\) - 44px\) \* 4 \/ 3\)\)/);
+  assert.match(rule('.player .fs-toggle'), /grid-column:\s*2;[^}]*justify-self:\s*end/);
+  assert.match(rule('.player-stop'), /grid-column:\s*1/);
+});
+
+test('large screens (wide and tall) keep the overlay layout and the original sizing formulas', () => {
+  assert.ok(css.includes(`${LARGE} {`));
+  const f = largeRule('.game-frame');
+  assert.match(f, /display:\s*block/);
+  assert.match(f, /width:\s*min\(100%, calc\(var\(--game-room\) \* 16 \/ 9\)\)/);
+  assert.match(largeRule('.game-frame canvas'), /height:\s*100%/);
+  assert.match(largeRule('.player'), /display:\s*block/);
+  assert.match(largeRule('.player'), /width:\s*min\(100%, calc\(var\(--game-room\) \* 4 \/ 3\)\)/);
+  assert.match(largeRule('.player iframe'), /width:\s*min\(100%, calc\(var\(--game-room\) \* 4 \/ 3\)\)/);
+  assert.match(largeRule('.game-poster'), /grid-area:\s*auto/);
+  assert.doesNotMatch(css, /@media \(max-width/);
+});
+
+test('fullscreen (real and simulated) overrides the column back to the overlay layout on any screen size', () => {
+  const sel = (n) => `.game-frame:fullscreen ${n}, .game-frame.is-fullscreen ${n}`;
+  assert.match(rule('.game-frame:fullscreen, .game-frame.is-fullscreen, .player:fullscreen, .player.is-fullscreen'), /grid-template:\s*none/);
+  for (const n of ['.pause-toggle', '.fs-toggle']) {
+    const r = rule(`.game-frame:fullscreen ${n}, .game-frame.is-fullscreen ${n}, .player:fullscreen ${n}, .player.is-fullscreen ${n}`);
+    assert.match(r, /position:\s*absolute/);
+    assert.match(r, /grid-area:\s*auto/);
+    assert.match(r, /top:\s*0\.5rem/);
+  }
+  assert.match(rule('.game-frame:fullscreen .pause-toggle, .game-frame.is-fullscreen .pause-toggle, .player:fullscreen .pause-toggle, .player.is-fullscreen .pause-toggle'), /right:\s*4rem/);
+  assert.match(rule('.game-frame:fullscreen .fs-toggle, .game-frame.is-fullscreen .fs-toggle, .player:fullscreen .fs-toggle, .player.is-fullscreen .fs-toggle'), /right:\s*0\.5rem/);
+  assert.match(rule('.player:fullscreen .player-stop, .player.is-fullscreen .player-stop'), /position:\s*absolute;[^}]*left:\s*0\.5rem/);
+  const strip = rule(sel('p.game-controls').replace(/p\.game-controls/g, 'p.game-controls'));
+  assert.match(strip, /position:\s*absolute/);
+  assert.match(strip, /bottom:\s*0/);
+  assert.match(strip, /background:\s*color-mix\(in srgb,\s*var\(--bg\)\s*50%/);
+  assert.match(rule(sel('.game-poster')), /grid-area:\s*auto/);
+  assert.match(rule(sel('canvas')), /grid-area:\s*auto/);
+  assert.match(rule('.player:fullscreen iframe, .player.is-fullscreen iframe'), /grid-area:\s*auto/);
 });

@@ -585,6 +585,7 @@ test('style.css is mobile-first: no max-width media query, the hint shows only o
   const { readFile } = await import('node:fs/promises');
   const css = await readFile(new URL('../src/assets/style.css', import.meta.url), 'utf8');
   assert.ok(!css.includes('@media (max-width'));
+  assert.match(css, /@media \(min-width: 901px\) and \(min-height: 521px\) \{[^]*?\.pause-toggle \{ position: absolute/); // the overlay is the large-screen override (T23)
   assert.match(css, /\.rotate-hint \{[^}]*\}\s*@media \(min-width: 640px\), \(orientation: landscape\) \{\s*\.rotate-hint \{ display: none; \}/);
   assert.match(css, /\.games, \.featured ul \{[^}]*minmax\(min\(300px, 100%\), 1fr\)/);
   assert.doesNotMatch(css, /max\(640px/);

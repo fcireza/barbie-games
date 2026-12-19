@@ -120,5 +120,6 @@ No CSS durations, easings or transitions in the sources. Game animation runs in 
 - **Stop button** (`.player-stop`): top-left of an emulator player, icon plus "Detener"; unloads the emulator and shows the poster again.
 - **Rotate hint** (`.rotate-hint`): `--tint`, `8px` radius; shown only on portrait phones narrower than `640px`.
 - **Player** (`.player iframe`): 4:3, fills the room left below the header (`--game-room`), `12px` radius, `--player-bg`.
+- **Chrome bar on small screens** (below 901px wide or 521px tall, not in fullscreen): `.game-frame` and `.player` are a column: a `44px` bar on top (pause + fullscreen right-aligned; Detener left and fullscreen right on emulators), the game in the middle, the controls strip below as one faint line of text; the frame height includes `--game-chrome`, so the whole column fits `--game-room`. Large screens and fullscreen keep the overlay.
 - **Game frame** (`.game-frame`): 16:9, fits `--game-room`, `16px` radius, `3px solid --accent` border, `--frame-bg`, canvas fills it; focus ring as above.
 - **Wardrobe** (`.wardrobe-*`): groups with `2px solid --tint` border on `--surface`; pill options that fill `--accent` when checked; `.wardrobe-button` filled `--accent`, secondary variant `--surface` with `--accent` text; status line on `--tint`.

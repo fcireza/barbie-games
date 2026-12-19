@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reservedRight } from '../src/game/safe-area.js';
+import { reservedRight, overlapsCanvas } from '../src/game/safe-area.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 
@@ -32,4 +32,27 @@ test('NaN or zero width input reserves nothing', () => {
   assert.equal(reservedRight({ canvasW: 960, clientW: 0, canvasLeft: 0, buttonsLeft: 10 }), 0);
   assert.equal(reservedRight({ canvasW: 960, clientW: 800, canvasLeft: NaN, buttonsLeft: 10 }), 0);
   assert.equal(reservedRight({ canvasW: NaN, clientW: 800, canvasLeft: 0, buttonsLeft: 10 }), 0);
+});
+
+const box = (left, top, right, bottom) => ({ left, top, right, bottom });
+const canvasRect = box(100, 200, 900, 650);
+
+test('overlapsCanvas: a button floating over the canvas corner overlaps', () => {
+  assert.equal(overlapsCanvas(box(800, 208, 844, 252), canvasRect), true);
+});
+
+test('overlapsCanvas: a button in a bar above the canvas does not overlap', () => {
+  assert.equal(overlapsCanvas(box(800, 150, 844, 194), canvasRect), false);
+  assert.equal(overlapsCanvas(box(800, 156, 844, 200), canvasRect), false); // touching edges is not overlap
+});
+
+test('overlapsCanvas: a button below or beside the canvas does not overlap', () => {
+  assert.equal(overlapsCanvas(box(800, 650, 844, 694), canvasRect), false);
+  assert.equal(overlapsCanvas(box(900, 300, 944, 344), canvasRect), false);
+  assert.equal(overlapsCanvas(box(40, 300, 100, 344), canvasRect), false);
+});
+
+test('overlapsCanvas: missing or non-finite rects do not overlap', () => {
+  assert.equal(overlapsCanvas(null, canvasRect), false);
+  assert.equal(overlapsCanvas(box(NaN, 0, 10, 10), canvasRect), false);
 });
