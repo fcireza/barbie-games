@@ -29,12 +29,12 @@ reviewed by the user before the next starts. Read until `## Log`.
 
 - [x] T16 Patitas del Arcoíris (also creates `src/game/feel.js` and `test/feel.test.js`). Commit: b87e0c6, 2320645
 - [x] T16b HUD safe area: the page buttons no longer cover the HUD (`src/game/safe-area.js`, reused by the next games). Commit: 4b1887b
-- [ ] T17 Vuelo entre Nubes. Commit: -
-- [ ] T18 Taller de Colores. Commit: -
-- [ ] T19 Ritmo del Arcoíris. Commit: -
-- [ ] T20 Memoria de Cristales. Commit: -
-- [ ] T21 Valle de las Patitas. Commit: -
-- [ ] T22 Vestidor de Patitas. Commit: -
+- [x] T17 Vuelo entre Nubes. Commit: 7247414
+- [x] T18 Taller de Colores. Commit: 34ed8f0
+- [x] T19 Ritmo del Arcoíris. Commit: ab84423
+- [x] T20 Memoria de Cristales. Commit: 756bb29
+- [x] T21 Valle de las Patitas. Commit: 13c1b11
+- [x] T22 Vestidor de Patitas. Commit: 772b169
 
 ## Log
 
@@ -44,3 +44,5 @@ reviewed by the user before the next starts. Read until `## Log`.
   only paw-wardrobe handles reduced motion; seven independent rAF loops, no shared game loop.
 - L3 (T16 verification): headless Chrome via CDP, no console errors. Rainbow Paws now has hit/catch feedback (shake only on hit, 55 ms hit-stop, squash, floating +10, sparkle burst, smooth invulnerability pulse), a 8 px forgiving catch radius for crystals only, keys released on visibilitychange, reduced-motion handling, and cached sprites for glows/clouds/HUD dots: radial gradients per frame 67 -> 22 (counted with a mock context, not frame time). Left out on purpose: a dog pose cache (about 12 MB for Barbie, 48 MB for Milo) and touch-drag steering (it would contradict the controls text).
 - L4 (T16b finding): the pause and fullscreen buttons covered 'Puntos' in the HUD (and the select-screen title on phones). Fixed with `measureReserve`; verified at 1280x800, 844x390 and 390x844. The controls strip (0.8rem, fixed in CSS px) looks large over a small landscape frame and covers the dog's feet: a candidate for a later pass, it belongs to the page, not to a game.
+- L5 (verification, T17-T22): headless Chrome via CDP on a clean worktree build of the committed code, no console errors. Seen working: Cloud Glide HUD and select title clear of the page buttons; Color Workshop wrong-mix hint ("Sobró 1 × Rojo"); Wardrobe caption chip, checkmarks, focus kept after swapping the character, save and reset messages; Crystal Memory cursor, flip and HUD; Paw Valley "E / Enter: hablar" prompt and HUD. NOT exercised: Rainbow Beat hit feedback and every sound (needs a listen), Paw Valley help celebration, Crystal Memory match/streak effects, real touch input, reduced-motion paths by eye.
+- L6 (new finding, open): the page strip and buttons still sit over game content on small frames. (a) Portrait phone: the top-right card of the Crystal Memory board is partly under the pause/fullscreen buttons. (b) Landscape phone: the bottom row of that board and the game's own bottom hints sit under the controls strip. Games reserve the top-right for text (safe-area.js) but not the bottom strip or board cells. Options: a bottom reserve in each game, or lay the buttons and the strip out of the canvas on small frames (a flex column frame; changes the --game-room sizing).
