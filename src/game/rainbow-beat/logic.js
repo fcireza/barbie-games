@@ -126,3 +126,29 @@ export function summary(run) {
 // Page pause button (S4): only a song in progress pauses; menus (dog, songs) and results have nothing to pause.
 export const pausedScreen = (screen) => (screen === 'play' ? 'paused' : screen);
 export const resumedScreen = (screen) => (screen === 'paused' ? 'play' : screen);
+
+// --- Feedback rules (pure: main.js only draws and plays them) ----------------
+export const dbToGain = (db) => (Number.isFinite(db) ? 10 ** (db / 20) : 0);
+
+// Every 10th hit, the same steps where the score multiplier grows.
+export const comboMilestone = (combo) => (combo > 0 && combo % 10 === 0 ? combo : null);
+
+// Hit cues walk up a pentatonic scale with the streak so repeated hits do not fatigue; levels are dB at the sfx bus.
+const HIT_SCALE = [84, 86, 88, 91, 93];
+const CUES = {
+  perfect: (combo) => ({ midi: HIT_SCALE[combo % HIT_SCALE.length], db: -18 }),
+  good: (combo) => ({ midi: HIT_SCALE[combo % HIT_SCALE.length] - 12, db: -23 }),
+  miss: () => ({ midi: 48, db: -21 }),
+  milestone: () => ({ midi: 79, db: -17 }),
+};
+export const cueFor = (kind, combo = 0) => (Object.hasOwn(CUES, kind) ? CUES[kind](Math.max(0, Math.floor(combo))) : null);
+
+// 1 on each beat, easing to 0 before the next; 0 before the song starts or for a tempo that is not a number.
+export function beatPulse(time, bpm) {
+  if (!(time >= 0) || !(bpm > 0)) return 0;
+  const phase = (time * bpm / 60) % 1;
+  return (1 - phase) ** 3;
+}
+
+// Lanes of the notes that became misses between two states of one run.
+export const missedLanes = (before, after) => after.notes.flatMap((n, i) => (n.result === 'miss' && before.notes[i].result === null ? [n.lane] : []));

@@ -4,8 +4,10 @@ import { mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
-import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen } from './logic.js';
+import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes } from './logic.js';
 import { bindPause } from '../pause.js';
+import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
+import { measureReserve } from '../safe-area.js';
 
 const W = 960;
 const H = 540;
@@ -18,6 +20,11 @@ const RESULT_DELAY = 0.8;
 const LANE_COLORS = ['#ff5fa8', '#ffb03b', '#38c995', '#4aa8ff'];
 const RAINBOW = ['#ff4d6d', '#ff9f43', '#ffd93d', '#4cd48b', '#4aa8ff', '#7b6cf6', '#c26cf0'];
 const JUDGE_COLORS = { perfect: '#e0218a', good: '#1c9a6b', miss: '#6b5b7b' };
+
+// Feedback state (game-feel): effects live here, never in the run, so the rules stay pure.
+const fx = { reduced: false, trauma: 0, parts: [], laneAt: [-9, -9, -9, -9], missAt: [-9, -9, -9, -9], milestone: null };
+let reserve = 0; // canvas units kept free at the top right: the page's pause and fullscreen buttons float over it
+const MAX_PARTS = 80;
 
 const PLAYERS = characters.list({ role: 'player' });
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
@@ -59,9 +66,32 @@ function text(ctx, str, x, y, size, align = 'center', color = '#5b2a5b', maxWidt
   ctx.fillText(str, x, y, maxWidth);
 }
 
+// Gradients and glows are painted once per size and colour into a canvas, then blitted (performance).
+const layers = new Map();
+function layer(key, w, h, paint) {
+  let c = layers.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    paint(c.getContext('2d'));
+    layers.set(key, c);
+  }
+  return c;
+}
+
+function glowSprite(ctx, x, y, r, rgb, alpha) {
+  const pad = Math.ceil(r);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(layer(`glow${pad}-${rgb}`, pad * 2, pad * 2, (g) => glow(g, pad, pad, pad, rgb, 1)), x - pad, y - pad);
+  ctx.globalAlpha = 1;
+}
+
 function background(ctx, time) {
-  ctx.fillStyle = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [0.65, '#f3dcff'], [1, '#ffe3f3']]);
-  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(layer('sky', W, H, (g) => {
+    g.fillStyle = stops(g.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [0.65, '#f3dcff'], [1, '#ffe3f3']]);
+    g.fillRect(0, 0, W, H);
+  }), 0, 0);
   for (let i = 0; i < 5; i++) {
     const x = ((i * 230 + time * 12) % (W + 240)) - 120;
     const y = 50 + ((i * 97) % 160);
@@ -73,17 +103,19 @@ function background(ctx, time) {
 const dogKind = (ui) => DOGS[ui.dog];
 
 function drawTitleBar(ctx, strings, heading, hint) {
-  panel(ctx, W / 2 - 330, 20, 660, 112, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.title, W / 2, 66, 40, 'center', '#e0218a', 620);
-  text(ctx, heading, W / 2, 98, 24, 'center', '#5b2a5b', 620);
-  if (hint) text(ctx, hint, W / 2, 124, 16, 'center', '#6b4a6b', 620);
+  const w = Math.min(660, W - reserve - 24); // stays left of the page buttons, narrower only on small screens
+  const cx = W / 2 + w / 2 + 12 <= W - reserve ? W / 2 : (W - reserve) / 2;
+  panel(ctx, cx - w / 2, 20, w, 112, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.title, cx, 66, 40, 'center', '#e0218a', w - 40);
+  text(ctx, heading, cx, 98, 24, 'center', '#5b2a5b', w - 40);
+  if (hint) text(ctx, hint, cx, 124, 16, 'center', '#6b4a6b', w - 40);
 }
 
 function drawDogPick(ctx, ui, strings, looks, time) {
   drawTitleBar(ctx, strings, strings.pickDog, strings.pickHint);
   DOG_CARDS.forEach((card, i) => {
     const on = i === ui.dog;
-    if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
+    if (on) glowSprite(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
     panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? '#e0218a' : 'rgba(224,33,138,0.25)');
     if (on) {
       ctx.strokeStyle = '#e0218a';
@@ -102,7 +134,7 @@ function drawSongs(ctx, ui, strings, looks, time) {
   SONG_CARDS.forEach((card, i) => {
     const on = i === ui.song;
     const song = SONGS[i];
-    if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 200, '255,120,190', 0.4);
+    if (on) glowSprite(ctx, card.x + card.w / 2, card.y + card.h / 2, 200, '255,120,190', 0.4);
     panel(ctx, card.x, card.y, card.w, card.h, 26, 'rgba(255,255,255,0.88)', on ? '#e0218a' : 'rgba(224,33,138,0.25)');
     if (on) {
       ctx.strokeStyle = '#e0218a';
@@ -118,64 +150,112 @@ function drawSongs(ctx, ui, strings, looks, time) {
   characters.draw(ctx, dogKind(ui), 480, 480, dogRadius(dogKind(ui), SONG_CELL), time, looks[dogKind(ui)]);
 }
 
+// Lane board, hit line, receptors and key labels never change: one canvas per set of key labels.
+function board(strings) {
+  return layer(`board${strings.laneKeys.join('')}`, W, H, (g) => {
+    const x1 = LANE_X0 + LANES * LANE_W;
+    panel(g, LANE_X0 - 10, 10, LANES * LANE_W + 20, H - 20, 24, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.85)');
+    for (let l = 0; l < LANES; l++) {
+      g.fillStyle = stops(g.createLinearGradient(0, 0, 0, H), [[0, mix(LANE_COLORS[l], 0.8, 0.12)], [1, mix(LANE_COLORS[l], 0.5, 0.3)]]);
+      g.fillRect(LANE_X0 + l * LANE_W + 3, 14, LANE_W - 6, H - 28);
+    }
+    g.fillStyle = 'rgba(224,33,138,0.55)';
+    g.fillRect(LANE_X0, HIT_Y - 3, x1 - LANE_X0, 6);
+    for (let l = 0; l < LANES; l++) {
+      const cx = LANE_X0 + l * LANE_W + LANE_W / 2;
+      circle(g, cx, HIT_Y, 30, 'rgba(255,255,255,0.6)');
+      g.beginPath();
+      g.arc(cx, HIT_Y, 30, 0, Math.PI * 2);
+      g.strokeStyle = LANE_COLORS[l];
+      g.lineWidth = 4;
+      g.stroke();
+      text(g, strings.laneKeys[l], cx, HIT_Y + 56, 22, 'center', '#5b2a5b', 40);
+    }
+  });
+}
+
+function noteSprite(lane, key) {
+  return layer(`note${lane}${key}`, 100, 100, (g) => {
+    glow(g, 50, 50, 44, '255,255,255', 0.5);
+    circle(g, 50, 50, 27, mix(LANE_COLORS[lane], -0.2));
+    circle(g, 50, 50, 23, stops(g.createRadialGradient(44, 42, 3, 50, 50, 24), [[0, mix(LANE_COLORS[lane], 0.6)], [1, LANE_COLORS[lane]]]));
+    text(g, key, 50, 57, 20, 'center', '#ffffff', 30);
+  });
+}
+
+// A pop that settles with a little overshoot (easeOutBack); reduced motion keeps the size still.
+const pop = (age, span) => (fx.reduced ? 1 : 0.5 + 0.5 * easeOutBack(age / span));
+
 function drawLanes(ctx, ui, strings, now) {
-  const x1 = LANE_X0 + LANES * LANE_W;
-  panel(ctx, LANE_X0 - 10, 10, LANES * LANE_W + 20, H - 20, 24, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.85)');
+  const mid = LANE_X0 + (LANES * LANE_W) / 2;
+  ctx.drawImage(board(strings), 0, 0);
+  const pulse = ui.screen === 'play' ? beatPulse(ui.time, SONGS[ui.song].bpm) : 0;
   for (let l = 0; l < LANES; l++) {
     const x = LANE_X0 + l * LANE_W;
-    ctx.fillStyle = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, mix(LANE_COLORS[l], 0.8, 0.12)], [1, mix(LANE_COLORS[l], 0.5, 0.3)]]);
-    ctx.fillRect(x + 3, 14, LANE_W - 6, H - 28);
+    const cx = x + LANE_W / 2;
+    const hit = (now - fx.laneAt[l]) / 0.25;
+    const miss = (now - fx.missAt[l]) / 0.3;
+    if (!fx.reduced && hit >= 0 && hit < 1) { ctx.globalAlpha = 0.4 * (1 - hit); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, 14, LANE_W - 6, HIT_Y + 20); ctx.globalAlpha = 1; }
+    if (!fx.reduced && miss >= 0 && miss < 1) { ctx.globalAlpha = 0.3 * (1 - miss); ctx.fillStyle = JUDGE_COLORS.miss; ctx.fillRect(x + 3, 14, LANE_W - 6, H - 28); ctx.globalAlpha = 1; }
     const age = now - ui.hold[l];
-    if (age >= 0 && age < 0.3) glow(ctx, x + LANE_W / 2, HIT_Y, 90, '255,255,255', 0.7 * (1 - age / 0.3));
+    if (age >= 0 && age < 0.3) glowSprite(ctx, cx, HIT_Y, 90, '255,255,255', (fx.reduced ? 0.25 : 0.7) * (1 - age / 0.3));
+    if (pulse > 0.01) { // the receptor ring breathes with the beat; reduced motion only softens its colour
+      ctx.beginPath();
+      ctx.arc(cx, HIT_Y, fx.reduced ? 34 : 31 + 6 * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255,255,255,${(fx.reduced ? 0.3 : 0.8) * pulse})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
   }
-  // hit line and receptors
-  ctx.fillStyle = 'rgba(224,33,138,0.55)';
-  ctx.fillRect(LANE_X0, HIT_Y - 3, x1 - LANE_X0, 6);
-  for (let l = 0; l < LANES; l++) {
-    const cx = LANE_X0 + l * LANE_W + LANE_W / 2;
-    circle(ctx, cx, HIT_Y, 30, 'rgba(255,255,255,0.6)');
-    ctx.beginPath();
-    ctx.arc(cx, HIT_Y, 30, 0, Math.PI * 2);
-    ctx.strokeStyle = LANE_COLORS[l];
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    text(ctx, strings.laneKeys[l], cx, HIT_Y + 56, 22, 'center', '#5b2a5b', 40);
-  }
-  // notes
   if (ui.run) {
     for (const n of ui.run.notes) {
       if (n.result !== null) continue;
       const y = HIT_Y - (n.time - ui.time) * SPEED;
       if (y < -40 || y > H + 40) continue;
-      const cx = LANE_X0 + n.lane * LANE_W + LANE_W / 2;
-      glow(ctx, cx, y, 44, '255,255,255', 0.5);
-      circle(ctx, cx, y, 27, mix(LANE_COLORS[n.lane], -0.2));
-      circle(ctx, cx, y, 23, stops(ctx.createRadialGradient(cx - 6, y - 8, 3, cx, y, 24), [[0, mix(LANE_COLORS[n.lane], 0.6)], [1, LANE_COLORS[n.lane]]]));
-      text(ctx, strings.laneKeys[n.lane], cx, y + 7, 20, 'center', '#ffffff', 30);
+      ctx.drawImage(noteSprite(n.lane, strings.laneKeys[n.lane]), LANE_X0 + n.lane * LANE_W + LANE_W / 2 - 50, y - 50);
     }
   }
-  // judgement word
+  for (const p of fx.parts) { ctx.globalAlpha = Math.max(0, p.life / 0.6); circle(ctx, p.x, p.y, 3.5, p.color); }
+  ctx.globalAlpha = 1;
+  // judgement word: pops in, floats up and fades
   const p = ui.popup;
   if (p && now - p.at < 0.7) {
-    const k = (now - p.at) / 0.7;
+    const age = now - p.at;
+    const k = age / 0.7;
+    const y = HIT_Y - 90 - (fx.reduced ? 0 : easeOutCubic(k) * 30);
+    ctx.save();
+    ctx.translate(mid, y);
+    ctx.scale(pop(age, 0.18), pop(age, 0.18));
     ctx.globalAlpha = 1 - k * k;
-    text(ctx, strings[p.kind], LANE_X0 + (LANES * LANE_W) / 2, HIT_Y - 90 - k * 30, 34, 'center', JUDGE_COLORS[p.kind], LANES * LANE_W - 20);
-    if (p.kind === 'perfect') sparkle(ctx, LANE_X0 + (LANES * LANE_W) / 2 + 105, HIT_Y - 100 - k * 30, 10, '#ffd93d');
+    text(ctx, strings[p.kind], 0, 0, p.kind === 'perfect' ? 38 : 32, 'center', JUDGE_COLORS[p.kind], LANES * LANE_W - 20);
+    if (p.kind === 'perfect') sparkle(ctx, 105, -10, 10, '#ffd93d');
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+  const m = fx.milestone;
+  if (m && now - m.at < 1) {
+    const age = now - m.at;
+    ctx.save();
+    ctx.translate(mid, HIT_Y - 170);
+    ctx.scale(pop(age, 0.25), pop(age, 0.25));
+    ctx.globalAlpha = Math.min(1, 2.5 * (1 - age));
+    text(ctx, `${strings.combo} ${m.n}`, 0, 0, 44, 'center', RAINBOW[m.n / 10 % RAINBOW.length], LANES * LANE_W - 10);
+    ctx.restore();
     ctx.globalAlpha = 1;
   }
 }
 
 function drawSidePanel(ctx, ui, strings, now) {
   const x = 700;
-  panel(ctx, x, 20, 240, 440, 28, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.songNames[ui.song], x + 120, 52, 20, 'center', '#e0218a', 210);
-  text(ctx, strings.score, x + 120, 88, 18, 'center', '#6b4a6b', 210);
-  text(ctx, String(ui.run.score), x + 120, 124, 36, 'center', '#5b2a5b', 210);
-  text(ctx, `${strings.combo} ${ui.run.combo}`, x + 120, 160, 24, 'center', '#e0218a', 210);
+  panel(ctx, x, 64, 240, 396, 28, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.songNames[ui.song], x + 120, 98, 20, 'center', '#e0218a', 210);
+  text(ctx, strings.score, x + 120, 126, 16, 'center', '#6b4a6b', 210);
+  text(ctx, String(ui.run.score), x + 120, 162, 34, 'center', '#5b2a5b', 210);
+  text(ctx, `${strings.combo} ${ui.run.combo}`, x + 120, 192, 24, 'center', '#e0218a', 210);
   // rainbow meter
   const mx = x + 30;
-  const my = 190;
-  const mh = 250;
+  const my = 214;
+  const mh = 200;
   const mw = 44;
   panel(ctx, mx, my, mw, mh, 18, 'rgba(255,255,255,0.8)', 'rgba(224,33,138,0.4)');
   const fill = meter(ui.run) * mh;
@@ -202,7 +282,11 @@ function drawMuteButton(ctx, ui, strings) {
 }
 
 function drawPlay(ctx, ui, strings, looks, now) {
+  ctx.save();
+  const shake = fx.reduced ? { x: 0, y: 0 } : shakeOffset(fx.trauma, now, 7);
+  ctx.translate(shake.x, shake.y);
   drawLanes(ctx, ui, strings, now);
+  ctx.restore();
   drawSidePanel(ctx, ui, strings, now);
   drawMuteButton(ctx, ui, strings);
   const bpm = SONGS[ui.song].bpm;
@@ -210,7 +294,7 @@ function drawPlay(ctx, ui, strings, looks, now) {
   const bounce = ui.screen === 'paused' ? 0 : Math.abs(Math.sin(Math.PI * beat)) * 16;
   const kind = dogKind(ui);
   const r = dogRadius(kind, DANCER_CELL);
-  glow(ctx, 140, 380, 130, '255,255,255', 0.5);
+  glowSprite(ctx, 140, 380, 130, '255,255,255', 0.5);
   characters.draw(ctx, kind, 140, 360 - bounce, r, now * (ui.screen === 'paused' ? 0.2 : 1.4 + bpm / 120), looks[kind]);
   for (let i = 0; i < ui.run.combo && i < 3; i++) heart(ctx, 90 + i * 50, 360 - r * characters.get(kind).scale * 1.25 - 20 - bounce * 0.5, 14, '#ff5fa8');
   if (ui.time < 0 && ui.screen === 'play') {
@@ -268,15 +352,27 @@ function createAudio() {
   if (!Ctor) return null;
   try {
     const ctx = new Ctor();
+    // music and sfx buses -> master gain (mute) -> limiter (safety net against clipping when cues pile up)
     const master = ctx.createGain();
-    master.connect(ctx.destination);
-    return { ctx, master, nodes: [] };
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
+    const music = ctx.createGain();
+    const sfx = ctx.createGain();
+    music.connect(master);
+    sfx.connect(master);
+    return { ctx, master, music, sfx, nodes: [] };
   } catch {
     return null;
   }
 }
 
-function tone(audio, type, midi, at, dur, vol) {
+function tone(audio, bus, type, midi, at, dur, vol) {
   const { ctx } = audio;
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
@@ -286,11 +382,12 @@ function tone(audio, type, midi, at, dur, vol) {
   g.gain.linearRampToValueAtTime(vol, at + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   osc.connect(g);
-  g.connect(audio.master);
+  g.connect(bus);
   osc.start(at);
   osc.stop(at + dur + 0.05);
   audio.nodes.push(osc);
   osc.onended = () => { audio.nodes = audio.nodes.filter((o) => o !== osc); };
+  return osc;
 }
 
 // Schedules the melody plus a soft bass pulse; song time 0 is audio time `t0`.
@@ -299,17 +396,36 @@ function scheduleSong(audio, song, t0) {
   const notes = song.notes;
   notes.forEach((n, i) => {
     const next = notes[i + 1] ? notes[i + 1].time - n.time : 0.6;
-    tone(audio, 'triangle', n.pitch, t0 + n.time, Math.min(0.5, Math.max(0.12, next * 0.95)), 0.28);
+    tone(audio, audio.music, 'triangle', n.pitch, t0 + n.time, Math.min(0.5, Math.max(0.12, next * 0.95)), 0.28);
   });
   const roots = [48, 45, 43, 43];
   const end = notes[notes.length - 1].time;
-  for (let t = 2, i = 0; t <= end + 0.01; t += beat * 2, i++) tone(audio, 'sine', roots[i % roots.length], t0 + t, beat * 1.8, 0.22);
+  for (let t = 2, i = 0; t <= end + 0.01; t += beat * 2, i++) tone(audio, audio.music, 'sine', roots[i % roots.length], t0 + t, beat * 1.8, 0.22);
 }
 
-function ping(audio, kind) {
-  if (!audio) return;
+// One cue per judgement on the sfx bus (levels and pitches are data in logic.js).
+function cue(audio, kind, combo) {
+  const c = cueFor(kind, combo);
+  if (!audio || !c) return;
   const at = audio.ctx.currentTime;
-  tone(audio, 'sine', kind === 'perfect' ? 96 : 88, at, 0.12, 0.12);
+  const vol = dbToGain(c.db);
+  if (kind === 'miss') {
+    tone(audio, audio.sfx, 'triangle', c.midi, at, 0.2, vol).frequency.exponentialRampToValueAtTime(freq(c.midi - 7), at + 0.18); // soft falling thud
+    return;
+  }
+  tone(audio, audio.sfx, 'sine', c.midi, at, kind === 'good' ? 0.1 : 0.14, vol);
+  if (kind !== 'good') tone(audio, audio.sfx, 'triangle', c.midi + 12, at, 0.08, vol * 0.5);
+  if (kind === 'milestone') tone(audio, audio.sfx, 'sine', c.midi + 7, at + 0.07, 0.2, vol);
+}
+
+// Music dips under a big cue and comes back (its own bus, so mute and the master level are untouched).
+function duck(audio, db, seconds) {
+  if (!audio) return;
+  const g = audio.music.gain;
+  const at = audio.ctx.currentTime;
+  g.cancelScheduledValues(at);
+  g.setValueAtTime(dbToGain(db), at);
+  g.linearRampToValueAtTime(1, at + seconds);
 }
 
 function start() {
@@ -344,6 +460,12 @@ function start() {
     ui.run = createRun(SONGS[ui.song]);
     ui.finishedAt = null;
     ui.popup = null;
+    fx.reduced = reducedMotion();
+    fx.trauma = 0;
+    fx.parts.length = 0;
+    fx.milestone = null;
+    fx.laneAt.fill(-9);
+    fx.missAt.fill(-9);
     ui.time = -COUNTDOWN;
     ui.screen = 'play';
     if (audio) {
@@ -375,15 +497,38 @@ function start() {
     if (ui.result.passed && ui.song < SONGS.length - 1) ui.song += 1;
     startSong();
   };
+  // Burst of confetti from a lane's receptor; reduced motion gets none.
+  const burst = (lane, n, colors) => {
+    if (fx.reduced) return;
+    for (let i = 0; i < n && fx.parts.length < MAX_PARTS; i++) {
+      const a = (i / n) * Math.PI * 2 + lane;
+      const v = 110 + (i % 3) * 45;
+      fx.parts.push({ x: LANE_X0 + lane * LANE_W + LANE_W / 2, y: HIT_Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.6, color: colors[i % colors.length] });
+    }
+  };
+  // The press is judged at the moment it happened (audio clock), not at the last frame's time.
+  const songTime = () => (audio && audio.ctx.state === 'running' ? audio.ctx.currentTime - audio.t0 : ui.time);
   const press = (lane, now) => {
     ui.hold[lane] = now;
     if (ui.time < 0) return;
-    const out = pressLane(ui.run, lane, ui.time);
+    const out = pressLane(ui.run, lane, songTime());
     if (!out.judgement) return;
     ui.run = out.run;
     ui.popup = { kind: out.judgement, at: now };
-    ping(audio, out.judgement);
+    fx.laneAt[lane] = now;
+    cue(audio, out.judgement, out.run.combo);
+    burst(lane, out.judgement === 'perfect' ? 9 : 4, [LANE_COLORS[lane], '#ffd93d', '#ffffff']);
+    const milestone = comboMilestone(out.run.combo);
+    if (milestone) {
+      fx.milestone = { n: milestone, at: now };
+      if (!fx.reduced) fx.trauma = addTrauma(fx.trauma, 0.3);
+      burst(lane, 28, RAINBOW);
+      cue(audio, 'milestone');
+      duck(audio, -4, 0.35);
+    }
   };
+  // Nothing is held between events (lanes are taps), so "no stuck input" means dropping the key-flash state.
+  const release = () => { ui.hold = [-9, -9, -9, -9]; };
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
@@ -419,7 +564,8 @@ function start() {
     else if (ui.screen === 'songs' && (k === 'arrowleft' || k === 'arrowright')) ui.song = Math.max(0, Math.min(SONGS.length - 1, ui.song + (k === 'arrowleft' ? -1 : 1)));
     else if (ui.screen === 'play' && lane !== null) press(lane, now);
   });
-  window.addEventListener('blur', () => { ui.hold = [-9, -9, -9, -9]; pause(); });
+  window.addEventListener('blur', () => { release(); pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 
   canvas.addEventListener('pointerdown', (e) => {
     ensureAudio();
@@ -449,9 +595,16 @@ function start() {
     const now = nowMs / 1000;
     if (ui.screen === 'play') {
       if (audio) { if (audio.ctx.state === 'running') ui.time = audio.ctx.currentTime - audio.t0; } else ui.time += dt;
-      const before = ui.run.miss;
-      ui.run = advance(ui.run, ui.time);
-      if (ui.run.miss > before) ui.popup = { kind: 'miss', at: now };
+      const prev = ui.run;
+      ui.run = advance(prev, ui.time);
+      if (ui.run !== prev) {
+        for (const lane of missedLanes(prev, ui.run)) fx.missAt[lane] = now;
+        ui.popup = { kind: 'miss', at: now };
+        cue(audio, 'miss');
+      }
+      fx.trauma = decayTrauma(fx.trauma, dt, 1.8);
+      for (const p of fx.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.life -= dt; }
+      fx.parts = fx.parts.filter((p) => p.life > 0);
       if (isFinished(ui.run)) {
         if (ui.finishedAt === null) ui.finishedAt = ui.time;
         else if (ui.time - ui.finishedAt > RESULT_DELAY) {
@@ -461,6 +614,7 @@ function start() {
         }
       }
     }
+    reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
     render(ctx, ui, strings, looks, now);
     requestAnimationFrame(frame);
   };

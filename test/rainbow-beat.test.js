@@ -4,6 +4,7 @@ import { es as stringsEs, en as stringsEn } from '../src/game/rainbow-beat/strin
 import {
   LANES, GOOD_WINDOW, PERFECT_WINDOW, PASS_RATIO, LANE_KEYS, SONGS,
   pausedScreen, resumedScreen, laneForKey, judgeDelta, createRun, pressLane, advance, isFinished, meter, summary,
+  dbToGain, comboMilestone, cueFor, beatPulse, missedLanes,
 } from '../src/game/rainbow-beat/logic.js';
 
 const mini = (times) => ({
@@ -180,4 +181,53 @@ test('page pause: only a song in progress pauses; resume only leaves paused; men
   }
   assert.equal(pausedScreen('paused'), 'paused');
   assert.equal(resumedScreen('play'), 'play');
+});
+
+test('dbToGain converts decibels to a linear gain (0 dB is unity, -6 dB about half, -Infinity is silent)', () => {
+  assert.equal(dbToGain(0), 1);
+  assert.ok(Math.abs(dbToGain(-6) - 0.501) < 0.001);
+  assert.ok(Math.abs(dbToGain(-20) - 0.1) < 1e-9);
+  assert.equal(dbToGain(-Infinity), 0);
+  assert.equal(dbToGain(Number.NaN), 0);
+});
+
+test('combo milestones land on every 10th hit, in step with the score multiplier, and never on 0', () => {
+  assert.deepEqual([0, 1, 9, 11, 19].map(comboMilestone), [null, null, null, null, null]);
+  assert.deepEqual([10, 20, 50].map(comboMilestone), [10, 20, 50]);
+});
+
+test('hit cues climb a scale so a streak does not repeat one pitch, perfect is louder than good, all in dB', () => {
+  const pitches = [1, 2, 3, 4, 5].map((c) => cueFor('perfect', c).midi);
+  assert.equal(new Set(pitches).size, 5);
+  assert.deepEqual(cueFor('perfect', 7), cueFor('perfect', 7));
+  assert.ok(cueFor('perfect', 3).db > cueFor('good', 3).db);
+  for (const k of ['perfect', 'good', 'miss', 'milestone']) {
+    const cue = cueFor(k, 4);
+    assert.ok(Number.isInteger(cue.midi) && cue.db < 0 && cue.db > -40, k);
+  }
+});
+
+test('the miss cue is lower than every hit cue; an unknown kind has no cue', () => {
+  const low = Math.min(...[0, 1, 2, 3, 4, 5, 6].flatMap((c) => [cueFor('perfect', c).midi, cueFor('good', c).midi]));
+  assert.ok(cueFor('miss', 0).midi < low);
+  assert.equal(cueFor('nope', 1), null);
+});
+
+test('beat pulse is 1 on the beat, decays to the next one, and is 0 before the song or with a bad tempo', () => {
+  assert.equal(beatPulse(2, 120), 1); // 120 bpm: a beat every 0.5 s
+  assert.equal(beatPulse(2.5, 120), 1);
+  const early = beatPulse(2.1, 120);
+  const late = beatPulse(2.4, 120);
+  assert.ok(early < 1 && late < early && late >= 0);
+  assert.equal(beatPulse(-0.5, 120), 0);
+  assert.equal(beatPulse(1, 0), 0);
+  assert.equal(beatPulse(Number.NaN, 120), 0);
+});
+
+test('missedLanes reports the lanes of notes that turned into misses between two run states', () => {
+  const run = createRun(mini([[1, 0], [1, 2], [3, 1]]));
+  assert.deepEqual(missedLanes(run, run), []);
+  const later = advance(run, 2);
+  assert.deepEqual(missedLanes(run, later), [0, 2]);
+  assert.deepEqual(missedLanes(later, advance(later, 2.5)), []);
 });
