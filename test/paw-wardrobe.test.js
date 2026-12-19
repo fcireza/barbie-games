@@ -174,3 +174,61 @@ test('pausing the preview leaves the options usable', () => {
 test('strings carry the pause labels in both languages', () => {
   for (const { game } of [es, en]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
 });
+
+// ---- feedback rules ----
+import { effectProgress, popScale, swapAlpha, burstParticle, chipLeft, captionFor, fillDog, BURST_COUNT } from '../src/game/paw-wardrobe/logic.js';
+
+test('effectProgress is null before the start, at the end and for bad input, and runs 0..1 in between', () => {
+  assert.equal(effectProgress(1, 0.9, 0.5), null);
+  assert.equal(effectProgress(1, 1.5, 0.5), null);
+  assert.equal(effectProgress(1, 2, 0.5), null);
+  assert.equal(effectProgress(1, 1, 0.5), 0);
+  assert.ok(Math.abs(effectProgress(1, 1.25, 0.5) - 0.5) < 1e-9);
+  for (const bad of [[NaN, 1, 1], [1, Infinity, 1], [1, 2, 0], [1, 2, -1]]) assert.equal(effectProgress(...bad), null);
+});
+
+test('popScale starts big, overshoots under 1 and settles at exactly 1; no effect means 1', () => {
+  assert.equal(popScale(null), 1);
+  assert.equal(popScale(undefined), 1);
+  assert.ok(Math.abs(popScale(0) - 1.1) < 1e-9);
+  assert.equal(popScale(1), 1);
+  assert.ok(popScale(0.4) < 1);
+  for (let t = 0; t <= 1; t += 0.05) assert.ok(popScale(t) > 0.9 && popScale(t) <= 1.1 + 1e-9);
+});
+
+test('swapAlpha fades the new character in from 0 to 1 and is 1 without a swap', () => {
+  assert.equal(swapAlpha(null), 1);
+  assert.equal(swapAlpha(0), 0);
+  assert.equal(swapAlpha(1), 1);
+  assert.ok(swapAlpha(0.5) > 0.5 && swapAlpha(0.5) < 1);
+});
+
+test('burstParticle flies outward, shrinks and fades, on a different angle per sparkle', () => {
+  const start = burstParticle(0, 0);
+  const end = burstParticle(0, 0.99);
+  assert.equal(start.x, 0);
+  assert.equal(start.alpha, 1);
+  assert.ok(Math.hypot(end.x, end.y) > 100);
+  assert.ok(end.alpha < 0.05 && end.size < start.size);
+  const spots = new Set(Array.from({ length: BURST_COUNT }, (_, i) => `${burstParticle(i, 0.5).x.toFixed(2)},${burstParticle(i, 0.5).y.toFixed(2)}`));
+  assert.equal(spots.size, BURST_COUNT);
+});
+
+test('chipLeft centres the chip, keeps it out of the reserved right strip and never leaves the left edge', () => {
+  assert.equal(chipLeft(960, 300), 330);
+  assert.equal(chipLeft(960, 300, 100), 330);
+  assert.equal(chipLeft(960, 300, 384), 264);
+  assert.equal(chipLeft(960, 300, 384) + 300 <= 960 - 384, true);
+  assert.equal(chipLeft(300, 400, 120), 12);
+});
+
+test('captionFor joins group and option; missing labels give null; fillDog fills the dog name', () => {
+  assert.equal(captionFor('Bow', 'Violet'), 'Bow: Violet');
+  assert.equal(captionFor('Bow', undefined), null);
+  assert.equal(captionFor('', 'Violet'), null);
+  assert.equal(fillDog('Reset: {dog} is back', 'Lula'), 'Reset: Lula is back');
+});
+
+test('the reset message names the dog in both languages', () => {
+  for (const g of [es.game, en.game]) assert.match(g.resetDone, /\{dog\}/);
+});

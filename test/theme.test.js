@@ -481,3 +481,9 @@ test('the controls strip stays on one line and shrinks on small screens', () => 
   assert.match(r, /text-overflow:\s*ellipsis/);
   assert.match(r, /font-size:\s*clamp\(/);
 });
+
+test('the wardrobe marks the chosen option with a check as well as the accent, and the hovered one with the accent border; no motion', () => {
+  assert.match(css, /\.wardrobe-option:has\(input:checked\)::before\s*\{[^}]*content:\s*'\\2713'/);
+  assert.match(css, /\.wardrobe-option:hover\s*\{[^}]*border-color:\s*var\(--accent\)/);
+  assert.doesNotMatch(css.match(/\.wardrobe-option[^\n]*/g).join('\n'), /transition|transform|animation/);
+});
