@@ -242,7 +242,7 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 
 /* S6: the controls of the game as a faint strip at the bottom of the frame; it never takes a pointer event. The
    selector is as specific as the reading theme's `p` rule so max-width: none wins there. */
-.game-frame p.game-controls { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-width: none; margin: 0; padding: 0.3rem 0.75rem; background: color-mix(in srgb, var(--bg) 50%, transparent); color: var(--ink); font-size: 0.8rem; line-height: 1.3; pointer-events: none; }
+.game-frame p.game-controls { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-width: none; margin: 0; padding: 0.3rem 0.75rem; background: color-mix(in srgb, var(--bg) 50%, transparent); color: var(--ink); font-size: clamp(0.62rem, 1.7vw, 0.8rem); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 /* S5: the fullscreen toggle sits in the top-right corner of the game area (the frame or the figure of the player). */
 .fs-toggle { position: absolute; top: 0.5rem; right: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
 .fs-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }

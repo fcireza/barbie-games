@@ -310,7 +310,7 @@ test('the controls overlay is a translucent token strip at the bottom of the fra
   assert.match(o, /bottom:\s*0/);
   assert.match(o, /pointer-events:\s*none/);
   assert.match(o, /max-width:\s*none/);
-  assert.match(o, /font-size:\s*0?\.\d+rem/);
+  assert.match(o, /font-size:\s*(0?\.\d+rem|clamp\()/);
   assert.match(o, /color:\s*var\(--ink\)/);
   const alpha = o.match(/background:\s*color-mix\(in srgb,\s*var\(--bg\)\s*(\d+)%,\s*transparent\)/);
   assert.ok(alpha, 'background is --bg mixed with transparent');
@@ -470,4 +470,14 @@ test('the watermark mask is a colourless SVG that the build copies to dist', asy
   assert.doesNotMatch(svg, /fill=|stroke=|#[0-9a-f]{3,6}\b/i);
   const build = await readFile(new URL('../scripts/build.js', import.meta.url), 'utf8');
   assert.ok(build.includes("'logo-mark.svg'"));
+});
+
+// A 3-line strip on a small phone frame covered the character names of the select screens: the strip stays one line and
+// shrinks with the viewport (the same text is in the paragraph above the game).
+test('the controls strip stays on one line and shrinks on small screens', () => {
+  const r = rule('.game-frame p.game-controls');
+  assert.match(r, /white-space:\s*nowrap/);
+  assert.match(r, /overflow:\s*hidden/);
+  assert.match(r, /text-overflow:\s*ellipsis/);
+  assert.match(r, /font-size:\s*clamp\(/);
 });
