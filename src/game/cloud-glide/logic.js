@@ -112,3 +112,25 @@ export function setPaused(state, paused) {
   const live = state.status === 'playing' || state.status === 'paused';
   return live && isPaused(state) !== paused ? step(state, { rise: false, pause: true }, 0) : state;
 }
+
+// ---- Feel rules (pure; main.js only draws them) ----
+// A press shorter than a frame still lifts the dog for this long (seconds), so a quick tap is never lost.
+export const RISE_MIN_HOLD = 0.09;
+export const isRising = ({ held, sinceDown }) => held || sinceDown < RISE_MIN_HOLD;
+
+// What happened between two steps of the same run: a heart lost, stars taken. A restart is not an event.
+export function feedbackEvents(before, after) {
+  if (before.status !== 'playing' || after.status === 'select') return { hit: false, stars: 0 };
+  if (before.dog !== after.dog || after.score < before.score) return { hit: false, stars: 0 };
+  return { hit: after.hearts < before.hearts, stars: Math.round((after.score - before.score) / STAR_POINTS) };
+}
+
+// Stretch along the vertical speed, area kept (sx * sy = 1). `soft` is the reduced-motion version.
+export function squashFor(vy, soft = false) {
+  const speed = Number.isFinite(vy) ? Math.min(MAX_VY, Math.abs(vy)) / MAX_VY : 0;
+  const sy = 1 + speed * (soft ? 0.04 : 0.16);
+  return { sx: 1 / sy, sy };
+}
+
+// The stage panel gives way to the page buttons (`reserve` canvas units at the right), staying beside the score panel.
+export const rightPanelWidth = (reserve) => Math.max(200, Math.min(280, W - 16 - reserve - 360));

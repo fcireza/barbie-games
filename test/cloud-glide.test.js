@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   W, H, DOG_X, DOG_R, GAP, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, INVULN, STAR_POINTS,
   createGame, startGame, nextStage, step, isPaused, setPaused,
+  RISE_MIN_HOLD, isRising, feedbackEvents, squashFor, rightPanelWidth,
 } from '../src/game/cloud-glide/logic.js';
 
 const seeded = (seed = 1) => () => {
@@ -201,4 +202,46 @@ test('page pause: pauses a running game, resumes it, and is a no-op on select an
     assert.equal(setPaused(idle, true), idle, status);
     assert.equal(isPaused(idle), false, status);
   }
+});
+
+test('a tap shorter than a frame still lifts the dog for a minimum hold, a held key rises as long as it is held', () => {
+  assert.equal(isRising({ held: true, sinceDown: 5 }), true);
+  assert.equal(isRising({ held: false, sinceDown: RISE_MIN_HOLD / 2 }), true, 'released within the minimum hold');
+  assert.equal(isRising({ held: false, sinceDown: RISE_MIN_HOLD }), false);
+  assert.equal(isRising({ held: false, sinceDown: Infinity }), false, 'no press yet or input cleared');
+});
+
+test('feedbackEvents reports a hit and the stars taken between two steps, and nothing otherwise', () => {
+  const before = playing({ y: 100 });
+  assert.deepEqual(feedbackEvents(before, step(before, none, 1 / 60)), { hit: false, stars: 0 });
+  const edge = step(playing({ y: 10 }), none, 1 / 60);
+  assert.deepEqual(feedbackEvents(playing({ y: 10 }), edge), { hit: true, stars: 0 });
+  const withStar = playing({ columns: [{ id: 1, x: DOG_X - 38, gapY: H / 2, gapH: 200, star: { taken: false } }], y: H / 2 });
+  const got = step(withStar, none, 1 / 60);
+  assert.deepEqual(feedbackEvents(withStar, got), { hit: false, stars: 1 });
+  assert.deepEqual(feedbackEvents(got, got), { hit: false, stars: 0 });
+});
+
+test('feedbackEvents ignores a new run: restarting resets hearts and score without being a hit', () => {
+  const over = { ...playing(), status: 'gameover', hearts: 0, score: 50 };
+  assert.deepEqual(feedbackEvents(over, playing()), { hit: false, stars: 0 });
+});
+
+test('squashFor stretches along the vertical speed, keeps the area, and softens when asked', () => {
+  assert.deepEqual(squashFor(0), { sx: 1, sy: 1 });
+  const fast = squashFor(380);
+  assert.ok(fast.sy > 1 && fast.sx < 1);
+  assert.ok(Math.abs(fast.sx * fast.sy - 1) < 1e-9);
+  assert.deepEqual(squashFor(-380), fast, 'rising and sinking at the same speed look alike');
+  const soft = squashFor(380, true);
+  assert.ok(soft.sy > 1 && soft.sy < fast.sy);
+  assert.deepEqual(squashFor(9999), fast, 'clamped at the maximum speed');
+  assert.deepEqual(squashFor(NaN), { sx: 1, sy: 1 });
+});
+
+test('the stage panel shrinks to stay clear of the page buttons and never below a readable width', () => {
+  assert.equal(rightPanelWidth(0), 280);
+  assert.ok(rightPanelWidth(120) <= 280 && rightPanelWidth(120) >= 200);
+  assert.equal(rightPanelWidth(384), 200);
+  assert.ok(W - 16 - 384 - rightPanelWidth(384) >= 346, 'never overlaps the score panel');
 });
