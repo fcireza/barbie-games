@@ -24,6 +24,13 @@ reviewed by the user before the next starts. Read until `## Log`.
   (`default-src 'self'`) holds: no inline scripts, no `data:` images.
 - **S5 Per game report.** The worker lists what it changed, which skill each change came from, the measured effect
   where measurable (for example gradients created per frame before and after), what it left out, and any risk.
+- **S6 Chrome outside the canvas on small frames** (L7). On small screens the pause and fullscreen buttons and the controls
+  strip no longer sit over the game. The game frame becomes a column: a 44 px bar on top with the buttons (right aligned),
+  the game (16:9 canvas, or the 4:3 emulator) in the middle, the controls strip below it as normal text (still one line,
+  still faint, still hidden while the poster shows). On large screens, and in fullscreen (real or simulated), the current
+  overlay layout stays. The size maths includes the extra height so the whole frame still fits `--game-room`. The games'
+  top-right HUD reserve (`measureReserve`) only counts buttons that actually overlap the canvas, so it is 0 when the
+  buttons are in the bar. Emulator players get the same bar (Detener on the left, fullscreen on the right).
 
 ## Tasks
 
@@ -35,6 +42,7 @@ reviewed by the user before the next starts. Read until `## Log`.
 - [x] T20 Memoria de Cristales. Commit: 756bb29
 - [x] T21 Valle de las Patitas. Commit: 13c1b11
 - [x] T22 Vestidor de Patitas. Commit: 772b169
+- [ ] T23 Chrome outside the canvas on small frames (S6). Commit: -
 
 ## Log
 
@@ -46,3 +54,4 @@ reviewed by the user before the next starts. Read until `## Log`.
 - L4 (T16b finding): the pause and fullscreen buttons covered 'Puntos' in the HUD (and the select-screen title on phones). Fixed with `measureReserve`; verified at 1280x800, 844x390 and 390x844. The controls strip (0.8rem, fixed in CSS px) looks large over a small landscape frame and covers the dog's feet: a candidate for a later pass, it belongs to the page, not to a game.
 - L5 (verification, T17-T22): headless Chrome via CDP on a clean worktree build of the committed code, no console errors. Seen working: Cloud Glide HUD and select title clear of the page buttons; Color Workshop wrong-mix hint ("Sobró 1 × Rojo"); Wardrobe caption chip, checkmarks, focus kept after swapping the character, save and reset messages; Crystal Memory cursor, flip and HUD; Paw Valley "E / Enter: hablar" prompt and HUD. NOT exercised: Rainbow Beat hit feedback and every sound (needs a listen), Paw Valley help celebration, Crystal Memory match/streak effects, real touch input, reduced-motion paths by eye.
 - L6 (new finding, open): the page strip and buttons still sit over game content on small frames. (a) Portrait phone: the top-right card of the Crystal Memory board is partly under the pause/fullscreen buttons. (b) Landscape phone: the bottom row of that board and the game's own bottom hints sit under the controls strip. Games reserve the top-right for text (safe-area.js) but not the bottom strip or board cells. Options: a bottom reserve in each game, or lay the buttons and the strip out of the canvas on small frames (a flex column frame; changes the --game-room sizing).
+- L7 (user, after the report): chose "sacar botones y franja del lienzo en pantallas chicas" ("si vamos con esa").
