@@ -29,6 +29,13 @@
       "tradeoff": "Es el más memorable como insignia y el mejor para el ícono de app, pero «Rincón Rosa» es más genérico como nombre, y el corazón-joystick no dice «retro» ni «patitas».",
       "width": 1440,
       "height": 1250
+    },
+    {
+      "file": "04-vista-previa-repositorio.html",
+      "title": "Vista previa del repositorio",
+      "tradeoff": "Imagen social de 1280×640 para GitHub: logo, nombre, qué es el proyecto y cuatro portadas de los juegos propios; texto en inglés, como el README",
+      "width": 1280,
+      "height": 640
     }
   ]
 }
