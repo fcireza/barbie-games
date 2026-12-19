@@ -4,9 +4,12 @@ import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
+import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
+import { measureReserve } from '../safe-area.js';
 import {
   POTS, STRIPE_ORDER, STRIPES, RECIPES, POT_COLORS, STRIPE_COLORS,
   createGame, addDrop, mixBowl, emptyBowl, pauseGame, resumeGame, currentTarget, mixedColor, starsFor,
+  mixHint, approach, blendHex, touchSize, pickPot,
 } from './logic.js';
 
 const W = 960;
@@ -26,8 +29,45 @@ const CARD_TEXT = 90; // card height below the character area
 const CARDS = pickLayout(PLAYERS, { x: 60, y: 135, w: 840, h: 250, gap: 30 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
 const RESULT_DOGS = pickLayout(PLAYERS, { x: 90, y: 345, w: 780, h: 140, gap: 0 });
 const BRIDGE = { x: 755, y: 250, outer: 160, band: 14 };
+const POP_TIME = 0.5; // seconds the newest stripe takes to pop in
+const BIT_LIFE = 0.7; // seconds a sparkle of the stripe burst lives
 
 const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+const POT_HIT = Object.fromEntries(POTS.map((p) => [p, { x: POT_POS[p].x, y: POT_POS[p].y - 5 }]));
+const POT_PRESS = 0.15; // seconds a pressed pot or button stays squashed
+const DROP_TIME = 0.3;
+// Canvas units kept free on the right of the top row: the page's pause and fullscreen buttons float over it.
+let reserve = 0;
+// Center for a centered title of half-width `half`: moves left only when it would reach the buttons.
+const safeCx = (half) => (W / 2 + half + 12 <= W - reserve ? W / 2 : (W - reserve) / 2);
+// A button's hit area, grown around its center to at least 44 CSS pixels on a small screen.
+const hitRect = (b, scale) => {
+  const w = touchSize(b.w, scale);
+  const h = touchSize(b.h, scale);
+  return { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h };
+};
+
+// Offscreen cache for static layers: gradients and paths are painted once, a frame only blits them.
+const layers = new Map();
+function layer(key, w, h, paint) {
+  let c = layers.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    paint(c.getContext('2d'));
+    layers.set(key, c);
+  }
+  return c;
+}
+
+// A soft glow is a radial gradient: paint it once per size and colour, then blit it with the alpha.
+function glowSprite(ctx, x, y, r, rgb, alpha) {
+  const pad = Math.ceil(r);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(layer(`glow${pad}-${rgb}`, pad * 2, pad * 2, (g) => glow(g, pad, pad, pad, rgb, 1)), x - pad, y - pad);
+  ctx.globalAlpha = 1;
+}
 
 function panel(ctx, x, y, w, h, radius, fill, stroke) {
   ctx.beginPath();
@@ -50,11 +90,12 @@ function text(ctx, str, x, y, size, align = 'center', fill = INK, maxWidth) {
 }
 
 function drawBackground(ctx, time) {
-  const g = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [0.65, '#f3dcff'], [1, '#ffe3f3']]);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  glow(ctx, 160, 60, 220, '255,255,255', 0.6);
-  glow(ctx, 800, 480, 260, '255,190,230', 0.4);
+  ctx.drawImage(layer('backdrop', W, H, (g) => {
+    g.fillStyle = stops(g.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [0.65, '#f3dcff'], [1, '#ffe3f3']]);
+    g.fillRect(0, 0, W, H);
+    glow(g, 160, 60, 220, '255,255,255', 0.6);
+    glow(g, 800, 480, 260, '255,190,230', 0.4);
+  }), 0, 0);
   for (let i = 0; i < 9; i++) {
     const tw = 0.5 + 0.5 * Math.sin(time * 2 + i * 1.7);
     sparkle(ctx, 40 + ((i * 113) % 900), 30 + ((i * 71) % 480), 4 + tw * 4, `rgba(255,255,255,${0.35 + tw * 0.4})`);
@@ -62,7 +103,8 @@ function drawBackground(ctx, time) {
 }
 
 // Rainbow bridge: `count` finished stripes (outermost = red), the rest drawn as faint outlines.
-function drawBridge(ctx, cx, cy, outer, band, count, time, pulse = 0) {
+// `pop` is the newest stripe's progress 0..1 (it grows in with overshoot, or just fades in when `soft`).
+function drawBridge(ctx, cx, cy, outer, band, count, time, pulse = 0, pop = 1, soft = false) {
   ctx.save();
   ctx.lineCap = 'butt';
   for (let i = 0; i < STRIPES; i++) {
@@ -72,7 +114,13 @@ function drawBridge(ctx, cx, cy, outer, band, count, time, pulse = 0) {
     ctx.lineWidth = band;
     if (i < count) {
       ctx.strokeStyle = STRIPE_COLORS[STRIPE_ORDER[i]];
+      if (i === count - 1 && pop < 1) {
+        ctx.lineWidth = soft ? band : band * easeOutBack(pop);
+        ctx.globalAlpha = soft ? pop : Math.min(1, pop * 3);
+      }
       ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = band;
       if (i === count - 1 && pulse > 0) {
         ctx.strokeStyle = `rgba(255,255,255,${pulse * 0.7})`;
         ctx.stroke();
@@ -100,53 +148,81 @@ function drawBridge(ctx, cx, cy, outer, band, count, time, pulse = 0) {
   }
 }
 
-function drawPot(ctx, pot, strings, time, pressed) {
-  const { x, y } = POT_POS[pot];
-  const col = POT_COLORS[pot];
-  const dy = pressed > 0 ? 4 : 0;
-  glow(ctx, x, y + 10, 80, '255,255,255', 0.5);
-  // body
-  const g = stops(ctx.createLinearGradient(x - POT_R, 0, x + POT_R, 0), [[0, mix(col, -0.2)], [0.45, col], [1, mix(col, -0.3)]]);
-  ctx.beginPath();
-  ctx.roundRect(x - POT_R, y - 20 + dy, POT_R * 2, 66, [10, 10, 28, 28]);
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(74,42,82,0.35)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // paint surface and rim
-  ellipse(ctx, x, y - 20 + dy, POT_R, 14, mix(col, 0.35));
-  ellipse(ctx, x, y - 18 + dy, POT_R - 8, 9, col);
-  ellipse(ctx, x - 12, y - 21 + dy, 10, 3, 'rgba(255,255,255,0.55)');
-  // label
-  panel(ctx, x - 40, y + 52, 80, 28, 14, 'rgba(255,255,255,0.8)');
-  text(ctx, strings.pots[pot], x, y + 72, 16);
-  circle(ctx, x - POT_R + 4, y - 36 + dy, 13, PINK);
-  text(ctx, POT_KEYS[pot], x - POT_R + 4, y - 31 + dy, 15, 'center', '#ffffff');
+// The pot body, rim, label and key badge never change: painted once per pot, then blitted (and squashed) per frame.
+function potSprite(pot, strings) {
+  return layer(`pot-${pot}-${strings.pots[pot]}`, 120, 150, (g) => {
+    const x = 60;
+    const y = 60;
+    const col = POT_COLORS[pot];
+    g.beginPath();
+    g.roundRect(x - POT_R, y - 20, POT_R * 2, 66, [10, 10, 28, 28]);
+    g.fillStyle = stops(g.createLinearGradient(x - POT_R, 0, x + POT_R, 0), [[0, mix(col, -0.2)], [0.45, col], [1, mix(col, -0.3)]]);
+    g.fill();
+    g.strokeStyle = 'rgba(74,42,82,0.35)';
+    g.lineWidth = 2;
+    g.stroke();
+    ellipse(g, x, y - 20, POT_R, 14, mix(col, 0.35));
+    ellipse(g, x, y - 18, POT_R - 8, 9, col);
+    ellipse(g, x - 12, y - 21, 10, 3, 'rgba(255,255,255,0.55)');
+    panel(g, x - 40, y + 52, 80, 28, 14, 'rgba(255,255,255,0.8)');
+    text(g, strings.pots[pot], x, y + 72, 16);
+    circle(g, x - POT_R + 4, y - 36, 13, PINK);
+    text(g, POT_KEYS[pot], x - POT_R + 4, y - 31, 15, 'center', '#ffffff');
+  });
 }
 
-function drawBowl(ctx, bowl, strings, time) {
+// `press` is 0..1 (1 = just pressed): the pot squashes toward its base and springs back; `hover` lifts it a little.
+function drawPot(ctx, pot, strings, press, hover, soft) {
+  const { x, y } = POT_POS[pot];
+  glowSprite(ctx, x, y + 10, 80, '255,255,255', hover ? 0.85 : 0.5);
+  const squash = easeOutCubic(press) * (soft ? 0.03 : 0.12);
+  const lift = hover ? 1.05 : 1;
+  ctx.save();
+  ctx.translate(x, y + 46);
+  ctx.scale(lift * (1 + squash), lift * (1 - squash * 1.3));
+  ctx.translate(-x, -(y + 46));
+  ctx.drawImage(potSprite(pot, strings), x - 60, y - 60);
+  ctx.restore();
+}
+
+// `view` is the displayed liquid ({ level, color }), eased toward the real bowl; `ripple` 0..1 rings the surface after a drop lands.
+function drawBowl(ctx, bowl, strings, time, view, ripple) {
   const { x, y, rx, ry } = BOWL;
   const total = POTS.reduce((n, p) => n + bowl[p], 0);
-  const color = mixedColor(bowl);
-  glow(ctx, x, y + 30, 190, color ? hexRgb(color) : '255,255,255', color ? 0.35 : 0.3);
+  const target = mixedColor(bowl);
+  const color = view.level > 0.5 ? view.color : null;
+  const rgb = target ? hexRgb(target) : '255,255,255';
+  ctx.globalAlpha = target ? 0.35 : 0.3;
+  ctx.drawImage(layer(`bowlglow-${rgb}`, 190, 190, (g) => glow(g, 95, 95, 95, rgb, 1)), x - 190, y + 30 - 190, 380, 380);
+  ctx.globalAlpha = 1;
   // back wall
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI);
-  ctx.closePath();
-  ctx.fillStyle = stops(ctx.createLinearGradient(0, y, 0, y + ry), [[0, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,210,235,0.85)']]);
-  ctx.fill();
-  // liquid (level rises with drops)
+  ctx.drawImage(layer('bowlwall', rx * 2 + 8, ry + 8, (g) => {
+    g.beginPath();
+    g.ellipse(rx + 4, 4, rx, ry, 0, 0, Math.PI);
+    g.closePath();
+    g.fillStyle = stops(g.createLinearGradient(0, 4, 0, 4 + ry), [[0, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,210,235,0.85)']]);
+    g.fill();
+  }), x - rx - 4, y - 4);
+  // liquid: its level and color ease toward the bowl, so a drop or a drained mix reads as a change, not a jump
   if (color) {
-    const level = 18 + total * 9;
+    const level = view.level;
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI);
     ctx.closePath();
     ctx.clip();
-    ctx.fillStyle = stops(ctx.createLinearGradient(0, y, 0, y + ry), [[0, mix(color, 0.2)], [1, mix(color, -0.25)]]);
+    ctx.fillStyle = color;
     ctx.fillRect(x - rx, y + ry - level, rx * 2, level);
-    ellipse(ctx, x, y + ry - level, rx * (1 - level / (ry * 3.2)), 12, mix(color, 0.35));
+    ctx.fillStyle = 'rgba(60,20,80,0.2)';
+    ctx.fillRect(x - rx, y + ry - level * 0.45, rx * 2, level * 0.45);
+    ellipse(ctx, x, y + ry - level, rx * (1 - level / (ry * 3.2)), 12 + ripple * 5, mix(color, 0.35));
+    if (ripple > 0) {
+      ctx.strokeStyle = `rgba(255,255,255,${ripple * 0.7})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y + ry - level, 20 + (1 - ripple) * 60, 5 + (1 - ripple) * 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
   ctx.beginPath();
@@ -185,11 +261,13 @@ function hexRgb(hex) {
   return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
 }
 
-function button(ctx, b, label, fill, pressed) {
-  const dy = pressed > 0 ? 3 : 0;
+function button(ctx, b, label, fill, press, enabled, hover) {
+  const dy = press > 0 ? 3 : hover && enabled ? -2 : 0;
+  ctx.globalAlpha = enabled ? 1 : 0.55; // nothing to mix or empty: the button rests
   panel(ctx, b.x, b.y + dy + 4, b.w, b.h, 25, 'rgba(120,40,100,0.25)');
-  panel(ctx, b.x, b.y + dy, b.w, b.h, 25, fill, '#ffffff');
+  panel(ctx, b.x, b.y + dy, b.w, b.h, 25, fill, hover && enabled ? PINK : '#ffffff');
   text(ctx, label, b.x + b.w / 2, b.y + dy + 33, 22, 'center', '#ffffff', b.w - 20);
+  ctx.globalAlpha = 1;
 }
 
 function drawTarget(ctx, s, strings) {
@@ -214,37 +292,49 @@ function drawWorkshop(ctx, g, strings, time) {
   // right panel: bridge, progress, dog, message
   panel(ctx, 580, 20, 350, 500, 32, 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.9)');
   text(ctx, `${strings.bridge} ${s.stripes}/${STRIPES}`, 755, 305, 22, 'center', PINK);
-  drawBridge(ctx, BRIDGE.x, BRIDGE.y, BRIDGE.outer, BRIDGE.band, s.stripes, time, g.flash);
-  const jump = g.flash > 0 ? Math.abs(Math.sin(time * 12)) * 18 : 0;
+  drawBridge(ctx, BRIDGE.x, BRIDGE.y, BRIDGE.outer, BRIDGE.band, s.stripes, time, g.reduced ? 0 : g.flash, Math.min(1, g.popT / POP_TIME), g.reduced);
+  const jump = g.flash > 0 && !g.reduced ? Math.abs(Math.sin(time * 12)) * 18 : 0;
   characters.drawFitted(ctx, dog, 755, 400 - jump, 48, time + (g.flash > 0 ? time * 2 : 0), looks);
   if (g.flash > 0) for (let i = 0; i < 3; i++) heart(ctx, 700 + i * 55, 335 - ((time * 40 + i * 20) % 30), 9, `rgba(255,90,170,${g.flash})`);
   const msg = g.message || strings.start;
   panel(ctx, 600, 450, 310, 56, 22, g.messageKind === 'wrong' ? 'rgba(255,225,235,0.95)' : 'rgba(255,255,255,0.9)');
   text(ctx, msg, 755, 484, 15, 'center', INK, 290);
   // workshop
-  for (const p of POTS) drawPot(ctx, p, strings, time, g.pressed[p] ?? 0);
+  for (const p of POTS) drawPot(ctx, p, strings, (g.pressed[p] ?? 0) / POT_PRESS, g.hover === p, g.reduced);
   if (g.drop) {
     const { pot, t } = g.drop;
     const from = POT_POS[pot];
-    const k = t / 0.3;
-    circle(ctx, from.x + (BOWL.x - from.x) * k, from.y + 10 + (BOWL.y - 10 - from.y) * k * k, 9, POT_COLORS[pot]);
+    const k = Math.min(1, t / DROP_TIME);
+    const stretch = g.reduced ? 0 : 0.5 * k; // the drop lengthens as it falls
+    ellipse(ctx, from.x + (BOWL.x - from.x) * easeOutCubic(k), from.y + 10 + (BOWL.y - 10 - from.y) * k * k, 9 * (1 - stretch * 0.3), 9 * (1 + stretch), POT_COLORS[pot]);
   }
-  drawBowl(ctx, s.bowl, strings, time);
-  button(ctx, BTN_MIX, strings.mix, PINK, g.pressed.mix ?? 0);
-  button(ctx, BTN_EMPTY, strings.empty, '#8a63d2', g.pressed.empty ?? 0);
+  const wobble = shakeOffset(g.trauma, time, 6); // a wrong mix gives the bowl a short wobble (never under reduced motion)
+  ctx.save();
+  ctx.translate(wobble.x, wobble.y);
+  drawBowl(ctx, s.bowl, strings, time, g.view, g.ripple);
+  ctx.restore();
+  for (const b of g.bits) sparkle(ctx, b.x, b.y, 7 * (1 - b.t / BIT_LIFE), `rgba(255,255,255,${0.95 * (1 - b.t / BIT_LIFE)})`);
+  const filled = POTS.some((p) => s.bowl[p] > 0);
+  button(ctx, BTN_MIX, strings.mix, PINK, g.pressed.mix ?? 0, filled, g.hover === 'mix');
+  button(ctx, BTN_EMPTY, strings.empty, '#8a63d2', g.pressed.empty ?? 0, filled, g.hover === 'empty');
   text(ctx, strings.keysHint, 290, 535, 13, 'center', 'rgba(74,42,82,0.8)', 440);
 }
 
 function drawSelect(ctx, strings, chosen, time, looks) {
   drawBackground(ctx, time);
-  panel(ctx, W / 2 - 250, 22, 500, 108, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.title, W / 2, 76, 44, 'center', PINK, 470);
-  text(ctx, strings.pickTitle, W / 2, 112, 22);
+  const cx = safeCx(250);
+  panel(ctx, cx - 250, 22, 500, 108, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
+  text(ctx, strings.title, cx, 76, 44, 'center', PINK, 470);
+  text(ctx, strings.pickTitle, cx, 112, 22);
   CARDS.forEach((card, i) => {
     const on = i === chosen;
-    if (on) glow(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
-    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? PINK : 'rgba(224,33,138,0.25)');
+    if (on) glowSprite(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
+    ctx.drawImage(layer(`card-${card.w}-${card.h}`, card.w + 4, card.h + 4, (g) => {
+      panel(g, 2, 2, card.w, card.h, 28, stops(g.createLinearGradient(0, 2, 0, 2 + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), 'rgba(224,33,138,0.25)');
+    }), card.x - 2, card.y - 2);
     if (on) {
+      ctx.beginPath();
+      ctx.roundRect(card.x, card.y, card.w, card.h, 28);
       ctx.strokeStyle = PINK;
       ctx.lineWidth = 5;
       ctx.stroke();
@@ -261,7 +351,7 @@ function drawWon(ctx, g, strings, time) {
   const { s, dog } = g;
   drawBackground(ctx, time);
   panel(ctx, 60, 24, 840, 492, 36, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.95)');
-  text(ctx, strings.winTitle, W / 2, 80, 42, 'center', PINK, 560);
+  text(ctx, strings.winTitle, safeCx(280), 80, 42, 'center', PINK, 560);
   drawBridge(ctx, W / 2, 232, 120, 11, STRIPES, time);
   // every player cheers; the chosen dog bounces a little higher
   RESULT_DOGS.forEach((d, i) => {
@@ -287,7 +377,8 @@ function start() {
   const storage = getStorage();
   const looks = loadLooks(storage);
   let chosen = Math.max(0, CARDS.findIndex((c) => c.id === loadDog(storage)));
-  const g = { screen: 'select', s: createGame(), dog: CARDS[chosen].id, looks: null, flash: 0, message: '', messageKind: '', pressed: {}, drop: null, all: looks };
+  const g = { screen: 'select', s: createGame(), dog: CARDS[chosen].id, looks: null, flash: 0, message: '', messageKind: '', pressed: {}, drop: null, all: looks,
+    hover: null, popT: POP_TIME, bits: [], trauma: 0, ripple: 0, reduced: false, view: { level: 0, color: '#ffffff', from: '#ffffff', to: '#ffffff', t: 1 } };
 
   const pickDog = () => {
     g.dog = CARDS[chosen].id;
@@ -297,6 +388,10 @@ function start() {
     g.s = createGame();
     g.message = '';
     g.flash = 0;
+    g.bits = [];
+    g.popT = POP_TIME;
+    g.trauma = 0;
+    g.view = { level: 0, color: '#ffffff', from: '#ffffff', to: '#ffffff', t: 1 };
   };
   // Pause only exists while a level is on screen (not in the menu or the result).
   const isPaused = () => g.screen === 'play' && g.s.paused;
@@ -310,7 +405,7 @@ function start() {
     pauseBinding.sync();
   };
   const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
-  const press = (key) => { g.pressed[key] = 0.15; };
+  const press = (key) => { g.pressed[key] = POT_PRESS; };
   const add = (pot) => {
     const next = addDrop(g.s, pot);
     press(pot);
@@ -323,14 +418,28 @@ function start() {
     const next = mixBowl(g.s);
     if (next === g.s) return;
     const id = currentTarget(g.s);
+    const prev = g.s;
     g.s = next;
+    g.reduced = reducedMotion();
     if (next.lastResult === 'match') {
       g.message = strings.ok.replace('{color}', strings.colors[id]);
       g.messageKind = 'ok';
       g.flash = 1;
+      g.popT = 0;
+      if (!g.reduced) { // a small burst of sparkles along the stripe that just landed
+        const r = BRIDGE.outer - (next.stripes - 1) * BRIDGE.band - BRIDGE.band / 2;
+        for (let j = 0; j < 10; j++) {
+          const a = Math.PI + ((j + 0.5) / 10) * Math.PI;
+          g.bits.push({ x: BRIDGE.x + Math.cos(a) * r, y: BRIDGE.y + Math.sin(a) * r, vx: Math.cos(a) * 45, vy: Math.sin(a) * 45 - 20, t: 0 });
+        }
+        g.bits.splice(0, Math.max(0, g.bits.length - 24));
+      }
     } else {
-      g.message = strings.wrong;
+      const hint = mixHint(prev.bowl, id); // says what was missing or extra: a gentle nudge, not a punishment
+      const line = hint && (hint.kind === 'missing' ? strings.wrongMissing : strings.wrongExtra);
+      g.message = line ? line.replace('{n}', hint.n).replace('{pot}', strings.pots[hint.pot]) : strings.wrong;
       g.messageKind = 'wrong';
+      if (!g.reduced) g.trauma = addTrauma(g.trauma, 0.45);
     }
     if (next.status === 'won') g.screen = 'won';
   };
@@ -371,6 +480,20 @@ function start() {
     if (handled) e.preventDefault();
   });
 
+  // What a point on the canvas hits in the workshop; targets grow to 44 CSS px on small screens.
+  const hitAt = (e) => {
+    const p = toCanvas(e);
+    const scale = canvas.getBoundingClientRect().width / W;
+    const pot = pickPot(p, POT_HIT, Math.max(POT_R + 14, touchSize(POT_R * 2, scale) / 2));
+    if (pot) return pot;
+    return inside(p, hitRect(BTN_MIX, scale)) ? 'mix' : inside(p, hitRect(BTN_EMPTY, scale)) ? 'empty' : null;
+  };
+  canvas.addEventListener('pointermove', (e) => {
+    g.hover = g.screen === 'play' && !isPaused() && e.pointerType !== 'touch' ? hitAt(e) : null;
+    canvas.style.cursor = g.hover ? 'pointer' : '';
+  });
+  canvas.addEventListener('pointerleave', () => { g.hover = null; canvas.style.cursor = ''; });
+  window.addEventListener('blur', () => { g.hover = null; g.pressed = {}; }); // nothing stays lit or squashed when focus leaves
   canvas.addEventListener('pointerdown', (e) => {
     if (isPaused()) {
       resume();
@@ -381,10 +504,10 @@ function start() {
       const i = CARDS.findIndex((c) => inside(p, c));
       if (i >= 0) { chosen = i; pickDog(); }
     } else if (g.screen === 'play') {
-      const pot = POTS.find((id) => Math.hypot(p.x - POT_POS[id].x, p.y - POT_POS[id].y + 5) <= POT_R + 14);
-      if (pot) add(pot);
-      else if (inside(p, BTN_MIX)) doMix();
-      else if (inside(p, BTN_EMPTY)) doEmpty();
+      const hit = hitAt(e);
+      if (POTS.includes(hit)) add(hit);
+      else if (hit === 'mix') doMix();
+      else if (hit === 'empty') doEmpty();
     } else pickDog();
   });
 
@@ -399,8 +522,29 @@ function start() {
     for (const k of Object.keys(g.pressed)) g.pressed[k] = Math.max(0, g.pressed[k] - dt);
     if (g.drop) {
       g.drop.t += dt;
-      if (g.drop.t >= 0.3) g.drop = null;
+      if (g.drop.t >= DROP_TIME) {
+        g.drop = null;
+        g.ripple = g.reduced ? 0.4 : 1; // the drop lands: ring the surface
+      }
     }
+    g.reduced = reducedMotion();
+    g.ripple = Math.max(0, g.ripple - dt * 2.5);
+    g.popT = Math.min(POP_TIME, g.popT + dt);
+    g.trauma = decayTrauma(g.trauma, dt, 1.6);
+    for (const b of g.bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 90 * dt; }
+    g.bits = g.bits.filter((b) => b.t < BIT_LIFE);
+    // liquid shown in the bowl eases to the real one: level rises per drop, color blends to the new mix
+    const v = g.view;
+    const mixed = mixedColor(g.s.bowl);
+    if (mixed && mixed !== v.to) {
+      v.from = v.level > 1 ? v.color : mixed;
+      v.to = mixed;
+      v.t = 0;
+    }
+    v.t = approach(v.t, 1, dt, 9);
+    v.color = blendHex(v.from, v.to, v.t);
+    v.level = approach(v.level, mixed ? 18 + POTS.reduce((n, p) => n + g.s.bowl[p], 0) * 9 : 0, dt, 10);
+    reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
     if (g.screen === 'select') drawSelect(ctx, strings, chosen, time, looks);
     else if (g.screen === 'play') drawWorkshop(ctx, g, strings, time);
     else drawWon(ctx, g, strings, time);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { es as stringsEs, en as stringsEn } from '../src/game/color-workshop/strings.js';
 import {
   RECIPES, STRIPE_ORDER, STRIPES, createGame, addDrop, mixBowl, emptyBowl, pauseGame, resumeGame, matchRecipe, mixedColor, starsFor, currentTarget,
+  MAX_DROPS, POTS, mixHint, approach, blendHex, touchSize, pickPot,
 } from '../src/game/color-workshop/logic.js';
 
 const pour = (state, pots) => pots.reduce((s, p) => addDrop(s, p), state);
@@ -141,4 +142,61 @@ test('pause is a no-op when the level is finished', () => {
 
 test('game strings carry the pause labels in both languages', () => {
   for (const { game } of [stringsEs, stringsEn]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
+});
+
+// ---- Polish rules (game-polish T18) ----
+test('every level is solvable: each recipe is distinct, fits the bowl and a perfect run wins with no mistakes', () => {
+  const keys = STRIPE_ORDER.map((id) => POTS.map((p) => RECIPES[id][p] ?? 0).join(','));
+  assert.equal(new Set(keys).size, STRIPES);
+  let s = createGame();
+  for (const id of STRIPE_ORDER) {
+    const drops = POTS.flatMap((p) => Array(RECIPES[id][p] ?? 0).fill(p));
+    assert.ok(drops.length >= 1 && drops.length <= MAX_DROPS, id);
+    s = mixBowl(pour(s, drops));
+    assert.equal(s.lastResult, 'match', id);
+  }
+  assert.equal(s.status, 'won');
+  assert.equal(s.mistakes, 0);
+});
+
+test('mixHint names the first missing paint, else the first extra one, else nothing', () => {
+  assert.deepEqual(mixHint({ red: 1, yellow: 0, blue: 0 }, 'orange'), { kind: 'missing', pot: 'yellow', n: 1 });
+  assert.deepEqual(mixHint({ red: 1, yellow: 0, blue: 1 }, 'indigo'), { kind: 'missing', pot: 'blue', n: 1 });
+  assert.deepEqual(mixHint({ red: 2, yellow: 0, blue: 0 }, 'red'), { kind: 'extra', pot: 'red', n: 1 });
+  assert.equal(mixHint({ red: 1, yellow: 0, blue: 0 }, 'red'), null);
+  assert.equal(mixHint({ red: 1, yellow: 0, blue: 0 }, null), null);
+});
+
+test('approach eases toward the target without overshooting and settles exactly', () => {
+  const a = approach(0, 10, 0.016, 12);
+  assert.ok(a > 0 && a < 10);
+  assert.ok(approach(a, 10, 0.016, 12) > a);
+  assert.equal(approach(9.9999, 10, 0.016, 12), 10);
+  assert.equal(approach(5, 5, 0.016, 12), 5);
+  assert.equal(approach(3, 10, 0, 12), 3);
+});
+
+test('blendHex mixes two colors by t and clamps t', () => {
+  assert.equal(blendHex('#000000', '#ffffff', 0), '#000000');
+  assert.equal(blendHex('#000000', '#ffffff', 1), '#ffffff');
+  assert.equal(blendHex('#ff0000', '#0000ff', 0.5), '#800080');
+  assert.equal(blendHex('#ff0000', '#0000ff', 7), '#0000ff');
+  assert.equal(blendHex('#ff0000', '#0000ff', -3), '#ff0000');
+});
+
+test('touchSize grows a target to 44 CSS pixels on small screens and never shrinks it', () => {
+  assert.equal(touchSize(50, 0.375), 44 / 0.375);
+  assert.equal(touchSize(50, 1), 50);
+  assert.equal(touchSize(50, 0), 50);
+});
+
+test('pickPot chooses the nearest paint pot within reach', () => {
+  const pots = { red: { x: 100, y: 100 }, yellow: { x: 200, y: 100 }, blue: { x: 300, y: 100 } };
+  assert.equal(pickPot({ x: 190, y: 100 }, pots, 120), 'yellow');
+  assert.equal(pickPot({ x: 140, y: 100 }, pots, 120), 'red');
+  assert.equal(pickPot({ x: 100, y: 400 }, pots, 120), null);
+});
+
+test('the new feedback strings exist in both languages', () => {
+  for (const { game } of [stringsEs, stringsEn]) for (const key of ['wrongMissing', 'wrongExtra']) assert.ok(game[key]?.includes('{n}') && game[key].includes('{pot}'), key);
 });

@@ -79,3 +79,49 @@ export function mixedColor(bowl) {
   const ch = (shift) => Math.round(POTS.reduce((sum, p) => sum + ((parseInt(POT_COLORS[p].slice(1), 16) >> shift) & 255) * bowl[p], 0) / total);
   return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, '0')).join('')}`;
 }
+
+// First thing a wrong bowl lacks (else the first thing it has too much of) against the target recipe; null when it is exact.
+export function mixHint(bowl, targetId) {
+  const recipe = RECIPES[targetId];
+  if (!recipe) return null;
+  for (const kind of ['missing', 'extra']) {
+    for (const pot of POTS) {
+      const n = kind === 'missing' ? (recipe[pot] ?? 0) - bowl[pot] : bowl[pot] - (recipe[pot] ?? 0);
+      if (n > 0) return { kind, pot, n };
+    }
+  }
+  return null;
+}
+
+// Frame-rate independent ease toward a target (rate per second); snaps when it is close enough to see no difference.
+export function approach(current, target, dt, rate) {
+  const next = current + (target - current) * (1 - Math.exp(-rate * Math.max(0, dt)));
+  return Math.abs(target - next) < 0.001 ? target : next;
+}
+
+// Blend of two #rrggbb colors, t clamped to 0..1.
+export function blendHex(a, b, t) {
+  const k = Math.min(1, Math.max(0, t));
+  const ch = (shift) => {
+    const from = (parseInt(a.slice(1), 16) >> shift) & 255;
+    const to = (parseInt(b.slice(1), 16) >> shift) & 255;
+    return Math.round(from + (to - from) * k).toString(16).padStart(2, '0');
+  };
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}
+
+// A hit area of `size` canvas units that is at least `min` CSS pixels on screen (cssPerUnit = displayed size / canvas size).
+export function touchSize(size, cssPerUnit, min = 44) {
+  return cssPerUnit > 0 ? Math.max(size, min / cssPerUnit) : size;
+}
+
+// The nearest pot (positions by id) within `reach` of the point, or null.
+export function pickPot(point, positions, reach) {
+  let best = null;
+  let bestD = reach;
+  for (const pot of POTS) {
+    const d = Math.hypot(point.x - positions[pot].x, point.y - positions[pot].y);
+    if (d <= bestD) { best = pot; bestD = d; }
+  }
+  return best;
+}
