@@ -75,6 +75,14 @@ function layer(key, w, h, paint) {
   return c;
 }
 
+// A soft glow is a radial gradient: paint it once per size and colour, then blit it with the alpha.
+function glowSprite(ctx, x, y, r, rgb, alpha) {
+  const pad = Math.ceil(r);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(layer(`glow${pad}-${rgb}`, pad * 2, pad * 2, (g) => glow(g, pad, pad, pad, rgb, 1)), x - pad, y - pad);
+  ctx.globalAlpha = 1;
+}
+
 // ---- Crystals ----
 function drawCrystal(ctx, c, time) {
   const hex = HEX[c.color] || '#ffffff';
@@ -91,7 +99,7 @@ function drawCrystal(ctx, c, time) {
   ctx.save();
   ctx.translate(c.x, c.y);
   ctx.rotate(Math.sin(time * 3 + id) * 0.2);
-  glow(ctx, 0, 0, r * 2.4, rgbOf(hex), 0.5);
+  glowSprite(ctx, 0, 0, r * 2.4, rgbOf(hex), 0.5);
   const pts = { tl: [-0.42, -1.0], tr: [0.42, -1.0], l: [-0.9, -0.3], rt: [0.9, -0.3], b: [0, 1.2], m: [0, -0.3] };
   const facet = (names, fill) => {
     ctx.beginPath();
@@ -124,25 +132,41 @@ function rgbOf(hex) {
 }
 
 // ---- Storm clouds ----
+// The cloud body is seven radial gradients: paint it once per radius (calm and lit) and blit it.
+function stormSprite(r, lit) {
+  const w = Math.ceil(r * 2.8);
+  const h = Math.ceil(r * 2.4);
+  return layer(`storm${r}${lit ? 'lit' : ''}`, w, h, (g) => {
+    const puff = (dx, dy, k, light, dark) => {
+      const px = r * 1.4 + dx * r;
+      const py = r * 1.2 + dy * r;
+      const pr = k * r;
+      const grad = g.createRadialGradient(px - pr * 0.3, py - pr * 0.4, pr * 0.1, px, py, pr);
+      stops(grad, [[0, light], [1, dark]]);
+      g.beginPath();
+      g.arc(px, py, pr, 0, Math.PI * 2);
+      g.fillStyle = grad;
+      g.fill();
+    };
+    for (const [dx, dy, k] of [[-0.7, 0.2, 0.55], [0.75, 0.2, 0.55], [0, -0.35, 0.7]]) puff(dx, dy, k, '#4c4666', '#26213a');
+    for (const [dx, dy, k] of [[-0.5, 0.1, 0.62], [0.55, 0.1, 0.6], [0.05, -0.2, 0.75], [0, 0.35, 0.6]]) puff(dx, dy, k, lit ? mix('#7a7396', 0.5) : '#7a7396', '#38314f');
+  });
+}
+
 function drawStorm(ctx, c, time, calm) {
   const r = c.r;
   const seed = (Number(c.id) || 0) * 0.77;
   const phase = mod(time + seed, FLASH_PERIOD);
   const flash = !calm && phase < FLASH_LENGTH ? 1 - phase / FLASH_LENGTH : 0;
-  glow(ctx, c.x, c.y + r * 0.2, r * 2, '120,90,170', 0.25);
-  const puff = (dx, dy, k, light, dark) => {
-    const px = c.x + dx * r;
-    const py = c.y + dy * r;
-    const pr = k * r;
-    const g = ctx.createRadialGradient(px - pr * 0.3, py - pr * 0.4, pr * 0.1, px, py, pr);
-    stops(g, [[0, light], [1, dark]]);
-    ctx.beginPath();
-    ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fillStyle = g;
-    ctx.fill();
-  };
-  for (const [dx, dy, k] of [[-0.7, 0.2, 0.55], [0.75, 0.2, 0.55], [0, -0.35, 0.7]]) puff(dx, dy, k, '#4c4666', '#26213a');
-  for (const [dx, dy, k] of [[-0.5, 0.1, 0.62], [0.55, 0.1, 0.6], [0.05, -0.2, 0.75], [0, 0.35, 0.6]]) puff(dx, dy, k, flash ? mix('#7a7396', flash * 0.5) : '#7a7396', '#38314f');
+  glowSprite(ctx, c.x, c.y + r * 0.2, r * 2, '120,90,170', 0.25);
+  const sw = Math.ceil(r * 2.8);
+  const sh = Math.ceil(r * 2.4);
+  ctx.drawImage(stormSprite(r, false), c.x - r * 1.4, c.y - r * 1.2, sw, sh);
+  if (flash) {
+    ctx.globalAlpha = flash; // the lit body fades in over the calm one, as the old per-puff mix did
+    ctx.drawImage(stormSprite(r, true), c.x - r * 1.4, c.y - r * 1.2, sw, sh);
+    ctx.globalAlpha = 1;
+  }
   const bx = c.x;
   const by = c.y + r * 0.5;
   ctx.lineJoin = 'round';
@@ -154,7 +178,7 @@ function drawStorm(ctx, c, time, calm) {
   ctx.strokeStyle = `rgba(255,224,90,${0.35 + 0.65 * flash})`;
   ctx.lineWidth = 3;
   ctx.stroke();
-  if (flash) glow(ctx, bx - 3, by + r * 0.4, r * 1.2, '255,240,160', 0.5 * flash);
+  if (flash) glowSprite(ctx, bx - 3, by + r * 0.4, r * 1.2, '255,240,160', 0.5 * flash);
 }
 
 // ---- Backgrounds ----
@@ -427,12 +451,23 @@ function drawHud(ctx, s, strings, theme, hurt = 0) {
   COLORS.forEach((color, i) => {
     const x = W / 2 - 105 + i * 35;
     const got = s.collected.includes(color);
-    const g = ctx.createRadialGradient(x - 3, 64, 1, x, 68, 11);
-    stops(g, [[0, mix(HEX[color], 0.6)], [1, HEX[color]]]);
+    if (got) {
+      ctx.drawImage(layer(`dot${color}`, 24, 24, (g) => {
+        const grad = g.createRadialGradient(9, 8, 1, 12, 12, 11);
+        stops(grad, [[0, mix(HEX[color], 0.6)], [1, HEX[color]]]);
+        g.beginPath();
+        g.arc(12, 12, 10, 0, Math.PI * 2);
+        g.fillStyle = grad;
+        g.fill();
+      }), x - 12, 56);
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, 68, 10, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fill();
+    }
     ctx.beginPath();
     ctx.arc(x, 68, 10, 0, Math.PI * 2);
-    ctx.fillStyle = got ? g : 'rgba(255,255,255,0.45)';
-    ctx.fill();
     ctx.strokeStyle = HEX[color];
     ctx.lineWidth = 2;
     ctx.stroke();
