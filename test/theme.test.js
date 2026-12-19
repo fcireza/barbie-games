@@ -445,3 +445,29 @@ test('the header logo scales with the title text and uses only theme colours', (
   assert.match(rule('.logo-paw'), /fill:\s*currentColor/);
   assert.match(rule('.logo-bow'), /fill:\s*var\(--accent\)/);
 });
+
+// The menu card carries the logo as a faint watermark behind its content: the logo is only a mask (alpha), the colour is the
+// accent token, so it follows the theme; it never takes a click and sits behind the controls.
+test('the menu panel has the logo as a faint, click-through watermark behind its content', () => {
+  const r = rule('.menu-panel::before');
+  assert.match(r, /content:\s*''/);
+  assert.match(r, /position:\s*absolute/);
+  assert.match(r, /z-index:\s*-1/);
+  assert.match(r, /pointer-events:\s*none/);
+  assert.match(r, /background:\s*var\(--accent\)/);
+  const opacity = Number(r.match(/opacity:\s*([\d.]+)/)?.[1]);
+  assert.ok(opacity > 0 && opacity <= 0.12, `watermark opacity ${opacity}`);
+  // A same-origin file, never a data: URI: the pages' CSP (img-src 'self' https://archive.org) blocks data: images.
+  assert.match(r, /-webkit-mask:\s*url\(['"]?logo-mark\.svg['"]?\)/);
+  assert.match(r, /(?<!-webkit-)mask:\s*url\(['"]?logo-mark\.svg['"]?\)/);
+  assert.doesNotMatch(r, /data:/);
+});
+
+test('the watermark mask is a colourless SVG that the build copies to dist', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const svg = await readFile(new URL('../src/assets/logo-mark.svg', import.meta.url), 'utf8');
+  assert.match(svg, /^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*viewBox="0 0 112 112"/);
+  assert.doesNotMatch(svg, /fill=|stroke=|#[0-9a-f]{3,6}\b/i);
+  const build = await readFile(new URL('../scripts/build.js', import.meta.url), 'utf8');
+  assert.ok(build.includes("'logo-mark.svg'"));
+});

@@ -21,7 +21,7 @@ for (const { path, html } of pages) {
   await mkdir(new URL('./', file), { recursive: true });
   await writeFile(file, html);
 }
-for (const asset of ['style.css', 'favicon.svg', 'app.js', 'fullscreen.js', 'pause-button.js', 'launcher-state.js', 'game-launcher.js', 'favorites.js', 'filters.js', 'theme.js', 'theme-init.js', 'header-scroll.js']) await copyFile(new URL(`src/assets/${asset}`, root), new URL(asset, dist));
+for (const asset of ['style.css', 'favicon.svg', 'logo-mark.svg', 'app.js', 'fullscreen.js', 'pause-button.js', 'launcher-state.js', 'game-launcher.js', 'favorites.js', 'filters.js', 'theme.js', 'theme-init.js', 'header-scroll.js']) await copyFile(new URL(`src/assets/${asset}`, root), new URL(asset, dist));
 // The covers of the original games.
 await mkdir(new URL('covers/', dist), { recursive: true });
 for (const cover of await readdir(new URL('src/assets/covers/', root))) await copyFile(new URL(`src/assets/covers/${cover}`, root), new URL(`covers/${cover}`, dist));
