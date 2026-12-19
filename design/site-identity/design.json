@@ -1,0 +1,34 @@
+{
+  "title": "Nombre y logo del sitio",
+  "brief": "que nombre creativos a la page le pondrías? y logo. dame ejemplos en design",
+  "artboards": [
+    {
+      "file": "00-nombres.html",
+      "title": "Nombres",
+      "tradeoff": "Doce nombres con una lista corta de tres; no se verificaron dominios ni marcas",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "01-arcoiris-arcade.html",
+      "title": "Arcoíris Arcade",
+      "tradeoff": "Es el más vistoso y reconocible, pero con siete colores no cabe en una sola tinta; en monocromo y en el favicon pierde el arcoíris y queda solo la patita.",
+      "width": 1440,
+      "height": 1250
+    },
+    {
+      "file": "02-patitas-pixel.html",
+      "title": "Patitas Pixel",
+      "tradeoff": "Es el más fácil de usar y el que mejor escala, pero también el más sobrio: transmite menos magia que el arcoíris y se parece a otras marcas de «pata + pixel».",
+      "width": 1440,
+      "height": 1250
+    },
+    {
+      "file": "03-rincon-rosa.html",
+      "title": "Rincón Rosa",
+      "tradeoff": "Es el más memorable como insignia y el mejor para el ícono de app, pero «Rincón Rosa» es más genérico como nombre, y el corazón-joystick no dice «retro» ni «patitas».",
+      "width": 1440,
+      "height": 1250
+    }
+  ]
+}

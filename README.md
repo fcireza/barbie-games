@@ -1,4 +1,4 @@
-# Barbie Games
+# Patitas Pixel
 
 A catalog of every Barbie video game, from the 1984 Commodore 64 game to today's mobile
 apps, plus a static site where you can play the ones that run in the browser.

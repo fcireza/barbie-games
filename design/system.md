@@ -98,6 +98,7 @@ No CSS durations, easings or transitions in the sources. Game animation runs in 
 ## Components
 
 - **Site header** (`.site-header`): two rows, a `2px solid --tint` bottom rule. Row 1: the site title on the left and the burger on the right. Row 2: the search, centered, capped at about `36rem`.
+- **Brand** (`.site-title`): the name "Patitas Pixel" (the same in Spanish and English) with its logo, a pixel paw with a bow (`.site-logo`, inline SVG, `1.5em`, so it scales with the title when the header shrinks). The paw takes the link colour (`currentColor`, `--accent`); the bow is `--accent` at 55% opacity. The favicon is `favicon.svg`: a `#c5167a` rounded square with a white paw and a `#fde4f2` bow (the only place the brand colours appear as literals, because a favicon cannot read the page's tokens).
 - **Search** (`.site-search`): one joined control, a `5px`-radius input with a `2px solid --accent` border and an icon-only submit button filled `--accent` with `--on-accent` icon (magnifier, accessible name from the label); placeholder in `--ink` at opacity `0.75`.
 - **Burger** (`.burger`): `44px` round button with three bars that turn into an X while the menu is open; `aria-expanded`, `aria-controls`.
 - **Menu overlay and card** (`.menu-overlay`, `.menu-panel`): a blurred overlay tinted with `--bg`, and a `16px` floating card inset from the edges (`role="dialog"`), with its own title row and close button. Controls are full-width rows; selects keep the `5px` field style. The card opens without animation under `prefers-reduced-motion: reduce`.
