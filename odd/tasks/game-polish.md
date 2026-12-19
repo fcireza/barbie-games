@@ -42,7 +42,7 @@ reviewed by the user before the next starts. Read until `## Log`.
 - [x] T20 Memoria de Cristales. Commit: 756bb29
 - [x] T21 Valle de las Patitas. Commit: 13c1b11
 - [x] T22 Vestidor de Patitas. Commit: 772b169
-- [ ] T23 Chrome outside the canvas on small frames (S6). Commit: -
+- [x] T23 Chrome outside the canvas on small frames (S6). Commit: 5c45658
 
 ## Log
 
@@ -55,3 +55,4 @@ reviewed by the user before the next starts. Read until `## Log`.
 - L5 (verification, T17-T22): headless Chrome via CDP on a clean worktree build of the committed code, no console errors. Seen working: Cloud Glide HUD and select title clear of the page buttons; Color Workshop wrong-mix hint ("Sobró 1 × Rojo"); Wardrobe caption chip, checkmarks, focus kept after swapping the character, save and reset messages; Crystal Memory cursor, flip and HUD; Paw Valley "E / Enter: hablar" prompt and HUD. NOT exercised: Rainbow Beat hit feedback and every sound (needs a listen), Paw Valley help celebration, Crystal Memory match/streak effects, real touch input, reduced-motion paths by eye.
 - L6 (new finding, open): the page strip and buttons still sit over game content on small frames. (a) Portrait phone: the top-right card of the Crystal Memory board is partly under the pause/fullscreen buttons. (b) Landscape phone: the bottom row of that board and the game's own bottom hints sit under the controls strip. Games reserve the top-right for text (safe-area.js) but not the bottom strip or board cells. Options: a bottom reserve in each game, or lay the buttons and the strip out of the canvas on small frames (a flex column frame; changes the --game-room sizing).
 - L7 (user, after the report): chose "sacar botones y franja del lienzo en pantallas chicas" ("si vamos con esa").
+- L8 (T23 verification): headless Chrome via CDP. Portrait phone 390x844: Crystal Memory frame 480-750 of 844, buttons in the bar above the canvas, strip below, nothing over the board. Landscape 844x390: frame 70-369 of 390. Desktop 1280x800 unchanged (buttons over the canvas). Simulated fullscreen on the phone returns to the overlay layout. Emulator player on a phone: iframe 358x269 with the fullscreen button in a bar above it. Cost: in landscape the game is smaller (canvas about 396x223 instead of about 540x304) because the bar and strip now take height; fullscreen is the way to play big on a phone. The emulator's fullscreen button sits alone in its bar with no background, a little detached from the player.
