@@ -1,0 +1,43 @@
+# Polish the original games, one by one, with the game skills
+
+Fourth feature on the Patitas Pixel site. Branch `feat/game-polish` from main (79cb0eb). One game per task; each task is
+reviewed by the user before the next starts. Read until `## Log`.
+
+## Specs
+
+- **S1 Request.** Verbatim (L1): "apligñca las skills de game para mejorar los juegos propios, vamos uno a unis".
+- **S2 Method.** For each original game, in this order: Patitas del Arcoíris (`src/game/main.js`), Vuelo entre Nubes,
+  Taller de Colores, Ritmo del Arcoíris, Memoria de Cristales, Valle de las Patitas, Vestidor de Patitas. A worker opens
+  the relevant skills from `/Users/federico/.agents/skills/<name>/SKILL.md` (always `game-feel`; plus the ones that fit
+  the game: `input-systems`, `game-ui-ux`, `performance-optimization`, `game-visuals`, `audio-design`, and the genre
+  skill: `platformer`, `puzzle`, `rpg`...), audits the game against them, picks the few changes with the best effect on
+  how it plays and feels, and implements them. Bounded: about 300 authored lines per game, in reviewable commits.
+- **S3 Shared helpers.** Reusable, pure helpers live in `src/game/feel.js` (created by the first task, reused by the
+  rest): easing functions, a trauma-based shake (`shakeOffset(trauma, t)` and decay), a hit-stop timer, a
+  `reducedMotion()` check. Unit tests in `test/feel.test.js`. Games import them; no engine, no new dependencies.
+- **S4 Hard rules.** (a) Existing game logic keeps passing its tests (`logic.js` tests pin state and names such as
+  `paused`; add cases, do not rewrite them). (b) Nothing that flashes or shakes runs under
+  `prefers-reduced-motion: reduce` (shake, flashes, big squash). (c) The page contract is unchanged: the `#game`
+  container, `bindPause`/`sync`, the `data-strings` JSON, fullscreen, the poster launcher and the controls strip keep
+  working. (d) New texts go to the game's own `strings.js` in es and en. (e) Pure rules are tested first; drawing and
+  DOM wiring are checked by the parent in a real Chrome. (f) No new asset files unless the game needs them, and the CSP
+  (`default-src 'self'`) holds: no inline scripts, no `data:` images.
+- **S5 Per game report.** The worker lists what it changed, which skill each change came from, the measured effect
+  where measurable (for example gradients created per frame before and after), what it left out, and any risk.
+
+## Tasks
+
+- [ ] T16 Patitas del Arcoíris (also creates `src/game/feel.js` and `test/feel.test.js`). Commit: -
+- [ ] T17 Vuelo entre Nubes. Commit: -
+- [ ] T18 Taller de Colores. Commit: -
+- [ ] T19 Ritmo del Arcoíris. Commit: -
+- [ ] T20 Memoria de Cristales. Commit: -
+- [ ] T21 Valle de las Patitas. Commit: -
+- [ ] T22 Vestidor de Patitas. Commit: -
+
+## Log
+
+- L1 (user): "apligñca las skills de game para mejorar los juegos propios, vamos uno a unis"
+- L2 (evidence): src/game/main.js (Rainbow Paws) is 551 lines with a 170-line logic.js; no shake, hit-stop or easing exists;
+  gradients are created inside the draw functions each frame (main.js:126,157,164,178,309,400,413,433; dog.js:37-222);
+  only paw-wardrobe handles reduced motion; seven independent rAF loops, no shared game loop.
