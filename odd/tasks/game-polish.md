@@ -43,6 +43,11 @@ reviewed by the user before the next starts. Read until `## Log`.
   (e) Rainbow Beat lanes are wide enough to hit with a thumb (now about 33 CSS px on a phone). (f) The page-level
   controls text above the game and the strip keep working on desktop; on touch they use the touch wording when the
   game's string table has one. Wardrobe already works with DOM controls.
+- **S8 Page-level touch wording** (L15). The paragraph "Controles: ..." above each game and the controls strip inside the
+  frame are server-rendered. Each original game gets a `controlsTouch` string (es and en, no key names) next to
+  `controls`. The page renders both variants and CSS shows the touch one when the primary pointer is coarse
+  (`@media (pointer: coarse)`), the key one otherwise; no JS. The strip keeps its one-line ellipsis. The Wardrobe text
+  already works for touch.
 
 ## Tasks
 
@@ -59,6 +64,7 @@ reviewed by the user before the next starts. Read until `## Log`.
 - [x] T25 Rainbow Beat: Back button, bigger mute/result buttons, wider lanes, touch wording. Commit: 47e1753
 - [x] T26 Color Workshop (change pup) and Paw Valley (touch wording). Commit: 06a4bdc
 - [x] T27 Rainbow Paws, Cloud Glide, Crystal Memory (touch wording). Commit: 9abd70a + 31b5e4b
+- [ ] T28 Page-level controls text and strip with a touch variant (S7f). Commit: -
 
 ## Log
 
@@ -78,3 +84,4 @@ reviewed by the user before the next starts. Read until `## Log`.
 - L12 (a real bug found only by running it): T27's commit 9abd70a broke Rainbow Paws (empty frame, 'input.hint is not a function' on every frame) because `const input = createInputMode(...)` in start() was shadowed by `const input = {...}` (the key state) in the frame function. Fixed by renaming to `inputMode`; guarded by a test that no game redeclares the variable that holds its input mode. All 437+ unit tests had passed with the bug present: the DOM wiring has no harness.
 - L13 (harness lesson): with touch emulation a tap outside the visible viewport is silently lost; on a landscape phone the game sits below the description, so scroll it into view before tapping, and wait until the poster is really gone. Several early 'taps do nothing' readings were my own taps landing on the poster button.
 - L14 (open): the page text above the game and the controls strip are server-rendered and still name keys on a phone ('Controles: D F J K o ←↓↑→, o tocá un carril. M silencia el sonido...'). Not changed by T24-T27.
+- L15 (user): "si" to "adapto tambien el texto de arriba y la franja, y despues hago el merge a main con push".
