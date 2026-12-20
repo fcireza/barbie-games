@@ -55,7 +55,7 @@ reviewed by the user before the next starts. Read until `## Log`.
 - [x] T21 Valle de las Patitas. Commit: 13c1b11
 - [x] T22 Vestidor de Patitas. Commit: 772b169
 - [x] T23 Chrome outside the canvas on small frames (S6). Commit: 5c45658
-- [x] T24 Shared input mode (`src/game/input-mode.js`, `test/input-mode.test.js`). Commit: pending
+- [x] T24 Shared input mode (`src/game/input-mode.js`, `test/input-mode.test.js`). Commit: 4eb0b18
 - [ ] T25 Rainbow Beat: Back button, bigger mute/result buttons, wider lanes, touch wording. Commit: -
 - [ ] T26 Color Workshop (change pup) and Paw Valley (touch wording). Commit: -
 - [ ] T27 Rainbow Paws, Cloud Glide, Crystal Memory (touch wording). Commit: -
