@@ -64,7 +64,7 @@ reviewed by the user before the next starts. Read until `## Log`.
 - [x] T25 Rainbow Beat: Back button, bigger mute/result buttons, wider lanes, touch wording. Commit: 47e1753
 - [x] T26 Color Workshop (change pup) and Paw Valley (touch wording). Commit: 06a4bdc
 - [x] T27 Rainbow Paws, Cloud Glide, Crystal Memory (touch wording). Commit: 9abd70a + 31b5e4b
-- [ ] T28 Page-level controls text and strip with a touch variant (S7f). Commit: -
+- [x] T28 Page-level controls text and strip with a touch variant (S7f). Commit: 36d3ab2
 
 ## Log
 
@@ -85,3 +85,4 @@ reviewed by the user before the next starts. Read until `## Log`.
 - L13 (harness lesson): with touch emulation a tap outside the visible viewport is silently lost; on a landscape phone the game sits below the description, so scroll it into view before tapping, and wait until the poster is really gone. Several early 'taps do nothing' readings were my own taps landing on the poster button.
 - L14 (open): the page text above the game and the controls strip are server-rendered and still name keys on a phone ('Controles: D F J K o ←↓↑→, o tocá un carril. M silencia el sonido...'). Not changed by T24-T27.
 - L15 (user): "si" to "adapto tambien el texto de arriba y la franja, y despues hago el merge a main con push".
+- L16 (T28 verification): Chrome via CDP. Desktop: key variant displayed, touch variant display:none, in the paragraph and in the strip. Phone with touch emulation (pointer: coarse true): touch variant displayed, key variant display:none, es and en. The strip is display:none while the poster shows (measured by computed display, not innerText). The worker did not see its new tests fail first.
