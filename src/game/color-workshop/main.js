@@ -6,10 +6,11 @@ import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { measureReserve } from '../safe-area.js';
+import { createInputMode, hintFor } from '../input-mode.js';
 import {
   POTS, STRIPE_ORDER, STRIPES, RECIPES, POT_COLORS, STRIPE_COLORS,
   createGame, addDrop, mixBowl, emptyBowl, pauseGame, resumeGame, currentTarget, mixedColor, starsFor,
-  mixHint, approach, blendHex, touchSize, pickPot,
+  mixHint, approach, blendHex, touchSize, pickPot, potBadge, changePupRect, hitChangePup,
 } from './logic.js';
 
 const W = 960;
@@ -17,7 +18,6 @@ const H = 540;
 const MAX_DT = 0.05;
 const INK = '#4a2a52';
 const PINK = '#e0218a';
-const POT_KEYS = { red: '1', yellow: '2', blue: '3' };
 const POT_POS = { red: { x: 120, y: 210 }, yellow: { x: 290, y: 210 }, blue: { x: 460, y: 210 } };
 const POT_R = 46;
 const BOWL = { x: 290, y: 335, rx: 130, ry: 85 };
@@ -38,6 +38,9 @@ const POT_PRESS = 0.15; // seconds a pressed pot or button stays squashed
 const DROP_TIME = 0.3;
 // Canvas units kept free on the right of the top row: the page's pause and fullscreen buttons float over it.
 let reserve = 0;
+// True while the player is on touch: texts use their `<key>Touch` variant and no key badges are drawn.
+let touch = false;
+const say = (strings, key) => hintFor(strings, key, touch);
 // Center for a centered title of half-width `half`: moves left only when it would reach the buttons.
 const safeCx = (half) => (W / 2 + half + 12 <= W - reserve ? W / 2 : (W - reserve) / 2);
 // A button's hit area, grown around its center to at least 44 CSS pixels on a small screen.
@@ -150,7 +153,7 @@ function drawBridge(ctx, cx, cy, outer, band, count, time, pulse = 0, pop = 1, s
 
 // The pot body, rim, label and key badge never change: painted once per pot, then blitted (and squashed) per frame.
 function potSprite(pot, strings) {
-  return layer(`pot-${pot}-${strings.pots[pot]}`, 120, 150, (g) => {
+  return layer(`pot-${pot}-${strings.pots[pot]}-${touch}`, 120, 150, (g) => {
     const x = 60;
     const y = 60;
     const col = POT_COLORS[pot];
@@ -166,8 +169,11 @@ function potSprite(pot, strings) {
     ellipse(g, x - 12, y - 21, 10, 3, 'rgba(255,255,255,0.55)');
     panel(g, x - 40, y + 52, 80, 28, 14, 'rgba(255,255,255,0.8)');
     text(g, strings.pots[pot], x, y + 72, 16);
-    circle(g, x - POT_R + 4, y - 36, 13, PINK);
-    text(g, POT_KEYS[pot], x - POT_R + 4, y - 31, 15, 'center', '#ffffff');
+    const badge = potBadge(pot, touch);
+    if (badge) {
+      circle(g, x - POT_R + 4, y - 36, 13, PINK);
+      text(g, badge, x - POT_R + 4, y - 31, 15, 'center', '#ffffff');
+    }
   });
 }
 
@@ -270,6 +276,13 @@ function button(ctx, b, label, fill, press, enabled, hover) {
   ctx.globalAlpha = 1;
 }
 
+// Small pill button for "change pup"; its hit area is bigger on a phone (see hitChangePup).
+function changePupButton(ctx, screen, label, hover) {
+  const b = changePupRect(screen);
+  panel(ctx, b.x, b.y, b.w, b.h, b.h / 2, 'rgba(255,255,255,0.92)', hover ? PINK : 'rgba(224,33,138,0.5)');
+  text(ctx, label, b.x + b.w / 2, b.y + b.h / 2 + 6, 16, 'center', PINK, b.w - 16);
+}
+
 function drawTarget(ctx, s, strings) {
   panel(ctx, 30, 20, 520, 100, 28, 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0.95)');
   const id = currentTarget(s);
@@ -317,7 +330,8 @@ function drawWorkshop(ctx, g, strings, time) {
   const filled = POTS.some((p) => s.bowl[p] > 0);
   button(ctx, BTN_MIX, strings.mix, PINK, g.pressed.mix ?? 0, filled, g.hover === 'mix');
   button(ctx, BTN_EMPTY, strings.empty, '#8a63d2', g.pressed.empty ?? 0, filled, g.hover === 'empty');
-  text(ctx, strings.keysHint, 290, 535, 13, 'center', 'rgba(74,42,82,0.8)', 440);
+  changePupButton(ctx, 'play', strings.changePup, g.hover === 'change');
+  text(ctx, say(strings, 'keysHint'), 290, 535, 13, 'center', 'rgba(74,42,82,0.8)', 440);
 }
 
 function drawSelect(ctx, strings, chosen, time, looks) {
@@ -344,7 +358,7 @@ function drawSelect(ctx, strings, chosen, time, looks) {
     text(ctx, c.name[lang], card.cx, card.y + card.h - 56, 30, 'center', INK, card.w - 20);
     text(ctx, c.description[lang], card.cx, card.y + card.h - 26, 14, 'center', INK, card.w - 20);
   });
-  text(ctx, strings.pickHint, W / 2, 495, 20, 'center', INK, 860);
+  text(ctx, say(strings, 'pickHint'), W / 2, 495, 20, 'center', INK, 860);
 }
 
 function drawWon(ctx, g, strings, time) {
@@ -365,7 +379,8 @@ function drawWon(ctx, g, strings, time) {
     sparkle(ctx, W / 2 - 70 + i * 70, 322, on ? 26 : 18, on ? '#ffc933' : 'rgba(150,130,160,0.4)');
   }
   text(ctx, `${strings.winMistakes}: ${s.mistakes}`, W / 2, 360, 20);
-  text(ctx, strings.again, W / 2, 503, 17, 'center', INK, 780);
+  text(ctx, say(strings, 'again'), W / 2, 503, 17, 'center', INK, 780);
+  changePupButton(ctx, 'won', strings.changePup, g.hover === 'change');
 }
 
 function start() {
@@ -380,6 +395,8 @@ function start() {
   const g = { screen: 'select', s: createGame(), dog: CARDS[chosen].id, looks: null, flash: 0, message: '', messageKind: '', pressed: {}, drop: null, all: looks,
     hover: null, popT: POP_TIME, bits: [], trauma: 0, ripple: 0, reduced: false, view: { level: 0, color: '#ffffff', from: '#ffffff', to: '#ffffff', t: 1 } };
 
+  const mode = createInputMode(document);
+  const toSelect = () => { g.screen = 'select'; g.hover = null; };
   const pickDog = () => {
     g.dog = CARDS[chosen].id;
     saveDog(storage, g.dog);
@@ -475,7 +492,7 @@ function start() {
       else if (k === 'backspace' || k === 'e') doEmpty();
       else handled = false;
     } else if (k === 'enter' || k === ' ') pickDog();
-    else if (k === 'escape') g.screen = 'select';
+    else if (k === 'escape') toSelect();
     else handled = false;
     if (handled) e.preventDefault();
   });
@@ -486,10 +503,12 @@ function start() {
     const scale = canvas.getBoundingClientRect().width / W;
     const pot = pickPot(p, POT_HIT, Math.max(POT_R + 14, touchSize(POT_R * 2, scale) / 2));
     if (pot) return pot;
+    if (g.screen === 'play' && hitChangePup('play', p, scale)) return 'change';
     return inside(p, hitRect(BTN_MIX, scale)) ? 'mix' : inside(p, hitRect(BTN_EMPTY, scale)) ? 'empty' : null;
   };
   canvas.addEventListener('pointermove', (e) => {
-    g.hover = g.screen === 'play' && !isPaused() && e.pointerType !== 'touch' ? hitAt(e) : null;
+    const onWon = g.screen === 'won' && hitChangePup('won', toCanvas(e), canvas.getBoundingClientRect().width / W);
+    g.hover = g.screen === 'play' && !isPaused() && e.pointerType !== 'touch' ? hitAt(e) : onWon && e.pointerType !== 'touch' ? 'change' : null;
     canvas.style.cursor = g.hover ? 'pointer' : '';
   });
   canvas.addEventListener('pointerleave', () => { g.hover = null; canvas.style.cursor = ''; });
@@ -508,7 +527,9 @@ function start() {
       if (POTS.includes(hit)) add(hit);
       else if (hit === 'mix') doMix();
       else if (hit === 'empty') doEmpty();
-    } else pickDog();
+      else if (hit === 'change') toSelect();
+    } else if (hitChangePup('won', p, canvas.getBoundingClientRect().width / W)) toSelect();
+    else pickDog();
   });
 
   let last = performance.now();
@@ -544,6 +565,7 @@ function start() {
     v.t = approach(v.t, 1, dt, 9);
     v.color = blendHex(v.from, v.to, v.t);
     v.level = approach(v.level, mixed ? 18 + POTS.reduce((n, p) => n + g.s.bowl[p], 0) * 9 : 0, dt, 10);
+    touch = mode.touch();
     reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
     if (g.screen === 'select') drawSelect(ctx, strings, chosen, time, looks);
     else if (g.screen === 'play') drawWorkshop(ctx, g, strings, time);
@@ -555,7 +577,7 @@ function start() {
     ctx.font = '600 22px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(strings.resume, W / 2, H / 2 + H / 10);
+    ctx.fillText(say(strings, 'resume'), W / 2, H / 2 + H / 10);
     ctx.restore();
     }
     requestAnimationFrame(frame);

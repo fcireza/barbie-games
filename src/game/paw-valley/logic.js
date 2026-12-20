@@ -292,3 +292,21 @@ export function tapRadius(clientW) {
   if (!(clientW > 0)) return TAP_BASE;
   return Math.max(TAP_BASE, (TAP_MIN_CSS / 2) * (COLS * TILE) / clientW);
 }
+
+// The "talk" pill above a creature (canvas units, top-left corner): centered on it, kept inside the canvas.
+const PILL = { w: 160, h: 30 };
+export function promptPill(id) {
+  const c = CREATURES[id];
+  const cx = Math.min(COLS * TILE - PILL.w / 2 - 8, Math.max(PILL.w / 2 + 8, c.x));
+  const cy = Math.max(80, c.y - 54);
+  return { x: cx - PILL.w / 2, y: cy - PILL.h / 2, w: PILL.w, h: PILL.h };
+}
+
+// Does a tap hit that creature's pill? The pill grows around its center to a 44 CSS px target (clientW: canvas width in CSS px).
+export function hitPrompt(id, point, clientW) {
+  const r = promptPill(id);
+  const unit = clientW > 0 ? clientW / (COLS * TILE) : 1; // CSS px per canvas unit
+  const w = Math.max(r.w, TAP_MIN_CSS / unit);
+  const h = Math.max(r.h, TAP_MIN_CSS / unit);
+  return Math.abs(point.x - (r.x + r.w / 2)) <= w / 2 && Math.abs(point.y - (r.y + r.h / 2)) <= h / 2;
+}

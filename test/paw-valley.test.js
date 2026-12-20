@@ -5,6 +5,7 @@ import {
   isWalkable, tileAt, blockedAt, moveDog, findPath, areaAt, createGame, update, talk,
   nearbyCreature, visibleItems, questsDone, coloredAreas, canPause,
   newlyDone, helpHop, HELP_HOP_TIME, burstPoint, stepInteractBuffer, INTERACT_BUFFER, tapRadius,
+  promptPill, hitPrompt,
 } from '../src/game/paw-valley/logic.js';
 import { es, en } from '../src/game/paw-valley/strings.js';
 import { characters } from '../src/game/characters/index.js';
@@ -479,5 +480,55 @@ test('the prompt, HUD and select screen render with a reserved top-right strip a
   for (const reduced of [true, false]) {
     render(fakeCtx([]), viewFor('milo', gs, { cele: [{ id: 'tina', age: 5 }], puffs: [{ x: 100, y: 100, age: 0.1 }], reduced }), en.game, 2);
     render(fakeCtx([]), viewFor('milo', gs, { screen: 'select' }), en.game, 2);
+  }
+});
+
+// ---- touch: no key names on a phone, and the talk pill is part of the tap target ----
+const KEY_NAMES = /\b(Enter|Esc|Escape|Space|Espacio|WASD)\b|flechas|arrows|\b1 2 3\b|[←→↑↓]/i;
+const KEY_LETTERS = /\b[PEM]\b/;
+const touchKeys = (game) => Object.keys(game).filter((k) => k.endsWith('Touch')).sort();
+
+test('touch strings exist in es and en, cover every on-canvas key prompt, and name no key', () => {
+  assert.deepEqual(touchKeys(es.game), touchKeys(en.game));
+  for (const key of ['pickHint', 'talk', 'next', 'resume', 'again']) assert.ok(touchKeys(es.game).includes(`${key}Touch`), key);
+  for (const { game } of [es, en]) {
+    for (const key of touchKeys(game)) {
+      assert.ok(game[key].length > 0, key);
+      assert.equal(KEY_NAMES.test(game[key]), false, `${key}: ${game[key]}`);
+      assert.equal(KEY_LETTERS.test(game[key]), false, `${key}: ${game[key]}`);
+    }
+  }
+});
+
+test('the talk pill sits above its creature and is a tap target of at least 44 CSS px', () => {
+  for (const id of QUEST_IDS) {
+    const r = promptPill(id);
+    assert.ok(r.x >= 0 && r.x + r.w <= 960 && r.y >= 0, id);
+    const c = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    assert.equal(hitPrompt(id, c, 960), true, id);
+    assert.equal(hitPrompt(id, { x: r.x - 30, y: c.y }, 960), false, id);
+    // on a phone (390 CSS px wide) the pill grows to 44 CSS px high around its center
+    const half = (44 * 960 / 390) / 2;
+    assert.equal(hitPrompt(id, { x: c.x, y: c.y + half - 1 }, 390), true, id);
+    assert.equal(hitPrompt(id, { x: c.x, y: c.y + half + 2 }, 390), false, id);
+  }
+});
+
+test('on touch the screens show the touch wording and no key names; on keyboard they keep the keys', () => {
+  const near = { ...createGame(), dog: { x: CREATURES.rufo.x - 20, y: CREATURES.rufo.y } };
+  const dialogue = { ...near, dialogue: { who: 'rufo', lines: ['rufo_ask1'], index: 0 } };
+  for (const [lang, { game }] of [['es', es], ['en', en]]) {
+    const shown = (gs, extra) => { const t = []; render(fakeCtx(t), viewFor('barbie', gs, { lang, nearAge: 1, ...extra }), game, 0); return t; };
+    for (const touch of [true, false]) {
+      const runs = [shown(near, { touch }), shown(dialogue, { touch }), shown(createGame(), { screen: 'select', touch }),
+        shown(createGame(), { paused: true, touch }), shown({ ...createGame(), status: 'won' }, { touch })];
+      const all = runs.flat();
+      if (touch) {
+        for (const t of all) assert.equal(KEY_NAMES.test(t) || KEY_LETTERS.test(t), false, `${lang} touch: ${t}`);
+        for (const key of ['talk', 'next', 'resume', 'again', 'pickHint']) assert.ok(all.includes(game[`${key}Touch`]), `${lang} ${key}Touch`);
+      } else {
+        for (const key of ['talk', 'next', 'resume', 'again', 'pickHint']) assert.ok(all.includes(game[key]), `${lang} ${key}`);
+      }
+    }
   }
 });

@@ -125,3 +125,20 @@ export function pickPot(point, positions, reach) {
   }
   return best;
 }
+
+// Key badge drawn on a pot: the number key on a keyboard, nothing on touch.
+const POT_KEYS = { red: '1', yellow: '2', blue: '3' };
+export const potBadge = (pot, touch) => (touch ? null : POT_KEYS[pot] ?? null);
+
+// "Change pup" button (what Esc does on the result screen): on the result screen and, small, on the play screen.
+const CHANGE_PUP = { play: { x: 595, y: 28, w: 150, h: 34 }, won: { x: 75, y: 40, w: 170, h: 44 } };
+export const changePupRect = (screen) => CHANGE_PUP[screen] ?? null;
+
+// Does the point hit that button? The hit area grows around the button's center to 44 CSS px (cssPerUnit = displayed size / canvas size).
+export function hitChangePup(screen, point, cssPerUnit) {
+  const b = changePupRect(screen);
+  if (!b) return false;
+  const w = touchSize(b.w, cssPerUnit);
+  const h = touchSize(b.h, cssPerUnit);
+  return Math.abs(point.x - (b.x + b.w / 2)) <= w / 2 && Math.abs(point.y - (b.y + b.h / 2)) <= h / 2;
+}

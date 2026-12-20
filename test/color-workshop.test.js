@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { es as stringsEs, en as stringsEn } from '../src/game/color-workshop/strings.js';
 import {
   RECIPES, STRIPE_ORDER, STRIPES, createGame, addDrop, mixBowl, emptyBowl, pauseGame, resumeGame, matchRecipe, mixedColor, starsFor, currentTarget,
-  MAX_DROPS, POTS, mixHint, approach, blendHex, touchSize, pickPot,
+  MAX_DROPS, POTS, mixHint, approach, blendHex, touchSize, pickPot, changePupRect, hitChangePup, potBadge,
 } from '../src/game/color-workshop/logic.js';
 
 const pour = (state, pots) => pots.reduce((s, p) => addDrop(s, p), state);
@@ -199,4 +199,50 @@ test('pickPot chooses the nearest paint pot within reach', () => {
 
 test('the new feedback strings exist in both languages', () => {
   for (const { game } of [stringsEs, stringsEn]) for (const key of ['wrongMissing', 'wrongExtra']) assert.ok(game[key]?.includes('{n}') && game[key].includes('{pot}'), key);
+});
+
+// ---- touch: no key names on a phone, and a way to change the pup ----
+const KEY_NAMES = /\b(Enter|Esc|Escape|Space|Espacio|WASD)\b|flechas|arrows|\b1 2 3\b|[←→↑↓]/i;
+const KEY_LETTERS = /\b[PEM]\b/;
+const touchKeys = (game) => Object.keys(game).filter((k) => k.endsWith('Touch')).sort();
+
+test('touch strings exist in es and en, replace every text that names a key, and name no key', () => {
+  assert.deepEqual(touchKeys(stringsEs.game), touchKeys(stringsEn.game));
+  for (const key of ['pickHint', 'keysHint', 'again', 'resume']) assert.ok(touchKeys(stringsEs.game).includes(`${key}Touch`), key);
+  for (const { game } of [stringsEs, stringsEn]) {
+    for (const key of touchKeys(game)) {
+      assert.ok(game[key].length > 0, key);
+      assert.equal(/\b(Enter|Esc|Escape|Space|Espacio|WASD)\b|flechas|arrows|\b1 2 3\b|[←→↑↓]/i.test(game[key]), false, `${key}: ${game[key]}`);
+      assert.equal(KEY_LETTERS.test(game[key]), false, `${key}: ${game[key]}`);
+    }
+    assert.ok(game.changePup.length > 0);
+    assert.equal(KEY_NAMES.test(game.changePup), false);
+  }
+});
+
+test('the change-pup button shows on the play and result screens only, with a 44 CSS px hit area', () => {
+  assert.equal(changePupRect('select'), null);
+  for (const screen of ['play', 'won']) {
+    const r = changePupRect(screen);
+    assert.ok(r.w > 0 && r.h > 0, screen);
+    const c = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    assert.equal(hitChangePup(screen, c, 1), true, screen);
+    assert.equal(hitChangePup(screen, { x: r.x + r.w + 40, y: c.y }, 1), false, screen);
+    // on a phone (0.375 CSS px per unit) the area grows to 44 CSS px high and wide, around the same center
+    assert.equal(hitChangePup(screen, { x: c.x, y: c.y + (44 / 0.375) / 2 - 1 }, 0.375), true, screen);
+    assert.equal(hitChangePup(screen, { x: c.x + (44 / 0.375) / 2 - 1, y: c.y }, 0.375), true, screen);
+    assert.equal(hitChangePup(screen, { x: c.x, y: c.y + (44 / 0.375) / 2 + 2 }, 0.375), false, screen);
+  }
+  assert.equal(hitChangePup('select', { x: 100, y: 100 }, 1), false);
+});
+
+test('the change-pup button covers no paint pot, no bowl and no Mix or Empty button', () => {
+  const r = changePupRect('play');
+  assert.ok(r.x >= 580, 'sits in the right panel, clear of the workshop (pots end at x 506)');
+  assert.ok(r.y + r.h <= 90, 'above the bridge');
+});
+
+test('the pot key badge shows on a keyboard and is hidden on touch', () => {
+  assert.deepEqual(POTS.map((p) => potBadge(p, false)), ['1', '2', '3']);
+  for (const p of POTS) assert.equal(potBadge(p, true), null);
 });

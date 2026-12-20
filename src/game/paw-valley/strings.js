@@ -10,6 +10,7 @@ export const es = {
     title: 'Valle de las Patitas',
     pickTitle: 'Elegí con quién jugar',
     pickHint: '← → para elegir · Enter para empezar',
+    pickHintTouch: 'Tocá una perrita para empezar',
     quests: {
       rufo: 'Rufo: la cuchara perdida',
       tina: 'Tina: la carta para Olmo',
@@ -22,7 +23,9 @@ export const es = {
     nothing: 'nada',
     items: { spoon: 'una cuchara', letter: 'una carta', book: 'un libro' },
     talk: 'E / Enter: hablar',
+    talkTouch: 'Tocá para hablar',
     next: 'E / Enter: seguir',
+    nextTouch: 'Tocá para seguir',
     notices: {
       got_spoon: '¡Encontraste la cuchara!',
       got_book: '¡Encontraste el libro!',
@@ -32,9 +35,11 @@ export const es = {
     },
     pause: 'Pausa',
     resume: 'P o Esc para seguir',
+    resumeTouch: 'Tocá para seguir',
     winTitle: '¡El valle recuperó sus colores!',
     winText: 'Ayudaste a las cinco criaturas. Gracias, {dog}.',
     again: 'Enter o toque para jugar otra vez',
+    againTouch: 'Tocá para jugar otra vez',
     dialogue: {
       hands_full: 'Uy, tenés las manos ocupadas. Volvé cuando puedas llevar mi carta.',
       rufo_ask1: '¡Hola! Soy Rufo y horneo los panes del valle.',
@@ -81,6 +86,7 @@ export const en = {
     title: 'Paw Valley',
     pickTitle: 'Choose who to play',
     pickHint: '← → to choose · Enter to start',
+    pickHintTouch: 'Tap a pup to start',
     quests: {
       rufo: 'Rufo: the lost spoon',
       tina: 'Tina: the letter for Olmo',
@@ -93,7 +99,9 @@ export const en = {
     nothing: 'nothing',
     items: { spoon: 'a spoon', letter: 'a letter', book: 'a book' },
     talk: 'E / Enter: talk',
+    talkTouch: 'Tap to talk',
     next: 'E / Enter: next',
+    nextTouch: 'Tap to go on',
     notices: {
       got_spoon: 'You found the spoon!',
       got_book: 'You found the book!',
@@ -103,9 +111,11 @@ export const en = {
     },
     pause: 'Paused',
     resume: 'P or Esc to resume',
+    resumeTouch: 'Tap to resume',
     winTitle: 'The valley has its colors back!',
     winText: 'You helped all five creatures. Thank you, {dog}.',
     again: 'Enter or tap to play again',
+    againTouch: 'Tap to play again',
     dialogue: {
       hands_full: 'Oh, your paws are full. Come back when you can carry my letter.',
       rufo_ask1: 'Hi! I am Rufo and I bake the valley bread.',

@@ -7,11 +7,12 @@ import {
   TILE, COLS, ROWS, MAP, CREATURES, ITEMS, QUEST_IDS,
   createGame, update, talk, findPath, areaAt, tileAt, nearbyCreature, visibleItems,
   questsDone, litLanterns, seedsFound, canPause,
-  newlyDone, helpHop, burstPoint, stepInteractBuffer, tapRadius, HELP_FX_TIME,
+  newlyDone, helpHop, burstPoint, stepInteractBuffer, tapRadius, HELP_FX_TIME, promptPill, hitPrompt,
 } from './logic.js';
 import { bindPause } from '../pause.js';
 import { easeOutCubic, easeOutBack, reducedMotion } from '../feel.js';
 import { measureReserve } from '../safe-area.js';
+import { createInputMode, hintFor } from '../input-mode.js';
 
 const W = 960;
 const H = 540;
@@ -241,7 +242,7 @@ function hud(ctx, gs, strings) {
   });
 }
 
-function dialoguePanel(ctx, gs, strings, lang) {
+function dialoguePanel(ctx, gs, strings, lang, touch) {
   const d = gs.dialogue;
   const y = H - 138;
   panel(ctx, 40, y, W - 80, 118, 28, stops(ctx.createLinearGradient(0, y, 0, y + 118), [[0, 'rgba(255,255,255,0.96)'], [1, 'rgba(255,230,246,0.96)']]), PINK);
@@ -249,7 +250,7 @@ function dialoguePanel(ctx, gs, strings, lang) {
   text(ctx, `${who.name[lang]} · ${who.description[lang]}`, 66, y + 30, 18, 'left', PINK, W - 160);
   const lines = wrap(ctx, strings.dialogue[d.lines[d.index]], W - 150, 19);
   lines.slice(0, 2).forEach((ln, i) => text(ctx, ln, 66, y + 62 + i * 25, 19, 'left', INK, W - 150));
-  text(ctx, strings.next, W - 66, y + 104, 13, 'right', 'rgba(74,42,94,0.7)', 200);
+  text(ctx, hintFor(strings, 'next', touch), W - 66, y + 104, 13, 'right', 'rgba(74,42,94,0.7)', 200);
 }
 
 function overlay(ctx, lines) {
@@ -267,7 +268,7 @@ const CARD_TEXT = 50; // card height below the character area (the name)
 const PICK_AREA = { x: 24, y: 134, w: 912, h: 260, gap: 16 };
 export const CARDS = pickLayout(PLAYERS, PICK_AREA).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
 
-function drawSelect(ctx, strings, chosen, looks, time, lang) {
+function drawSelect(ctx, strings, chosen, looks, time, lang, touch) {
   const g = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [1, '#ffe3f3']]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
@@ -281,19 +282,18 @@ function drawSelect(ctx, strings, chosen, looks, time, lang) {
     characters.draw(ctx, card.id, card.cx, card.cy, card.base, time, looks[card.id]);
     text(ctx, characters.get(card.id).name[lang], card.cx, card.y + card.h - 24, 24, 'center', on ? PINK : INK, card.w - 20);
   });
-  text(ctx, strings.pickHint, W / 2, 500, 20, 'center', INK, W - 80);
+  text(ctx, hintFor(strings, 'pickHint', touch), W / 2, 500, 20, 'center', INK, W - 80);
 }
 
 // "Press E" pill above the creature in reach; pops in with a little overshoot unless motion is reduced.
 function drawPrompt(ctx, id, label, age, reduced) {
-  const c = CREATURES[id];
-  const w = 160;
+  const r = promptPill(id); // the same rectangle the tap test uses
   const k = reduced ? 1 : Math.max(0.01, easeOutBack(age / 0.2));
   ctx.save();
-  ctx.translate(Math.min(W - w / 2 - 8, Math.max(w / 2 + 8, c.x)), Math.max(80, c.y - 54));
+  ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
   ctx.scale(k, k);
-  panel(ctx, -w / 2, -15, w, 30, 15, 'rgba(255,255,255,0.96)', PINK);
-  text(ctx, label, 0, 5, 15, 'center', INK, w - 16);
+  panel(ctx, -r.w / 2, -r.h / 2, r.w, r.h, 15, 'rgba(255,255,255,0.96)', PINK);
+  text(ctx, label, 0, 5, 15, 'center', INK, r.w - 16);
   ctx.restore();
 }
 
@@ -316,10 +316,10 @@ function drawCelebration(ctx, { id, age }) {
 }
 
 // view: { screen: 'select'|'play', chosen, kind, gs, fades, paused, flash, looks, path, moving, moveAmt, stepPhase,
-//         nearAge, cele: [{ id, age }], puffs: [{ x, y, age }], reduced }
+//         touch (true: show touch wording), nearAge, cele: [{ id, age }], puffs: [{ x, y, age }], reduced }
 export function render(ctx, view, strings, time) {
   const lang = view.lang ?? 'es';
-  if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time, lang); return; }
+  if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time, lang, view.touch); return; }
   const { gs } = view;
   const fades = Object.fromEntries(QUEST_IDS.map((id) => [id, Math.round(view.fades[id] * FADE_STEPS) / FADE_STEPS]));
   const reduced = view.reduced === true;
@@ -349,7 +349,7 @@ export function render(ctx, view, strings, time) {
   } });
   things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
   if (!reduced) view.cele?.forEach((e) => drawCelebration(ctx, e));
-  if (near) drawPrompt(ctx, near, strings.talk, view.nearAge ?? 1, reduced);
+  if (near) drawPrompt(ctx, near, hintFor(strings, 'talk', view.touch), view.nearAge ?? 1, reduced);
   if (view.path?.length) {
     const end = view.path[view.path.length - 1];
     circle(ctx, end.x, end.y, 5 + Math.sin(time * 6) * 1.5, 'rgba(224,33,138,0.5)');
@@ -359,12 +359,12 @@ export function render(ctx, view, strings, time) {
     panel(ctx, W / 2 - 160, 66, 320, 32, 16, 'rgba(255,255,255,0.9)', 'rgba(224,33,138,0.4)');
     text(ctx, strings.notices[view.flash.key] ?? '', W / 2, 88, 16, 'center', PINK, 300);
   }
-  if (gs.dialogue) dialoguePanel(ctx, gs, strings, lang);
+  if (gs.dialogue) dialoguePanel(ctx, gs, strings, lang, view.touch);
   if (gs.status === 'won') {
-    overlay(ctx, [[strings.winTitle, 36], [strings.winText.replace('{dog}', characters.get(view.kind).name[lang]), 22], [strings.again, 18]]);
+    overlay(ctx, [[strings.winTitle, 36], [strings.winText.replace('{dog}', characters.get(view.kind).name[lang]), 22], [hintFor(strings, 'again', view.touch), 18]]);
     sparkle(ctx, W / 2 - 280, H / 2 - 90, 10 + Math.sin(time * 4) * 3, '#fff7c0');
     heart(ctx, W / 2 + 280, H / 2 - 80, 14, '#ff8ec4');
-  } else if (view.paused) overlay(ctx, [[strings.pause, 44], [strings.resume, 22]]);
+  } else if (view.paused) overlay(ctx, [[strings.pause, 44], [hintFor(strings, 'resume', view.touch), 22]]);
 }
 
 function start() {
@@ -396,6 +396,7 @@ function start() {
     reduced: reducedMotion(),
   };
   window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change', () => { view.reduced = reducedMotion(); });
+  const mode = createInputMode(document);
   const keys = new Set();
   let flashTime = 0;
   let lastSeq = 0;
@@ -479,6 +480,8 @@ function start() {
     if (view.gs.status === 'won') { begin(view.chosen); return; }
     if (view.paused) { view.paused = false; binding.sync(); return; }
     if (view.gs.dialogue) { interact(); return; }
+    const near = nearbyCreature(view.gs);
+    if (near && hitPrompt(near, p, canvas.getBoundingClientRect().width)) { interact(); return; } // the pill is a tap target too
     const reach = tapRadius(canvas.getBoundingClientRect().width); // at least a 44 CSS px target
     const id = QUEST_IDS.find((q) => Math.hypot(p.x - CREATURES[q].x, p.y - CREATURES[q].y) < reach);
     if (id) {
@@ -491,6 +494,7 @@ function start() {
   const frame = (now) => {
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
+    view.touch = mode.touch();
     reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
     if (view.screen === 'play' && !view.paused) {
       for (const e of view.cele) e.age += dt;
