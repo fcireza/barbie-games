@@ -45,6 +45,7 @@ export const STRINGS = {
     playTitle: 'Patitas del Arcoíris', playBack: 'Volver',
     howTo: 'Volá a izquierda y derecha para atrapar los cristales de los 7 colores del arcoíris y esquivá las nubes de tormenta. Juntá un cristal de cada color para pasar de nivel; tenés 3 corazones y 5 niveles.',
     controls: 'Controles: flechas ← → o A/D, o mantené apretado el lado izquierdo/derecho de la pantalla. P o Esc pausan.',
+    controlsTouch: 'Controles: mantené apretado el lado izquierdo o derecho de la pantalla para moverte. Usá el botón de pausa para frenar.',
     canvasLabel: 'Juego Patitas del Arcoíris',
     game: {
       title: 'Patitas del Arcoíris', choose: 'Elegí con quién jugar',
@@ -84,6 +85,7 @@ export const STRINGS = {
     playTitle: 'Rainbow Paws', playBack: 'Back',
     howTo: 'Fly left and right to catch crystals in the 7 colors of the rainbow and dodge the storm clouds. Collect one crystal of every color to finish a level; you have 3 hearts and 5 levels.',
     controls: 'Controls: ← → arrows or A/D, or hold the left/right side of the screen. P or Esc pauses.',
+    controlsTouch: 'Controls: hold the left or right side of the screen to move. Use the pause button to stop.',
     canvasLabel: 'Rainbow Paws game',
     game: {
       title: 'Rainbow Paws', choose: 'Choose your pup',

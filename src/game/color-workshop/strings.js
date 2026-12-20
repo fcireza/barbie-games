@@ -5,6 +5,7 @@ export const es = {
   card: 'Juego original · mezclá pinturas · en el navegador',
   howTo: 'Mezclá gotas de pintura roja, amarilla y azul en el cuenco para crear cada color del arcoíris, en orden, y armá el puente pieza por pieza. Si la mezcla no es la receta, el cuenco se vacía y suma un error. Con 7 franjas ganás, y mientras menos errores, más estrellas.',
   controls: 'Controles: elegí una pintura con el mouse, un toque o las teclas 1, 2 y 3; Mezclar para probar, Vaciar para empezar de nuevo.',
+  controlsTouch: 'Controles: tocá una pintura, Mezclar para probar, Vaciar para empezar de nuevo.',
   canvasLabel: 'Juego Taller de Colores',
   game: {
     title: 'Taller de Colores',
@@ -45,6 +46,7 @@ export const en = {
   card: 'Original game · mix paints · in the browser',
   howTo: 'Mix drops of red, yellow and blue paint in the bowl to make each color of the rainbow, in order, and build the bridge piece by piece. If the mix is not the recipe, the bowl empties and counts a mistake. Seven stripes win, and the fewer mistakes, the more stars.',
   controls: 'Controls: pick a paint with the mouse, a tap or keys 1, 2 and 3; Mix to try it, Empty to start over.',
+  controlsTouch: 'Controls: tap a paint, Mix to try it, Empty to start over.',
   canvasLabel: 'Color Workshop game',
   game: {
     title: 'Color Workshop',

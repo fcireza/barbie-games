@@ -509,6 +509,15 @@ test('the controls strip stays on one line and shrinks on small screens', () => 
   assert.match(r, /font-size:\s*clamp\(/);
 });
 
+// S8: the page renders a key and a touch wording of the controls; display: none keeps the inactive one out of the reading order.
+test('the touch wording of the controls shows only when the primary pointer is coarse, the key wording otherwise (S8)', () => {
+  assert.match(rule('.for-touch'), /display:\s*none/);
+  const q = css.match(/@media \(pointer: coarse\) \{([^]*?)\n\}/)?.[1];
+  assert.ok(q, 'pointer: coarse query');
+  assert.match(q, /\.for-keys \{\s*display:\s*none;?\s*\}/);
+  assert.match(q, /\.for-touch \{\s*display:\s*inline;?\s*\}/);
+});
+
 test('the wardrobe marks the chosen option with a check as well as the accent, and the hovered one with the accent border; no motion', () => {
   assert.match(css, /\.wardrobe-option:has\(input:checked\)::before\s*\{[^}]*content:\s*'\\2713'/);
   assert.match(css, /\.wardrobe-option:hover\s*\{[^}]*border-color:\s*var\(--accent\)/);

@@ -99,7 +99,8 @@ function catalogGame(game) {
 
 // The original browser games (src/game/): one page per language, the game module is imported by game-launcher.js after the Jugar click (data-game-module; the CSP forbids inline scripts).
 // `dir` is the folder under the site root ('play/' or 'play/<slug>/').
-function playPage(t, prefix, { dir, script, slug, id, title, howTo, controls, canvasLabel, game }) {
+function playPage(t, prefix, { dir, script, slug, id, title, howTo, controls, controlsTouch, canvasLabel, game }) {
+  const controlsHtml = controlsTouch ? `<span class="for-keys">${controls}</span><span class="for-touch">${controlsTouch}</span>` : controls;
   const depth = dir.split('/').length - 1;
   const root = '../'.repeat(depth + (prefix ? 1 : 0));
   const switchHref = prefix ? `${root}${dir}` : `${root}en/${dir}`;
@@ -110,7 +111,7 @@ function playPage(t, prefix, { dir, script, slug, id, title, howTo, controls, ca
 ${favButton(t, id)}
 </div>
 <p>${howTo}</p>
-<p>${controls}</p>
+<p>${controlsHtml}</p>
 <p class="rotate-hint">${t.rotateHint}</p>
 <div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}" data-game-module="${root}${script}">
 <div class="game-poster" data-state="idle" data-loading="${escapeHtml(t.loading)}" data-load-error="${escapeHtml(t.loadError)}" data-play="${escapeHtml(t.play)}" data-retry="${escapeHtml(t.retry)}">
@@ -122,7 +123,7 @@ ${favButton(t, id)}
 </div>
 </div>
 <canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(canvasLabel)}"></canvas>
-<p class="game-controls">${controls}</p>
+<p class="game-controls">${controlsHtml}</p>
 ${pauseControl(t)}
 ${fullscreenControls(t)}
 </div>
@@ -133,7 +134,7 @@ ${fullscreenControls(t)}
 
 // An original browser game at `dir`, listed in the home list and featured. `slug` makes its favorite id
 // (original:<slug>) and its cover (covers/<slug>.png). `strings(t)` resolves its texts for a language:
-// { cardTitle, cardMeta, title, howTo, controls, canvasLabel, game }.
+// { cardTitle, cardMeta, title, howTo, controls, controlsTouch (optional), canvasLabel, game }.
 function playEntry({ slug, dir, script, strings }) {
   const id = `original:${slug}`;
   const entry = {
@@ -167,7 +168,7 @@ const rainbowPaws = () =>
     slug: 'rainbow-paws',
     dir: 'play/',
     script: 'game/main.js',
-    strings: (t) => ({ cardTitle: t.playCard, cardMeta: t.playCardMeta, title: t.playTitle, howTo: t.howTo, controls: t.controls, canvasLabel: t.canvasLabel, game: t.game }),
+    strings: (t) => ({ cardTitle: t.playCard, cardMeta: t.playCardMeta, title: t.playTitle, howTo: t.howTo, controls: t.controls, controlsTouch: t.controlsTouch, canvasLabel: t.canvasLabel, game: t.game }),
   });
 
 // A registry game at play/<slug>/; its strings are GAME_STRINGS[slug].

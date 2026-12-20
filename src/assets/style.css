@@ -249,6 +249,12 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 /* S6: the controls of the game as a faint one-line strip; it never takes a pointer event. The
    selector is as specific as the reading theme's `p` rule so max-width: none wins there. */
 .game-frame p.game-controls { grid-row: 3; grid-column: 1 / -1; box-sizing: border-box; max-width: none; margin: 0; padding: 0.3rem 0.75rem; color: var(--ink); opacity: 0.8; font-size: clamp(0.62rem, 1.7vw, 0.8rem); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+/* S8: the controls text has a key and a touch wording; both are in the page, the inactive one is display: none (so a screen reader reads one). Mobile-first: keys by default, touch when the primary pointer is coarse. */
+.for-touch { display: none; }
+@media (pointer: coarse) {
+  .for-keys { display: none; }
+  .for-touch { display: inline; }
+}
 /* S5: the fullscreen toggle sits in the top-right corner of the game area (the frame or the figure of the player). */
 .fs-toggle { grid-row: 1; grid-column: 3; margin-right: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
 .fs-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }

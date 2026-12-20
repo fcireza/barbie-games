@@ -591,6 +591,29 @@ test('style.css is mobile-first: no max-width media query, the hint shows only o
   assert.doesNotMatch(css, /max\(640px/);
 });
 
+// --- S8 page-level touch wording ---
+const KEY_WORDS = /\b(Enter|Esc|Space|Espacio|P|E|M|A\/D|W|WASD|D F J K|1|2|3|keys?|teclas?|arrows?|flechas?)\b|[↑←→↓]/i;
+test('every original game page has the key and the touch wording of the controls, in the paragraph and in the strip, and the touch one names no keys (S8)', () => {
+  let checked = 0;
+  for (const [path, html] of site()) {
+    if (!/(^|\/)play\/(.+\/)?index\.html$/.test(path)) continue;
+    checked++;
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    const variants = (h) => h.match(/^<span class="for-keys">([^]*?)<\/span><span class="for-touch">([^]*?)<\/span>$/);
+    const above = [...html.slice(0, html.indexOf('<div class="game-frame"')).matchAll(/<p>([^]*?)<\/p>/g)].map((m) => m[1]);
+    const paragraph = variants(above[1]);
+    const strip = variants(html.match(/<p class="game-controls">([^]*?)<\/p>/)[1]);
+    assert.ok(paragraph && strip, `${path}: both variants in the paragraph and in the strip`);
+    assert.deepEqual(strip.slice(1), paragraph.slice(1), `${path}: the strip carries the same two variants`);
+    const [, keys, touch] = paragraph;
+    assert.match(keys, lang === 'en' ? /^Controls: / : /^Controles: /, path);
+    assert.match(touch, lang === 'en' ? /^Controls: / : /^Controles: /, path);
+    assert.notEqual(keys, touch, path);
+    assert.doesNotMatch(touch, KEY_WORDS, `${path}: the touch wording names no keys`);
+  }
+  assert.equal(checked, 2 * (GAMES.length + 1));
+});
+
 // --- S5 fullscreen toggle and S6 controls overlay ---
 const FS = {
   es: { enter: 'Pantalla completa', exit: 'Salir de pantalla completa', hint: 'Girá el teléfono para ver el juego más grande.' },
@@ -611,10 +634,11 @@ test('every original game frame has the fullscreen toggle and the controls overl
     const lang = path.startsWith('en/') ? 'en' : 'es';
     assert.match(frame, /<\/div>\s*<canvas [^>]*><\/canvas>\s*<p class="game-controls">/, `${path}: overlay right after the canvas`);
     const overlay = frame.match(/<p class="game-controls">([^]*?)<\/p>/)[1];
+    const plain = (h) => h.replace(/<[^>]+>/g, '');
     const above = [...html.slice(0, html.indexOf('<div class="game-frame"')).matchAll(/<p>([^]*?)<\/p>/g)].map((m) => m[1]);
     assert.equal(above.length, 2, path);
     assert.equal(overlay, above[1], `${path}: same controls text as the paragraph above the game`);
-    assert.match(overlay, lang === 'en' ? /^Controls: / : /^Controles: /, path);
+    assert.match(plain(overlay), lang === 'en' ? /^Controls: / : /^Controles: /, path);
     assert.equal(frame.split(toggle(lang)).length - 1, 1, `${path}: one toggle`);
     const pause = frame.match(/<button type="button" class="pause-toggle"[^>]*>([^]*?)<\/button>/);
     assert.ok(pause, `${path}: pause button`);

@@ -5,6 +5,7 @@ export const es = {
   card: 'Juego original · vestí a Barbie, Lula y Milo · en el navegador',
   howTo: 'Elegí a Barbie, Lula o Milo y probale moños, alas, collares y accesorios mientras mirás cómo le quedan. Guardá el look y lo vas a ver en todos los juegos originales de este sitio.',
   controls: 'Controles: elegí cada opción con el mouse, un toque o las flechas y el teclado. Guardar conserva el look y Restablecer vuelve al original.',
+  controlsTouch: 'Controles: tocá cada opción; Guardar conserva el look y Restablecer vuelve al original.',
   canvasLabel: 'Juego Vestidor de Patitas',
   game: {
     title: 'Vestidor de Patitas',
@@ -33,6 +34,7 @@ export const en = {
   card: 'Original game · dress up Barbie, Lula and Milo · in the browser',
   howTo: 'Pick Barbie, Lula or Milo and try bows, wings, collars and accessories while you watch how they look. Save the look and you will see it in every original game on this site.',
   controls: 'Controls: choose each option with the mouse, a tap, or the arrows and keyboard. Save keeps the look and Reset goes back to the original.',
+  controlsTouch: 'Controls: tap each option; Save keeps the look and Reset goes back to the original.',
   canvasLabel: 'Paw Wardrobe game',
   game: {
     title: 'Paw Wardrobe',
