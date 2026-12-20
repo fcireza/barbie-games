@@ -31,6 +31,18 @@ reviewed by the user before the next starts. Read until `## Log`.
   overlay layout stays. The size maths includes the extra height so the whole frame still fits `--game-room`. The games'
   top-right HUD reserve (`measureReserve`) only counts buttons that actually overlap the canvas, so it is 0 when the
   buttons are in the bar. Emulator players get the same bar (Detener on the left, fullscreen on the right).
+- **S7 Mobile adaptation** (L9). A phone has no keyboard. Every original game must be fully playable with touch alone,
+  and no text on a phone may ask for a key. (a) Shared `src/game/input-mode.js` (`createInputMode(document)`,
+  `hintFor`): touch is on for a coarse pointer and follows the player (touch or pen press = touch, key press or mouse
+  press = keyboard). A string table may hold `<key>Touch` next to `<key>`; on touch the game shows the touch variant.
+  (b) Every on-canvas prompt that names Enter, Space, Esc, P, E, M, arrows, WASD or letters gets a touch variant
+  ("Tocá para empezar", "Tocá para seguir") and the game shows it through the input mode. (c) No dead ends on touch:
+  Color Workshop needs a way to change the pup, Rainbow Beat needs a Back button from the songs to the dog select.
+  (d) Touch targets of the canvas buttons are at least 44 CSS px at the current scale (Rainbow Beat mute and result
+  buttons are about 14 and 21 CSS px; Color Workshop already has `touchSize`); the mute button shows on every screen.
+  (e) Rainbow Beat lanes are wide enough to hit with a thumb (now about 33 CSS px on a phone). (f) The page-level
+  controls text above the game and the strip keep working on desktop; on touch they use the touch wording when the
+  game's string table has one. Wardrobe already works with DOM controls.
 
 ## Tasks
 
@@ -43,6 +55,10 @@ reviewed by the user before the next starts. Read until `## Log`.
 - [x] T21 Valle de las Patitas. Commit: 13c1b11
 - [x] T22 Vestidor de Patitas. Commit: 772b169
 - [x] T23 Chrome outside the canvas on small frames (S6). Commit: 5c45658
+- [x] T24 Shared input mode (`src/game/input-mode.js`, `test/input-mode.test.js`). Commit: pending
+- [ ] T25 Rainbow Beat: Back button, bigger mute/result buttons, wider lanes, touch wording. Commit: -
+- [ ] T26 Color Workshop (change pup) and Paw Valley (touch wording). Commit: -
+- [ ] T27 Rainbow Paws, Cloud Glide, Crystal Memory (touch wording). Commit: -
 
 ## Log
 
@@ -56,3 +72,5 @@ reviewed by the user before the next starts. Read until `## Log`.
 - L6 (new finding, open): the page strip and buttons still sit over game content on small frames. (a) Portrait phone: the top-right card of the Crystal Memory board is partly under the pause/fullscreen buttons. (b) Landscape phone: the bottom row of that board and the game's own bottom hints sit under the controls strip. Games reserve the top-right for text (safe-area.js) but not the bottom strip or board cells. Options: a bottom reserve in each game, or lay the buttons and the strip out of the canvas on small frames (a flex column frame; changes the --game-room sizing).
 - L7 (user, after the report): chose "sacar botones y franja del lienzo en pantallas chicas" ("si vamos con esa").
 - L8 (T23 verification): headless Chrome via CDP. Portrait phone 390x844: Crystal Memory frame 480-750 of 844, buttons in the bar above the canvas, strip below, nothing over the board. Landscape 844x390: frame 70-369 of 390. Desktop 1280x800 unchanged (buttons over the canvas). Simulated fullscreen on the phone returns to the overlay layout. Emulator player on a phone: iframe 358x269 with the fullscreen button in a bar above it. Cost: in landscape the game is smaller (canvas about 396x223 instead of about 540x304) because the bar and strip now take height; fullscreen is the way to play big on a phone. The emulator's fullscreen button sits alone in its bar with no background, a little detached from the player.
+- L9 (user): "adaptame los juegos a mobile. por ejemplo algunos me piden enter pero no lo tengo el teclado"
+- L10 (audit, explore): all games already accept tap on cards and tap-anywhere to continue; the real gaps are Color Workshop change-pup (Esc only), Rainbow Beat back from songs (Esc only), tiny Rainbow Beat mute (14 CSS px) and result buttons (21 CSS px), lanes of about 33 CSS px, and many on-canvas hints that name Enter/Esc/E/P (worst: Paw Valley "Enter to start", "E / Enter: talk").
