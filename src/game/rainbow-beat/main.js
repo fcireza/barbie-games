@@ -4,10 +4,11 @@ import { mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
-import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes } from './logic.js';
+import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt } from './logic.js';
 import { bindPause } from '../pause.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { measureReserve } from '../safe-area.js';
+import { createInputMode } from '../input-mode.js';
 
 const W = 960;
 const H = 540;
@@ -25,6 +26,8 @@ const JUDGE_COLORS = { perfect: '#e0218a', good: '#1c9a6b', miss: '#6b5b7b' };
 const fx = { reduced: false, trauma: 0, parts: [], laneAt: [-9, -9, -9, -9], missAt: [-9, -9, -9, -9], milestone: null };
 let reserve = 0; // canvas units kept free at the top right: the page's pause and fullscreen buttons float over it
 const MAX_PARTS = 80;
+let clientW = W; // CSS width of the canvas, updated every frame: a 44 CSS px target is touchSize(W, clientW) units
+const LANE_SLACK = 40; // a tap this far outside the board still counts for the nearest lane
 
 const PLAYERS = characters.list({ role: 'player' });
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
@@ -37,9 +40,21 @@ const DANCER_CELL = { w: 270, h: 300 };
 const RESULT_CELL = { w: 200, h: 300 };
 const SONG_CELL = { w: 300, h: 120 };
 const dogRadius = (id, cell) => pickLayout(PLAYERS, { x: 0, y: 0, w: cell.w * PLAYERS.length, h: cell.h, gap: 0 }).find((c) => c.id === id).base;
-const SONG_CARDS = [0, 1, 2].map((i) => ({ x: 70 + i * 290, y: 190, w: 260, h: 230 }));
-const MUTE_BTN = { x: 730, y: 478, w: 200, h: 38 };
+const SONG_CARDS = [0, 1, 2].map((i) => ({ x: 70 + i * 290, y: 170, w: 260, h: 230 }));
+// Canvas buttons: never under 44 CSS px tall at the current scale (clientW). Mute sits top left on every screen
+// (the page buttons float top right), Back bottom left on the songs screen, result buttons keep their row.
+const MUTE_BTN = { x: 12, y: 12, w: 136, h: 38 };
+const BACK_BTN = { x: 12, y: 490, w: 150, h: 38 };
 const RESULT_BTNS = [{ x: 250, y: 420, w: 220, h: 56 }, { x: 490, y: 420, w: 220, h: 56 }];
+function layoutButtons() {
+  const t = touchSize(W, clientW);
+  MUTE_BTN.h = Math.max(38, t);
+  BACK_BTN.h = Math.max(38, t);
+  BACK_BTN.y = H - 12 - BACK_BTN.h;
+  const h = Math.max(56, t);
+  const y = Math.min(420, H - 34 - h);
+  RESULT_BTNS.forEach((b) => { b.h = h; b.y = y; });
+}
 
 export function createUi(dog = 0) {
   return { screen: 'dog', dog, song: 0, run: null, time: 0, muted: false, hold: [-9, -9, -9, -9], popup: null, finishedAt: null, result: null };
@@ -148,6 +163,8 @@ function drawSongs(ctx, ui, strings, looks, time) {
     for (let k = 0; k <= i; k++) heart(ctx, card.x + card.w / 2 + (k - i / 2) * 34, card.y + 204, 12, '#ff5fa8');
   });
   characters.draw(ctx, dogKind(ui), 480, 480, dogRadius(dogKind(ui), SONG_CELL), time, looks[dogKind(ui)]);
+  panel(ctx, BACK_BTN.x, BACK_BTN.y, BACK_BTN.w, BACK_BTN.h, 19, 'rgba(255,255,255,0.9)', '#e0218a');
+  text(ctx, strings.backToPick, BACK_BTN.x + BACK_BTN.w / 2, BACK_BTN.y + BACK_BTN.h / 2 + 7, 20, 'center', '#e0218a', BACK_BTN.w - 16);
 }
 
 // Lane board, hit line, receptors and key labels never change: one canvas per set of key labels.
@@ -278,7 +295,7 @@ function drawSidePanel(ctx, ui, strings, now) {
 
 function drawMuteButton(ctx, ui, strings) {
   panel(ctx, MUTE_BTN.x, MUTE_BTN.y, MUTE_BTN.w, MUTE_BTN.h, 19, 'rgba(255,255,255,0.8)', 'rgba(224,33,138,0.4)');
-  text(ctx, ui.muted ? strings.soundOff : strings.soundOn, MUTE_BTN.x + MUTE_BTN.w / 2, MUTE_BTN.y + 26, 17, 'center', '#5b2a5b', MUTE_BTN.w - 16);
+  text(ctx, ui.muted ? strings.soundOff : strings.soundOn, MUTE_BTN.x + MUTE_BTN.w / 2, MUTE_BTN.y + MUTE_BTN.h / 2 + 6, 17, 'center', '#5b2a5b', MUTE_BTN.w - 16);
 }
 
 function drawPlay(ctx, ui, strings, looks, now) {
@@ -288,7 +305,6 @@ function drawPlay(ctx, ui, strings, looks, now) {
   drawLanes(ctx, ui, strings, now);
   ctx.restore();
   drawSidePanel(ctx, ui, strings, now);
-  drawMuteButton(ctx, ui, strings);
   const bpm = SONGS[ui.song].bpm;
   const beat = Math.max(0, ui.time) * (bpm / 60);
   const bounce = ui.screen === 'paused' ? 0 : Math.abs(Math.sin(Math.PI * beat)) * 16;
@@ -314,7 +330,8 @@ function drawPaused(ctx, strings) {
 
 function drawResults(ctx, ui, strings, looks, now) {
   const r = ui.result;
-  panel(ctx, 200, 40, 560, 460, 34, 'rgba(255,255,255,0.88)', r.passed ? '#e0218a' : 'rgba(224,33,138,0.4)');
+  const bottom = RESULT_BTNS[0].y + RESULT_BTNS[0].h;
+  panel(ctx, 200, 40, 560, Math.max(460, bottom + 16 - 40), 34, 'rgba(255,255,255,0.88)', r.passed ? '#e0218a' : 'rgba(224,33,138,0.4)');
   text(ctx, strings.songNames[ui.song], W / 2, 90, 26, 'center', '#6b4a6b', 500);
   text(ctx, r.passed ? strings.passed : strings.failed, W / 2, 140, r.passed ? 38 : 26, 'center', '#e0218a', 520);
   for (let i = 0; i < 3; i++) heart(ctx, W / 2 + (i - 1) * 54, 190, 22, i < r.stars ? '#ff5fa8' : 'rgba(150,120,150,0.3)');
@@ -326,9 +343,9 @@ function drawResults(ctx, ui, strings, looks, now) {
   [strings.back, primary].forEach((label, i) => {
     const b = RESULT_BTNS[i];
     panel(ctx, b.x, b.y, b.w, b.h, 28, i === 1 ? '#e0218a' : 'rgba(255,255,255,0.9)', '#e0218a');
-    text(ctx, label, b.x + b.w / 2, b.y + 36, 22, 'center', i === 1 ? '#ffffff' : '#e0218a', b.w - 20);
+    text(ctx, label, b.x + b.w / 2, b.y + b.h / 2 + 8, 22, 'center', i === 1 ? '#ffffff' : '#e0218a', b.w - 20);
   });
-  text(ctx, strings.resultsHint, W / 2, 492, 15, 'center', '#6b4a6b', 500);
+  if (bottom + 16 <= 500) text(ctx, strings.resultsHint, W / 2, bottom + 16, 15, 'center', '#6b4a6b', 500);
   const kind = dogKind(ui);
   characters.draw(ctx, kind, 100, 360 - Math.abs(Math.sin(now * 4)) * (r.passed ? 18 : 0), dogRadius(kind, RESULT_CELL), now, looks[kind]);
 }
@@ -342,6 +359,7 @@ export function render(ctx, ui, strings, looks, now) {
     drawPlay(ctx, ui, strings, looks, now);
     if (ui.screen === 'paused') drawPaused(ctx, strings);
   }
+  drawMuteButton(ctx, ui, strings);
 }
 
 // --- Web Audio synthesizer (oscillators and gains only) ------------------------
@@ -432,7 +450,11 @@ function start() {
   const root = document.getElementById('game');
   const canvas = document.getElementById('game-canvas');
   if (!root || !canvas) return;
-  const strings = JSON.parse(root.dataset.strings);
+  const plain = JSON.parse(root.dataset.strings);
+  const input = createInputMode(document);
+  // The strings the game draws: each key reads its `<key>Touch` variant while the player is on touch.
+  const strings = {};
+  for (const k of Object.keys(plain)) if (!k.endsWith('Touch')) Object.defineProperty(strings, k, { get: () => input.hint(plain, k), enumerable: true });
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
   const looks = loadLooks(storage);
@@ -571,16 +593,16 @@ function start() {
     ensureAudio();
     const p = toCanvas(e);
     const now = performance.now() / 1000;
-    if ((ui.screen === 'play' || ui.screen === 'paused') && inside(MUTE_BTN, p)) { setMuted(!ui.muted); return; }
+    if (inside(MUTE_BTN, p)) { setMuted(!ui.muted); return; }
     if (ui.screen === 'dog') {
       const i = DOG_CARDS.findIndex((c) => inside(c, p));
       if (i >= 0) chooseDog(i);
     } else if (ui.screen === 'songs') {
       const i = SONG_CARDS.findIndex((c) => inside(c, p));
-      if (i >= 0) { ui.song = i; startSong(); }
+      if (i >= 0) { ui.song = i; startSong(); } else if (inside(BACK_BTN, p)) ui.screen = 'dog';
     } else if (ui.screen === 'play') {
-      const lane = Math.floor((p.x - LANE_X0) / LANE_W);
-      if (p.x >= LANE_X0 && lane < LANES) press(lane, now);
+      const lane = laneAt(p.x, LANE_X0, LANE_W, LANES, LANE_SLACK);
+      if (lane !== null) press(lane, now);
     } else if (ui.screen === 'paused') resume();
     else if (ui.screen === 'results') {
       if (inside(RESULT_BTNS[0], p)) ui.screen = 'songs';
@@ -614,6 +636,8 @@ function start() {
         }
       }
     }
+    clientW = canvas.clientWidth || W;
+    layoutButtons();
     reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
     render(ctx, ui, strings, looks, now);
     requestAnimationFrame(frame);

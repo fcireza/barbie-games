@@ -4,7 +4,7 @@ import { es as stringsEs, en as stringsEn } from '../src/game/rainbow-beat/strin
 import {
   LANES, GOOD_WINDOW, PERFECT_WINDOW, PASS_RATIO, LANE_KEYS, SONGS,
   pausedScreen, resumedScreen, laneForKey, judgeDelta, createRun, pressLane, advance, isFinished, meter, summary,
-  dbToGain, comboMilestone, cueFor, beatPulse, missedLanes,
+  dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt,
 } from '../src/game/rainbow-beat/logic.js';
 
 const mini = (times) => ({
@@ -230,4 +230,41 @@ test('missedLanes reports the lanes of notes that turned into misses between two
   const later = advance(run, 2);
   assert.deepEqual(missedLanes(run, later), [0, 2]);
   assert.deepEqual(missedLanes(later, advance(later, 2.5)), []);
+});
+
+test('touchSize: canvas units of a 44 CSS px target at the current scale, never below the floor input', () => {
+  assert.ok(Math.abs(touchSize(960, 358) - 44 * 960 / 358) < 1e-9); // phone: about 118 units
+  assert.equal(touchSize(960, 960), 44);
+  assert.equal(touchSize(960, 1920), 22); // big screens: a smaller canvas size still gives 44 CSS px
+  assert.equal(touchSize(960, 358, 48), 48 * 960 / 358);
+  assert.equal(touchSize(960, 0), 44); // not laid out yet: fall back to the minimum itself
+  assert.equal(touchSize(960, Number.NaN), 44);
+});
+
+test('laneAt: lane under the tap, with slack so a tap just outside the board counts for the nearest lane', () => {
+  const at = (x, slack = 40) => laneAt(x, 290, 90, 4, slack);
+  assert.deepEqual([290, 379, 380, 469, 470, 559, 560, 649].map((x) => at(x)), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.equal(at(260), 0); // 30 units left of the board
+  assert.equal(at(250), 0); // exactly the slack
+  assert.equal(at(249), null);
+  assert.equal(at(650 + 40), 3);
+  assert.equal(at(691), null);
+  assert.equal(at(300, 0), 0);
+  assert.equal(at(289, 0), null);
+  assert.equal(at(Number.NaN), null);
+});
+
+test('every touch string exists in es and en and names no key', () => {
+  const keyWords = /\b(Enter|Esc|Space|Espacio|WASD|flechas|arrows?)\b|(^|[\s,(])[PEM]([\s,.:)]|$)|D F J K|[←→↑↓]/;
+  for (const table of [stringsEs.game, stringsEn.game]) {
+    const touchKeys = Object.keys(table).filter((k) => k.endsWith('Touch'));
+    for (const k of ['pickHint', 'songsHint', 'pausedHint', 'resultsHint', 'soundOn', 'soundOff', 'laneKeys']) assert.ok(touchKeys.includes(`${k}Touch`), k);
+    for (const k of touchKeys) {
+      assert.ok(Object.hasOwn(table, k.slice(0, -5)), `${k} has a plain twin`);
+      for (const v of [].concat(table[k])) {
+        if (k === 'laneKeysTouch') { assert.deepEqual(table[k], ['', '', '', '']); continue; }
+        assert.ok(v && !keyWords.test(v), `${k}: ${v}`);
+      }
+    }
+  }
 });

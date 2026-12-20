@@ -152,3 +152,13 @@ export function beatPulse(time, bpm) {
 
 // Lanes of the notes that became misses between two states of one run.
 export const missedLanes = (before, after) => after.notes.flatMap((n, i) => (n.result === 'miss' && before.notes[i].result === null ? [n.lane] : []));
+
+// --- Touch rules (pure) ---------------------------------------------------------
+// Canvas units of a target that is `min` CSS pixels on screen: min * canvasW / clientW (the canvas is shown at clientW CSS px).
+export const touchSize = (canvasW, clientW, min = 44) => (clientW > 0 ? (min * canvasW) / clientW : min);
+
+// The lane under canvas x. A tap up to `slack` units outside the board counts for the nearest lane; farther is null.
+export function laneAt(x, x0, laneW, lanes, slack = 0) {
+  if (!(x >= x0 - slack && x <= x0 + lanes * laneW + slack)) return null;
+  return Math.max(0, Math.min(lanes - 1, Math.floor((x - x0) / laneW)));
+}
