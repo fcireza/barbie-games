@@ -583,7 +583,7 @@ function start() {
   const canvas = document.getElementById('game-canvas');
   if (!root || !canvas) return;
   const strings = JSON.parse(root.dataset.strings);
-  const input = createInputMode(document);
+  const inputMode = createInputMode(document);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
   looks = loadLooks(storage);
@@ -687,7 +687,7 @@ function start() {
     fx.squash = easeOutCubic(squashLeft / SQUASH_SECONDS) * (fx.reduced ? 0.04 : 0.14) * (hurtLeft > 0 ? 1.5 : 1);
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); } // P/Esc/tap, game over, restart
     reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
-    render(ctx, state, shownStrings(strings, input, HINT_KEYS), chosen, now / 1000, fx);
+    render(ctx, state, shownStrings(strings, inputMode, HINT_KEYS), chosen, now / 1000, fx);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
