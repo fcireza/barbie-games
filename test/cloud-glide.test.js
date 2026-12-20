@@ -245,3 +245,21 @@ test('the stage panel shrinks to stay clear of the page buttons and never below 
   assert.equal(rightPanelWidth(384), 200);
   assert.ok(W - 16 - 384 - rightPanelWidth(384) >= 346, 'never overlaps the score panel');
 });
+
+import { es as cgEs, en as cgEn } from '../src/game/cloud-glide/strings.js';
+import { hintFor } from '../src/game/input-mode.js';
+
+const keyWordsOnly = /\b(enter|esc|space|espacio|arrows?|flechas?|wasd)\b|\bP\b|\bA\/D\b|[←→↑↓]/;
+
+test('every Cloud Glide *Touch string exists in es and en and names no key', () => {
+  const keys = ['pickHint', 'riseHint', 'resumeHint', 'nextHint', 'againHint'];
+  for (const [name, game] of [['es', cgEs.game], ['en', cgEn.game]]) {
+    for (const k of keys) {
+      assert.ok(game[`${k}Touch`], `${name}.${k}Touch missing`);
+      assert.doesNotMatch(game[`${k}Touch`], keyWordsOnly, `${name}.${k}Touch names a key`);
+      assert.match(hintFor(game, k, true), /^(Tocá|Mantené|Tap|Hold)/);
+      assert.equal(hintFor(game, k, false), game[k]);
+    }
+    for (const [k, v] of Object.entries(game)) if (k.endsWith('Touch')) assert.ok(keys.includes(k.slice(0, -5)), `${k} has no plain twin`);
+  }
+});

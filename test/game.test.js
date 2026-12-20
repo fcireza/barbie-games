@@ -443,3 +443,19 @@ test('popups: one "+points" per catch, ageing, expiring and capped', async () =>
   assert.equal(many.length, MAX_POPUPS);
   assert.equal(many.at(-1).x, MAX_POPUPS + 4);
 });
+
+test('every Rainbow Paws *Touch string exists in es and en and names no key', async () => {
+  const { STRINGS } = await import('../src/catalog/strings.js');
+  const { hintFor } = await import('../src/game/input-mode.js');
+  const keys = ['resume', 'next', 'restart'];
+  for (const lang of ['es', 'en']) {
+    const game = STRINGS[lang].game;
+    for (const k of keys) {
+      assert.ok(game[`${k}Touch`], `${lang}.${k}Touch missing`);
+      assert.doesNotMatch(game[`${k}Touch`], /\b(enter|esc|space|espacio|arrows?|flechas?|wasd)\b|\bP\b|\bA\/D\b|[←→↑↓]/i, `${lang}.${k}Touch names a key`);
+      assert.match(hintFor(game, k, true), /^(Tocá|Tap)/);
+      assert.equal(hintFor(game, k, false), game[k]);
+    }
+    for (const k of Object.keys(game)) if (k.endsWith('Touch')) assert.ok(keys.includes(k.slice(0, -5)), `${k} has no plain twin`);
+  }
+});

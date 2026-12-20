@@ -229,3 +229,34 @@ test('burst is deterministic, has one particle per count and respects the speed 
 test('game strings carry the streak label in both languages', () => {
   for (const { game } of [es, en]) assert.ok(game.streak?.length > 0);
 });
+
+import { hintFor } from '../src/game/input-mode.js';
+import { hitCard } from '../src/game/crystal-memory/logic.js';
+
+test('every Crystal Memory *Touch string exists in es and en and names no key', () => {
+  const keys = ['pickHint', 'next', 'again', 'resume'];
+  for (const [name, game] of [['es', es.game], ['en', en.game]]) {
+    for (const k of keys) {
+      assert.ok(game[`${k}Touch`], `${name}.${k}Touch missing`);
+      assert.doesNotMatch(game[`${k}Touch`], /\b(enter|esc|space|espacio|arrows?|flechas?|wasd)\b|\bP\b|\bA\/D\b|[←→↑↓]/i, `${name}.${k}Touch names a key`);
+      assert.match(hintFor(game, k, true), /^(Tocá|Tap)/);
+      assert.equal(hintFor(game, k, false), game[k]);
+    }
+    for (const k of Object.keys(game)) if (k.endsWith('Touch')) assert.ok(keys.includes(k.slice(0, -5)), `${k} has no plain twin`);
+  }
+});
+
+test('hitCard counts half the gap around a card, so every board card is a 44 CSS px target at phone scale', () => {
+  const rects = [{ x: 0, y: 0, w: 100, h: 100 }, { x: 112, y: 0, w: 100, h: 100 }];
+  assert.equal(hitCard(rects, { x: 50, y: 50 }, 12), 0);
+  assert.equal(hitCard(rects, { x: 106, y: 50 }, 12), 0);
+  assert.equal(hitCard(rects, { x: 107, y: 50 }, 12), 1);
+  assert.equal(hitCard(rects, { x: 50, y: 106 }, 12), 0);
+  assert.equal(hitCard(rects, { x: 50, y: 107 }, 12), -1);
+  assert.equal(hitCard(rects, { x: -7, y: 50 }, 12), -1);
+  const scale = 358 / 960;
+  for (const b of BOARDS) {
+    const { w, h } = fitCard({ cols: b.cols, rows: b.rows, availW: 880, availH: 462, gap: 12 });
+    assert.ok((w + 12) * scale >= 44 && (h + 12) * scale >= 44, `${b.cols}x${b.rows}: ${w}x${h}`);
+  }
+});

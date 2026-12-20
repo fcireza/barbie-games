@@ -6,7 +6,8 @@ import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { easeInOutQuad, easeOutBack, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { measureReserve } from '../safe-area.js';
-import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst } from './logic.js';
+import { createInputMode } from '../input-mode.js';
+import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst, hitCard } from './logic.js';
 
 export const W = 960;
 const H = 540;
@@ -115,11 +116,17 @@ export function drawFace(ctx, face, x, y, s) {
   }
 }
 
+const CARD_GAP = 12;
+const HINT_KEYS = ['pickHint', 'next', 'again', 'resume']; // prompts that name keys: each has a `<key>Touch` twin
+// The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
+const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
+
 // Board layout: card rectangles for a board of cols x rows.
+// With half the gap around them the cards are at least 44 CSS px tall at phone scale (358 px canvas): see hitCard.
 export function layout(cols, rows) {
-  const gap = 12;
-  const top = 78;
-  const availH = H - top - 24;
+  const gap = CARD_GAP;
+  const top = 64;
+  const availH = H - top - 14;
   const { w, h } = fitCard({ cols, rows, availW: W - 80, availH, gap });
   const x0 = (W - (cols * w + (cols - 1) * gap)) / 2;
   const y0 = top + (availH - (rows * h + (rows - 1) * gap)) / 2;
@@ -358,6 +365,7 @@ function start() {
   const canvas = document.getElementById('game-canvas');
   if (!root || !canvas) return;
   const strings = JSON.parse(root.dataset.strings);
+  const input = createInputMode(document);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
   const looks = loadLooks(storage);
@@ -476,7 +484,7 @@ function start() {
       if (i >= 0) { chosen = i; begin(); }
     } else if (state.status !== 'playing') advance();
     else {
-      const i = layout(state.cols, state.rows).findIndex(inside);
+      const i = hitCard(layout(state.cols, state.rows), p, CARD_GAP);
       if (i >= 0) {
         showCursor = false;
         play(flip({ ...state, cursor: i }, i));
@@ -510,7 +518,7 @@ function start() {
       ring: pop[i],
     })) : null;
     reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
-    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, reserve, cardFx, fx: screen === 'game' ? fx : null, reduced }, strings, clock);
+    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, reserve, cardFx, fx: screen === 'game' ? fx : null, reduced }, shownStrings(strings, input, HINT_KEYS), clock);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

@@ -9,6 +9,7 @@ import { getStorage, loadLooks } from './look.js';
 import { characters } from './characters/index.js';
 import { pickLayout } from './characters/pick.js';
 import { measureReserve } from './safe-area.js';
+import { createInputMode } from './input-mode.js';
 
 export { drawDog };
 
@@ -573,11 +574,16 @@ export function render(ctx, s, strings, chosen, time, fx = NO_FX) {
 }
 
 // ---- Boot ----
+const HINT_KEYS = ['resume', 'next', 'restart']; // prompts that name keys: each has a `<key>Touch` twin
+// The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
+const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
+
 function start() {
   const root = document.getElementById('game');
   const canvas = document.getElementById('game-canvas');
   if (!root || !canvas) return;
   const strings = JSON.parse(root.dataset.strings);
+  const input = createInputMode(document);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
   looks = loadLooks(storage);
@@ -681,7 +687,7 @@ function start() {
     fx.squash = easeOutCubic(squashLeft / SQUASH_SECONDS) * (fx.reduced ? 0.04 : 0.14) * (hurtLeft > 0 ? 1.5 : 1);
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); } // P/Esc/tap, game over, restart
     reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
-    render(ctx, state, strings, chosen, now / 1000, fx);
+    render(ctx, state, shownStrings(strings, input, HINT_KEYS), chosen, now / 1000, fx);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

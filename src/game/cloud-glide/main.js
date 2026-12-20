@@ -10,6 +10,7 @@ import {
 import { bindPause } from '../pause.js';
 import { easeOutCubic, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from '../feel.js';
 import { measureReserve } from '../safe-area.js';
+import { createInputMode } from '../input-mode.js';
 
 const MAX_DT = 0.05;
 const BEST_KEY = 'cloud-glide-best';
@@ -32,6 +33,9 @@ const FLASH_SECONDS = 0.22;
 const POPUP_SECONDS = 0.8;
 const SPARK_SECONDS = 0.45;
 const NO_FX = { shake: { x: 0, y: 0 }, flash: 0, popups: [], sparks: [], reduced: false };
+const HINT_KEYS = ['pickHint', 'riseHint', 'resumeHint', 'nextHint', 'againHint']; // prompts that name keys: each has a `<key>Touch` twin
+// The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
+const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 let reserve = 0; // canvas units at the top-right kept free for the page's pause and fullscreen buttons
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
@@ -271,6 +275,7 @@ function start() {
   const canvas = document.getElementById('game-canvas');
   if (!root || !canvas) return;
   const strings = JSON.parse(root.dataset.strings);
+  const input = createInputMode(document);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
   const looks = loadLooks(storage);
@@ -386,7 +391,7 @@ function start() {
       savedBest = state.best;
       writeBest(storage, savedBest);
     }
-    render(ctx, state, strings, chosen, now / 1000, looks, fx);
+    render(ctx, state, shownStrings(strings, input, HINT_KEYS), chosen, now / 1000, looks, fx);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

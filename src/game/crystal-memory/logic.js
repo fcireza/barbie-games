@@ -119,6 +119,12 @@ export function fitCard({ cols, rows, availW, availH, gap, maxH = 150, aspect = 
   return { w, h };
 }
 
+// Index of the card under point `p`, or -1. Each card also owns half the gap around it, so a thumb that lands between two cards still picks one.
+export function hitCard(rects, p, gap = 0) {
+  const g = gap / 2;
+  return rects.findIndex((r) => p.x >= r.x - g && p.x <= r.x + r.w + g && p.y >= r.y - g && p.y <= r.y + r.h + g);
+}
+
 // Launch velocities for a sparkle burst: `count` spread directions, speeds in [0.6, 1] of `speed`. Deterministic in `random`.
 export function burst(count, speed, random) {
   return Array.from({ length: count }, (_, i) => {
