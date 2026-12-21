@@ -1,0 +1,66 @@
+# Casa de Patitas: a persistent, real-time virtual pet
+
+Ninth original game of Patitas Pixel. Branch `feat/pet-home`, STACKED on `feat/style-chests` (it reads that game's save to dress the
+pet; publish style-chests first). Commits stay local until the user asks for a push. Read until `## Log`.
+
+## Specs
+
+- **S1 Request.** Verbatim (L1, L2): "se te ocurre algun tipo de juego nuevo? que sea persistente continuo? con personaje mas realista"
+  and, after the options, "En conjunto con la Skill hagamos la recomendada, y anotate que debi las fotos para hacerlo mas realista".
+  The recommended option was: a virtual pet that lives in a house in REAL TIME (needs keep changing while the page is closed),
+  that grows by stages, wears the clothes of Style Chests and uses its scenes as rooms. Skill: `game-loop` leads (effort Arcade,
+  up to 8 passes, unless the user raises it), with `survival-crafting` (needs model), `save-systems` (offline catch-up),
+  `game-ai` (pet behaviour), `game-feel`, `game-ui-ux`, `input-systems`, `game-visuals`, `audio-design`, `performance-optimization`.
+- **S2 Concept.** "Casa de Patitas" (es) / "Paw Home" (en), slug `pet-home`, canvas 960x540 like the other games. One pet, the player's
+  dog (Barbie, Lula or Milo), lives with the player across visits. Real clock: every need changes with real time; on return the game
+  catches up using the stored timestamp and tells what happened while the player was away. A kid game: the pet NEVER gets sick or
+  dies, it only becomes sad and asks for attention (gentle/buff model of `survival-crafting`, no punishment).
+- **S3 Needs (pure, injected clock).** Five needs 0-100: Comida (food), Juego (play), Sueno (sleep), Bano (clean), Carino (affection).
+  Awake decay per real hour so that a full need lasts about: food 10 h, play 8 h, clean 24 h, affection 12 h; sleep decays 100 -> 0 in about
+  16 h awake. A need never goes below a FLOOR of 10 and warnings show at <= 30 (never a number going to zero, no failure state). Offline
+  catch-up applies at most 24 h of decay per return (a week away is no worse than a day). While the pet SLEEPS, sleep refills (about 8 h to
+  full) and the others decay at 25% speed. Mood is derived: feliz (all >= 60), contenta (all >= 35), tristona (any <= 30), dormida (asleep).
+- **S4 Day and night.** The local clock decides: 22:00-07:00 the pet is asleep (a tap wakes it: it complains and sleep refill stops until
+  it is put back to bed; waking it at night costs affection), the room dims by the hour. All times come from an injected clock in logic.
+- **S5 Care actions (pure).** `feed(state, now)`, `play(state, now)`, `pet(state, now)` (affection), `wash(state, now)`, `toBed`/`wake`.
+  Each restores its need by a fixed amount and cannot overfill (refuses with a reason when the need is above 85: "no tiene hambre") and
+  has a short cooldown so tapping fast does not farm. Each successful action gives 1 corazon (heart); hearts are the only currency
+  (slice 1 only counts them, a later pass spends them on food variety and toys).
+- **S6 Growth.** Stages cachorra (0-2 care days), joven (3-9), adulta (10+). A care day = a local calendar day with at least 4 successful
+  care actions. Never regresses. The stage changes the pet's drawn size and unlocks nothing in slice 1.
+- **S7 Save.** Own save `barbie-games-pet` in localStorage: `{ v: 1, dog, name, needs, asleep, sleepSince, lastSeen, bornAt, careDays: [dayKey...],
+  hearts, ... }` validated on read (wrong shape or version -> a fresh pet, unknown dog -> barbie, numbers clamped, `lastSeen` in the future
+  clamped to now, cooldowns dropped), memory fallback when storage is blocked (same pattern as the other saves). "Adoptar otra perrita"
+  (reset) needs two taps.
+- **S8 Rooms and interactions (touch first).** Four rooms with a bottom room bar: Sala (play), Cocina (feed), Bano (wash), Dormitorio
+  (sleep). Slice 1 delivers Sala and Cocina; every room is added without changing the contract. Drag over the pet = pet it; tap the bowl =
+  feed; tap the ball = throw, the pet fetches; drag the sponge = wash; tap the lamp = bed. All >= 44 CSS px, plus keyboard (arrows between
+  rooms, Enter acts) with `<key>Touch` strings via `src/game/input-mode.js`. Text never names keys on touch.
+- **S9 Art slot (for the photos the user still owes).** The pet is drawn through `src/game/pet-home/rig.js`: `drawPet(ctx, { dog, look, pose, t,
+  stage, mood }, x, y, r)` with poses idle, eat, sleep, happy, sad, wash, play. Today it composes the existing character factory (do not edit
+  `dog.js`/`characters/`) with transforms (breathing, ear and tail motion where the factory allows it, eyes closed when asleep via an overlay)
+  and the clothes of the Style Chests save (`barbie-games-closet`, read only: any owned piece, the default look otherwise). When the user sends
+  photos this file is replaced by a layered photo-cutout rig; nothing else changes. Keep the interface small and document it in the header.
+- **S10 Page contract (same as the other games).** `#game` container with `data-strings`, poster launcher (dynamic import of
+  `game/pet-home/main.js`), `bindPause`/`sync`, fullscreen, controls strip and the `controls`/`controlsTouch` paragraph, HUD clear of the
+  page buttons via `src/game/safe-area.js` (top-right AND bottom), `src/game/feel.js`, `reducedMotion()`, CSP intact (no inline script, no
+  `data:` images), no flash over 3 per second, strings in `src/game/pet-home/strings.js` es and en with parity tests, registered as the 9th
+  original game in `src/game/registry.js` with a cover, home card, play page strings, and every test or doc that counts the games updated.
+  Pause freezes animations AND the pet's clock (a paused page must not silently age the pet beyond real time: the clock is real, pause only
+  stops drawing and input; real time still counts, document it).
+- **S11 Quality bars.** A static guard test already forbids unimported names in any game main.js. Layout in pure functions with geometry sweeps
+  (ts 44/60/118, right 0/120/380, bottom 0/20/28). Every pure rule is tested before it is drawn. Real Chrome verification is mandatory (CDP,
+  the harness lives in /tmp and may need to be rebuilt); simulations with an injected clock prove the pacing.
+
+## Tasks
+
+- [ ] T32 (S3-S7) Pure rules, clock catch-up, growth, save and pacing simulations: `src/game/pet-home/{data,logic,save}.js` + `test/pet-home.test.js`. Commit: -
+- [ ] T33 (S8-S10) First playable slice: canvas game with Sala and Cocina, the pet through `rig.js`, needs HUD, feed and pet interactions, the offline summary, registration as the 9th game. Commit: -
+- [ ] T34 (loop) game-loop passes (Arcade, up to 8): play, find the weakest part, change, replay; journal below. Commit: -
+
+## Log
+
+- L1 (user): "se te ocurre algun tipo de juego nuevo? que sea persistente continuo? con personaje mas realista"
+- L2 (user): "En conjunto con la Skill hagamos la recomendada, y anotate que debi las fotos para hacerlo mas realista"
+- L3 (evidence): the needs model is `survival-crafting` 'Buff/gentle' with floors and warnings at 25-30%; needs must tick on the game clock, not per frame; Style Chests already has an injected-clock refill (`refill`, `nextFreeIn` in src/game/style-chests/logic.js) and a validated save (src/game/style-chests/save.js) to copy; the wardrobe pieces are the ids in `barbie-games-closet` (`owned: ['bow:violet', ...]`); the earlier pending item about realistic dogs is Engram #530 (photos still not received).
+- L4 (owed by the user): photos of Barbie, Lula and Milo (front and side, good light, plain background if possible, distinctive traits), and OK to use them on a public site.
