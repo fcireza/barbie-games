@@ -22,6 +22,12 @@ const BOTTOM = H - 10; // minus `bottom` (the page controls strip over the canva
 
 export const controlUnits = (clientWidth, cssPx = 44) => (clientWidth > 0 ? Math.max(cssPx, (cssPx * W) / clientWidth) : cssPx);
 
+// ms -> 'm:ss', rounded up so the line never says 0:00 before the ticket arrives.
+export const formatClock = (ms) => {
+  const total = Math.max(0, Math.ceil((Number.isFinite(ms) ? ms : 0) / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+};
+
 // Replaces {name} with values; unknown names stay as they are.
 export const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (m, k) => (k in values ? String(values[k]) : m));
 
@@ -44,7 +50,9 @@ export function frame({ ts, right }) {
 export function chestsLayout({ ts, right, needGo = false, bottom = 0 }) {
   const BOT = BOTTOM - bottom;
   const f = frame({ ts, right });
-  const pity = { x: PAD, y: f.top, w: Math.min(520, right - PAD), h: 24 };
+  const FREE_W = 190; // the 'Free ticket in m:ss' line, right-aligned on the pity row
+  const pity = { x: PAD, y: f.top, w: Math.max(0, Math.min(520, right - PAD - FREE_W - 12)), h: 24 };
+  const free = { x: right - FREE_W, y: pity.y, w: FREE_W, h: pity.h };
   const y0 = pity.y + pity.h + 12;
   const goH = needGo ? ts + 10 : 0;
   const h = Math.min(230, BOT - y0 - 28 - goH);
@@ -53,7 +61,7 @@ export function chestsLayout({ ts, right, needGo = false, bottom = 0 }) {
   const x0 = (W - (3 * w + 2 * gap)) / 2;
   const chests = [0, 1, 2].map((i) => ({ id: `chest:${i}`, x: x0 + i * (w + gap), y: y0, w, h }));
   const go = needGo ? { id: 'goRunway', x: W / 2 - 160, y: BOT - ts, w: 320, h: ts } : null;
-  return { frame: f, pity, chests, go, hint: { x: W / 2, y: y0 + h + 26 } };
+  return { frame: f, pity, free, chests, go, hint: { x: W / 2, y: y0 + h + 26 } };
 }
 
 export function collectionLayout({ ts, right, bottom = 0 }) {

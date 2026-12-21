@@ -93,7 +93,7 @@ The dogs share a look (bow, wings, collar, accessory) chosen in Paw Wardrobe and
 (`rainbow-paws-look-<dog>`, one per player); the chosen dog is kept under `rainbow-paws-dog`. `src/game/look.js` reads and
 validates both, and `src/game/dog.js` draws the dog with that look in every game.
 
-Style Chests keeps its own save under `barbie-games-closet` (`{ v: 1, owned, tickets, brillos, pityRare, pityMagic, stars, dog }`);
+Style Chests keeps its own save under `barbie-games-closet` (`{ v: 1, owned, tickets, brillos, pityRare, pityMagic, stars, dog, refillAt }`);
 only its optional "use this look in all games" button writes the shared look of the chosen dog.
 
 Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in

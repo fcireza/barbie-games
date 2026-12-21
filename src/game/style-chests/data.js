@@ -8,6 +8,8 @@
 //   ODDS               base chest odds in percent per rarity (sum 100)
 //   PITY               { rare: 7, magic: 20 } chests after which a rare-or-better / a magic is guaranteed
 //   BRILLOS            sparkles a duplicate gives per rarity
+//   MILESTONE_TICKETS  { stars: tickets paid once for reaching that level of a theme } (1+1+2 = 4 per theme, 24 in all)
+//   FREE_TICKET_MS, FREE_TICKET_CAP  one free ticket every FREE_TICKET_MS while the player holds fewer than FREE_TICKET_CAP
 //   BRILLOS_PER_TICKET, START_TICKETS, STAR_THRESHOLDS { two, three }, MAX_COUNT (cap of every counter)
 import { LOOK_OPTIONS } from '../look.js';
 
@@ -59,3 +61,7 @@ export const BRILLOS_PER_TICKET = 5;
 export const START_TICKETS = 5;
 export const STAR_THRESHOLDS = { two: 5, three: 9 };
 export const MAX_COUNT = 999;
+// Economy: tickets are earned (stars) or wait-refilled, never free for ever.
+export const MILESTONE_TICKETS = { 1: 1, 2: 1, 3: 2 };
+export const FREE_TICKET_MS = 180000;
+export const FREE_TICKET_CAP = 3;

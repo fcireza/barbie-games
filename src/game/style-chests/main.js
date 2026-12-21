@@ -9,7 +9,7 @@ import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reduced
 import { measureReserve, measureReserveBottom } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
 import { SLOTS, DEFAULTS, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS_PER_TICKET } from './data.js';
-import { canOpen, rollChest, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete } from './logic.js';
+import { canOpen, rollChest, refill, nextFreeIn, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete } from './logic.js';
 import { createSave } from './save.js';
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
@@ -323,7 +323,7 @@ function start() {
   const storage = getStorage();
   const save = createSave(storage);
   const looks = loadLooks(storage); // the shared look of each dog, only for the select portraits
-  let state = save.load();
+  let state = refill(save.load(), Date.now()); // time away counts
   let reduced = reducedMotion();
 
   const ui = {
@@ -361,7 +361,7 @@ function start() {
   const openChest = (i) => {
     if (!canOpen(state)) {
       pop.chests[i] = 1;
-      say(strings.noTickets, 2.5);
+      say(fill(strings.noTickets, { time: formatClock(nextFreeIn(state, Date.now()) ?? 0) }), 2.5);
       return;
     }
     const prev = { brillos: state.brillos, pity: pityLeft(state).fraction };
@@ -614,7 +614,9 @@ function start() {
       }
     });
     if (l.go) button(ctx, l.go, strings.goRunway, ui, { primary: true });
-    const hint = isComplete(state) ? strings.complete : needGo ? strings.noTickets : inputMode.hint(strings, 'openHint');
+    const wait = nextFreeIn(state, Date.now());
+    if (wait !== null) text(ctx, fill(strings.freeIn, { time: formatClock(wait) }), l.free.x + l.free.w, l.free.y + l.free.h / 2 + 1, 15, INK, 'right', l.free.w);
+    const hint = isComplete(state) ? strings.complete : needGo ? fill(strings.noTickets, { time: formatClock(wait ?? 0) }) : inputMode.hint(strings, 'openHint');
     text(ctx, hint, l.hint.x, l.hint.y, 17, isComplete(state) ? '#a86a00' : INK, 'center', W - 60);
   };
 
@@ -756,7 +758,14 @@ function start() {
     }
     const count = Math.round(rs.counted);
     text(ctx, fill(strings.ticketsEarned, { n: count }), x, l.text.y + 128, 30, '#2e8b3d', 'center', 380);
-    if (isComplete(state)) text(ctx, strings.complete, x, l.text.y + 168, 15, '#a86a00', 'center', 380);
+    let tipEnd = l.text.y + 150;
+    if (rs.ticketsEarned === 0) {
+      const words = strings.noMilestone.split(' ');
+      const mid = Math.ceil(words.length / 2); // two short lines instead of one squeezed one
+      [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].forEach((line, i) => text(ctx, line, x, l.text.y + 160 + i * 18, 15, INK, 'center', 380));
+      tipEnd = l.text.y + 196;
+    }
+    if (isComplete(state)) text(ctx, strings.complete, x, tipEnd + 18, 15, '#a86a00', 'center', 380);
     button(ctx, l.useLook, rs.saved ? strings.lookSaved : strings.useLook, ui, { size: 17, active: rs.saved });
     button(ctx, l.next, strings.nextTheme, ui, { primary: true });
   };
@@ -820,6 +829,8 @@ function start() {
     ui.reserveBottom = measureReserveBottom(root, canvas);
     ui.reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
     if (!isPaused()) step(dt);
+    const refilled = refill(state, Date.now());
+    if (refilled !== state) { state = refilled; persist(); } // a free ticket arrived, or the timer started
     controls = buildControls({ screen: ui.screen, view: ui.view, ts: ui.ts, right: W - Math.max(20, ui.reserve), bottom: ui.reserveBottom, modal: modal(), needGo: !canOpen(state) });
     if (!controls.some((c) => c.id === ui.focus)) ui.focus = ui.screen === 'select' ? `dog:${DOGS[ui.chosen]}` : defaultFocus();
     if (ui.screen === 'select' && ui.focus?.startsWith('dog:')) ui.chosen = Math.max(0, DOGS.indexOf(ui.focus.slice(4)));

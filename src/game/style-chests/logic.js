@@ -2,12 +2,13 @@
 // Every transition returns NEW objects; inputs are never mutated (frozen input is fine).
 //
 // State: { owned: string[] piece ids (defaults are implied, never listed), tickets, brillos, pityRare,
-//          pityMagic, stars: { themeId: 0-3 }, dog }
+//          pityMagic, stars: { themeId: 0-3 }, dog, refillAt }
+//   refillAt  = ms timestamp of the next free ticket (0 = the refill timer is idle).
 //   pityRare  = chests opened since the last rare-or-better (0-6); at 6 the next chest is at least rare.
 //   pityMagic = chests opened since the last magic (0-19); at 19 the next chest is magic.
 //
 // API
-//   newState(dog)                -> state (5 tickets; unknown dog -> 'barbie')
+//   newState(dog)                -> state (5 tickets, refillAt 0; unknown dog -> 'barbie')
 //   canOpen(state)               -> boolean (tickets >= 1)
 //   rollChest(state, random)     -> { state, piece, rarity, duplicate, brillosGained, ticketsFromBrillos,
 //                                     pityTriggered: 'rare'|'magic'|null }; without tickets returns the same
@@ -16,9 +17,15 @@
 //   collectionProgress(state)    -> { owned, total } pieces (defaults not counted; total 15)
 //   scoreLook(look, themeId)     -> { score, matches, bonusComplete } (matches = slots matching the theme)
 //   starsFor(score)              -> 1 | 2 | 3
+//   refill(state, now)           -> state: free tickets accrue only while tickets < FREE_TICKET_CAP, one per
+//                                     FREE_TICKET_MS (`now` in ms is injected; rollChest/performShow never read the clock)
+//   nextFreeIn(state, now)       -> ms until the next free ticket, or null when none is pending (tickets >= cap)
 //   performShow(state, themeId, look) -> { state, score, stars, ticketsEarned } or, on a look using a piece
 //                                     not owned / invalid / unknown theme, { state (same), score:0, stars:0,
 //                                     ticketsEarned:0, error: 'not-owned'|'invalid-look'|'unknown-theme' }
+//                                     Tickets are paid only for milestones: every level above the stored best of the
+//                                     theme that this show reaches pays MILESTONE_TICKETS[level] (0 -> 3 pays 1+1+2 = 4);
+//                                     a show with stars <= the stored best pays 0 and the best stays.
 //   nextTheme(state, afterId?)   -> theme id: first theme (after `afterId`, cyclic) with < 3 stars, else the next one
 //   isComplete(state)            -> every piece owned and 3 stars on every theme
 // Events for effects (game feel): the roll result carries rarity, duplicate, brillosGained,
@@ -26,7 +33,7 @@
 import { DOGS } from '../look.js';
 import {
   SLOTS, DEFAULTS, RARITIES, PIECES, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS, BRILLOS_PER_TICKET,
-  START_TICKETS, STAR_THRESHOLDS, MAX_COUNT,
+  START_TICKETS, STAR_THRESHOLDS, MAX_COUNT, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP,
 } from './data.js';
 
 export function newState(dog) {
@@ -38,7 +45,28 @@ export function newState(dog) {
     pityMagic: 0,
     stars: Object.fromEntries(THEMES.map((t) => [t.id, 0])),
     dog: DOGS.includes(dog) ? dog : 'barbie',
+    refillAt: 0,
   };
+}
+
+// Free ticket timer. Pure: the caller passes the clock. Idempotent for the same `now`.
+export function refill(state, now) {
+  let { tickets, refillAt = 0 } = state;
+  if (tickets >= FREE_TICKET_CAP) refillAt = 0;
+  else if (refillAt === 0 || refillAt > now + FREE_TICKET_MS) refillAt = now + FREE_TICKET_MS; // idle, or the clock was set back
+  else {
+    while (now >= refillAt && tickets < FREE_TICKET_CAP) {
+      tickets += 1;
+      refillAt += FREE_TICKET_MS;
+    }
+    if (tickets >= FREE_TICKET_CAP) refillAt = 0;
+  }
+  return tickets === state.tickets && refillAt === state.refillAt ? state : { ...state, tickets, refillAt };
+}
+
+export function nextFreeIn(state, now) {
+  if (state.tickets >= FREE_TICKET_CAP) return null;
+  return state.refillAt > 0 ? Math.max(0, Math.min(FREE_TICKET_MS, state.refillAt - now)) : FREE_TICKET_MS;
 }
 
 export const canOpen = (state) => state.tickets >= 1;
@@ -134,16 +162,18 @@ export function performShow(state, themeId, look) {
   }
   const { score } = scoreLook(look, themeId);
   const stars = starsFor(score);
+  let ticketsEarned = 0;
+  for (let level = (state.stars[themeId] ?? 0) + 1; level <= stars; level += 1) ticketsEarned += MILESTONE_TICKETS[level];
   return {
     state: {
       ...state,
       owned: [...state.owned],
-      tickets: Math.min(MAX_COUNT, state.tickets + stars),
+      tickets: Math.min(MAX_COUNT, state.tickets + ticketsEarned),
       stars: { ...state.stars, [themeId]: Math.max(state.stars[themeId] ?? 0, stars) },
     },
     score,
     stars,
-    ticketsEarned: stars,
+    ticketsEarned,
   };
 }
 

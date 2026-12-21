@@ -33,6 +33,7 @@ export function sanitize(data) {
     pityMagic: count(data.pityMagic, 0, PITY.magic - 1),
     stars,
     dog: fresh.dog,
+    refillAt: typeof data.refillAt === 'number' && Number.isFinite(data.refillAt) && data.refillAt >= 0 ? data.refillAt : 0,
   };
 }
 

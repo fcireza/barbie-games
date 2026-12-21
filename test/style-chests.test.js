@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_OPTIONS } from '../src/game/look.js';
-import { SLOTS, DEFAULTS, RARITIES, PIECES, THEMES, ODDS, PITY, BRILLOS, BRILLOS_PER_TICKET, START_TICKETS, STAR_THRESHOLDS } from '../src/game/style-chests/data.js';
-import { newState, canOpen, rollChest, ownedBySlot, collectionProgress, scoreLook, starsFor, performShow, nextTheme, isComplete } from '../src/game/style-chests/logic.js';
-import { createSave, KEY } from '../src/game/style-chests/save.js';
+import { SLOTS, DEFAULTS, RARITIES, PIECES, THEMES, ODDS, PITY, BRILLOS, BRILLOS_PER_TICKET, START_TICKETS, STAR_THRESHOLDS, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP } from '../src/game/style-chests/data.js';
+import { newState, canOpen, rollChest, ownedBySlot, collectionProgress, scoreLook, starsFor, performShow, nextTheme, isComplete, refill, nextFreeIn } from '../src/game/style-chests/logic.js';
+import { createSave, KEY, sanitize } from '../src/game/style-chests/save.js';
 
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const seq = (...values) => { let i = 0; return () => values[i++ % values.length]; };
@@ -11,6 +11,7 @@ const deepFreeze = (o) => { Object.values(o).forEach((v) => typeof v === 'object
 const full = () => ({ ...newState('barbie'), owned: PIECES.map((p) => p.id) });
 const defaultLook = () => ({ ...DEFAULTS });
 const bestLook = (state) => Object.fromEntries(SLOTS.map((s) => [s, ownedBySlot(state)[s].at(-1)]));
+const sanitizeRefill = (refillAt) => sanitize({ v: 1, owned: [], refillAt }).refillAt;
 const memoryStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 
 test('data: pieces are exactly the non-default look options, each with a known rarity', () => {
@@ -170,13 +171,35 @@ test('starsFor: >= 9 is 3, >= 5 is 2, else 1', () => {
   assert.deepEqual([0, 4, 5, 8, 9, 20].map(starsFor), [1, 1, 2, 2, 3, 3]);
 });
 
-test('performShow: defaults only gives 1 star and 1 ticket on every theme', () => {
+// INTENT CHANGED (was: defaults only pays >= 1 ticket on every theme; then first-show/by-stars pay): tickets are
+// paid once per milestone (a level of stars reached for the first time on a theme), never for repeating a look.
+const TWO = { ...defaultLook(), bow: 'violet', wings: 'rose' }; // fiesta: 2 matches (+4) + 2 rares (+2) = 6 -> 2 stars
+const THREE = { bow: 'gold', wings: 'gold', collar: 'stars', accessory: 'starClip' };
+const withBest = (state, theme, stars) => ({ ...state, stars: { ...state.stars, [theme]: stars } });
+
+test('performShow: milestones pay 0->1: 1, 1->2: 1, 2->3: 2, 0->3: 4; repeats and worse looks pay 0', () => {
+  assert.deepEqual(MILESTONE_TICKETS, { 1: 1, 2: 1, 3: 2 });
+  assert.equal(starsFor(scoreLook(TWO, 'fiesta').score), 2);
+  assert.equal(starsFor(scoreLook(THREE, 'fiesta').score), 3);
+  const s = full();
+  for (const [from, look, stars, pay] of [[0, defaultLook(), 1, 1], [1, defaultLook(), 1, 0], [1, TWO, 2, 1], [2, TWO, 2, 0], [2, THREE, 3, 2], [0, TWO, 2, 2], [0, THREE, 3, 4], [1, THREE, 3, 3], [3, THREE, 3, 0]]) {
+    const r = performShow(withBest(s, 'fiesta', from), 'fiesta', look);
+    assert.deepEqual([r.stars, r.ticketsEarned, r.state.tickets, r.state.stars.fiesta, r.error], [stars, pay, s.tickets + pay, Math.max(from, stars), undefined], `from ${from} to ${stars}`);
+  }
+  for (const [best, look, kept] of [[3, defaultLook(), 3], [3, TWO, 3], [2, defaultLook(), 2]]) {
+    const worse = performShow(withBest(s, 'fiesta', best), 'fiesta', look);
+    assert.deepEqual([worse.ticketsEarned, worse.state.tickets, worse.state.stars.fiesta], [0, s.tickets, kept]);
+  }
+});
+
+test('performShow: from the defaults every theme pays 1 for 1 star, and repeating it pays 0', () => {
   for (const t of THEMES) {
     const s = newState('barbie');
     const r = performShow(s, t.id, defaultLook());
     assert.deepEqual([r.score, r.stars, r.ticketsEarned, r.error], [0, 1, 1, undefined]);
-    assert.equal(r.state.tickets, s.tickets + 1);
-    assert.equal(r.state.stars[t.id], 1);
+    assert.deepEqual([r.state.tickets, r.state.stars[t.id]], [s.tickets + 1, 1]);
+    const again = performShow(r.state, t.id, defaultLook());
+    assert.deepEqual([again.ticketsEarned, again.state.tickets], [0, r.state.tickets]);
   }
 });
 
@@ -203,7 +226,7 @@ test('every theme is winnable: 3 stars with the full collection', () => {
     const look = Object.fromEntries(SLOTS.map((slot, i) => [slot, best[i]]));
     const r = performShow(s, t.id, look);
     assert.equal(r.stars, 3, `${t.id} scored ${r.score}`);
-    assert.equal(r.ticketsEarned, 3);
+    assert.equal(r.ticketsEarned, 4); // 0 -> 3 stars crosses 1+1+2
   }
 });
 
@@ -214,7 +237,7 @@ test('performShow keeps the best stars per theme', () => {
   const worse = performShow(s, 'playa', defaultLook());
   assert.equal(worse.stars, 1);
   assert.equal(worse.state.stars.playa, 3);
-  assert.equal(worse.state.tickets, s.tickets + 1);
+  assert.equal(worse.state.tickets, s.tickets); // a worse look pays nothing
 });
 
 test('nextTheme: first theme under 3 stars, cycles after the last; isComplete needs everything', () => {
@@ -232,7 +255,8 @@ test('nextTheme: first theme under 3 stars, cycles after the last; isComplete ne
   assert.equal(isComplete(newState('barbie')), false);
 });
 
-test('no soft-lock: 500 random actions never leave the player without a paying action', () => {
+// INTENT CHANGED (was: a show always pays >= 1): a show can pay 0 now; the free ticket timer is what prevents a soft lock.
+test('no soft-lock: random actions with random looks keep tickets within range and shows pay only milestones', () => {
   const random = seeded(99);
   let s = newState('lula');
   let opened = 0;
@@ -243,15 +267,154 @@ test('no soft-lock: 500 random actions never leave the player without a paying a
     } else {
       const own = ownedBySlot(s);
       const look = Object.fromEntries(SLOTS.map((slot) => [slot, own[slot][Math.floor(random() * own[slot].length)]]));
-      const r = performShow(s, THEMES[Math.floor(random() * THEMES.length)].id, look);
+      const theme = THEMES[Math.floor(random() * THEMES.length)].id;
+      const r = performShow(s, theme, look);
       assert.equal(r.error, undefined);
-      assert.ok(r.ticketsEarned >= 1);
+      assert.equal(r.ticketsEarned > 0, r.stars > s.stars[theme]);
       s = r.state;
     }
-    assert.ok(canOpen(s) || performShow(s, 'fiesta', defaultLook()).ticketsEarned >= 1);
     assert.ok(s.tickets >= 0 && s.tickets <= 999);
   }
-  assert.ok(opened > 50);
+  assert.ok(opened > 20); // tickets are scarce now: 5 + at most 24 from milestones + brillos
+});
+
+// ---- Economy: refill clock, probes ----
+const MIN = 60000;
+const at = (tickets, refillAt = 0) => ({ ...newState('barbie'), tickets, refillAt });
+
+test('refill: idle at the cap, starts the timer below it, 1 ticket per interval, capped', () => {
+  assert.deepEqual([FREE_TICKET_MS, FREE_TICKET_CAP, newState('barbie').refillAt], [180000, 3, 0]);
+  const t0 = 1_000_000;
+  for (const tickets of [3, 5, 999]) assert.equal(refill(at(tickets, 777), t0).refillAt, 0);
+  assert.equal(nextFreeIn(at(3), t0), null);
+  const start = refill(at(0), t0);
+  assert.deepEqual([start.tickets, start.refillAt], [0, t0 + FREE_TICKET_MS]);
+  assert.equal(nextFreeIn(start, t0), FREE_TICKET_MS);
+  assert.equal(nextFreeIn(start, t0 + 30000), FREE_TICKET_MS - 30000);
+  assert.equal(refill(start, t0 + FREE_TICKET_MS - 1).tickets, 0);
+  const one = refill(start, t0 + FREE_TICKET_MS);
+  assert.deepEqual([one.tickets, one.refillAt], [1, t0 + 2 * FREE_TICKET_MS]);
+  const two = refill(one, t0 + 2 * FREE_TICKET_MS);
+  const three = refill(two, t0 + 3 * FREE_TICKET_MS);
+  assert.deepEqual([two.tickets, three.tickets, three.refillAt, nextFreeIn(three, t0 + 3 * FREE_TICKET_MS)], [2, 3, 0, null]);
+});
+
+test('refill: catches up several intervals after a long pause, never past the cap', () => {
+  const t0 = 5 * MIN;
+  const s = refill(at(0), t0);
+  const later = refill(s, t0 + 2.5 * FREE_TICKET_MS);
+  assert.deepEqual([later.tickets, later.refillAt], [2, t0 + 3 * FREE_TICKET_MS]);
+  const far = refill(s, t0 + 1000 * MIN);
+  assert.deepEqual([far.tickets, far.refillAt], [3, 0]);
+  assert.equal(refill(at(2), t0 + 1000 * MIN).tickets, 2); // timer idle at 2: the first call only starts it
+});
+
+test('refill: a clock set back restarts the interval; idempotent for the same now; never mutates', () => {
+  const t0 = 10 * MIN;
+  const s = deepFreeze(refill(at(1), t0));
+  const back = refill(s, t0 - 60 * MIN);
+  assert.deepEqual([back.tickets, back.refillAt], [1, t0 - 60 * MIN + FREE_TICKET_MS]);
+  for (const now of [t0, t0 + 3 * MIN, t0 + 500 * MIN, t0 - 60 * MIN]) {
+    const once = refill(s, now);
+    assert.deepEqual(refill(once, now), once);
+  }
+  assert.equal(s.tickets, 1);
+});
+
+test('refill: spending the last ticket starts the timer on the next refill, and the rolls stay clock-free', () => {
+  const spent = rollChest(at(1), seeded(4)).state;
+  assert.deepEqual([spent.tickets, spent.refillAt], [0, 0]);
+  const t = 42 * MIN;
+  assert.equal(refill(spent, t).refillAt, t + FREE_TICKET_MS);
+  const real = Date.now;
+  Date.now = () => { throw new Error('clock read'); };
+  try { rollChest(at(2), seeded(5)); performShow(at(2), 'fiesta', defaultLook()); } finally { Date.now = real; }
+});
+
+// Plays a whole game with the real rules over simulated time. Actions cost no time; the clock only moves when
+// nothing else is possible. thoughtful = shows the best look it owns for the next theme (brute force over owned pieces).
+function bestLookFor(s, theme) {
+  const own = ownedBySlot(s);
+  let best = defaultLook();
+  let top = -1;
+  for (const bow of own.bow) for (const wings of own.wings) for (const collar of own.collar) for (const accessory of own.accessory) {
+    const look = { bow, wings, collar, accessory };
+    const { score } = scoreLook(look, theme);
+    if (score > top) { top = score; best = look; }
+  }
+  return best;
+}
+
+function play(seed, thoughtful) {
+  const random = seeded(seed);
+  let s = newState('barbie');
+  let now = 0;
+  let longestWait = 0;
+  let last;
+  for (let guard = 0; guard < 4000 && collectionProgress(s).owned < PIECES.length; guard += 1) {
+    s = refill(s, now);
+    if (canOpen(s)) { s = rollChest(s, random).state; continue; }
+    let paid = false;
+    for (let turn = 0; turn < THEMES.length && !paid; turn += 1) { // one show per theme at most while nothing else is possible
+      last = nextTheme(s, last);
+      const r = performShow(s, last, thoughtful ? bestLookFor(s, last) : defaultLook());
+      s = r.state;
+      paid = r.ticketsEarned > 0;
+    }
+    if (paid) continue;
+    const wait = nextFreeIn(s, now);
+    longestWait = Math.max(longestWait, wait);
+    now += wait;
+  }
+  return { owned: collectionProgress(s).owned, minutes: now / MIN, longestWait };
+}
+
+const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const RUNS = Array.from({ length: 200 }, (_, i) => i + 1);
+
+test('no soft lock with the clock: an eyes-closed player never waits more than FREE_TICKET_MS for a ticket', () => {
+  for (const seed of RUNS.slice(0, 50)) {
+    const r = play(seed, false);
+    assert.equal(r.owned, PIECES.length, `seed ${seed} stuck at ${r.owned}`);
+    assert.ok(r.longestWait <= FREE_TICKET_MS, `seed ${seed} waited ${r.longestWait}`);
+  }
+});
+
+test('eyes-closed probe: never choosing a look needs at least 35 simulated minutes for all 15 pieces (median of 200 runs)', () => {
+  const minutes = RUNS.map((seed) => play(seed, false).minutes);
+  const m = median(minutes);
+  console.log(`# eyes-closed median ${m} min (min ${Math.min(...minutes)}, max ${Math.max(...minutes)})`);
+  assert.ok(m >= 35, `median ${m} minutes`);
+});
+
+test('thoughtful probe: always showing the best owned look finishes in at most 60% of the eyes-closed time (median of 200 runs)', () => {
+  const eyes = median(RUNS.map((seed) => play(seed, false).minutes));
+  const wise = median(RUNS.map((seed) => play(seed, true).minutes));
+  console.log(`# thoughtful median ${wise} min vs eyes-closed ${eyes} min`);
+  assert.ok(wise <= eyes * 0.6, `thoughtful ${wise} vs eyes-closed ${eyes}`);
+});
+
+test('no infinite farm: 500 random shows with random owned looks pay 24 tickets at most (START_TICKETS + 24 without waiting or opening)', () => {
+  const random = seeded(2024);
+  let s = full();
+  let earned = 0;
+  for (let i = 0; i < 500; i += 1) {
+    const own = ownedBySlot(s);
+    const look = Object.fromEntries(SLOTS.map((slot) => [slot, own[slot][Math.floor(random() * own[slot].length)]]));
+    const r = performShow(s, THEMES[Math.floor(random() * THEMES.length)].id, look);
+    assert.equal(r.error, undefined);
+    earned += r.ticketsEarned;
+    s = r.state;
+  }
+  assert.ok(earned <= 24, `earned ${earned}`);
+  assert.equal(s.tickets, full().tickets + earned);
+  // every theme x every level, one step at a time, adds up to exactly 24
+  let t = newState('barbie');
+  let total = 0;
+  for (const theme of THEMES) for (const look of [defaultLook(), TWO, THREE]) { const r = performShow({ ...full(), ...t }, theme.id, look); total += r.ticketsEarned; t = r.state; }
+  assert.ok(total <= 24);
+  const allLevels = THEMES.reduce((sum) => sum + Object.values(MILESTONE_TICKETS).reduce((a, b) => a + b, 0), 0);
+  assert.equal(allLevels, 24);
 });
 
 test('immutability: a deeply frozen state is never mutated or rejected', () => {
@@ -277,6 +440,16 @@ test('save: round trip through storage', () => {
   assert.equal(a.save(s), true);
   assert.deepEqual(JSON.parse(storage.m.get(KEY)), { v: 1, ...s });
   assert.deepEqual(createSave(storage).load(), s);
+  const timed = { ...s, tickets: 1, refillAt: 1_700_000_123_456 };
+  assert.equal(a.save(timed), true);
+  assert.equal(JSON.parse(storage.m.get(KEY)).refillAt, 1_700_000_123_456);
+  assert.deepEqual(createSave(storage).load(), timed);
+  for (const bad of [-5, NaN, Infinity, '99', null]) assert.equal(sanitizeRefill(bad), 0);
+  // an old save written before refillAt existed still loads, with the timer idle
+  const old = { v: 1, ...s };
+  delete old.refillAt;
+  storage.setItem(KEY, JSON.stringify(old));
+  assert.deepEqual(createSave(storage).load(), { ...s, refillAt: 0 });
   assert.deepEqual(a.reset(), newState('milo'));
   assert.deepEqual(createSave(storage).load(), newState('milo'));
 });
@@ -329,7 +502,7 @@ test('save: throwing or null storage falls back to memory and never throws', () 
 // ---- view.js: layout, hit-testing, focus, counters and reveal timing (pure; the drawing itself has no harness) ----
 import {
   W, H, VIEWS, controlUnits, frame, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach,
-  revealAt, revealReady, REVEAL, pityLeft, tapReset, floatAt, fill, collectionLayout, runwayLayout, chestsLayout,
+  revealAt, revealReady, REVEAL, pityLeft, tapReset, floatAt, fill, formatClock, collectionLayout, runwayLayout, chestsLayout,
 } from '../src/game/style-chests/view.js';
 
 test('view: control units are 44 CSS px at the current scale, never below 44 units', () => {
@@ -605,4 +778,21 @@ test('strings: the odds text says base odds and mentions the guarantee, with the
     assert.ok(g.toLowerCase().includes(guarantee) && g.includes('7') && g.includes('20'), g);
     assert.doesNotMatch(odds + g, /\{/);
   }
+});
+
+test('economy UI: m:ss clock, the free-ticket line has room, the new strings fill and the touch wording names no keys', () => {
+  assert.deepEqual([0, 1, 1000, 59001, 120000, 119999].map(formatClock), ['0:00', '0:01', '0:01', '1:00', '2:00', '2:00']);
+  assert.equal(formatClock(NaN), '0:00');
+  for (const right of [940, 850, 576]) for (const needGo of [false, true]) {
+    const k = chestsLayout({ ts: 44, right, needGo });
+    assert.ok(k.free.x >= k.pity.x + k.pity.w && k.free.x + k.free.w <= right + 1e-9 && k.free.h >= 24, `free line at right ${right}`);
+  }
+  for (const lang of [strings.es.game, strings.en.game]) {
+    const hint = fill(lang.noTickets, { time: '1:30' });
+    assert.ok(hint.includes('1:30') && !/\{/.test(hint), hint);
+    assert.ok(fill(lang.freeIn, { time: '0:05' }).includes('0:05'));
+        assert.doesNotMatch(hint + lang.freeIn + lang.noMilestone, /\b(Enter|Esc|Space|arrows?|flechas?|keys?|teclas?)\b|[←→]/i);
+  }
+  assert.equal(fill(strings.es.game.freeIn, { time: '1:05' }), 'Ticket gratis en 1:05');
+  assert.equal(fill(strings.en.game.freeIn, { time: '1:05' }), 'Free ticket in 1:05');
 });
