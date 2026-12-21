@@ -1,0 +1,112 @@
+// Casa de Patitas save (S7). Pure: storage is injected ({ getItem, setItem }; may be null or throw). Key 'barbie-games-pet',
+// JSON { v: 1, ...state } (state shape: see logic.js). `now` (ms) is always injected.
+//
+//   createSave(storage) -> { load(now), save(state), reset(dog, now), persistent }
+//     load(now)       -> a validated state; never throws. Wrong shape/version or nothing stored -> a fresh pet (newPet).
+//                        The caller then runs `advance(state, now)` to catch up.
+//     save(state)     -> boolean: whether it reached storage (the memory copy is always updated)
+//     reset(dog, now) -> a fresh pet of that dog (unknown -> 'barbie'), saved; returns it
+//     persistent      -> getter, false once storage is missing or has failed (memory fallback)
+//   sanitize(data, now) -> validated state or null (not a v1 object)
+//   parseSave(raw, now) -> validated state or null (not JSON, wrong shape or version)
+// Validation: unknown dog -> 'barbie'; needs clamped to FLOOR..MAX (missing -> MAX); lastSeen in the future (or not a number)
+// -> now; bornAt not a sane time (<= lastSeen) -> lastSeen; cooldowns dropped; careDays only real 'YYYY-MM-DD', unique, ascending,
+// the last 400; hearts 0..99999; name via cleanName.
+import { DOGS } from '../look.js';
+import { NEEDS, MAX, FLOOR, CARE_DAYS_KEEP, HEARTS_MAX } from './data.js';
+import { newPet, cleanName } from './logic.js';
+
+export const KEY = 'barbie-games-pet';
+export const VERSION = 1;
+
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const count = (v, max = Number.MAX_SAFE_INTEGER) => (isNum(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
+const validDay = (s) => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+
+export function sanitize(data, now) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.v !== VERSION) return null;
+  if (!data.needs || typeof data.needs !== 'object' || Array.isArray(data.needs)) return null;
+  const dog = DOGS.includes(data.dog) ? data.dog : 'barbie';
+  const needs = {};
+  for (const n of NEEDS) needs[n] = isNum(data.needs[n]) ? Math.min(MAX, Math.max(FLOOR, data.needs[n])) : MAX;
+  const lastSeen = isNum(data.lastSeen) && data.lastSeen >= 0 && data.lastSeen <= now ? data.lastSeen : now;
+  const bornAt = isNum(data.bornAt) && data.bornAt >= 0 && data.bornAt <= lastSeen ? data.bornAt : lastSeen;
+  const careDays = [...new Set((Array.isArray(data.careDays) ? data.careDays : []).filter(validDay))].sort().slice(-CARE_DAYS_KEEP);
+  const st = data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats) ? data.stats : {};
+  const asleep = data.asleep === true;
+  return {
+    dog,
+    name: cleanName(data.name, dog),
+    needs,
+    asleep,
+    sleepSince: asleep && isNum(data.sleepSince) && data.sleepSince >= 0 && data.sleepSince <= lastSeen ? data.sleepSince : null,
+    awakeOverride: data.awakeOverride === true,
+    lastSeen,
+    bornAt,
+    hearts: count(data.hearts, HEARTS_MAX),
+    careDays,
+    cooldowns: {},
+    stats: {
+      actions: count(st.actions),
+      wakes: count(st.wakes),
+      todayKey: validDay(st.todayKey) ? st.todayKey : null,
+      todayCount: validDay(st.todayKey) ? count(st.todayCount, 1000) : 0,
+    },
+  };
+}
+
+export function parseSave(raw, now) {
+  try {
+    return sanitize(JSON.parse(raw), now);
+  } catch {
+    return null;
+  }
+}
+
+export function createSave(storage) {
+  let persistent = Boolean(storage);
+  let current = null; // memory copy (also the fallback)
+  const write = (state) => {
+    if (!persistent) return false;
+    try {
+      storage.setItem(KEY, JSON.stringify({ v: VERSION, ...state }));
+      return true;
+    } catch {
+      persistent = false;
+      return false;
+    }
+  };
+  return {
+    get persistent() {
+      return persistent;
+    },
+    load(now) {
+      if (persistent) {
+        try {
+          current = parseSave(storage.getItem(KEY), now) ?? newPet({ now });
+        } catch {
+          persistent = false;
+        }
+      }
+      if (!current) current = newPet({ now });
+      else current = sanitize({ v: VERSION, ...current }, now) ?? newPet({ now });
+      return structuredClone(current);
+    },
+    save(state) {
+      const ref = isNum(state?.lastSeen) ? state.lastSeen : 0;
+      const clean = sanitize({ v: VERSION, ...state }, ref);
+      if (!clean) return false;
+      current = { ...clean, cooldowns: {} };
+      return write(current);
+    },
+    reset(dog, now) {
+      current = newPet({ dog, now });
+      write(current);
+      return structuredClone(current);
+    },
+  };
+}
