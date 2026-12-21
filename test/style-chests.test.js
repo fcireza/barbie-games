@@ -796,3 +796,110 @@ test('economy UI: m:ss clock, the free-ticket line has room, the new strings fil
   assert.equal(fill(strings.es.game.freeIn, { time: '1:05' }), 'Ticket gratis en 1:05');
   assert.equal(fill(strings.en.game.freeIn, { time: '1:05' }), 'Free ticket in 1:05');
 });
+
+// ---- pass 2: the live jury meter (breakdown + layout + strings) ----
+import { breakdown } from '../src/game/style-chests/logic.js';
+import { meterFill, juryText, slotBadge, METER_MAX } from '../src/game/style-chests/view.js';
+
+const allLooks = () => {
+  const looks = [{}];
+  for (const slot of SLOTS) {
+    const next = [];
+    for (const l of looks) for (const o of LOOK_OPTIONS[slot]) next.push({ ...l, [slot]: o });
+    looks.splice(0, looks.length, ...next);
+  }
+  return looks;
+};
+
+test('breakdown: slot points and the set bonus add up to scoreLook for every look of every theme', () => {
+  const looks = allLooks();
+  assert.equal(looks.length, 5 * 4 * 5 * 5);
+  for (const t of THEMES) for (const look of looks) {
+    const b = breakdown(look, t.id);
+    const s = scoreLook(look, t.id);
+    const sum = SLOTS.reduce((a, slot) => a + b.slots[slot].points, 0) + b.setBonus;
+    assert.equal(sum, s.score, `${t.id} ${JSON.stringify(look)}`);
+    assert.equal(b.score, s.score);
+    assert.equal(b.stars, starsFor(s.score));
+    assert.equal(b.setBonus, s.bonusComplete ? 2 : 0);
+    assert.equal(SLOTS.filter((slot) => b.slots[slot].liked).length, s.matches);
+    for (const slot of SLOTS) assert.equal(b.slots[slot].points, b.slots[slot].rarityPoints + (b.slots[slot].liked ? 2 : 0));
+  }
+});
+
+test('breakdown: pointsToNext boundaries (0 -> 5, 4 -> 1, 5 -> 4, 8 -> 1, 9 -> max)', () => {
+  assert.deepEqual([breakdown(defaultLook(), 'fiesta').score, breakdown(defaultLook(), 'fiesta').nextStars, breakdown(defaultLook(), 'fiesta').pointsToNext], [0, 2, 5]);
+  // Looks hitting each score on the fiesta theme (found by search, so the table pins the real rules).
+  const byScore = new Map();
+  for (const look of allLooks()) { const b = breakdown(look, 'fiesta'); if (!byScore.has(b.score)) byScore.set(b.score, b); }
+  const table = [[4, 2, 1], [5, 3, 4], [8, 3, 1], [9, null, null]];
+  for (const [score, next, pts] of table) {
+    const b = byScore.get(score);
+    assert.ok(b, `a fiesta look scores ${score}`);
+    assert.deepEqual([b.nextStars, b.pointsToNext], [next, pts], `score ${score}`);
+  }
+  for (const b of byScore.values()) {
+    if (b.score >= 9) assert.deepEqual([b.nextStars, b.pointsToNext], [null, null]);
+    else if (b.score >= 5) assert.deepEqual([b.nextStars, b.pointsToNext], [3, 9 - b.score]);
+    else assert.deepEqual([b.nextStars, b.pointsToNext], [2, 5 - b.score]);
+  }
+});
+
+test('breakdown: the defaults earn nothing, unknown input is ignored, the look is not mutated', () => {
+  const b = breakdown(deepFreeze(defaultLook()), 'playa');
+  assert.deepEqual([b.score, b.stars, b.setBonus], [0, 1, 0]);
+  for (const slot of SLOTS) assert.deepEqual(b.slots[slot], { liked: false, rarityPoints: 0, points: 0 });
+  assert.deepEqual(breakdown(undefined, 'nope').score, 0);
+});
+
+test('meter: fill fraction, badges and text', () => {
+  assert.deepEqual([meterFill(0), meterFill(METER_MAX), meterFill(METER_MAX + 5), meterFill(-3), meterFill(NaN)], [0, 1, 1, 0, 0]);
+  assert.ok(Math.abs(meterFill(METER_MAX / 2) - 0.5) < 1e-9);
+  assert.equal(slotBadge({ liked: false, rarityPoints: 0, points: 0 }), null);
+  assert.deepEqual(slotBadge({ liked: true, rarityPoints: 0, points: 2 }), { check: true, label: '+2' });
+  assert.deepEqual(slotBadge({ liked: false, rarityPoints: 1, points: 1 }), { check: false, label: '+1' });
+  assert.deepEqual(slotBadge({ liked: true, rarityPoints: 2, points: 4 }), { check: true, label: '+4' });
+  const mid = breakdown({ ...DEFAULTS, bow: 'violet' }, 'fiesta'); // liked rare bow: 2 + 1 points
+  assert.equal(mid.score, 3);
+  assert.equal(juryText(strings.es.game, mid), 'Jurado: 3 puntos · 2 más para 2 estrellas');
+  assert.equal(juryText(strings.en.game, mid), 'Jury: 3 points · 2 more for 2 stars');
+  const top = { ...mid, score: 12, nextStars: null, pointsToNext: null };
+  assert.equal(juryText(strings.es.game, top), 'Jurado: 12 puntos · ¡Puntaje máximo!');
+  assert.equal(juryText(strings.en.game, { ...mid, score: 1 }).startsWith('Jury: 1 point '), true);
+  for (const lang of [strings.es.game, strings.en.game]) {
+    assert.doesNotMatch(juryText(lang, mid), /[{}]/);
+    assert.match(fill(lang.resultScore, { score: 7 }), /7/);
+  }
+});
+
+test('meter layout: inside the canvas, between the side cards, clear of the dog, the controls and the safe areas', () => {
+  for (const ts of [44, 60, 118]) for (const reserve of [0, 120, 380]) for (const bottom of [0, 20, 28]) {
+    const right = W - Math.max(20, reserve);
+    const l = runwayLayout({ ts, right, bottom });
+    const m = l.meter;
+    const tag = `ts ${ts} reserve ${reserve} bottom ${bottom}`;
+    assert.ok(m.x >= 0 && m.y >= 0 && m.x + m.w <= W && m.y + m.h <= H - bottom, `inside the canvas, ${tag}`);
+    assert.ok(m.y >= l.frame.top, `below the top bar (and its right reserve), ${tag}`);
+    assert.ok(m.h >= 30 && m.w >= 150, `big enough, ${tag}`);
+    assert.ok(m.bar.x >= m.x && m.bar.x + m.bar.w <= m.x + m.w && m.bar.y >= m.y && m.bar.y + m.bar.h <= m.y + m.h, `bar in meter, ${tag}`);
+    assert.deepEqual(m.ticks.map((t) => t.stars), [2, 3]);
+    for (const t of m.ticks) assert.ok(t.x > m.bar.x && t.x < m.bar.x + m.bar.w, `tick on the bar, ${tag}`);
+    assert.ok(m.ticks[0].x < m.ticks[1].x);
+    const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const controls = buildControls({ screen: 'play', view: 'runway', ts, right, bottom });
+    for (const c of controls) assert.ok(!overlap(m, c), `meter overlaps ${c.id}, ${tag}`);
+    assert.ok(l.dog.cy + l.dog.r * 1.1 <= m.y + 1, `dog above the meter, ${tag}`);
+    assert.ok(l.dog.r > 30, `dog stays visible, ${tag}`);
+    assert.ok(m.y >= l.theme.starsY + 12, `below the theme stars, ${tag}`);
+    assert.ok(m.y + m.h <= l.show.y, `above Desfilar, ${tag}`);
+    for (const s of l.slots) assert.ok(!overlap(m, s), `meter overlaps the ${s.slot} card, ${tag}`);
+  }
+});
+
+test('strings: the jury texts exist in es and en and name no keys', () => {
+  for (const lang of [strings.es.game, strings.en.game]) {
+    for (const k of ['jury', 'juryMax', 'pointOne', 'pointMany', 'resultScore']) assert.equal(typeof lang[k], 'string', k);
+  }
+  assert.equal(strings.es.game.resultScore, 'Puntaje {score}');
+  assert.equal(strings.es.game.juryMax, 'Jurado: {score} {points} · ¡Puntaje máximo!');
+});

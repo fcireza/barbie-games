@@ -1,7 +1,7 @@
 // Style Chests: drawing and input. Rules live in logic.js, layout/timing in view.js; strings come from data-strings on #game.
 // Static art (backdrop, shelf, chests, slot frames, dog portraits, glows) is painted once into small canvases and blitted:
 // the frame loop creates no gradients. Nothing here is exported: the page imports the module and `start()` runs.
-import { circle, sparkle, heart, stops } from '../dog.js';
+import { circle, sparkle, stops } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, saveLook, DOGS } from '../look.js';
@@ -9,11 +9,11 @@ import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reduced
 import { measureReserve, measureReserveBottom } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
 import { SLOTS, DEFAULTS, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS_PER_TICKET } from './data.js';
-import { canOpen, rollChest, refill, nextFreeIn, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete } from './logic.js';
+import { canOpen, rollChest, refill, nextFreeIn, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete, breakdown } from './logic.js';
 import { createSave } from './save.js';
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
-  floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, revealLayout, resultLayout, selectLayout, frame,
+  floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, revealLayout, resultLayout, selectLayout, frame,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -243,6 +243,19 @@ function slotFrame(w, h, color, owned) {
   });
 }
 
+// The jury meter's empty track (pre-rendered once per size; the fill and ticks are plain fills each frame).
+function meterTrack(w, h) {
+  return sprite(`meter:${Math.round(w)}x${Math.round(h)}`, w + 4, h + 4, (g) => {
+    g.translate(2, 2);
+    roundRect(g, 0, 0, w, h, h / 2);
+    g.fillStyle = 'rgba(120,90,160,0.18)';
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(120,90,160,0.55)';
+    g.stroke();
+  });
+}
+
 function drawFocus(ctx, c, time) {
   const pad = 5 + Math.sin(time * 6) * 1.2;
   ctx.save();
@@ -332,7 +345,7 @@ function start() {
     reveal: null, result: null, armedUntil: 0, toast: null, reserve: 0, reserveBottom: 0, ts: 44,
   };
   let fx = { particles: [], floats: [] };
-  const shown = { tickets: state.tickets, brillos: state.brillos, pity: pityLeft(state).fraction, ticketPulse: 0, brilloPulse: 0 };
+  const shown = { meter: 0, tickets: state.tickets, brillos: state.brillos, pity: pityLeft(state).fraction, ticketPulse: 0, brilloPulse: 0 };
   const pop = { slots: Object.fromEntries(SLOTS.map((s) => [s, 0])), chests: [0, 0, 0] }; // 1 -> 0
   let trauma = 0;
   let controls = [];
@@ -532,6 +545,8 @@ function start() {
     shown.tickets = reduced ? targetTickets : stepCounter(shown.tickets, targetTickets, dt, 6);
     shown.brillos = reduced ? targetBrillos : stepCounter(shown.brillos, targetBrillos, dt, 6);
     shown.pity = reduced ? targetPity : approach(shown.pity, targetPity, dt, 5);
+    const liveScore = breakdown(ui.look, ui.themeId).score;
+    shown.meter = reduced ? liveScore : approach(shown.meter, liveScore, dt, 9);
     if (!reduced && Math.round(shown.tickets) > before[0]) shown.ticketPulse = 1;
     if (!reduced && Math.round(shown.brillos) > before[1]) shown.brilloPulse = 1;
     stepFx(fx, dt);
@@ -653,11 +668,34 @@ function start() {
     button(ctx, l.reset, ui.armedUntil ? inputMode.hint(strings, 'resetConfirm') : strings.reset, ui, { size: 18, warn: true });
   };
 
+  // The live jury meter: how many points the look has now, where the 2- and 3-star ticks are, what is missing.
+  const drawMeter = (m, live) => {
+    const lines = juryText(strings, live).split(' · ');
+    lines.forEach((line, i) => text(ctx, line, m.text.cx, m.text.y + i * 16, 14, INK, 'center', m.w));
+    const { bar } = m;
+    ctx.drawImage(meterTrack(bar.w, bar.h), bar.x - 2, bar.y - 2);
+    const fillW = Math.max(0, (bar.w - 4) * meterFill(shown.meter));
+    if (fillW > 0) {
+      roundRect(ctx, bar.x + 2, bar.y + 2, Math.max(bar.h - 4, fillW), bar.h - 4, (bar.h - 4) / 2);
+      ctx.fillStyle = live.stars === 3 ? '#ffb300' : live.stars === 2 ? '#f06bb0' : '#b07be0';
+      ctx.fill();
+    }
+    for (const t of m.ticks) {
+      const lit = live.score >= t.points;
+      ctx.fillStyle = 'rgba(90,42,106,0.7)';
+      ctx.fillRect(t.x - 1, bar.y - 3, 2, bar.h + 6);
+      star(ctx, t.x, t.y, 22, lit);
+      text(ctx, String(t.stars), t.x + 15, t.y + 1, 12, lit ? '#8a5d00' : INK, 'left');
+    }
+  };
+
   const drawRunway = (right) => {
     const l = runwayLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
     const theme = THEMES.find((t) => t.id === ui.themeId);
     text(ctx, strings.themes[theme.id], l.theme.cx, l.theme.y, 24, PINK, 'center', 300);
     for (let i = 0; i < 3; i += 1) star(ctx, l.theme.cx + (i - 1) * 30, l.theme.starsY, 24, i < (state.stars[theme.id] ?? 0));
+    const live = breakdown(ui.look, ui.themeId);
+    drawMeter(l.meter, live);
     const bob = reduced ? 0 : Math.sin(ui.clock * 2) * 4;
     ctx.drawImage(glowSprite('255,255,255'), l.dog.cx - l.dog.r * 1.3, l.dog.cy - l.dog.r * 1.3, l.dog.r * 2.6, l.dog.r * 2.6);
     drawDog(ctx, state.dog, ui.look, l.dog.cx, l.dog.cy, l.dog.r, 1, bob);
@@ -680,7 +718,30 @@ function start() {
       text(ctx, pieceName(id), s.x + s.w / 2, s.y + s.h / 2 + (tight ? 2 : 0), tight ? 16 : 19, INK, 'center', s.w - 2 * ui.ts - 10);
       const likes = theme.likes[s.slot].map((o) => strings.pieces[`${s.slot}:${o}`]).join(', ');
       text(ctx, `${strings.likes}: ${likes}`, s.x + s.w / 2, s.y + s.h - (tight ? 9 : 14), tight ? 10 : 12, 'rgba(90,42,106,0.8)', 'center', s.w - 2 * ui.ts + 20);
-      if (theme.likes[s.slot].includes(option)) heart(ctx, s.x + s.w - 20, s.y + 20, 9, PINK);
+      const badge = slotBadge(live.slots[s.slot]);
+      if (badge) {
+        const bw = badge.check ? 48 : 30;
+        const bx = s.x + s.w - 8 - bw;
+        const by = s.y + 5;
+        roundRect(ctx, bx, by, bw, 18, 9);
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = badge.check ? '#2e8b3d' : color;
+        ctx.stroke();
+        if (badge.check) {
+          ctx.beginPath();
+          ctx.moveTo(bx + 7, by + 9.5);
+          ctx.lineTo(bx + 11, by + 13.5);
+          ctx.lineTo(bx + 18, by + 5.5);
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#2e8b3d';
+          ctx.stroke();
+        }
+        text(ctx, badge.label, bx + (badge.check ? 33 : 15), by + 9.5, 12, badge.check ? '#2e8b3d' : INK, 'center');
+      }
       for (const c of [s.prev, s.next]) {
         const isPrev = c === s.prev;
         const ax = isPrev ? c.x + c.w / 2 : c.x + c.w - 16;
@@ -756,6 +817,7 @@ function start() {
       const s = 48 * (i < rs.stars ? Math.max(0.01, easeOutBack(appear)) : 1);
       star(ctx, x + (i - 1) * 66, l.text.y + 66, s, i < rs.stars);
     }
+    text(ctx, fill(strings.resultScore, { score: rs.score }), x, l.text.y + 100, 16, INK, 'center', 380);
     const count = Math.round(rs.counted);
     text(ctx, fill(strings.ticketsEarned, { n: count }), x, l.text.y + 128, 30, '#2e8b3d', 'center', 380);
     let tipEnd = l.text.y + 150;

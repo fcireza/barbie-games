@@ -4,6 +4,7 @@
 //   buildControls(opts)         -> every tappable control (id + rect) of the current screen, in focus order
 //   chestsLayout / collectionLayout / runwayLayout / revealLayout / resultLayout -> rects used by drawing and controls
 //   hitControl, moveFocus       -> pointer hit-testing and arrow-key focus between controls
+//   meterFill, slotBadge, juryText -> the live jury meter on the runway (the rect is `meter` of runwayLayout)
 //   cycleOption, stepCounter, approach, pityLeft, tapReset, floatAt, fill -> small pure reducers
 //   REVEAL, revealAt, revealReady -> the chest-opening timeline by rarity (anticipation, lid pop, burst, flashes)
 // `ts` is the minimum control size in canvas units (controlUnits at the current scale); `right` is where the HUD
@@ -12,11 +13,12 @@
 import { pickLayout } from '../characters/pick.js';
 import { characters } from '../characters/index.js';
 import { easeOutBack } from '../feel.js';
-import { SLOTS, PIECES, PITY } from './data.js';
+import { SLOTS, PIECES, PITY, STAR_THRESHOLDS } from './data.js';
 
 export const W = 960;
 export const H = 540;
 export const VIEWS = ['chests', 'collection', 'runway'];
+export const METER_MAX = 12; // the jury meter's full bar, in points (a good look scores 9-14, so it never sits at the very end)
 const PAD = 20;
 const BOTTOM = H - 10; // minus `bottom` (the page controls strip over the canvas, see safe-area.js reservedBottom)
 
@@ -95,11 +97,37 @@ export function runwayLayout({ ts, right, bottom = 0 }) {
     return { slot, x, y, w: colW, h: rowH, prev: { id: `prev:${slot}`, x, y, w: ts, h: rowH }, next: { id: `next:${slot}`, x: x + ts, y, w: colW - ts, h: rowH } };
   });
   const centerW = W - 2 * (PAD + colW) - 20;
+  // The jury meter sits right above Desfilar, in the middle column: text (two lines when the column is narrow), the bar
+  // with a star tick at each threshold drawn over it.
+  const meterW = Math.max(150, Math.min(380, centerW));
+  const lines = meterW < 330 ? 2 : 1;
+  const textH = lines * 16;
+  const meterH = textH + 4 + 20;
+  const meterY = show.y - 8 - meterH;
+  const barH = 14;
+  const bar = { x: W / 2 - meterW / 2 + 12, y: meterY + textH + 4 + (20 - barH) / 2, w: meterW - 24, h: barH };
+  const meter = {
+    x: W / 2 - meterW / 2, y: meterY, w: meterW, h: meterH, lines, text: { cx: W / 2, y: meterY + 8 }, bar,
+    ticks: [[2, STAR_THRESHOLDS.two], [3, STAR_THRESHOLDS.three]].map(([stars, points]) => ({ stars, points, x: bar.x + bar.w * meterFill(points), y: bar.y + bar.h / 2 })),
+  };
   const dogTop = f.top + 62;
-  const availH = show.y - 8 - dogTop;
+  const availH = meter.y - 8 - dogTop;
   const r = Math.max(10, Math.min(centerW / 2.4, availH / 2.4));
-  return { frame: f, slots, show, theme: { cx: W / 2, y: f.top + 14, starsY: f.top + 44 }, dog: { cx: W / 2, cy: dogTop + availH / 2, r } };
+  return { frame: f, slots, show, meter, theme: { cx: W / 2, y: f.top + 14, starsY: f.top + 44 }, dog: { cx: W / 2, cy: dogTop + availH / 2, r } };
 }
+
+// Jury meter helpers (pure). Fill is score / METER_MAX clamped to 0-1.
+export const meterFill = (score) => (Number.isFinite(score) ? Math.min(1, Math.max(0, score / METER_MAX)) : 0);
+
+// The small badge on a slot card: null when the piece earns nothing, else { check: liked by the theme, label: '+n' }.
+export const slotBadge = (slot) => (slot && slot.points > 0 ? { check: Boolean(slot.liked), label: `+${slot.points}` } : null);
+
+// 'Jurado: 7 puntos · 2 más para 3 estrellas' / '... · ¡Puntaje máximo!' from a breakdown and the strings table.
+export const juryText = (strings, b) => {
+  const points = b.score === 1 ? strings.pointOne : strings.pointMany;
+  if (b.nextStars === null) return fill(strings.juryMax, { score: b.score, points });
+  return fill(strings.jury, { score: b.score, points, n: b.pointsToNext, stars: b.nextStars });
+};
 
 export function revealLayout({ ts, right, bottom = 0 }) {
   const BOT = BOTTOM - bottom;

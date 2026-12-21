@@ -17,6 +17,8 @@
 //   collectionProgress(state)    -> { owned, total } pieces (defaults not counted; total 15)
 //   scoreLook(look, themeId)     -> { score, matches, bonusComplete } (matches = slots matching the theme)
 //   starsFor(score)              -> 1 | 2 | 3
+//   breakdown(look, themeId)     -> { slots: { slot: { liked, rarityPoints, points } }, setBonus 0|2, score, stars, nextStars 2|3|null,
+//                                     pointsToNext|null } the live jury meter; sums to scoreLook's score
 //   refill(state, now)           -> state: free tickets accrue only while tickets < FREE_TICKET_CAP, one per
 //                                     FREE_TICKET_MS (`now` in ms is injected; rollChest/performShow never read the clock)
 //   nextFreeIn(state, now)       -> ms until the next free ticket, or null when none is pending (tickets >= cap)
@@ -145,6 +147,31 @@ export function scoreLook(look, themeId) {
   const bonusComplete = filled === SLOTS.length;
   if (bonusComplete) score += 2;
   return { score, matches, bonusComplete };
+}
+
+// The jury's reasoning, live: the same rules as scoreLook, split per slot. Pure; the sum of the slot points and the
+// set bonus is always scoreLook(look, themeId).score. nextStars / pointsToNext say what the next star costs (null at 3).
+export function breakdown(look, themeId) {
+  const theme = THEMES.find((t) => t.id === themeId);
+  const slots = {};
+  let filled = 0;
+  let score = 0;
+  for (const slot of SLOTS) {
+    const option = look?.[slot];
+    const piece = PIECE_BY_ID[`${slot}:${option}`];
+    const liked = Boolean(piece) && Boolean(theme?.likes[slot]?.includes(option));
+    const rarityPoints = piece ? RARITY_BONUS[piece.rarity] : 0;
+    const points = rarityPoints + (liked ? 2 : 0);
+    if (piece) filled += 1;
+    score += points;
+    slots[slot] = { liked, rarityPoints, points };
+  }
+  const setBonus = filled === SLOTS.length ? 2 : 0;
+  score += setBonus;
+  const stars = starsFor(score);
+  const nextStars = stars === 3 ? null : stars + 1;
+  const pointsToNext = nextStars === null ? null : (nextStars === 3 ? STAR_THRESHOLDS.three : STAR_THRESHOLDS.two) - score;
+  return { slots, setBonus, score, stars, nextStars, pointsToNext };
 }
 
 export const starsFor = (score) => (score >= STAR_THRESHOLDS.three ? 3 : score >= STAR_THRESHOLDS.two ? 2 : 1);
