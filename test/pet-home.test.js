@@ -812,7 +812,7 @@ test('view: the warn pulse is gentle (at most 3 peaks per second), stays in 0..1
 
 // ---- view.js: layout sweeps ----
 const SWEEP = [];
-for (const ts of [44, 60, 118]) for (const right of [940, 850, 576, 580]) for (const bottom of [0, 20, 28]) for (const room of ROOMS) SWEEP.push({ ts, right, bottom, room });
+for (const ts of [44, 60, 118]) for (const right of [960, 940, 850, 840, 580, 576]) for (const bottom of [0, 20, 28]) for (const room of ROOMS) SWEEP.push({ ts, right, bottom, room });
 const inside = (r, bottom = 0) => r.x >= -1e-9 && r.y >= -1e-9 && r.x + r.w <= W + 1e-9 && r.y + r.h <= H - bottom + 1e-9;
 const overlap = (a, b) => a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
 const tag = (s) => `ts ${s.ts} right ${s.right} bottom ${s.bottom} ${s.room}`;
@@ -842,7 +842,7 @@ test('layout: room buttons, the room object and the reset button are at least ts
   for (const s of SWEEP) {
     const l = layout(s);
     const list = controlsOf(l);
-    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', ROOM_OBJECT[s.room], 'reset']);
+    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', ROOM_OBJECT[s.room], 'reset']);
     for (const c of list) assert.ok(c.w >= s.ts - 1e-9 && c.h >= s.ts - 1e-9, `${c.id} ${c.w}x${c.h} too small at ${tag(s)}`);
     list.forEach((a, i) => list.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${a.id} overlaps ${b.id} at ${tag(s)}`)));
     for (const spot of [l.pet.home, l.pet.near]) {
@@ -909,11 +909,14 @@ test('hitTarget: controls answer first, then the pet; outside, NaN and null answ
   assert.equal(hitTarget(l, { x: l.pet.home, y: l.pet.rect.y + 40 }, l.pet.near), null, 'and leaves the place it left');
 });
 
-test('moveRoom: arrows move between the two rooms and stop at the ends', () => {
-  assert.deepEqual(ROOMS, ['sala', 'cocina']);
+test('moveRoom: arrows step through the four rooms and stop at the ends', () => {
+  assert.deepEqual(ROOMS, ['sala', 'cocina', 'bano', 'dormitorio']);
   assert.equal(moveRoom('sala', 1), 'cocina');
+  assert.equal(moveRoom('cocina', 1), 'bano');
+  assert.equal(moveRoom('bano', 1), 'dormitorio');
+  assert.equal(moveRoom('dormitorio', -1), 'bano');
   assert.equal(moveRoom('cocina', -1), 'sala');
-  assert.equal(moveRoom('cocina', 1), 'cocina');
+  assert.equal(moveRoom('dormitorio', 1), 'dormitorio');
   assert.equal(moveRoom('sala', -1), 'sala');
   assert.equal(moveRoom('nonsense', 1), 'cocina');
   assert.equal(moveRoom('sala', 0), 'sala');
@@ -999,8 +1002,9 @@ test('nightTint: under reduced motion the change is instant at 22:00 and 07:00',
 });
 
 // ---- hints, refusals, rooms ----
-const S = petStrings.es.game;
-const SEN = petStrings.en.game;
+const S = petStrings.localize(petStrings.es.game, 'f'); // the Spanish of a female dog (Barbie, Lula)
+const SM = petStrings.localize(petStrings.es.game, 'm'); // and of Milo
+const SEN = petStrings.localize(petStrings.en.game, 'f');
 test('soonHint: names the lowest need under 60 (pronto) or at 30 (now); nothing when all is fine or asleep', () => {
   const needs = (o) => ({ food: 100, play: 100, sleep: 100, clean: 100, love: 100, ...o });
   assert.equal(soonHint(needs({}), S, false), null);
@@ -1015,10 +1019,12 @@ test('soonHint: names the lowest need under 60 (pronto) or at 30 (now); nothing 
   for (const n of NEEDS) for (const lang of [S, SEN]) assert.ok(lang.soon[n] && lang.now[n], n);
 });
 
-test('wantsRoom and roomTier: hunger points to the Cocina, boredom to the Sala', () => {
+test('wantsRoom and roomTier: hunger points to the Cocina, boredom to the Sala, dirt to the Baño, sleep to the Dormitorio', () => {
   assert.equal(wantsRoom('food'), 'cocina');
   assert.equal(wantsRoom('play'), 'sala');
-  for (const i of ['sleep', 'clean', 'love', 'idle', undefined]) assert.equal(wantsRoom(i), null);
+  assert.equal(wantsRoom('clean'), 'bano');
+  assert.equal(wantsRoom('sleep'), 'dormitorio');
+  for (const i of ['love', 'idle', undefined]) assert.equal(wantsRoom(i), null);
   const needs = { food: 20, play: 50, sleep: 100, clean: 100, love: 100 };
   assert.equal(roomTier('cocina', needs), 'warn');
   assert.equal(roomTier('sala', needs), 'pronto');
@@ -1093,6 +1099,11 @@ test('wrapText and fitText: greedy words, the result fits its box or reaches the
   assert.ok(lines.length >= 2 && lines.join(' ') === 'uno dos tres cuatro cinco seis');
   for (const l of lines) assert.ok(estimateTextWidth(l, 16) <= estimateTextWidth('uno dos tres', 16) + 1e-9);
   assert.deepEqual(wrapText('', 100, 16), []);
+  // a lone unit never ends up alone on the last line
+  const nap = wrapText('Durmiendo: despierta en ~5 h', 242, 14);
+  assert.deepEqual(nap, ['Durmiendo: despierta en', '~5 h']);
+  assert.deepEqual(wrapText('Durmiendo: despierta en ~25 min', 242, 14).slice(-1), ['~25 min']);
+  assert.equal(wrapText('uno dos tres cuatro cinco seis', 100, 16).join(' '), 'uno dos tres cuatro cinco seis');
   const f = fitText('Está durmiendo: tocá de nuevo para despertarla (se pone gruñona)', 324, 44);
   assert.ok(f.lines.length * f.size * 1.2 <= 44 + 1e-9 && f.size >= 11, JSON.stringify(f));
   for (const l of f.lines) assert.ok(estimateTextWidth(l, f.size) <= 324 + 1e-9);
@@ -1134,11 +1145,13 @@ test('pick screen: three cards (Barbie, Lula, Milo) inside the canvas and hit-te
 });
 
 // ---- strings ----
-const leavesOf = (o, path = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? leavesOf(v, `${path}${k}.`) : [[`${path}${k}`, v]]));
+// A gendered es phrase is ONE leaf ({ f, m }); en has a plain string at the same path.
+const leavesOf = (o, path = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !petStrings.isGendered(v) ? leavesOf(v, `${path}${k}.`) : [[`${path}${k}`, v]]));
+const formsOf = (v) => (petStrings.isGendered(v) ? [v.f, v.m] : [v]);
 test('strings: es and en have the same keys, no empty text, the page fields and the titles', () => {
   assert.deepEqual(leavesOf(petStrings.es).map(([k]) => k), leavesOf(petStrings.en).map(([k]) => k));
   for (const lang of [petStrings.es, petStrings.en]) {
-    for (const [k, v] of leavesOf(lang)) assert.ok(typeof v === 'string' && v.trim(), `${k} is empty`);
+    for (const [k, v] of leavesOf(lang)) for (const form of formsOf(v)) assert.ok(typeof form === 'string' && form.trim(), `${k} is empty`);
     for (const key of ['title', 'card', 'howTo', 'controls', 'controlsTouch', 'canvasLabel']) assert.equal(typeof lang[key], 'string', key);
     assert.equal(lang.game.title, lang.title);
     assert.deepEqual(Object.keys(lang.game.needs), NEEDS);
@@ -1162,28 +1175,30 @@ test('strings: every *Touch text names no key and has a plain twin', () => {
     for (const [k, v] of leavesOf(lang)) {
       if (!k.endsWith('Touch')) continue;
       touch += 1;
-      assert.doesNotMatch(v, KEYS, `${k}: ${v}`);
+      for (const form of formsOf(v)) assert.doesNotMatch(form, KEYS, `${k}: ${form}`);
       assert.ok(leavesOf(lang).some(([plain]) => plain === k.slice(0, -5)), `${k} has no plain twin`);
     }
   }
   assert.ok(touch >= 6, `only ${touch} touch strings`);
   assert.doesNotMatch(petStrings.es.game.resetConfirm + petStrings.en.game.resetConfirm, KEYS, 'the reset is tapped on every device');
+  assert.doesNotMatch(petStrings.es.game.back + petStrings.en.game.back, KEYS, 'Volver is tapped on every device');
   assert.doesNotMatch(petStrings.es.controlsTouch + petStrings.en.controlsTouch, KEYS);
 });
 
 test('strings: every line the game draws fits its box at the smallest layout (toast 324 x 44, hint 250 x 34)', () => {
   const l = layout({ ts: 44, right: 576, bottom: 0, room: 'sala' });
   const toasts = (g) => [
-    g.refuse.cooldown, g.refuse.asleep, ...Object.values(g.refuse.full), g.wakeWarn, g.woke, g.storageOff, g.resetConfirm,
+    g.refuse.cooldown, g.refuse.asleep, ...Object.values(g.refuse.full), g.wakeWarn, g.woke, g.storageOff, g.resetConfirm, g.refuse.full.wash, g.refuse.full.nap, g.napStart, g.napWake, g.spongeTip,
+    g.sleeping.replace('{h}', '12'), g.sleepingMin.replace('{m}', '55'),
     offlineSummary({ awayMs: 10 * HOUR, appliedMs: 10 * HOUR, droppedMs: 0, sleptMs: 7 * HOUR, lowest: 'clean', after: { food: 80, play: 80, sleep: 90, clean: 25, love: 90 } }, g),
     offlineSummary({ awayMs: 9 * DAY, appliedMs: DAY, droppedMs: 8 * DAY, sleptMs: 9 * HOUR, lowest: 'clean', after: { food: 10, play: 10, sleep: 90, clean: 25, love: 10 } }, g),
   ];
-  for (const g of [S, SEN]) {
+  for (const g of [S, SM, SEN]) {
     for (const t of toasts(g)) {
       const f = fitText(t, l.toast.w, l.toast.h);
       assert.ok(f.lines.length * f.size * 1.2 <= l.toast.h + 1e-9 && f.size >= 11, `toast does not fit: ${t} ${JSON.stringify(f)}`);
     }
-    const hints = [...Object.values(g.soon), ...Object.values(g.now), g.hintSala, g.hintSalaTouch, g.hintCocina, g.hintCocinaTouch];
+    const hints = [...Object.values(g.soon), ...Object.values(g.now), g.hintSala, g.hintSalaTouch, g.hintCocina, g.hintCocinaTouch, g.hintBano, g.hintBanoTouch, g.hintDormitorio, g.hintDormitorioTouch, g.sleeping.replace('{h}', '12'), g.sleepingMin.replace('{m}', '55')];
     for (const t of hints) {
       const f = fitText(t, l.hint.w, l.hint.h, 15);
       assert.ok(f.lines.length * f.size * 1.2 <= l.hint.h + 1e-9 && f.size >= 11, `hint does not fit: ${t} ${JSON.stringify(f)}`);
@@ -1193,4 +1208,386 @@ test('strings: every line the game draws fits its box at the smallest layout (to
 
 test('strings: the look options the pet wears come from look.js (a sanity check of the shared module)', () => {
   assert.deepEqual(Object.keys(LOOK_OPTIONS), ['bow', 'wings', 'collar', 'accessory']);
+});
+
+// =====================================================================================================================
+// T35: the Baño and the Dormitorio (the clean need had no way back), the four-room bar, gendered Spanish, the adoption
+// cancel. Written before the code. Pure pieces only: the drawing and the wiring of main.js are replayed in a browser.
+// =====================================================================================================================
+import { canAct, canNap, wakesIn } from '../src/game/pet-home/logic.js';
+import {
+  SCRUB_HOLD_S, SCRUB_PRESSES, ROOM_LABEL_W, BUBBLE_MAX, SLEEP_DARK, scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark,
+  pickScreen, hitPick,
+} from '../src/game/pet-home/view.js';
+
+// ---- logic: canAct, canNap, wakesIn ----
+test('canAct: answers like act (same reasons, same order) and never touches the state', () => {
+  const s0 = deepFreeze(withNeeds(fresh(at(0, 12)), { clean: 20, food: 95 }));
+  assert.deepEqual(canAct(s0, 'wash', at(0, 12), opts), { ok: true, reason: null, cooldownLeftMs: ACTIONS.wash.cooldownMs });
+  assert.deepEqual(canAct(s0, 'feed', at(0, 12), opts), { ok: false, reason: 'full', cooldownLeftMs: 0 });
+  assert.deepEqual(canAct(s0, 'dance', at(0, 12), opts), { ok: false, reason: 'unknown', cooldownLeftMs: 0 });
+  assert.equal(s0.hearts, 0);
+  assert.deepEqual(s0.cooldowns, {});
+  const washed = act(s0, 'wash', at(0, 12), opts).state;
+  assert.deepEqual(canAct(withNeeds(washed, { clean: 20 }), 'wash', at(0, 12, 0) + 10000, opts), { ok: false, reason: 'cooldown', cooldownLeftMs: 20000 });
+  assert.equal(canAct(toBed(s0, at(0, 12)), 'wash', at(0, 12), opts).reason, 'asleep');
+});
+
+test('wash: one wash takes clean 20 above the 85 line and a second one is refused as full; a neglected pet needs two', () => {
+  const s0 = withNeeds(fresh(at(0, 12)), { clean: 20 });
+  const a = act(s0, 'wash', at(0, 12), opts);
+  assert.ok(a.ok && a.state.needs.clean === 90 && a.state.needs.clean > REFUSE_ABOVE);
+  assert.equal(act(a.state, 'wash', at(0, 12) + 31000, opts).reason, 'full');
+  // the blocking defect of slice 1: three days away leave clean at the floor and nothing could restore it
+  let away = fresh(at(0, 12)); // the player comes back every 6 h and never washes: the floor holds from about 1.4 days on
+  for (let t = at(0, 18); t <= at(4, 12); t += 6 * HOUR) away = advance(away, t, opts).state;
+  assert.equal(away.needs.clean, FLOOR);
+  assert.equal(mood(away), 'tristona');
+  const w1 = act(away, 'wash', at(3, 12), opts);
+  assert.equal(w1.state.needs.clean, FLOOR + 70);
+  const w2 = act(w1.state, 'wash', at(3, 12) + 31000, opts);
+  assert.ok(w2.ok && w2.state.needs.clean === 100);
+});
+
+test('canNap: allowed up to sleep 85, refused above it as full, and already asleep first', () => {
+  const s = fresh(at(0, 14));
+  assert.deepEqual(canNap(withNeeds(s, { sleep: 50 })), { ok: true, reason: null });
+  assert.equal(canNap(withNeeds(s, { sleep: 85 })).ok, true, '85 itself is allowed');
+  assert.deepEqual(canNap(withNeeds(s, { sleep: 86 })), { ok: false, reason: 'full' });
+  assert.deepEqual(canNap(withNeeds(s, { sleep: 100 })), { ok: false, reason: 'full' });
+  assert.deepEqual(canNap(toBed(withNeeds(s, { sleep: 100 }), at(0, 14))), { ok: false, reason: 'asleep' });
+  const frozen = deepFreeze(withNeeds(s, { sleep: 40 }));
+  assert.equal(canNap(frozen).ok, true);
+});
+
+test('wakesIn: time until she wakes by herself: sleep full by day, 07:00 at night, the night when the nap reaches 22:00', () => {
+  const awake = fresh(at(0, 14));
+  assert.equal(wakesIn(awake, at(0, 14), opts), null);
+  const nap = (h, sleep) => toBed(withNeeds(fresh(at(0, h)), { sleep }), at(0, h));
+  assert.equal(wakesIn(nap(14, 50), at(0, 14), opts), 4 * HOUR);
+  assert.equal(wakesIn(nap(14, 100), at(0, 14), opts), 0);
+  assert.equal(wakesIn(nap(14, 10), at(0, 14), opts), Math.round(7.2 * HOUR), 'full at 21:12, before the night');
+  assert.equal(wakesIn(nap(17, 10), at(0, 17), opts), 14 * HOUR, 'a nap that is still going at 22:00 sleeps the night: 07:00');
+  const night = { ...fresh(at(0, 23)), asleep: true, sleepSince: at(0, 23) };
+  assert.equal(wakesIn(night, at(0, 23), opts), 8 * HOUR);
+  assert.equal(wakesIn({ ...night, needs: { ...night.needs, sleep: 100 } }, at(0, 23), opts), 8 * HOUR, 'full sleep does not wake her at night');
+  const s3 = { ...night, asleep: true };
+  assert.equal(wakesIn(s3, at(1, 3), opts), 4 * HOUR);
+  assert.equal(wakesIn({ ...night, asleep: false }, at(0, 3), opts), null);
+});
+
+test('wakesIn matches a minute-by-minute advance (naps by day, across 22:00, and at night)', () => {
+  for (const [h, sleep] of [[10, 30], [14, 50], [14, 10], [16, 20], [17, 10], [20, 60]]) {
+    const start = at(0, h);
+    const s0 = toBed(withNeeds(fresh(start), { sleep }), start);
+    const expected = wakesIn(s0, start, opts);
+    let s = s0;
+    let woke = null;
+    for (let i = 1; i <= 20 * 60 && woke === null; i++) { s = advance(s, start + i * MIN, opts).state; if (!s.asleep) woke = i * MIN; }
+    assert.ok(woke !== null, `${h}:00 sleep ${sleep}: she never woke`);
+    assert.ok(Math.abs(woke - expected) <= 2 * MIN, `${h}:00 sleep ${sleep}: wakesIn ${expected / MIN} min, brute force ${woke / MIN} min`);
+  }
+});
+
+test('a nap through the real main loop (a 1 s tick) equals one big advance, and ends alone with sleepSince cleared', () => {
+  const start = at(0, 14);
+  const s0 = toBed(withNeeds(fresh(start), { sleep: 30 }), start);
+  assert.equal(s0.sleepSince, start);
+  const big = advance(s0, start + 3 * HOUR, opts).state;
+  let tick = s0;
+  for (let i = 1; i <= 3 * 3600; i++) tick = advance(tick, start + i * 1000, opts).state;
+  for (const n of NEEDS) near(tick.needs[n], big.needs[n], n);
+  near(tick.needs.sleep, 30 + 3 * SLEEP_REFILL_PER_HOUR, 'sleep rises 12.5 per hour in real time');
+  near(tick.needs.food, 100 - 3 * DECAY_PER_HOUR.food * ASLEEP_DECAY_FACTOR, 'the rest decays at 25%');
+  assert.deepEqual([tick.asleep, tick.sleepSince], [true, start]);
+  const later = advance(tick, start + 6 * HOUR, opts).state; // full at 19:36: she wakes at the next 15 min step of a big catch-up
+  assert.deepEqual([later.asleep, later.sleepSince], [false, null]);
+  assert.ok(later.needs.sleep >= 98, `${later.needs.sleep}`);
+  let wake1s = advance(toBed(withNeeds(fresh(start), { sleep: 99.99 }), start), start, opts).state;
+  for (let i = 1; i <= 5 && wake1s.asleep; i++) wake1s = advance(wake1s, start + i * 1000, opts).state;
+  assert.deepEqual([wake1s.asleep, wake1s.sleepSince], [false, null], 'with the 1 s tick she wakes within a second or two of being full');
+});
+
+test('a nap survives a page close: saved asleep, the return keeps refilling and the summary counts the sleep', () => {
+  const start = at(0, 14);
+  const st = memoryStorage();
+  const api = createSave(st);
+  api.save(toBed(withNeeds(fresh(start), { sleep: 30 }), start));
+  const back = advance(api.load(start + 2 * HOUR), start + 2 * HOUR, opts);
+  assert.equal(back.state.asleep, true);
+  near(back.state.needs.sleep, 55);
+  assert.equal(back.summary.sleptMs, 2 * HOUR);
+  assert.equal(back.summary.wasAsleepAtReturn, true);
+});
+
+// ---- view: scrubbing the sponge ----
+test('scrubStep: 1.5 s of continuous scrubbing over the pet fires one wash, like petStep fires one pet', () => {
+  assert.equal(SCRUB_HOLD_S, 1.5);
+  let acc = { t: 0, done: false };
+  let fired = 0;
+  for (let i = 0; i < 100; i++) { const r = scrubStep(acc, { down: true, over: true }, 0.05); acc = r.acc; if (r.fire) fired += 1; }
+  assert.equal(fired, 1, 'a long scrub gives a single wash');
+  const early = scrubStep({ t: 0, done: false }, { down: true, over: true }, 1.4);
+  assert.equal(early.fire, false);
+  assert.ok(Math.abs(early.progress - 1.4 / 1.5) < 1e-9);
+  assert.equal(scrubStep(early.acc, { down: true, over: true }, 0.1).fire, true);
+  assert.equal(petStep({ t: 0, done: false }, { down: true, over: true }, 1.0).fire, true, 'the 0.9 s pet drag is untouched');
+});
+
+test('scrubStep: leaving her or letting go starts over; a new scrub can fire again; bad dt never fires', () => {
+  const half = scrubStep({ t: 0, done: false }, { down: true, over: true }, 1.2);
+  assert.deepEqual(scrubStep(half.acc, { down: true, over: false }, 0.05).acc, { t: 0, done: false });
+  assert.deepEqual(scrubStep(half.acc, { down: false, over: true }, 0.05).acc, { t: 0, done: false });
+  assert.equal(scrubStep(scrubStep(half.acc, { down: true, over: false }, 0.05).acc, { down: true, over: true }, 1.2).fire, false, 'the 1.2 s before leaving do not count');
+  let a = { t: 0, done: false };
+  let fired = 0;
+  for (let drag = 0; drag < 3; drag++) {
+    for (let i = 0; i < 40; i++) { const s = scrubStep(a, { down: true, over: true }, 0.05); a = s.acc; if (s.fire) fired += 1; }
+    a = scrubStep(a, { down: false, over: false }, 0.05).acc;
+  }
+  assert.equal(fired, 3);
+  assert.equal(scrubStep({ t: 0, done: false }, { down: true, over: true }, NaN).fire, false);
+  assert.equal(scrubStep(undefined, { down: true, over: true }, 0.1).acc.t, 0.1);
+});
+
+test('pressStep: three key presses in a row (each within 1.2 s of the last) fire one wash; a pause starts over', () => {
+  assert.equal(SCRUB_PRESSES, 3);
+  let acc = { n: 0, last: -Infinity, done: false };
+  const fires = [];
+  for (const t of [0, 0.5, 1.0]) { const r = pressStep(acc, t); acc = r.acc; fires.push(r.fire); }
+  assert.deepEqual(fires, [false, false, true]);
+  assert.equal(pressStep(acc, 1.1).fire, false, 'a fourth press right after does not fire again');
+  assert.equal(pressStep(acc, 1.1).acc.n, 1, 'it starts a new count');
+  const slow = [0, 2, 4].map((t) => { const r = pressStep(acc, t); acc = r.acc; return r.fire; });
+  assert.deepEqual(slow, [false, false, false], 'presses 2 s apart never add up');
+  const first = pressStep(undefined, 5);
+  assert.deepEqual([first.fire, first.acc.n, first.progress], [false, 1, 1 / 3]);
+  assert.equal(pressStep(first.acc, NaN).fire, false);
+});
+
+test('bubbles: a bounded list that rises and expires, none without a rate, three still bubbles for reduced motion', () => {
+  let seed = 7;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const area = { x: 300, y: 200, w: 200, h: 250 };
+  let st = { list: [], carry: 0 };
+  let maxLen = 0;
+  for (let i = 0; i < 400; i++) { st = stepBubbles(st, 1 / 60, { rate: 400, area, rand }); maxLen = Math.max(maxLen, st.list.length); }
+  assert.ok(maxLen <= BUBBLE_MAX && maxLen >= 10, `${maxLen} bubbles`);
+  for (const b of st.list) assert.ok(b.x >= area.x - 30 && b.x <= area.x + area.w + 30 && b.r > 0 && b.age < b.life);
+  const y0 = st.list.map((b) => b.y);
+  const later = stepBubbles(st, 0.1, { rate: 0, area, rand });
+  later.list.forEach((b) => { const i = st.list.findIndex((o) => o.id === b.id); assert.ok(b.y < y0[i], 'rises'); });
+  let calm = later;
+  for (let i = 0; i < 400; i++) calm = stepBubbles(calm, 0.1, { rate: 0, area, rand });
+  assert.equal(calm.list.length, 0, 'everything expires once the scrubbing stops');
+  const frozen = deepFreeze({ list: [], carry: 0 });
+  assert.doesNotThrow(() => stepBubbles(frozen, 0.1, { rate: 10, area, rand }));
+  assert.deepEqual(stepBubbles(frozen, NaN, { rate: 10, area, rand }).list, []);
+  const still = staticBubbles(area);
+  assert.equal(still.length, 3);
+  for (const b of still) assert.ok(b.x >= area.x && b.x <= area.x + area.w && b.y >= area.y && b.y <= area.y + area.h && b.r > 0);
+  assert.deepEqual(staticBubbles(area), still, 'deterministic');
+});
+
+// ---- view: the nap line, the dark room, the bar ----
+test('sleepLine: "Durmiendo: despierta en ~N h" from the rules (minutes under an hour), nothing for bad input', () => {
+  assert.equal(sleepLine(4 * HOUR, S), 'Durmiendo: despierta en ~4 h');
+  assert.equal(sleepLine(8.4 * HOUR, S), 'Durmiendo: despierta en ~8 h');
+  assert.equal(sleepLine(8.6 * HOUR, S), 'Durmiendo: despierta en ~9 h');
+  assert.equal(sleepLine(20 * MIN, S), 'Durmiendo: despierta en ~20 min');
+  assert.equal(sleepLine(3 * MIN, S), 'Durmiendo: despierta en ~5 min');
+  assert.equal(sleepLine(0, S), 'Durmiendo: despierta en ~1 min');
+  assert.equal(sleepLine(58 * MIN, S), 'Durmiendo: despierta en ~1 h');
+  assert.equal(sleepLine(4 * HOUR, SEN), 'Sleeping: wakes up in ~4 h');
+  for (const bad of [NaN, null, undefined, -5, Infinity]) assert.equal(sleepLine(bad, S), null);
+});
+
+test('roomDark: the night tint, plus a sleeping pet dims the Dormitorio (and only it), never above the night', () => {
+  assert.equal(SLEEP_DARK, 0.3);
+  assert.equal(roomDark('sala', 12, true), 0);
+  assert.equal(roomDark('dormitorio', 12, false), 0);
+  assert.equal(roomDark('dormitorio', 12, true), 0.3);
+  assert.equal(roomDark('dormitorio', 2, true), NIGHT_DARK);
+  assert.equal(roomDark('bano', 2, false), NIGHT_DARK);
+  assert.equal(roomDark('dormitorio', 12, true, true), 0.3, 'a still tint under reduced motion');
+  for (let h = 0; h < 24; h += 0.25) for (const room of ROOMS) assert.ok(roomDark(room, h, true) <= NIGHT_DARK + 1e-12);
+});
+
+test('roomTier: each room shows the worst tier of the needs that live there (Sala play and love)', () => {
+  const needs = (o) => ({ food: 100, play: 100, sleep: 100, clean: 100, love: 100, ...o });
+  assert.equal(roomTier('sala', needs({ love: 20 })), 'warn');
+  assert.equal(roomTier('sala', needs({ play: 50, love: 20 })), 'warn', 'the worst of the two');
+  assert.equal(roomTier('sala', needs({ love: 45 })), 'pronto');
+  assert.equal(roomTier('cocina', needs({ love: 20, food: 90 })), 'ok');
+  assert.equal(roomTier('bano', needs({ clean: 25 })), 'warn');
+  assert.equal(roomTier('bano', needs({ clean: 50 })), 'pronto');
+  assert.equal(roomTier('dormitorio', needs({ sleep: 25 })), 'warn');
+  assert.equal(roomTier('dormitorio', needs({ clean: 25, sleep: 90 })), 'ok');
+});
+
+test('layout: the four-room bar: buttons >= ts, labels only when they fit, clear of the page buttons, hearts, panel, status and toast', () => {
+  let labelled = 0;
+  let icons = 0;
+  for (const s of SWEEP) {
+    const l = layout(s);
+    assert.deepEqual(l.rooms.map((r) => r.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio'], tag(s));
+    assert.deepEqual(l.rooms.map((r) => r.room), ROOMS);
+    l.rooms.forEach((r, i) => {
+      assert.ok(r.w >= s.ts - 1e-9 && r.h >= s.ts - 1e-9, `${r.id} ${r.w}x${r.h} at ${tag(s)}`);
+      assert.ok(inside(r, s.bottom), `${r.id} outside at ${tag(s)}`);
+      assert.ok(r.x + r.w <= s.right + 1e-9, `${r.id} passes the page buttons at ${tag(s)}`);
+      assert.ok(r.x >= 20 - 1e-9, tag(s));
+      if (i) assert.ok(r.x >= l.rooms[i - 1].x + l.rooms[i - 1].w + 4 - 1e-9, `${r.id} touches its neighbour at ${tag(s)}`);
+      for (const other of [l.hearts, l.panel, l.hint, l.status, l.stage, l.toast, l.reset, l.object, l.pet.rect]) assert.ok(!overlap(r, other), `${r.id} overlaps something at ${tag(s)}`);
+    });
+    assert.equal(typeof l.labels, 'boolean');
+    if (l.labels) { labelled += 1; for (const r of l.rooms) assert.ok(r.w >= ROOM_LABEL_W - 1e-9, `a label needs ${ROOM_LABEL_W} wide at ${tag(s)}`); } else { icons += 1; for (const r of l.rooms) assert.ok(Math.abs(r.w - s.ts) < 1e-9, `icon-only buttons are square at ${tag(s)}`); }
+    assert.ok(!overlap(l.hearts, l.stage) && !overlap(l.hearts, l.panel) && !overlap(l.hearts, l.hint) && !overlap(l.hearts, l.toast), tag(s));
+    assert.ok(l.hearts.x + l.hearts.w <= s.right + 1e-9 && l.hearts.x >= 0 && inside(l.hearts, s.bottom), `hearts ${tag(s)}`);
+    assert.ok(l.panel.y + l.panel.h <= l.reset.y + 1e-9 + 8, `the panel reaches the reset row at ${tag(s)}`);
+    assert.ok(l.hint.y + l.hint.h <= l.reset.y + 1e-9, `the hint reaches the reset row at ${tag(s)}`);
+  }
+  assert.ok(labelled > 0 && icons > 0, `both modes are used by the sweep (${labelled} labelled, ${icons} icon-only)`);
+  assert.equal(layout({ ts: 44, right: 960, bottom: 0, room: 'sala' }).labels, true, 'a wide screen shows the names');
+  assert.equal(layout({ ts: 44, right: 580, bottom: 0, room: 'sala' }).labels, false, 'a narrow one shows icons only');
+});
+
+test('layout: each room has its object: sponge (Baño) and lamp (Dormitorio) at least ts, on the right like the ball', () => {
+  assert.deepEqual(ROOM_OBJECT, { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp' });
+  for (const s of SWEEP.filter((x) => x.room === 'bano' || x.room === 'dormitorio')) {
+    const l = layout(s);
+    assert.equal(l.object.id, ROOM_OBJECT[s.room]);
+    assert.ok(l.object.w >= s.ts - 1e-9 && l.object.h >= s.ts - 1e-9);
+    assert.ok(l.object.x > l.pet.home, `the ${l.object.id} is on the right of the pet at ${tag(s)}`);
+    assert.ok(!overlap(l.object, l.pet.rect) && !overlap(l.object, l.status) && !overlap(l.object, l.toast), tag(s));
+  }
+});
+
+test('hitTarget: the sponge and the lamp are controls; the pet answers in the Baño and the Dormitorio too', () => {
+  for (const room of ['bano', 'dormitorio']) {
+    const l = layout({ ts: 44, right: 940, bottom: 0, room });
+    for (const c of controlsOf(l)) assert.equal(hitTarget(l, { x: c.x + c.w / 2, y: c.y + c.h / 2 }), c.id);
+    assert.equal(hitTarget(l, { x: l.pet.home, y: l.pet.rect.y + l.pet.rect.h / 2 }), 'pet');
+  }
+});
+
+// ---- view: the adoption cancel ----
+test('pickScreen: without a pet the screen is the old one; with a pet a Volver button >= ts sits clear of the cards, the hint and the bottom reserve', () => {
+  for (const ts of [44, 60, 118]) for (const right of [960, 840, 580]) for (const bottom of [0, 20, 28]) {
+    const tagp = `ts ${ts} right ${right} bottom ${bottom}`;
+    const first = pickScreen({ ts, right, bottom, cancel: false });
+    assert.equal(first.cancel, null, 'the first visit has no cancel');
+    assert.deepEqual(first.cards, selectLayout(first.cards[0].h), 'the first visit has the same cards (shorter only when the bottom row needs the room)');
+    assert.deepEqual(first.cards.map((c) => c.h), pickScreen({ ts, right, bottom, cancel: true }).cards.map((c) => c.h), 'Volver does not move the cards');
+    const p = pickScreen({ ts, right, bottom, cancel: true });
+    assert.equal(p.cancel.id, 'cancel');
+    assert.ok(p.cancel.w >= ts - 1e-9 && p.cancel.h >= ts - 1e-9, `cancel ${p.cancel.w}x${p.cancel.h} at ${tagp}`);
+    assert.ok(inside(p.cancel, bottom) && p.cancel.x + p.cancel.w <= right + 1e-9, `cancel outside at ${tagp}`);
+    assert.equal(p.cards.length, 3);
+    for (const c of p.cards) {
+      assert.ok(inside(c, bottom), `${c.id} outside at ${tagp}`);
+      assert.ok(!overlap(c, p.cancel), `${c.id} overlaps Volver at ${tagp}`);
+      assert.ok(c.h >= 150, `cards stay usable (${c.h}) at ${tagp}`);
+    }
+    for (const x of [p, first]) { assert.ok(inside(x.hint, bottom) && x.hint.w > 100, `hint at ${tagp}`); for (const c of x.cards) assert.ok(!overlap(c, x.hint), tagp); }
+    assert.ok(!overlap(p.hint, p.cancel), `the hint overlaps Volver at ${tagp}`);
+    assert.equal(hitPick(p, { x: p.cancel.x + p.cancel.w / 2, y: p.cancel.y + p.cancel.h / 2 }), 'cancel');
+    for (const c of p.cards) assert.equal(hitPick(p, { x: c.cx, y: c.y + 20 }), c.id);
+    assert.equal(hitPick(first, { x: 30, y: first.hint.y + 5 }), null, 'no cancel on the first visit');
+    assert.equal(hitPick(p, { x: NaN, y: 3 }), null);
+    assert.equal(hitPick(p, null), null);
+  }
+  assert.deepEqual(pickScreen({ ts: 44, right: 960, bottom: 0, cancel: false }).cards, selectLayout(), 'at the usual size the first visit is exactly the old pick screen');
+  assert.doesNotThrow(() => pickScreen({ ts: NaN, right: NaN, bottom: NaN, cancel: true }));
+  assert.doesNotThrow(() => pickScreen());
+});
+
+// ---- rig: the wash pose ----
+test('rig: the wash pose shakes the head and shimmers with drops; no other pose does; reduced motion keeps still drops', () => {
+  const w = Array.from({ length: 21 }, (_, i) => poseTransform('wash', i * 0.05));
+  assert.ok(Math.max(...w.map((x) => x.rot)) > 0.05 && Math.min(...w.map((x) => x.rot)) < -0.05, 'a head shake both ways');
+  for (const x of w) assert.equal(x.drops, true);
+  for (const pose of POSES.filter((p) => p !== 'wash')) assert.equal(poseTransform(pose, 0.5).drops, false, pose);
+  const still = [0, 1.3, 7].map((t) => poseTransform('wash', t, { reduced: true }));
+  for (const x of still) { assert.deepEqual(x, still[0]); assert.equal(x.drops, true); }
+  const stats = newStats();
+  const { makeCanvas } = fakeCanvasMaker(stats);
+  const rig = createRig({ makeCanvas });
+  const ctx = fakeCtx(stats);
+  rig.drawPet(ctx, { dog: 'lula', look: {}, pose: 'idle', t: 1, stage: 'adulta' }, 300, 400, 90); // bakes the sprite
+  stats.calls.length = 0;
+  rig.drawPet(ctx, { dog: 'lula', look: {}, pose: 'idle', t: 1, stage: 'adulta' }, 300, 400, 90);
+  const arcs = () => stats.calls.filter((c) => c[0] === 'arc' || c[0] === 'ellipse').length;
+  assert.equal(arcs(), 0, 'a steady idle frame is one blit');
+  stats.calls.length = 0;
+  rig.drawPet(ctx, { dog: 'lula', look: {}, pose: 'wash', t: 1, stage: 'adulta' }, 300, 400, 90);
+  assert.ok(arcs() >= 4, 'the water drops are drawn by the rig');
+  const g = stats.gradients;
+  for (let i = 0; i < 60; i++) rig.drawPet(ctx, { dog: 'lula', look: {}, pose: 'wash', t: i / 30, stage: 'adulta' }, 300, 400, 90);
+  assert.equal(stats.gradients, g, 'no gradient per frame');
+});
+
+// ---- strings: gendered Spanish ----
+test('genderOf: Milo is a male dog, Barbie and Lula (and anything else) are female', () => {
+  assert.equal(petStrings.genderOf('milo'), 'm');
+  for (const dog of ['barbie', 'lula', 'rufo', undefined, null, 5]) assert.equal(petStrings.genderOf(dog), 'f', String(dog));
+});
+
+test('strings: every gendered Spanish phrase has both forms, the words of the spec are right, and English stays neutral', () => {
+  const es = petStrings.es.game;
+  const gendered = leavesOf(es).filter(([, v]) => petStrings.isGendered(v));
+  assert.ok(gendered.length >= 12, `${gendered.length} gendered phrases`);
+  for (const [k, v] of gendered) { assert.ok(v.f.trim() && v.m.trim(), k); assert.deepEqual(Object.keys(v).sort(), ['f', 'm'], k); }
+  const pairs = {
+    'stages.cachorra': ['cachorra', 'cachorro'], 'stages.joven': ['joven', 'joven'], 'stages.adulta': ['adulta', 'adulto'],
+    'moods.feliz': ['feliz', 'feliz'], 'moods.contenta': ['contenta', 'contento'], 'moods.tristona': ['tristona', 'tristón'], 'moods.dormida': ['dormida', 'dormido'],
+    woke: ['Se despertó gruñona', 'Se despertó gruñón'], contented: ['está contenta', 'está contento'],
+    'refuse.full.wash': ['Ya está limpia', 'Ya está limpio'],
+    reset: ['Adoptar otra perrita', 'Adoptar otro perrito'],
+  };
+  for (const [path, [f, m]] of Object.entries(pairs)) {
+    const v = path.split('.').reduce((o, k) => o[k], es);
+    assert.deepEqual([v.f, v.m], [f, m], path);
+  }
+  assert.match(es.wakeWarn.f, /despertarla.*gruñona/);
+  assert.match(es.wakeWarn.m, /despertarlo.*gruñón/);
+  // no feminine leftover in the male forms, no masculine ending in the female ones
+  const textOf = (g) => leavesOf(petStrings.localize(es, g)).map(([, v]) => v).join('\n');
+  const FEM = /gruñona|dormida|cachorra|adulta|tristona|contenta|limpia|despertarla|acostarla|acariciala|\bella\b|perrita/i;
+  const maleText = textOf('m');
+  assert.doesNotMatch(maleText, FEM, maleText.match(FEM)?.[0]);
+  const femaleText = textOf('f');
+  assert.doesNotMatch(femaleText, /gruñón|dormido|cachorro|adulto|tristón|contento|limpio|despertarlo|acostarlo|\bél\b/i);
+  // English: plain strings (never a { f, m }), and no gendered pronoun for the pup
+  assert.equal(leavesOf(petStrings.en).filter(([, v]) => petStrings.isGendered(v)).length, 0);
+  for (const [k, v] of leavesOf(petStrings.en)) assert.doesNotMatch(v, /\b(she|her|hers|he|him|his)\b/i, `en ${k}: ${v}`);
+  // the page text names the pet as a "mascota" (it is shown before a dog is chosen)
+  for (const key of ['howTo', 'controls', 'controlsTouch']) assert.doesNotMatch(petStrings.es[key], /perrita|tristona|cachorra|dormida/i, key);
+});
+
+test('localize: picks one form, leaves plain text alone, never mutates its input and handles bad genders', () => {
+  const src = deepFreeze({ a: { f: 'ella', m: 'él' }, b: 'igual', c: { d: { f: 'F', m: 'M' }, e: ['x', { f: 'f', m: 'm' }] } });
+  assert.deepEqual(petStrings.localize(src, 'm'), { a: 'él', b: 'igual', c: { d: 'M', e: ['x', 'm'] } });
+  assert.deepEqual(petStrings.localize(src, 'f'), { a: 'ella', b: 'igual', c: { d: 'F', e: ['x', 'f'] } });
+  assert.equal(petStrings.localize(src, 'zzz').a, 'ella', 'an unknown gender is the female form');
+  assert.equal(petStrings.localize(null, 'f'), null);
+  assert.equal(petStrings.localize('x', 'm'), 'x');
+  const milo = petStrings.localize(petStrings.es.game, petStrings.genderOf('milo'));
+  assert.equal(fill(milo.status, { name: 'Milo', stage: milo.stages.cachorra, mood: milo.moods.dormida }), 'Milo · cachorro · dormido');
+  const lula = petStrings.localize(petStrings.es.game, petStrings.genderOf('lula'));
+  assert.equal(fill(lula.status, { name: 'Lula', stage: lula.stages.adulta, mood: lula.moods.contenta }), 'Lula · adulta · contenta');
+  assert.equal(offlineSummary({ awayMs: 10 * HOUR, appliedMs: 10 * HOUR, droppedMs: 0, sleptMs: 0, lowest: 'food', after: { food: 80, play: 80, sleep: 80, clean: 80, love: 80 } }, milo), 'Mientras no estabas: está contento');
+});
+
+test('strings: the new refusals and lines are the ones of the spec', () => {
+  assert.equal(refuseText(S, 'wash', 'full'), 'Ya está limpia');
+  assert.equal(refuseText(SM, 'wash', 'full'), 'Ya está limpio');
+  assert.equal(refuseText(S, 'nap', 'full'), 'No tiene sueño');
+  assert.equal(refuseText(SEN, 'nap', 'full'), 'Not sleepy');
+  assert.equal(refuseText(S, 'nap', 'asleep'), 'Está durmiendo');
+  assert.equal(petStrings.es.game.rooms.bano, 'Baño');
+  assert.equal(petStrings.es.game.rooms.dormitorio, 'Dormitorio');
+  assert.equal(S.back, 'Volver');
+  assert.equal(SEN.back, 'Back');
+  for (const g of [S, SM, SEN]) for (const key of ['hintBano', 'hintBanoTouch', 'hintDormitorio', 'hintDormitorioTouch', 'napStart', 'napWake', 'spongeTip', 'sleeping', 'sleepingMin']) assert.ok(typeof g[key] === 'string' && g[key], key);
 });

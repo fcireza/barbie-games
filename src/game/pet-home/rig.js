@@ -11,7 +11,8 @@
 //   POSES, STAGE_SCALE, stageScale(stage)
 //   poseFor({ mood, asleep, action }, t, { calm }) -> pose. PURE. Sleep wins; then the action animation ('feed' -> eat,
 //       'play' -> play, 'pet' -> happy, 'wash' -> wash); then the mood (tristona -> sad; feliz hops for 1 s every 9 s unless calm).
-//   poseTransform(pose, t, { reduced }) -> { sx, sy, dx, dy, rot, eyes: 'open'|'closed', zs }. PURE. dx, dy are in radii (dy > 0
+//   poseTransform(pose, t, { reduced }) -> { sx, sy, dx, dy, rot, eyes: 'open'|'closed', zs, drops }. PURE. `drops` (the wash pose only) asks for the
+//       water-drop shimmer drawn around the pet: the head shake is `rot`; under reduced motion the drops are still. dx, dy are in radii (dy > 0
 //       is down), the transform is anchored at the paws, so squash and breathing never lift the pet off the floor.
 //   createRig({ makeCanvas }) -> { drawPet, prewarm(opts) }: a rig with its own sprite cache (tests inject the canvas maker).
 //       prewarm({ dog, look, stage, r }) bakes at most ONE missing sprite per call and answers whether another is still missing:
@@ -48,7 +49,7 @@ export function poseTransform(pose, t, { reduced = false } = {}) {
   const k = POSES.includes(pose) ? pose : 'idle';
   const m = reduced || !Number.isFinite(t) ? 0 : 1;
   const time = m ? t : 0;
-  const out = { sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, eyes: 'open', zs: false };
+  const out = { sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, eyes: 'open', zs: false, drops: false };
   if (k === 'idle') {
     out.sy = 1 + 0.02 * Math.sin(time * 2.2) * m; // breathing
     out.sx = 1 - 0.008 * Math.sin(time * 2.2) * m;
@@ -63,8 +64,10 @@ export function poseTransform(pose, t, { reduced = false } = {}) {
     out.rot = 0.04 + 0.08 * Math.sin(time * 8) * m; // head-bob
     out.dy = -0.02 * Math.abs(Math.sin(time * 8)) * m;
   } else if (k === 'wash') {
-    out.rot = 0.07 * Math.sin(time * 9) * m;
+    out.rot = 0.09 * Math.sin(time * 9) * m; // the head shake of a wet dog
     out.sx = 1 + 0.03 * Math.sin(time * 9 + 1) * m;
+    out.dy = -0.02 * Math.abs(Math.sin(time * 9)) * m;
+    out.drops = true;
   } else if (k === 'sad') {
     out.dy = 0.06;
     out.sx = 0.94;
@@ -159,6 +162,7 @@ export function createRig({ makeCanvas = () => document.createElement('canvas') 
     ctx.drawImage(sprite, -size / 2, -feet);
     ctx.restore();
     if (tf.zs) drawZs(ctx, x, y, scaled, t, opts?.reduced === true);
+    if (tf.drops) drawDrops(ctx, x, y, scaled, t, opts?.reduced === true);
   }
 
   return { drawPet, prewarm };
@@ -176,6 +180,30 @@ function drawZs(ctx, x, y, r, t, reduced) {
     ctx.globalAlpha = reduced ? 0.8 : Math.sin(Math.PI * phase);
     ctx.font = `bold ${Math.round(size)}px ${FONT}`;
     ctx.fillText('Z', x + r * (0.55 + 0.5 * phase), y - r * (0.9 + 0.9 * phase));
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+// Water drops shimmering around the body of a pet that is being washed: six flat drops that fall one after the other and fade
+// (four still drops under reduced motion). Flat fills only: no gradient is made while drawing.
+function drawDrops(ctx, x, y, r, t, reduced) {
+  const n = reduced ? 4 : 6;
+  ctx.save();
+  ctx.fillStyle = '#7fd0ff';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(1, r * 0.02);
+  for (let i = 0; i < n; i += 1) {
+    const phase = reduced ? 0.25 + 0.15 * i : (((t * 0.9 + i / n) % 1) + 1) % 1;
+    const side = i % 2 ? 1 : -1;
+    const cx = x + side * r * (0.55 + 0.16 * ((i * 5) % 4));
+    const cy = y - r * (1.9 - 1.5 * phase);
+    const size = Math.max(3, r * 0.065);
+    ctx.globalAlpha = reduced ? 0.85 : Math.sin(Math.PI * phase);
+    ctx.beginPath();
+    ctx.arc(cx, cy, size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
   ctx.globalAlpha = 1;
   ctx.restore();

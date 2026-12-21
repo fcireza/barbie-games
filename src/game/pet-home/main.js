@@ -1,6 +1,7 @@
 // Casa de Patitas: drawing and input. Rules live in logic.js, layout/timing in view.js, the pet's art in rig.js (the art slot);
-// strings come from data-strings on #game. Static art (the two rooms) is baked once into canvases and the pet is a baked sprite:
-// the frame loop creates no gradients. REAL TIME: the pet's clock is Date.now(). `tick` advances the rules once per second (never
+// strings come from data-strings on #game (Spanish phrases that change with the dog's gender are picked by strings.js `localize`).
+// Static art (the four rooms, the tub and the bed) is baked once into canvases, lazily and ONE per frame, and the pet is a baked
+// sprite: the frame loop creates no gradients. REAL TIME: the pet's clock is Date.now(). `tick` advances the rules once per second (never
 // per frame) and the pause overlay only freezes animation and input: the clock keeps running (a paused page does not silently
 // age the pet beyond real time, and does not stop it either). Nothing here is exported: the page imports the module.
 import { heart, sparkle } from '../dog.js';
@@ -11,13 +12,14 @@ import { reducedMotion } from '../feel.js';
 import { measureReserve, measureReserveBottom } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
 import { NEEDS } from './data.js';
-import { newPet, adopt, advance, act, wake, mood, stage, intent, isNight, localHour } from './logic.js';
+import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, intent, isNight, localHour } from './logic.js';
+import { genderOf, localize } from './strings.js';
 import { createSave, parseSave, KEY } from './save.js';
 import { drawPet, prewarmPet, poseFor, stageScale } from './rig.js';
 import {
-  W, H, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget, moveRoom, petStep,
-  offlineSummary, nightTint, soonHint, wantsRoom, roomTier, refuseText, wakeTap, tapReset, arcAt, floatAt, approach, stepCounter,
-  fitText, selectLayout, hitCard,
+  W, H, ROOMS, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget, moveRoom, petStep,
+  scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary, soonHint, wantsRoom, roomTier, refuseText,
+  wakeTap, tapReset, arcAt, floatAt, approach, stepCounter, fitText, pickScreen, hitPick,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -26,6 +28,8 @@ const PINK = '#e0218a';
 const INK = '#5a2a6a';
 const FONT = 'system-ui, sans-serif';
 const TIER_COLOR = { ok: '#3bb273', pronto: '#f2c230', warn: '#f28b30' };
+const WATER = '#3aa8e8';
+const HINT_KEY = { sala: 'hintSala', cocina: 'hintCocina', bano: 'hintBano', dormitorio: 'hintDormitorio' };
 const WALL_Y = 330; // where the wall ends and the floor starts in both rooms
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 
@@ -62,8 +66,9 @@ function plate(ctx, r, alpha = 0.8, radius = 14) {
   ctx.stroke();
 }
 
-// ---- Cached sprites: the two rooms, painted once (gradients live only here) ----
+// ---- Cached sprites: the four rooms and the tub and bed pieces, painted once (gradients live only here) ----
 const sprites = new Map();
+const PIECE_CAP = 16; // pieces are baked per pet size: a resized window must not grow the cache without limit
 function sprite(key, w, h, paint) {
   let c = sprites.get(key);
   if (c) return c;
@@ -72,6 +77,8 @@ function sprite(key, w, h, paint) {
   c.height = h;
   paint(c.getContext('2d'), w, h);
   sprites.set(key, c);
+  const pieces = [...sprites.keys()].filter((k) => k.startsWith('piece:'));
+  if (pieces.length > PIECE_CAP) sprites.delete(pieces[0]);
   return c;
 }
 function windowFrame(g, x, y, w, h, sky) {
@@ -88,8 +95,103 @@ function windowFrame(g, x, y, w, h, sky) {
   g.fillRect(x + w / 2 - 3, y, 6, h);
   g.fillRect(x, y + h / 2 - 3, w, 6);
 }
+function line(g, x0, y0, x1, y1) {
+  g.beginPath();
+  g.moveTo(x0, y0);
+  g.lineTo(x1, y1);
+  g.stroke();
+}
+function paintBano(g) {
+  const wall = g.createLinearGradient(0, 0, 0, WALL_Y);
+  wall.addColorStop(0, '#dff6ff');
+  wall.addColorStop(1, '#b6e4f7');
+  g.fillStyle = wall;
+  g.fillRect(0, 0, W, WALL_Y);
+  g.strokeStyle = 'rgba(255,255,255,0.9)'; // wall tiles
+  g.lineWidth = 3;
+  for (let x = 0; x <= W; x += 48) line(g, x, 0, x, WALL_Y - 8);
+  for (let y = 0; y <= WALL_Y - 8; y += 48) line(g, 0, y, W, y);
+  const floor = g.createLinearGradient(0, WALL_Y, 0, H);
+  floor.addColorStop(0, '#9adcf0');
+  floor.addColorStop(1, '#6cbbd8');
+  g.fillStyle = floor;
+  g.fillRect(0, WALL_Y, W, H - WALL_Y);
+  for (let row = 0; row < 7; row += 1) for (let col = 0; col < 16; col += 1) {
+    if ((row + col) % 2) { g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(col * 60, WALL_Y + row * 30, 60, 30); }
+  }
+  g.fillStyle = 'rgba(255,255,255,0.8)';
+  g.fillRect(0, WALL_Y - 8, W, 8);
+  windowFrame(g, 690, 60, 170, 150, ['#bfe7ff', '#fff3d1']);
+  g.strokeStyle = '#c4527f'; // a towel rail with two towels
+  g.lineWidth = 6;
+  line(g, 330, 110, 560, 110);
+  for (const [x, color] of [[360, '#ffb3d1'], [450, '#ffe28a']]) {
+    roundRect(g, x, 110, 70, 100, 8);
+    g.fillStyle = color;
+    g.fill();
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(0,0,0,0.12)';
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.fillRect(x, 170, 70, 10);
+  }
+  g.beginPath();
+  g.ellipse(560, 462, 250, 44, 0, 0, Math.PI * 2); // a bath mat
+  g.fillStyle = 'rgba(255,170,210,0.55)';
+  g.fill();
+}
+function paintDormitorio(g) {
+  const wall = g.createLinearGradient(0, 0, 0, WALL_Y);
+  wall.addColorStop(0, '#e2d9ff');
+  wall.addColorStop(1, '#c6b6f6');
+  g.fillStyle = wall;
+  g.fillRect(0, 0, W, WALL_Y);
+  for (let row = 0; row < 5; row += 1) for (let col = 0; col < 10; col += 1) {
+    sparkle(g, 50 + col * 96 + (row % 2) * 48, 40 + row * 62, 6, 'rgba(255,255,255,0.55)'); // star wallpaper
+  }
+  const floor = g.createLinearGradient(0, WALL_Y, 0, H);
+  floor.addColorStop(0, '#d9b48a');
+  floor.addColorStop(1, '#b58a60');
+  g.fillStyle = floor;
+  g.fillRect(0, WALL_Y, W, H - WALL_Y);
+  g.strokeStyle = 'rgba(120,70,30,0.22)';
+  g.lineWidth = 2;
+  for (let y = WALL_Y + 34; y < H; y += 34) line(g, 0, y, W, y);
+  g.fillStyle = 'rgba(255,255,255,0.75)';
+  g.fillRect(0, WALL_Y - 8, W, 8);
+  windowFrame(g, 690, 50, 170, 170, ['#0f1450', '#4a3a9c']); // the moon window
+  g.save();
+  g.beginPath();
+  g.rect(696, 56, 158, 158);
+  g.clip();
+  g.fillStyle = '#fff3b0';
+  g.beginPath();
+  g.arc(735, 110, 30, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#2a2379';
+  g.beginPath();
+  g.arc(750, 100, 28, 0, Math.PI * 2);
+  g.fill();
+  for (const [x, y, k] of [[800, 90, 7], [820, 150, 5], [760, 175, 6], [715, 190, 4], [830, 75, 4]]) sparkle(g, x, y, k, '#ffffff');
+  g.restore();
+  g.fillStyle = '#ff9ec8'; // curtains
+  roundRect(g, 664, 40, 34, 200, 14);
+  g.fill();
+  roundRect(g, 852, 40, 34, 200, 14);
+  g.fill();
+  g.strokeStyle = '#e0218a'; // a picture
+  g.lineWidth = 6;
+  g.strokeRect(400, 80, 120, 90);
+  heart(g, 460, 125, 26, '#e0218a');
+  g.beginPath();
+  g.ellipse(400, 465, 230, 46, 0, 0, Math.PI * 2); // a round rug
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fill();
+}
 function roomSprite(room) {
   return sprite(`room:${room}`, W, H, (g) => {
+    if (room === 'bano') { paintBano(g); return; }
+    if (room === 'dormitorio') { paintDormitorio(g); return; }
     const kitchen = room === 'cocina';
     const wall = g.createLinearGradient(0, 0, 0, WALL_Y);
     wall.addColorStop(0, kitchen ? '#fff4c9' : '#ffe1f0');
@@ -183,6 +285,199 @@ function drawBall(ctx, cx, cy, rad, spin) {
   ctx.stroke();
   ctx.restore();
 }
+// The tub and the bed are two pieces each, baked per pet size: the BACK is drawn before the pet and the FRONT after it, so the pet
+// stands in the water and lies under the blanket. Every piece is anchored the same way: its floor line is `ch - 0.1 rr` from the top.
+const PIECES = ['tubBack', 'tubFront', 'bedBack', 'bedFront'];
+const pieceRadius = (r) => Math.max(8, Math.round(r / 4) * 4);
+const pieceKey = (kind, r) => `piece:${kind}:${pieceRadius(r)}`;
+function paintPiece(kind, g, cw, ch, rr) {
+  const cx = cw / 2;
+  const y0 = ch - 0.1 * rr;
+  g.lineJoin = 'round';
+  if (kind.startsWith('tub')) {
+    const hw = 1.0 * rr;
+    const rim = y0 - 0.62 * rr;
+    if (kind === 'tubBack') {
+      g.fillStyle = '#e7f6ff';
+      g.fillRect(cx - hw, rim, 2 * hw, y0 - rim - 0.1 * rr);
+      g.beginPath();
+      g.ellipse(cx, rim, hw, 0.17 * rr, 0, 0, Math.PI * 2);
+      g.fillStyle = '#ffffff';
+      g.fill();
+      g.beginPath();
+      g.ellipse(cx, rim + 0.02 * rr, hw * 0.9, 0.12 * rr, 0, 0, Math.PI * 2);
+      g.fillStyle = '#8fd6ff';
+      g.fill();
+      return;
+    }
+    const body = g.createLinearGradient(0, rim, 0, y0);
+    body.addColorStop(0, '#ffffff');
+    body.addColorStop(1, '#bfe3f7');
+    g.beginPath();
+    g.moveTo(cx - hw, rim);
+    g.lineTo(cx - hw * 0.94, y0 - 0.22 * rr);
+    g.quadraticCurveTo(cx - hw * 0.9, y0, cx - hw * 0.6, y0);
+    g.lineTo(cx + hw * 0.6, y0);
+    g.quadraticCurveTo(cx + hw * 0.9, y0, cx + hw * 0.94, y0 - 0.22 * rr);
+    g.lineTo(cx + hw, rim);
+    g.closePath();
+    g.fillStyle = body;
+    g.fill();
+    g.lineWidth = Math.max(2, rr * 0.03);
+    g.strokeStyle = '#7fb9dc';
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < 9; i += 1) { g.beginPath(); g.arc(cx - hw * 0.9 + i * hw * 0.225, rim + 0.01 * rr, rr * (0.07 + 0.02 * (i % 3)), 0, Math.PI * 2); g.fill(); } // foam
+    g.fillStyle = '#ffd23f';
+    for (const side of [-1, 1]) { g.beginPath(); g.arc(cx + side * hw * 0.72, y0 + 0.03 * rr, rr * 0.07, 0, Math.PI * 2); g.fill(); }
+    return;
+  }
+  const hw = 1.1 * rr;
+  const mat = y0 - 0.42 * rr;
+  if (kind === 'bedBack') {
+    const head = g.createLinearGradient(0, mat - rr, 0, mat);
+    head.addColorStop(0, '#ff9ec8');
+    head.addColorStop(1, '#f06aa8');
+    roundRect(g, cx - hw, mat - 1.0 * rr, 2 * hw, 1.05 * rr, 0.2 * rr);
+    g.fillStyle = head;
+    g.fill();
+    g.lineWidth = Math.max(2, rr * 0.03);
+    g.strokeStyle = '#b2276f';
+    g.stroke();
+    g.fillStyle = '#c4527f'; // the frame and its legs
+    g.fillRect(cx - hw, mat + 0.22 * rr, 2 * hw, y0 - mat - 0.22 * rr);
+    g.fillStyle = '#fff7fb';
+    roundRect(g, cx - hw - 0.05 * rr, mat - 0.02 * rr, 2 * hw + 0.1 * rr, 0.3 * rr, 0.12 * rr);
+    g.fill();
+    g.strokeStyle = '#d9b4d0';
+    g.stroke();
+    return;
+  }
+  const blanket = g.createLinearGradient(0, mat - 0.3 * rr, 0, mat + 0.32 * rr);
+  blanket.addColorStop(0, '#b79bff');
+  blanket.addColorStop(1, '#8e72e6');
+  roundRect(g, cx - hw - 0.04 * rr, mat - 0.3 * rr, 2 * hw + 0.08 * rr, 0.66 * rr, 0.14 * rr);
+  g.fillStyle = blanket;
+  g.fill();
+  g.lineWidth = Math.max(2, rr * 0.03);
+  g.strokeStyle = '#6b52c4';
+  g.stroke();
+  for (let i = 0; i < 4; i += 1) sparkle(g, cx - hw * 0.7 + i * hw * 0.47, mat + 0.08 * rr, rr * 0.08, '#ffe28a');
+}
+function pieceSprite(kind, r) {
+  const rr = pieceRadius(r);
+  return sprite(pieceKey(kind, r), Math.ceil(rr * 2.4), Math.ceil(rr * 1.7), (g, cw, ch) => paintPiece(kind, g, cw, ch, rr));
+}
+function drawPiece(ctx, kind, r, x, floorY) {
+  const rr = pieceRadius(r);
+  const c = pieceSprite(kind, r);
+  const k = r / rr;
+  ctx.drawImage(c, x - (c.width / 2) * k, floorY - (c.height - 0.1 * rr) * k, c.width * k, c.height * k);
+}
+// One missing sprite per call (rooms first, then the pieces of the current pet size); true while another is still missing.
+function warmSprites(r) {
+  const jobs = [...ROOMS.map((room) => [`room:${room}`, () => roomSprite(room)]), ...PIECES.map((kind) => [pieceKey(kind, r), () => pieceSprite(kind, r)])];
+  const missing = jobs.filter(([key]) => !sprites.has(key));
+  if (missing.length) missing[0][1]();
+  return missing.length > 1;
+}
+
+function drawSponge(ctx, cx, cy, s, foam) {
+  roundRect(ctx, cx - s * 0.8, cy - s * 0.5, s * 1.6, s, s * 0.22);
+  ctx.fillStyle = '#ffd23f';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#d99a00';
+  ctx.stroke();
+  ctx.fillStyle = '#e8b400';
+  for (const [dx, dy] of [[-0.45, -0.15], [0.1, 0.12], [0.5, -0.1], [-0.15, 0.22]]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy + dy * s, s * 0.08, 0, Math.PI * 2); ctx.fill(); }
+  if (foam) {
+    ctx.fillStyle = '#ffffff';
+    for (const [dx, dy, k] of [[-0.4, -0.55, 0.2], [0, -0.7, 0.26], [0.42, -0.55, 0.2]]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy + dy * s, s * k, 0, Math.PI * 2); ctx.fill(); }
+  }
+}
+// The shelf of the Baño: a plank with a soap bar and the sponge (an empty plank while the sponge is in the player's hand).
+function drawShelf(ctx, r, withSponge) {
+  const y = r.y + r.h - 26;
+  ctx.fillStyle = '#c98f5c';
+  ctx.fillRect(r.x + 4, y, r.w - 8, 12);
+  ctx.fillStyle = '#a8703f';
+  ctx.fillRect(r.x + 14, y + 12, 10, 14);
+  ctx.fillRect(r.x + r.w - 24, y + 12, 10, 14);
+  roundRect(ctx, r.x + r.w - 40, y - 18, 30, 18, 6);
+  ctx.fillStyle = '#ff9ec8';
+  ctx.fill();
+  if (withSponge) drawSponge(ctx, r.x + r.w * 0.38, y - r.h * 0.17, r.h * 0.28, false);
+  else { ctx.setLineDash([6, 5]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(90,42,106,0.45)'; roundRect(ctx, r.x + r.w * 0.38 - r.h * 0.22, y - r.h * 0.17 - r.h * 0.14, r.h * 0.44, r.h * 0.28, 8); ctx.stroke(); ctx.setLineDash([]); }
+}
+// The bedside table and lamp of the Dormitorio; the lamp glows (a flat translucent circle, no gradient) unless she sleeps.
+function drawLamp(ctx, r, on) {
+  const cx = r.x + r.w / 2;
+  const top = r.y + r.h * 0.6;
+  roundRect(ctx, r.x + r.w * 0.12, top, r.w * 0.76, r.h * 0.4, 8);
+  ctx.fillStyle = '#ff9ec8';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#b2276f';
+  ctx.stroke();
+  ctx.fillStyle = '#b2276f';
+  ctx.fillRect(cx - 3, top - r.h * 0.2, 6, r.h * 0.2);
+  ctx.beginPath();
+  ctx.moveTo(cx - r.w * 0.2, top - r.h * 0.2);
+  ctx.lineTo(cx - r.w * 0.11, top - r.h * 0.5);
+  ctx.lineTo(cx + r.w * 0.11, top - r.h * 0.5);
+  ctx.lineTo(cx + r.w * 0.2, top - r.h * 0.2);
+  ctx.closePath();
+  ctx.fillStyle = on ? '#ffe28a' : '#d8c47a';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#d99a00';
+  ctx.stroke();
+  if (on) {
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath();
+    ctx.arc(cx, top - r.h * 0.35, r.h * 0.55, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff3b0';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+// Room button icons: a house, a bowl, soap bubbles, a bed.
+function roomIcon(ctx, room, cx, cy, s, color) {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, s * 0.16);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (room === 'sala') {
+    ctx.moveTo(cx - s, cy - s * 0.05);
+    ctx.lineTo(cx, cy - s * 0.95);
+    ctx.lineTo(cx + s, cy - s * 0.05);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(cx - s * 0.7, cy - s * 0.05, s * 1.4, s * 0.95);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(cx - s * 0.18, cy + s * 0.25, s * 0.36, s * 0.65);
+  } else if (room === 'cocina') {
+    ctx.moveTo(cx - s, cy - s * 0.1);
+    ctx.quadraticCurveTo(cx - s * 0.8, cy + s * 0.9, cx, cy + s * 0.9);
+    ctx.quadraticCurveTo(cx + s * 0.8, cy + s * 0.9, cx + s, cy - s * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    for (const dx of [-0.45, 0, 0.45]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy - s * 0.35, s * 0.22, 0, Math.PI * 2); ctx.fill(); }
+  } else if (room === 'bano') {
+    for (const [dx, dy, k] of [[-0.4, 0.35, 0.5], [0.45, 0.5, 0.38], [0.05, -0.45, 0.55]]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy + dy * s, s * k, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.05, cy - s * 0.55, s * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillRect(cx - s, cy - s * 0.75, s * 0.28, s * 1.65);
+    ctx.fillRect(cx - s, cy + s * 0.1, s * 2, s * 0.32);
+    ctx.fillRect(cx + s * 0.78, cy - s * 0.05, s * 0.22, s * 0.95);
+    roundRect(ctx, cx - s * 0.6, cy - s * 0.3, s * 0.7, s * 0.34, s * 0.14);
+    ctx.fill();
+  }
+}
 function needIcon(ctx, need, r, color) {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
@@ -219,7 +514,8 @@ function start() {
   const root = document.getElementById('game');
   const canvas = document.getElementById('game-canvas');
   if (!root || !canvas) return;
-  const strings = JSON.parse(root.dataset.strings);
+  const rawStrings = JSON.parse(root.dataset.strings);
+  let strings = rawStrings;
   const inputMode = createInputMode(document);
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
@@ -233,15 +529,28 @@ function start() {
   try { saved = parseSave(storage?.getItem(KEY), t0); } catch { saved = null; }
   let state = saved ? advance(save.load(t0), t0).state : newPet({ now: t0 });
   const firstSummary = saved ? advance(save.load(t0), t0).summary : null;
+  // Milo is a male dog: the Spanish text is picked per dog (see strings.js); English is neutral and passes through unchanged.
+  const dressStrings = () => { strings = localize(rawStrings, genderOf(state.dog)); };
+  dressStrings();
 
   const ui = {
-    screen: saved ? 'game' : 'pick', room: 'sala', clock: 0, paused: false, showFocus: false, chosen: Math.max(0, DOGS.indexOf(state.dog)),
-    toast: null, armedReset: 0, wakeArmed: 0, anim: null, petX: 0, ts: 44, reserve: 0, reserveBottom: 0, l: null, hour: localHour(t0),
+    screen: saved ? 'game' : 'pick', pickBack: false, room: 'sala', clock: 0, paused: false, showFocus: false, chosen: Math.max(0, DOGS.indexOf(state.dog)),
+    toast: null, armedReset: 0, wakeArmed: 0, anim: null, petX: 0, lift: 0, ts: 44, reserve: 0, reserveBottom: 0, l: null, hour: localHour(t0),
+    sponge: { x: 0, y: 0 }, lastPress: -9,
   };
   const pointer = { id: null, x: -1, y: -1, down: false, start: null };
   let acc = { t: 0, done: false };
   let petProgress = 0;
   let heartTimer = 0;
+  // the sponge: a pointer drag over the pet (or Enter/Space held) for 1.5 s, or three key presses, is one wash
+  let scrubAcc = { t: 0, done: false };
+  let scrubProgress = 0;
+  let scrubbing = false;
+  let scrubChecked = false;
+  let scrubBlocked = false;
+  let pressAcc = null;
+  let keyHeld = false;
+  let bubbles = { list: [], carry: 0, nextId: 0 };
   let fx = { parts: [], floats: [] };
   const shown = { needs: { ...state.needs }, hearts: state.hearts, pulse: 0 };
   let lastTick = t0;
@@ -281,8 +590,12 @@ function start() {
   const flush = () => { if (ui.screen === 'game') { tick(Date.now(), true); persist(); } };
 
   const isPaused = () => ui.screen === 'game' && ui.paused;
-  const releasePointer = () => { pointer.id = null; pointer.down = false; pointer.start = null; acc = { t: 0, done: false }; petProgress = 0; };
-  const pause = () => { if (ui.screen === 'game') { ui.paused = true; releasePointer(); pauseBinding.sync(); } };
+  const releasePointer = () => {
+    pointer.id = null; pointer.down = false; pointer.start = null; acc = { t: 0, done: false }; petProgress = 0;
+    scrubAcc = { t: 0, done: false }; scrubProgress = 0; scrubbing = false; scrubChecked = false; scrubBlocked = false;
+  };
+  const releaseKeys = () => { keyHeld = false; pressAcc = null; };
+  const pause = () => { if (ui.screen === 'game') { ui.paused = true; releasePointer(); releaseKeys(); pauseBinding.sync(); } };
   const resume = () => { ui.paused = false; pauseBinding.sync(); };
   const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
 
@@ -293,6 +606,13 @@ function start() {
     const o = l.object;
     for (let i = 0; i < 7; i += 1) fx.parts.push({ kind: 'pellet', x: o.x + o.w / 2 + (i - 3) * 6, y: o.y - 60 - i * 12, vx: 0, vy: 0, g: 520, age: 0, life: 0.55 + i * 0.05, size: 4 });
   };
+  const spawnSparkles = (l) => {
+    const cy = l.pet.feetY - 1.2 * l.pet.r;
+    for (let i = 0; i < 10 && fx.parts.length < 60; i += 1) {
+      const a = (i / 10) * Math.PI * 2;
+      fx.parts.push({ kind: 'spark', x: ui.petX + Math.cos(a) * l.pet.r * 0.5, y: cy + Math.sin(a) * l.pet.r * 0.6, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70 - 30, g: 40, age: 0, life: 0.9 + (i % 3) * 0.1, size: 8 + (i % 2) * 6 });
+    }
+  };
   const reward = (l, kind) => {
     const y = l.pet.feetY - 2.1 * l.pet.r;
     fx.floats.push({ x: ui.petX, y, age: 0, life: 1.2, text: '+1' });
@@ -301,17 +621,26 @@ function start() {
   };
 
   // A care action: advance to now first, then act. Refusals are soft toasts; success pops a heart.
+  // A sleeping pet: by day (a nap) tapping or petting her wakes her for free; at night the first tap warns and the second wakes her.
+  const wakeUp = (now) => {
+    if (!isNight(now)) {
+      const res = wake(state, now);
+      if (res.ok) { state = res.state; ui.anim = { kind: 'pet', age: 0, dur: 0.6 }; say(strings.napWake, 2.4); persist(now); }
+      return;
+    }
+    const w = wakeTap(ui.wakeArmed, ui.clock);
+    ui.wakeArmed = w.armedUntil;
+    if (!w.wake) { say(strings.wakeWarn, WAKE_WINDOW_S); return; }
+    const res = wake(state, now);
+    if (res.ok) { state = res.state; ui.anim = { kind: 'grumpy', age: 0, dur: 2 }; say(strings.woke, 3); persist(now); }
+  };
   const doAction = (kind) => {
     const l = ui.l;
     const now = Date.now();
     tick(now, true);
     if (state.asleep) {
-      if (!isNight(now)) { say(strings.refuse.asleep); return; }
-      const w = wakeTap(ui.wakeArmed, ui.clock);
-      ui.wakeArmed = w.armedUntil;
-      if (!w.wake) { say(strings.wakeWarn, WAKE_WINDOW_S); return; }
-      const res = wake(state, now);
-      if (res.ok) { state = res.state; ui.anim = { kind: 'grumpy', age: 0, dur: 2 }; say(strings.woke, 3); persist(now); }
+      if (kind === 'pet' || isNight(now)) wakeUp(now);
+      else say(strings.refuse.asleep);
       return;
     }
     const r = act(state, kind, now);
@@ -320,13 +649,26 @@ function start() {
     persist(now);
     reward(l, kind);
     if (kind === 'feed') { ui.anim = { kind: 'feed', age: 0, dur: 1.8 }; if (!reduced) spawnPellets(l); } else if (kind === 'play') ui.anim = { kind: 'play', age: 0, dur: reduced ? 1 : 2.6 };
-    else ui.anim = { kind: 'pet', age: 0, dur: 1.4 };
+    else if (kind === 'wash') { ui.anim = { kind: 'wash', age: 0, dur: reduced ? 1.2 : 1.9 }; if (!reduced) spawnSparkles(l); } else ui.anim = { kind: 'pet', age: 0, dur: 1.4 };
+  };
+  // The lamp (or the bed): put her to bed for a nap. She wakes by herself when sleep is full (logic.advance); refused above 85.
+  const doNap = () => {
+    const now = Date.now();
+    tick(now, true);
+    const c = canNap(state);
+    if (!c.ok) { const msg = refuseText(strings, 'nap', c.reason); if (msg) say(msg, 2.2); return; }
+    state = toBed(state, now);
+    say(strings.napStart, 3);
+    persist(now);
   };
 
   const adoptDog = (dog) => {
     const now = Date.now();
     state = adopt(state, dog, now);
+    dressStrings();
+    statusKey = '';
     ui.screen = 'game';
+    ui.pickBack = false;
     ui.room = 'sala';
     ui.anim = null;
     lastTick = now;
@@ -337,28 +679,52 @@ function start() {
     persist(now);
   };
 
+  // 'Volver' on the pick screen: back to the pet that lives here, nothing saved or changed (the clock catches up on the next tick).
+  const cancelPick = () => {
+    if (ui.screen !== 'pick' || !ui.pickBack) return;
+    ui.screen = 'game';
+    ui.pickBack = false;
+    tick(Date.now(), true);
+  };
   const activate = (id) => {
-    if (ui.screen === 'pick') { if (id) adoptDog(id); return; }
+    if (ui.screen === 'pick') { if (id === 'cancel') cancelPick(); else if (id) adoptDog(id); return; }
     if (id.startsWith('room:')) { ui.room = id.slice(5); return; }
     if (id === 'bowl') doAction('feed');
     else if (id === 'ball') doAction('play');
+    else if (id === 'sponge') say(strings.spongeTip, 2.4); // a tap only shows how: the sponge is dragged
+    else if (id === 'lamp') doNap();
     else if (id === 'reset') {
       const r = tapReset(ui.armedReset, ui.clock * 1000);
       ui.armedReset = r.armedUntil;
-      if (r.fire) { ui.screen = 'pick'; ui.chosen = Math.max(0, DOGS.indexOf(state.dog)); flush(); }
+      if (r.fire) { ui.screen = 'pick'; ui.pickBack = true; ui.chosen = Math.max(0, DOGS.indexOf(state.dog)); flush(); }
     }
+  };
+
+  const currentPick = () => pickScreen({ ts: ui.ts, right: W - Math.max(20, ui.reserve), bottom: ui.reserveBottom, cancel: ui.pickBack });
+  // Enter or Space in the Baño: a press counts towards three, holding it scrubs for 1.5 s (step); a refusal shows at once.
+  const scrubKey = () => {
+    const now = Date.now();
+    tick(now, true);
+    const c = canAct(state, 'wash', now);
+    if (!c.ok) { const msg = refuseText(strings, 'wash', c.reason); if (msg) say(msg, 2.2); return; }
+    ui.lastPress = ui.clock;
+    keyHeld = true;
+    const r = pressStep(pressAcc, ui.clock);
+    pressAcc = r.acc;
+    if (r.fire) { keyHeld = false; doAction('wash'); }
   };
 
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
   };
-  const targetAt = (p) => (ui.screen === 'pick' ? hitCard(selectLayout(), p) : ui.l ? hitTarget(ui.l, p, ui.petX) : null);
+  const targetAt = (p) => (ui.screen === 'pick' ? hitPick(currentPick(), p) : ui.l ? hitTarget(ui.l, p, ui.petX) : null);
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'p') { if (isPaused()) resume(); else pause(); return; }
+    if (k === 'escape' && ui.screen === 'pick' && ui.pickBack && !isPaused()) { e.preventDefault(); cancelPick(); return; }
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
     if (!['arrowleft', 'arrowright', 'enter', ' '].includes(k)) return;
     e.preventDefault();
@@ -372,9 +738,11 @@ function start() {
     }
     if (k === 'arrowleft') ui.room = moveRoom(ui.room, -1);
     else if (k === 'arrowright') ui.room = moveRoom(ui.room, 1);
+    else if (ui.room === 'bano') scrubKey(); // Enter and Space both scrub in the Baño
     else if (k === 'enter') activate(ui.l.object.id);
     else doAction('pet');
   });
+  window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (k === 'enter' || k === ' ') keyHeld = false; });
 
   canvas.addEventListener('pointerdown', (e) => {
     if (isPaused()) { resume(); return; }
@@ -386,7 +754,7 @@ function start() {
     pointer.down = true;
     pointer.start = targetAt(p);
     ui.showFocus = false;
-    if (ui.screen === 'pick' && pointer.start) ui.chosen = Math.max(0, DOGS.indexOf(pointer.start));
+    if (ui.screen === 'pick' && DOGS.includes(pointer.start)) ui.chosen = DOGS.indexOf(pointer.start);
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -410,7 +778,7 @@ function start() {
   });
   canvas.addEventListener('pointercancel', releasePointer);
   canvas.addEventListener('lostpointercapture', releasePointer);
-  window.addEventListener('blur', releasePointer);
+  window.addEventListener('blur', () => { releasePointer(); releaseKeys(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { releasePointer(); flush(); } else { looks = loadLooks(storage); tick(Date.now(), true); }
   });
@@ -421,6 +789,14 @@ function start() {
     const key = `${ui.ts}|${right}|${ui.reserveBottom}|${ui.room}`;
     if (key !== layoutKey || !ui.l) { layoutKey = key; ui.l = layout({ ts: ui.ts, right, bottom: ui.reserveBottom, room: ui.room }); }
     return ui.l;
+  };
+
+  // Where the sponge rests on the Baño shelf (matches drawShelf) and whether it is out of the shelf (in the hand, or on its way back).
+  const shelfPoint = (l) => ({ x: l.object.x + l.object.w * 0.38, y: l.object.y + l.object.h - 26 - l.object.h * 0.17 });
+  const spongeOut = (l) => {
+    const sp = shelfPoint(l);
+    const d = Math.hypot(ui.sponge.x - sp.x, ui.sponge.y - sp.y);
+    return { out: d > 4 || scrubbing || (pointer.down && pointer.start === 'sponge') || keyHeld, d };
   };
 
   // ---- Per-frame update (frozen while paused) ----
@@ -441,16 +817,41 @@ function start() {
       if (heartTimer <= 0) { heartTimer = 0.35; popHearts(ui.petX, l.pet.feetY - 2 * l.pet.r, 1); }
     }
     if (r.fire) doAction('pet');
+    // the sponge: dragged from its shelf over the pet, or held with the keyboard; the same accumulator as petting, 1.5 s
+    const inBath = ui.room === 'bano';
+    const dragging = inBath && pointer.down && pointer.start === 'sponge';
+    const wantScrub = inBath && ((dragging && hitTarget(l, pointer, ui.petX) === 'pet') || keyHeld);
+    if (!wantScrub) { scrubChecked = false; scrubBlocked = false; } else if (!scrubChecked) {
+      scrubChecked = true; // asked once when the sponge first touches her: a clean (or sleeping) pet is refused at once, not after 1.5 s
+      const c = canAct(state, 'wash', Date.now());
+      scrubBlocked = !c.ok;
+      if (!c.ok) { const msg = refuseText(strings, 'wash', c.reason); if (msg) say(msg, 2.2); }
+    }
+    scrubbing = wantScrub && !scrubBlocked;
+    const sr = scrubStep(scrubAcc, { down: scrubbing, over: scrubbing }, dt);
+    scrubAcc = sr.acc;
+    scrubProgress = sr.progress;
+    if (sr.fire) { keyHeld = false; doAction('wash'); }
+    const body = { x: ui.petX - 0.85 * l.pet.r, y: l.pet.feetY - 2.1 * l.pet.r, w: 1.7 * l.pet.r, h: 1.9 * l.pet.r };
+    bubbles = stepBubbles(bubbles, dt, { rate: scrubbing && !reduced ? 22 : 0, area: body });
+    const shelf = shelfPoint(l);
+    const hand = dragging ? { x: pointer.x, y: pointer.y } : keyHeld || ui.clock - ui.lastPress < 0.5 ? { x: ui.petX, y: l.pet.feetY - 1.0 * l.pet.r } : shelf;
+    if (ui.sponge.x === 0 || reduced) { ui.sponge.x = hand.x; ui.sponge.y = hand.y; } else {
+      ui.sponge.x = approach(ui.sponge.x, hand.x, dt, dragging ? 30 : 14);
+      ui.sponge.y = approach(ui.sponge.y, hand.y, dt, dragging ? 30 : 14);
+    }
     for (const n of NEEDS) shown.needs[n] = reduced ? state.needs[n] : approach(shown.needs[n], state.needs[n], dt, 5);
     shown.hearts = reduced ? state.hearts : stepCounter(shown.hearts, state.hearts, dt, 6);
     shown.pulse = Math.max(0, shown.pulse - dt * 3);
     // where the pet stands: next to the bowl while eating or when hungry in the kitchen, chasing the ball
     let target = l.pet.home;
-    if (!state.asleep) {
+    if (!state.asleep && ui.room !== 'bano' && ui.room !== 'dormitorio') { // in the tub and by the bed she stays put
       if (ui.anim?.kind === 'feed' || wantsRoom(intent(state)) === ui.room) target = l.pet.near;
       if (ui.anim?.kind === 'play' && !reduced) target = ballSpot(l).x;
     }
     ui.petX = ui.petX === 0 || reduced ? target : approach(ui.petX, target, dt, 5);
+    const lift = ui.room === 'dormitorio' && state.asleep ? 0.42 * l.pet.r : 0; // she lies on the mattress
+    ui.lift = reduced ? lift : approach(ui.lift, lift, dt, 8);
     for (const p of fx.parts) { p.age += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
     fx.parts = fx.parts.filter((p) => p.age < p.life);
     for (const f of fx.floats) f.age += dt;
@@ -475,6 +876,7 @@ function start() {
     for (const p of fx.parts) {
       ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
       if (p.kind === 'heart') heart(ctx, p.x, p.y, p.size, PINK);
+      else if (p.kind === 'spark') sparkle(ctx, p.x, p.y, p.size, '#ffd23f');
       else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fillStyle = '#c98a4b'; ctx.fill(); }
     }
     for (const f of fx.floats) {
@@ -485,26 +887,68 @@ function start() {
     ctx.globalAlpha = 1;
   };
 
+  const drawBubbles = (list) => {
+    for (const b of list) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, 1 - (b.age / b.life) ** 2)) * 0.9;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = WATER;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, Math.max(1.5, b.r * 0.2), 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
   const drawPetScene = (l) => {
     const m = mood(state);
     const kind = ui.anim?.kind;
-    let pose = poseFor({ mood: m, asleep: state.asleep, action: petProgress > 0 ? 'pet' : kind }, ui.clock, { calm: reduced });
+    const bath = ui.room === 'bano';
+    const bed = ui.room === 'dormitorio';
+    let pose = poseFor({ mood: m, asleep: state.asleep, action: scrubProgress > 0 ? 'wash' : petProgress > 0 ? 'pet' : kind }, ui.clock, { calm: reduced });
     if (!state.asleep && kind === 'grumpy') pose = 'sad';
     const st = stage(state);
+    const feet = l.pet.feetY - ui.lift;
     const shadowW = l.pet.r * 0.95 * stageScale(st);
-    ctx.beginPath();
-    ctx.ellipse(ui.petX, l.pet.feetY + 2, shadowW, shadowW * 0.22, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(60,20,90,0.2)';
-    ctx.fill();
-    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced }, ui.petX, l.pet.feetY, l.pet.r);
-    if (petProgress > 0 && petProgress < 1 && !state.asleep) {
+    if (bath) drawPiece(ctx, 'tubBack', l.pet.r, l.pet.home, l.pet.feetY);
+    if (bed) drawPiece(ctx, 'bedBack', l.pet.r, l.pet.home, l.pet.feetY);
+    if (ui.lift < 1) {
       ctx.beginPath();
-      ctx.arc(ui.petX, l.pet.feetY - 1.1 * l.pet.r, l.pet.r * 1.15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * petProgress);
+      ctx.ellipse(ui.petX, l.pet.feetY + 2, shadowW, shadowW * 0.22, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(60,20,90,0.2)';
+      ctx.fill();
+    }
+    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced }, ui.petX, feet, l.pet.r);
+    if (bath) drawPiece(ctx, 'tubFront', l.pet.r, l.pet.home, l.pet.feetY);
+    if (bed && ui.lift > 0.2 * l.pet.r) drawPiece(ctx, 'bedFront', l.pet.r, l.pet.home, l.pet.feetY);
+    const ring = scrubProgress > 0 ? scrubProgress : petProgress;
+    if (ring > 0 && ring < 1 && !state.asleep) {
+      ctx.beginPath();
+      ctx.arc(ui.petX, l.pet.feetY - 1.1 * l.pet.r, l.pet.r * 1.15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring);
       ctx.lineWidth = 6;
       ctx.lineCap = 'round';
-      ctx.strokeStyle = PINK;
+      ctx.strokeStyle = scrubProgress > 0 ? WATER : PINK;
       ctx.stroke();
     }
+    const body = { x: ui.petX - 0.85 * l.pet.r, y: l.pet.feetY - 2.1 * l.pet.r, w: 1.7 * l.pet.r, h: 1.9 * l.pet.r };
+    if (reduced) {
+      if (scrubbing) drawBubbles(staticBubbles(body)); // three still bubbles, no particles
+      if (kind === 'wash') for (const [dx, dy, k] of [[-0.7, -1.7, 0.16], [0.75, -1.2, 0.2], [0.05, -2.2, 0.14]]) sparkle(ctx, ui.petX + dx * l.pet.r, l.pet.feetY + dy * l.pet.r, k * l.pet.r, '#ffd23f');
+    } else drawBubbles(bubbles.list);
+  };
+
+  // The sponge in the player's hand (or resting on its shelf, drawn with the shelf): over everything, wobbling while it scrubs.
+  const drawHandSponge = (l) => {
+    const sp = spongeOut(l);
+    if (!sp.out) return;
+    const wob = scrubbing && !reduced ? Math.sin(ui.clock * 28) * 7 : 0;
+    const size = l.object.h * 0.28 * (1 + 0.6 * Math.min(1, sp.d / 120));
+    drawSponge(ctx, ui.sponge.x + wob, ui.sponge.y + (scrubbing && !reduced ? Math.cos(ui.clock * 23) * 3 : 0), size, scrubbing);
   };
 
   const drawHud = (l) => {
@@ -516,11 +960,15 @@ function start() {
       ctx.lineWidth = 3;
       ctx.strokeStyle = on ? '#a8135f' : PINK;
       ctx.stroke();
-      text(ctx, strings.rooms[r.room], r.x + r.w / 2, r.y + r.h / 2, 20, on ? '#ffffff' : INK, 'center', r.w - 16);
+      const fg = on ? '#ffffff' : INK;
+      if (l.labels) { // icon square on the left, the name beside it
+        roomIcon(ctx, r.room, r.x + r.h / 2, r.y + r.h / 2, r.h * 0.26, fg);
+        text(ctx, strings.rooms[r.room], r.x + r.h - 2 + (r.w - r.h + 2) / 2 - 4, r.y + r.h / 2, 16, fg, 'center', r.w - r.h - 6);
+      } else roomIcon(ctx, r.room, r.x + r.w / 2, r.y + r.h / 2, r.h * 0.3, fg);
       const tier = roomTier(r.room, state.needs);
-      if (tier !== 'ok' && !state.asleep) {
+      if (tier !== 'ok' && !state.asleep) { // the attention dot of the need that lives in this room
         ctx.beginPath();
-        ctx.arc(r.x + r.w - 12, r.y + 12, 8, 0, Math.PI * 2);
+        ctx.arc(r.x + r.w - 10, r.y + 10, 8, 0, Math.PI * 2);
         ctx.fillStyle = TIER_COLOR[tier];
         ctx.fill();
         ctx.lineWidth = 2;
@@ -535,6 +983,12 @@ function start() {
     text(ctx, `${Math.round(shown.hearts)}`, h.x + 50, h.y + h.h / 2, 22, INK, 'left', h.w - 62);
     plate(ctx, l.panel, 0.86, 16);
     for (const row of l.rows) {
+      if (state.asleep && row.need === 'sleep') { // her sleep bar rises in real time: say so
+        roundRect(ctx, row.x - 4, row.y + 1, row.w + 8, row.h - 2, 8);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = WATER;
+        ctx.stroke();
+      }
       const value = state.needs[row.need];
       const tier = needTier(value);
       const color = TIER_COLOR[tier];
@@ -563,7 +1017,10 @@ function start() {
       }
     }
     const hint = soonHint(state.needs, strings, state.asleep);
-    const hintText = state.asleep ? strings.refuse.asleep : hint?.text ?? inputMode.hint(strings, ui.room === 'cocina' ? 'hintCocina' : 'hintSala');
+    const roomHint = inputMode.hint(strings, HINT_KEY[ui.room] ?? 'hintSala');
+    const napLine = state.asleep ? sleepLine(wakesIn(state, Date.now()), strings) : null;
+    // asleep: how long until she wakes (in the Dormitorio it alternates with how to wake her); awake: the need she asks for, or the room's hint
+    const hintText = state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? roomHint;
     textBox(ctx, hintText, l.hint, hint?.tier === 'warn' ? '#b85a00' : INK, 15);
     const st = fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] });
     plate(ctx, l.status, 0.8, 14);
@@ -584,6 +1041,8 @@ function start() {
     ctx.drawImage(roomSprite(ui.room), 0, 0);
     const o = l.object;
     if (o.id === 'bowl') drawBowl(ctx, o, Math.ceil(state.needs.food / 14));
+    else if (o.id === 'sponge') drawShelf(ctx, o, !spongeOut(l).out);
+    else if (o.id === 'lamp') drawLamp(ctx, o, !state.asleep);
     else {
       const b = ballAtNow(l);
       if (b.air) { ctx.beginPath(); ctx.ellipse(b.x, l.pet.feetY, 16, 5, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(60,20,90,0.2)'; ctx.fill(); }
@@ -599,18 +1058,20 @@ function start() {
     }
     drawPetScene(l);
     drawFx();
-    const dark = nightTint(ui.hour, reduced);
+    drawHandSponge(l);
+    const dark = roomDark(ui.room, ui.hour, state.asleep, reduced);
     if (dark > 0) { ctx.fillStyle = `rgba(15,10,70,${dark})`; ctx.fillRect(0, 0, W, H); }
     drawHud(l);
   };
 
   const drawPick = () => {
+    const ps = currentPick();
     ctx.fillStyle = '#f6e6ff';
     ctx.fillRect(0, 0, W, H);
     const cx = (W - ui.reserve) / 2;
     text(ctx, strings.title, cx, 54, 40, PINK, 'center', W - ui.reserve - 24);
     text(ctx, strings.pickTitle, cx, 100, 22, INK);
-    selectLayout().forEach((c, i) => {
+    ps.cards.forEach((c, i) => {
       const on = ui.chosen === i;
       plate(ctx, c, on ? 0.95 : 0.6, 18);
       if (on) { roundRect(ctx, c.x - 5, c.y - 5, c.w + 10, c.h + 10, 22); ctx.strokeStyle = PINK; ctx.lineWidth = 5; ctx.stroke(); }
@@ -620,7 +1081,17 @@ function start() {
       text(ctx, def.name[lang], c.cx, c.y + c.h - 48, 28, on ? PINK : INK, 'center', c.w - 20);
       text(ctx, def.description[lang], c.cx, c.y + c.h - 22, 14, INK, 'center', c.w - 20);
     });
-    text(ctx, inputMode.hint(strings, 'pickHint'), W / 2, 482, 18, INK, 'center', W - 60);
+    textBox(ctx, inputMode.hint(strings, 'pickHint'), ps.hint, INK, 18);
+    if (ps.cancel) { // only when a pet already lives here: back to her without changing anything
+      const b = ps.cancel;
+      roundRect(ctx, b.x, b.y, b.w, b.h, Math.min(16, b.h / 2));
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = PINK;
+      ctx.stroke();
+      text(ctx, strings.back, b.x + b.w / 2, b.y + b.h / 2, 20, INK, 'center', b.w - 16);
+    }
   };
 
   const render = () => {
@@ -648,6 +1119,7 @@ function start() {
       const key = `${state.dog}|${looks[state.dog]?.bow}|${stage(state)}|${Math.round(l.pet.r)}`;
       if (key !== warmKey) { warmKey = key; warming = true; }
       if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r }); // one sprite per frame
+      else warmSprites(l.pet.r); // then the rooms and the tub and bed pieces, one per frame
       const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}`;
       if (label !== statusKey) { statusKey = label; canvas.setAttribute('aria-label', label); }
     }

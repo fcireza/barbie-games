@@ -4,20 +4,33 @@
 // (safe-area.js measureReserveBottom). Rects are { x, y, w, h } in the 960x540 canvas.
 //
 //   layout({ ts, right, bottom, room }) -> everything the screen draws and touches:
-//       rooms (the two room buttons 'room:sala', 'room:cocina'), hearts (counter, not a control), panel + rows (the five needs, each
-//       with icon, label, bar), hint (the line under the panel), status (name, stage, mood), stage, floorY, object (the room's
-//       bowl or ball, a control), pet { r, home, near, feetY, rect } (home = where it stands, near = next to the object, rect = its
-//       hit box at home), reset ('Adoptar otra perrita'), toast (the message line beside it)
+//       rooms (the four room buttons 'room:sala', 'room:cocina', 'room:bano', 'room:dormitorio': icon buttons, square (ts) unless
+//       `labels` is true, when each is ROOM_LABEL_W wide or more and shows its name), hearts (counter, not a control: right end of
+//       the bar row, or under the bar when four buttons leave no room for it), panel + rows (the five needs, each with icon, label,
+//       bar), hint (the line under the panel), status (name, stage, mood), stage, floorY, object (the room's ball, bowl, sponge or
+//       lamp, a control), pet { r, home, near, feetY, rect } (home = where it stands, near = next to the object, rect = its hit
+//       box at home), reset ('Adoptar otra perrita'), toast (the message line beside it)
 //   controlsOf(layout) -> [{ id, x, y, w, h }] every tappable control in focus order; hitTarget(layout, point, petX) -> id | 'pet' | null
 //   petRect(layout, x) -> the pet's hit box when it stands at x
-//   needTier(value) -> 'ok' (>= 60) | 'pronto' (31..59) | 'warn' (<= 30); barFill(value); warnPulse(t, reduced); roomTier(room, needs)
-//   soonHint(needs, strings, asleep) -> { need, tier, text } | null; wantsRoom(intent); refuseText(strings, action, reason)
+//   needTier(value) -> 'ok' (>= 60) | 'pronto' (31..59) | 'warn' (<= 30); barFill(value); warnPulse(t, reduced)
+//   roomTier(room, needs) -> the worst tier of the needs that live in the room (Sala: play and love, Cocina: food, Baño: clean,
+//       Dormitorio: sleep): the attention dot of the room button; wantsRoom(intent) -> the room a need is looked after in
+//   soonHint(needs, strings, asleep) -> { need, tier, text } | null; refuseText(strings, action, reason) (action feed|play|pet|wash|nap)
 //   offlineSummary(summary, strings) -> 'Mientras no estabas: durmio 7 h, tiene hambre' | null (from logic.advance's summary)
 //   petStep(acc, { down, over }, dt) -> { acc, fire, progress }: the drag-to-pet accumulator (0.9 s over the pet fires once)
+//   scrubStep(acc, { down, over }, dt): the same accumulator for the sponge (SCRUB_HOLD_S 1.5 s); pressStep(acc, now) -> { acc, fire,
+//       progress }: the keyboard way (SCRUB_PRESSES presses, each within SCRUB_PRESS_WINDOW_S of the last, fire once)
+//   stepBubbles({ list, carry, nextId }, dt, { rate, area, rand }) -> the same shape: a BUBBLE_MAX-bounded list of soap bubbles that
+//       rise and expire; staticBubbles(area) -> the three still bubbles of reduced motion
+//   sleepLine(ms, strings) -> 'Durmiendo: despierta en ~4 h' | null (ms from logic.wakesIn); roomDark(room, hour, asleep, reduced)
+//       -> 0..NIGHT_DARK: the night tint, plus SLEEP_DARK in the Dormitorio of a sleeping pet
 //   wakeTap(armedUntil, now) / tapReset(armedUntil, now): the two-tap guards (wake a sleeping pet at night; adopt another dog)
 //   nightTint(hour, reduced) -> 0..0.45 darkness of the room by the local hour
 //   moveRoom, arcAt, floatAt, approach, stepCounter, wrapText, fitText, fill, controlUnits: small pure helpers
-//   selectLayout, hitCard -> the pick screen (Barbie, Lula, Milo)
+//   selectLayout(h), hitCard -> the three cards of the pick screen (Barbie, Lula, Milo)
+//   pickScreen({ ts, right, bottom, cancel }) -> { cards, cancel: rect | null, hint }: the pick screen; `cancel` (true when a pet
+//       already lives in the house: 'Volver', id 'cancel', >= ts) sits bottom left, the hint line beside it; hitPick(screen, point)
+//       -> 'cancel' | a dog id | null
 // Small helpers (controlUnits, fill, tapReset, approach, stepCounter) are copies of the ones in style-chests/view.js: a shared module
 // would be a refactor of another game.
 import { pickLayout } from '../characters/pick.js';
@@ -27,9 +40,14 @@ import { NEEDS, WARN_AT, MOOD_HAPPY_AT } from './data.js';
 
 export const W = 960;
 export const H = 540;
-export const ROOMS = ['sala', 'cocina'];
-export const ROOM_OBJECT = { sala: 'ball', cocina: 'bowl' };
+export const ROOMS = ['sala', 'cocina', 'bano', 'dormitorio'];
+export const ROOM_OBJECT = { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp' };
 export const PET_HOLD_S = 0.9; // seconds of continuous drag over the pet for one 'pet' action
+export const SCRUB_HOLD_S = 1.5; // seconds of continuous scrubbing with the sponge for one 'wash'
+export const SCRUB_PRESSES = 3; // key presses (Enter or Space) for one 'wash'
+export const SCRUB_PRESS_WINDOW_S = 1.2; // the longest pause between those presses
+export const BUBBLE_MAX = 24;
+export const SLEEP_DARK = 0.3; // how much a sleeping pet dims the Dormitorio by day
 export const WAKE_WINDOW_S = 4; // a second tap this soon wakes a pet that sleeps at night
 export const NIGHT_DARK = 0.45;
 export const SHOW_AWAY_MS = 10 * 60 * 1000; // a shorter absence is a reload: no toast
@@ -41,7 +59,8 @@ const PAD = 20;
 const GAP = 8;
 const PANEL_W = 250;
 const HINT_H = 34;
-const ROOM_W = 140;
+export const ROOM_LABEL_W = 150; // a room button this wide or more shows its name (ts 44 + 106: the icon square and the name)
+const ROOM_LABEL_EXTRA = ROOM_LABEL_W - 44;
 const HEARTS_W = 150;
 const RESET_W = 220;
 
@@ -76,12 +95,16 @@ export function soonHint(needs, strings, asleep) {
   return text ? { need, tier, text } : null;
 }
 
-const ROOM_NEED = { sala: 'play', cocina: 'food' };
-const NEED_ROOM = { play: 'sala', food: 'cocina' };
+const ROOM_NEEDS = { sala: ['play', 'love'], cocina: ['food'], bano: ['clean'], dormitorio: ['sleep'] };
+const NEED_ROOM = { play: 'sala', food: 'cocina', clean: 'bano', sleep: 'dormitorio' }; // where she walks to when she asks for it
+const TIER_RANK = { ok: 0, pronto: 1, warn: 2 };
 export const wantsRoom = (intent) => (Object.hasOwn(NEED_ROOM, intent) ? NEED_ROOM[intent] : null);
-export const roomTier = (room, needs) => (Object.hasOwn(ROOM_NEED, room) ? needTier(needs?.[ROOM_NEED[room]]) : 'ok');
+export function roomTier(room, needs) {
+  if (!Object.hasOwn(ROOM_NEEDS, room)) return 'ok';
+  return ROOM_NEEDS[room].map((n) => needTier(needs?.[n])).reduce((a, b) => (TIER_RANK[b] > TIER_RANK[a] ? b : a), 'ok');
+}
 
-// The soft toast of a refusal from logic.act (reason 'full' | 'cooldown' | 'asleep'); null for anything else.
+// The soft toast of a refusal from logic.act or logic.canNap (reason 'full' | 'cooldown' | 'asleep'); null for anything else.
 export function refuseText(strings, action, reason) {
   const r = strings.refuse;
   if (reason === 'cooldown') return r.cooldown;
@@ -116,6 +139,17 @@ export function nightTint(hour, reduced = false) {
   return 0;
 }
 
+// The dark of a room: the night tint, and a sleeping pet dims the Dormitorio (curtains drawn) even by day.
+export const roomDark = (room, hour, asleep, reduced = false) => Math.max(nightTint(hour, reduced), room === 'dormitorio' && asleep ? SLEEP_DARK : 0);
+
+// 'Durmiendo: despierta en ~4 h' from logic.wakesIn (ms); minutes (rounded up to 5) under an hour; null for a bad number.
+export function sleepLine(ms, strings) {
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  const minutes = Math.max(1, Math.ceil(ms / 300000) * 5);
+  if (minutes < 60) return fill(strings.sleepingMin, { m: minutes });
+  return fill(strings.sleeping, { h: Math.max(1, Math.round(ms / HOUR)) });
+}
+
 // ---- Layout ----
 export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   const u = Math.max(44, finite(ts, 44));
@@ -123,10 +157,19 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   const B = clamp(finite(bottom, 0), 0, H * 0.2);
   const where = ROOMS.includes(room) ? room : 'sala';
   const rowY = 8;
-  const roomW = Math.max(ROOM_W, u);
+  // The bar: four icon buttons (square, ts) that grow to ROOM_LABEL_W and show their name when the row is wide enough. The hearts
+  // counter takes the right end of the same row; when the four buttons leave no room for it, it sits under the bar instead.
+  const n = ROOMS.length;
+  const iconsW = n * u + (n - 1) * GAP;
+  const sameRowAvail = R - HEARTS_W - 2 * GAP - PAD;
+  const heartsOnRow = iconsW <= sameRowAvail;
+  const labelW = u + ROOM_LABEL_EXTRA;
+  const labels = n * labelW + (n - 1) * GAP <= (heartsOnRow ? sameRowAvail : R - PAD);
+  const roomW = labels ? labelW : u;
   const rooms = ROOMS.map((id, i) => ({ id: `room:${id}`, room: id, x: PAD + i * (roomW + GAP), y: rowY, w: roomW, h: u }));
-  const hearts = { x: R - HEARTS_W, y: rowY + (u - 44) / 2, w: HEARTS_W, h: 44 };
-  const top = rowY + u + 10;
+  const hearts = heartsOnRow ? { x: R - HEARTS_W, y: rowY + (u - 44) / 2, w: HEARTS_W, h: 44 } : { x: PAD, y: rowY + u + GAP, w: HEARTS_W, h: 44 };
+  const stageTop = rowY + u + 10;
+  const top = heartsOnRow ? stageTop : hearts.y + hearts.h + 10; // where the left column (panel, hint) starts
   const yD = H - 10 - B - u; // the bottom row: reset button and toast
   const avail = yD - GAP - top;
   const rowH = clamp((avail - 12 - 6 - HINT_H) / NEEDS.length, 22, 34);
@@ -143,7 +186,7 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   });
   const hint = { x: PAD, y: panel.y + panel.h + 6, w: PANEL_W, h: HINT_H };
   const sx = PAD + PANEL_W + 20;
-  const stage = { x: sx, y: top, w: R - sx, h: yD - GAP - top };
+  const stage = { x: sx, y: stageTop, w: R - sx, h: yD - GAP - stageTop };
   const status = { x: stage.x, y: stage.y, w: stage.w, h: 28 };
   const floorY = stage.y + stage.h - 8;
   const objS = Math.max(u, 88);
@@ -160,7 +203,7 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   const reset = { id: 'reset', x: PAD, y: yD, w: RESET_W, h: u };
   const toastX = PAD + RESET_W + 12;
   const toast = { x: toastX, y: yD, w: R - toastX, h: u };
-  return { ts: u, right: R, bottom: B, room: where, rooms, hearts, panel, rows, hint, status, stage, floorY, object, pet, reset, toast };
+  return { ts: u, right: R, bottom: B, room: where, rooms, labels, hearts, panel, rows, hint, status, stage, floorY, object, pet, reset, toast };
 }
 
 const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
@@ -192,6 +235,48 @@ export function petStep(acc, { down, over }, dt, hold = PET_HOLD_S) {
   if (t + 1e-9 >= hold) return { acc: { t, done: true }, fire: true, progress: 1 };
   return { acc: { t, done: false }, fire: false, progress: t / hold };
 }
+
+// The sponge: the same accumulator as petStep, 1.5 s of continuous scrubbing (down AND over the pet) for one wash.
+export const scrubStep = (acc, input, dt) => petStep(acc, input, dt, SCRUB_HOLD_S);
+
+// The keyboard way: SCRUB_PRESSES presses of Enter or Space, each within SCRUB_PRESS_WINDOW_S of the last (`now` in seconds of the
+// screen clock). A pause, a clock set back or a finished wash starts the count again; a wash fires once.
+export function pressStep(acc, now) {
+  const prev = acc && Number.isFinite(acc.last) ? acc : { n: 0, last: -Infinity, done: false };
+  if (!Number.isFinite(now)) return { acc: prev, fire: false, progress: prev.done ? 1 : prev.n / SCRUB_PRESSES };
+  const again = prev.done || now < prev.last || now - prev.last > SCRUB_PRESS_WINDOW_S;
+  const n = (again ? 0 : prev.n) + 1;
+  if (n >= SCRUB_PRESSES) return { acc: { n, last: now, done: true }, fire: true, progress: 1 };
+  return { acc: { n, last: now, done: false }, fire: false, progress: n / SCRUB_PRESSES };
+}
+
+// ---- Soap bubbles (bounded) ----
+// state = { list: [{ id, x, y, r, vy, age, life, ph }], carry, nextId }. `rate` bubbles per second are born inside `area` (the pet's
+// body) and rise; none above BUBBLE_MAX. Returns a new state (the input is never changed). `rand` is injected for the tests.
+export function stepBubbles(state, dt, { rate = 0, area, rand = Math.random } = {}) {
+  const d = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.25) : 0;
+  const list = [];
+  for (const b of state?.list ?? []) {
+    const age = b.age + d;
+    if (age < b.life) list.push({ ...b, age, x: b.x + Math.cos(age * 4 + b.ph) * 14 * d, y: b.y - b.vy * d });
+  }
+  let carry = finite(state?.carry, 0) + (Number.isFinite(rate) && rate > 0 ? rate * d : 0);
+  const born = Math.floor(carry);
+  carry = Math.min(1, carry - born);
+  let nextId = finite(state?.nextId, 0);
+  if (area) {
+    for (let i = 0; i < born && list.length < BUBBLE_MAX; i += 1) {
+      list.push({
+        id: nextId, x: area.x + rand() * area.w, y: area.y + area.h * (0.3 + 0.7 * rand()), r: 5 + rand() * 9, vy: 40 + rand() * 50,
+        age: 0, life: 0.9 + rand() * 0.8, ph: rand() * Math.PI * 2,
+      });
+      nextId += 1;
+    }
+  }
+  return { list, carry, nextId };
+}
+// Reduced motion: three still bubbles on the pet, no particles.
+export const staticBubbles = (area) => [[0.3, 0.35, 12], [0.7, 0.5, 9], [0.45, 0.75, 14]].map(([kx, ky, r], i) => ({ id: i, x: area.x + area.w * kx, y: area.y + area.h * ky, r, vy: 0, age: 0, life: 1, ph: 0 }));
 
 // ---- Two-tap guards (times in seconds of the screen clock; tapReset in ms like the other games) ----
 export function wakeTap(armedUntil, now, windowS = WAKE_WINDOW_S) {
@@ -230,6 +315,12 @@ export function wrapText(text, width, size) {
     if (line && estimateTextWidth(next, size) > width) { lines.push(line); line = word; } else line = next;
   }
   if (line) lines.push(line);
+  // never leave a lone unit on the last line ('~5' / 'h'): bring the previous word down with it
+  const last = lines.length > 1 ? lines[lines.length - 1] : '';
+  if (last && !last.includes(' ') && last.length <= 3) {
+    const prev = lines[lines.length - 2].split(' ');
+    if (prev.length > 1) { lines[lines.length - 2] = prev.slice(0, -1).join(' '); lines[lines.length - 1] = `${prev[prev.length - 1]} ${last}`; }
+  }
   return lines;
 }
 // The largest font (max..min) whose wrapped lines fit the box; at `min` whatever wraps.
@@ -243,8 +334,25 @@ export function fitText(text, width, height, max = 18, min = 11) {
 }
 
 // ---- Pick screen ----
-export const selectLayout = () => pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h: 340, gap: 30 });
+export const selectLayout = (h = 340) => pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h, gap: 30 });
 export function hitCard(cards, point) {
   if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
   return cards.find((c) => within(c, point))?.id ?? null;
+}
+// The pick screen with its bottom row: 'Volver' (only when `cancel`: a pet already lives here) and the hint line. The cards give up
+// height when the bottom row (ts tall, above the bottom reserve) would touch them; at the usual size they are exactly selectLayout().
+export function pickScreen({ ts, right, bottom = 0, cancel = false } = {}) {
+  const u = Math.max(44, finite(ts, 44));
+  const R = clamp(finite(right, W), 480, W);
+  const B = clamp(finite(bottom, 0), 0, H * 0.2);
+  const rowY = H - 10 - B - u;
+  const cards = selectLayout(clamp(rowY - 8 - 120, 150, 340));
+  const back = cancel ? { id: 'cancel', x: PAD, y: rowY, w: Math.min(Math.max(140, u), R - PAD), h: u } : null;
+  const x0 = back ? back.x + back.w + GAP : 30;
+  return { cards, cancel: back, hint: { x: x0, y: rowY, w: W - 30 - x0, h: u } };
+}
+export function hitPick(screen, point) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  if (screen?.cancel && within(screen.cancel, point)) return 'cancel';
+  return hitCard(screen?.cards ?? [], point);
 }

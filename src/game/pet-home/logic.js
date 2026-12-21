@@ -24,6 +24,12 @@
 //       On success: need restored (gained = points really added), costs paid (play), +1 heart, cooldown starts (cooldownLeftMs =
 //       the action cooldown). careDay is true only when this success made the local day reach CARE_DAY_ACTIONS. A refusal returns
 //       the SAME state object, gained 0, heart false, careDay false.
+//   canAct(state, action, now, { tzMin }) -> { ok, reason, cooldownLeftMs }: what `act` would answer, without changing anything (the
+//       Baño asks it when the sponge first touches the pet, so a clean pet is refused at once and not after 1.5 s of scrubbing)
+//   canNap(state) -> { ok, reason: null|'asleep'|'full' }: the bed is refused when she is already asleep, or when sleep is above
+//       REFUSE_ABOVE (85: 'no tiene sueño'). Nothing else gates `toBed`, which stays the one function that puts her to bed.
+//   wakesIn(state, now, { tzMin }) -> ms until she wakes by herself, or null when she is awake: by day the moment sleep is full
+//       (sleep refills SLEEP_REFILL_PER_HOUR); at night 07:00; a nap still going at 22:00 sleeps the whole night.
 //   toBed(state, now) -> state (asleep, awakeOverride false)
 //   wake(state, now, { tzMin }) -> { state, ok, reason: null|'awake' }. At night: stays awake until 07:00 and costs WAKE_COST_LOVE love
 //       (never below FLOOR); by day (a nap) it costs nothing.
@@ -227,6 +233,26 @@ export function act(state, action, now, opts) {
     careDay = true;
   }
   return { state: next, ok: true, reason: null, gained: next.needs[a.need] - old, heart: true, careDay, cooldownLeftMs: a.cooldownMs };
+}
+
+export function canAct(state, action, now, opts) {
+  const r = act(state, action, now, opts);
+  return { ok: r.ok, reason: r.reason, cooldownLeftMs: r.cooldownLeftMs };
+}
+
+export function canNap(state) {
+  if (state.asleep) return { ok: false, reason: 'asleep' };
+  if (state.needs.sleep > REFUSE_ABOVE) return { ok: false, reason: 'full' };
+  return { ok: true, reason: null };
+}
+
+export function wakesIn(state, now, opts) {
+  if (!state.asleep) return null;
+  const tz = offsetOf(now, opts);
+  const toBoundary = untilBoundary(now, tz); // night: the next 07:00; day: the next 22:00
+  if (isNight(now, tz)) return toBoundary;
+  const toFull = Math.round(Math.max(0, (MAX - state.needs.sleep) / SLEEP_REFILL_PER_HOUR) * HOUR);
+  return toFull < toBoundary ? toFull : toBoundary + (24 - NIGHT_START + NIGHT_END) * HOUR;
 }
 
 export function toBed(state, now) {
