@@ -105,3 +105,9 @@ asks for a push. Read until `## Log`.
 - Design notes: the free ticket stops at 3, so gold (4) is only reachable with milestone tickets from the runway (gold is the reward for dressing well). A thoughtful player still completes the 15 pieces from the start tickets plus the 24 milestone tickets without waiting (about 35 actions): the content ceiling is the next weakness (endgame pass).
 - Not verified: portrait phone, the reveal title position against the dog's ears on a narrow screen.
 - Decision for pass 4: the game has no sound; the chest opening (the moment worth showing a friend) is silent.
+
+### Pass 4 (sound): KEPT. Budget used: 4 of 16. Best build: 31fd71e.
+- Change: synthesized Web Audio sound (no files): events tap, tab, shake, reveal_common/rare/magic, duplicate, brillos_ticket, star, show_done 1-3 stars, error, meter_tick, equip; a mute button (speaker with a slash) and the key M; the mute is saved in the progress (`muted`, optional); a master gain plus a -6 dB limiter, a 6-voice cap, suspend on pause and on a hidden tab; nothing sounds before the first gesture.
+- Evidence (nothing was HEARD): an instrumented Web Audio in real Chrome: no context before a gesture, 1 context after the first click, 10 voices for a rare chest opening (tap 1 + shake 3 + reveal_rare 6), 0 voices added while muted, `suspend` and `resume` on the page pause button, no console errors. A Node report lists every event's duration, voices and peak dB (all <= -11 dB, all freqs 80-4000 Hz, the magic reveal is the longest at 1.57 s).
+- Defect found only in the browser: with the new mute button the counters 'Tickets 2' and the brillos icon overlapped. Fixed with a pure `countersGeometry` (shrinks the font, then drops the labels), swept over ts, reserves, languages and values (31fd71e); re-replayed on desktop and the landscape phone: icon plus number, no collisions.
+- Not verified: how it sounds, Safari/iOS autoplay unlock, the portrait phone.
