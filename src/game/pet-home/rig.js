@@ -1,0 +1,187 @@
+// Casa de Patitas ART SLOT (S9). This is the only file that knows how the pet is drawn. Today it composes the existing
+// character factory (src/game/characters, src/game/dog.js: not edited) with transforms; the day the user sends photos of
+// Barbie, Lula and Milo it is replaced by a layered photo-cutout rig that keeps THIS interface and nothing else changes.
+//
+//   drawPet(ctx, { dog, look, pose, t, stage, mood, reduced }, x, y, r)
+//       (x, y) is the point on the FLOOR under the pet (between its paws); r is the base radius of a full-size dog (the view's
+//       pet.r). dog: a look.js dog id (unknown -> barbie). look: a look.js look (unknown parts and values are ignored, missing
+//       ones take the dog's default). pose: one of POSES; when omitted it comes from the mood (poseFor). t: seconds, only used for
+//       motion. stage: 'cachorra' | 'joven' | 'adulta' (STAGE_SCALE). reduced: no motion (every pose is a still image that still
+//       reads: sad is lower, sleep is lying, ...). A bad r draws nothing and never throws.
+//   POSES, STAGE_SCALE, stageScale(stage)
+//   poseFor({ mood, asleep, action }, t, { calm }) -> pose. PURE. Sleep wins; then the action animation ('feed' -> eat,
+//       'play' -> play, 'pet' -> happy, 'wash' -> wash); then the mood (tristona -> sad; feliz hops for 1 s every 9 s unless calm).
+//   poseTransform(pose, t, { reduced }) -> { sx, sy, dx, dy, rot, eyes: 'open'|'closed', zs }. PURE. dx, dy are in radii (dy > 0
+//       is down), the transform is anchored at the paws, so squash and breathing never lift the pet off the floor.
+//   createRig({ makeCanvas }) -> { drawPet, prewarm(opts) }: a rig with its own sprite cache (tests inject the canvas maker).
+//       prewarm({ dog, look, stage, r }) bakes at most ONE missing sprite per call and answers whether another is still missing:
+//       call it once per frame after entering the game so the first sleep or blink does not hitch.
+//
+// How: the dog (with the look) is painted ONCE per (dog, look, size, eyes) into a small canvas (the factory makes gradients, so
+// the frame loop must never call it) and every frame blits that sprite with the pose transform. The factory cannot close the eyes,
+// so the 'closed' sprite paints a patch of fur colour over the two eyes and two short closed-eye arcs on top; the eye geometry
+// below (EYE) mirrors dog.js (centre +-0.24 r, -0.3 r; radii 0.11 r x 0.14 r). The floating Zs of sleep are text drawn here.
+import { characters } from '../characters/index.js';
+import { DOGS, parseLook } from '../look.js';
+
+export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play'];
+export const STAGE_SCALE = { cachorra: 0.78, joven: 0.92, adulta: 1 };
+export const stageScale = (stage) => (Object.hasOwn(STAGE_SCALE, stage) ? STAGE_SCALE[stage] : 1);
+
+const ACTION_POSE = { feed: 'eat', play: 'play', pet: 'happy', wash: 'wash' };
+const HOP_EVERY = 9; // seconds between the hops of a feliz pet
+const HOP_FOR = 1; // seconds a hop lasts
+
+export function poseFor({ mood, asleep, action } = {}, t, { calm = false } = {}) {
+  if (asleep || mood === 'dormida') return 'sleep';
+  if (Object.hasOwn(ACTION_POSE, action)) return ACTION_POSE[action];
+  if (mood === 'tristona') return 'sad';
+  if (mood === 'feliz' && !calm && Number.isFinite(t) && t >= 0 && t % HOP_EVERY < HOP_FOR) return 'happy';
+  return 'idle';
+}
+
+const BLINK_EVERY = 4.3;
+const BLINK_FOR = 0.12;
+
+// The still version of each pose (what reduced motion shows) plus what moves on top of it.
+export function poseTransform(pose, t, { reduced = false } = {}) {
+  const k = POSES.includes(pose) ? pose : 'idle';
+  const m = reduced || !Number.isFinite(t) ? 0 : 1;
+  const time = m ? t : 0;
+  const out = { sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, eyes: 'open', zs: false };
+  if (k === 'idle') {
+    out.sy = 1 + 0.02 * Math.sin(time * 2.2) * m; // breathing
+    out.sx = 1 - 0.008 * Math.sin(time * 2.2) * m;
+    if (m && time % BLINK_EVERY < BLINK_FOR) out.eyes = 'closed';
+  } else if (k === 'happy') {
+    out.dy = -0.05 - 0.3 * Math.abs(Math.sin(time * 5)) * m;
+    out.sy = 1 + 0.03 * Math.cos(time * 10) * m;
+  } else if (k === 'play') {
+    out.dy = -0.05 - 0.34 * Math.abs(Math.sin(time * 6.5)) * m;
+    out.rot = 0.05 + 0.06 * Math.sin(time * 6.5) * m;
+  } else if (k === 'eat') {
+    out.rot = 0.04 + 0.08 * Math.sin(time * 8) * m; // head-bob
+    out.dy = -0.02 * Math.abs(Math.sin(time * 8)) * m;
+  } else if (k === 'wash') {
+    out.rot = 0.07 * Math.sin(time * 9) * m;
+    out.sx = 1 + 0.03 * Math.sin(time * 9 + 1) * m;
+  } else if (k === 'sad') {
+    out.dy = 0.06;
+    out.sx = 0.94;
+    out.sy = 0.95 + 0.01 * Math.sin(time * 1.6) * m;
+  } else if (k === 'sleep') {
+    out.sx = 1.12;
+    out.sy = 0.7 + 0.015 * Math.sin(time * 1.4) * m;
+    out.dy = 0.02;
+    out.eyes = 'closed';
+    out.zs = true;
+  }
+  return out;
+}
+
+// ---- sprites ----
+const EYE = { x: 0.24, y: -0.3, rx: 0.11, ry: 0.14 };
+const SPRITE_CAP = 60;
+const FONT = 'system-ui, sans-serif';
+const bakeRadius = (r) => Math.max(8, Math.round(r / 4) * 4);
+const lookKey = (look) => `${look.bow}/${look.wings}/${look.collar}/${look.accessory}`;
+
+export function createRig({ makeCanvas = () => document.createElement('canvas') } = {}) {
+  const sprites = new Map(); // least recently used goes first
+
+  function bake(dog, look, rr, eyes) {
+    const key = `${dog}:${lookKey(look)}:${rr}:${eyes}`;
+    let c = sprites.get(key);
+    if (c) {
+      sprites.delete(key);
+      sprites.set(key, c);
+      return c;
+    }
+    const size = Math.ceil(rr * 2.9);
+    c = makeCanvas();
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const cx = size / 2;
+    const cy = size / 2 + rr * 0.05;
+    characters.drawFitted(g, dog, cx, cy, rr, 0, look);
+    if (eyes === 'closed') {
+      const fur = characters.get(dog).palette.fur;
+      for (const side of [-1, 1]) {
+        const ex = cx + side * rr * EYE.x;
+        const ey = cy + rr * EYE.y;
+        g.beginPath();
+        g.ellipse(ex, ey, rr * (EYE.rx + 0.03), rr * (EYE.ry + 0.03), 0, 0, Math.PI * 2);
+        g.fillStyle = fur;
+        g.fill();
+        g.beginPath();
+        g.arc(ex, ey - rr * 0.03, rr * 0.085, Math.PI * 0.12, Math.PI * 0.88);
+        g.lineWidth = Math.max(1.5, rr * 0.035);
+        g.lineCap = 'round';
+        g.strokeStyle = '#2a1a24';
+        g.stroke();
+      }
+    }
+    if (sprites.size >= SPRITE_CAP) sprites.delete(sprites.keys().next().value);
+    sprites.set(key, c);
+    return c;
+  }
+
+  const normal = (opts) => {
+    const dog = DOGS.includes(opts?.dog) ? opts.dog : 'barbie';
+    return { dog, look: parseLook(opts?.look, dog) };
+  };
+
+  function prewarm(opts = {}) {
+    const { dog, look } = normal(opts);
+    const rr = bakeRadius((Number.isFinite(opts.r) ? opts.r : 0) * stageScale(opts.stage));
+    const missing = ['open', 'closed'].filter((e) => !sprites.has(`${dog}:${lookKey(look)}:${rr}:${e}`));
+    if (missing.length) bake(dog, look, rr, missing[0]);
+    return missing.length > 1;
+  }
+
+  function drawPet(ctx, opts, x, y, r) {
+    if (!(r > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    const { dog, look } = normal(opts);
+    const t = Number.isFinite(opts?.t) ? opts.t : 0;
+    const pose = POSES.includes(opts?.pose) ? opts.pose : poseFor({ mood: opts?.mood }, t);
+    const tf = poseTransform(pose, t, { reduced: opts?.reduced === true });
+    const scaled = r * stageScale(opts?.stage);
+    const rr = bakeRadius(scaled);
+    const sprite = bake(dog, look, rr, tf.eyes);
+    const k = scaled / rr; // the sprite is baked at a rounded radius; this evens out the difference
+    const size = sprite.width;
+    const feet = size / 2 + rr * 0.05 + rr * 1.13; // from the sprite's top to the paws
+    ctx.save();
+    ctx.translate(x + tf.dx * scaled, y + tf.dy * scaled);
+    ctx.rotate(tf.rot);
+    ctx.scale(tf.sx * k, tf.sy * k);
+    ctx.drawImage(sprite, -size / 2, -feet);
+    ctx.restore();
+    if (tf.zs) drawZs(ctx, x, y, scaled, t, opts?.reduced === true);
+  }
+
+  return { drawPet, prewarm };
+}
+
+// Three Zs floating up and to the right of the lying pet, one after the other (a still pair under reduced motion).
+function drawZs(ctx, x, y, r, t, reduced) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#5a2a6a';
+  for (let i = 0; i < 3; i += 1) {
+    const phase = reduced ? 0.3 + i * 0.25 : (((t * 0.4 + i / 3) % 1) + 1) % 1;
+    const size = Math.max(10, r * (0.16 + 0.14 * phase));
+    ctx.globalAlpha = reduced ? 0.8 : Math.sin(Math.PI * phase);
+    ctx.font = `bold ${Math.round(size)}px ${FONT}`;
+    ctx.fillText('Z', x + r * (0.55 + 0.5 * phase), y - r * (0.9 + 0.9 * phase));
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+let shared = null;
+// The rig of the page (its canvases come from `document`); created on first use so importing this module touches no DOM.
+export const drawPet = (...args) => (shared ??= createRig()).drawPet(...args);
+export const prewarmPet = (...args) => (shared ??= createRig()).prewarm(...args);
