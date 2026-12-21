@@ -117,3 +117,9 @@ asks for a push. Read until `## Log`.
 - Content ceiling (simulation, 200 runs, thoughtful player, wood chests only, no waiting): 156 of 200 runs own all 15 pieces without waiting for a single free ticket; median 27 chests plus 7 shows (about 34 actions); 15 of the 18 possible stars by then. After that the only sink for tickets is duplicates (brillos back into tickets), so there is nothing left to chase. The first eyes-closed fix (pass 1) solved the 'free infinite' problem but the game is still short for someone who dresses on purpose.
 - Minor: 'Tickets +0' is drawn in green.
 - Decision pending (a content decision, so the owner picks): how to extend the game after 15/15 and 18/18 stars.
+
+### Pass 5 design (owner chose 'Escenarios'): a 5th collectible kind, 6 runway backdrops. Budget used so far: 4 of 16 (this pass in progress).
+- Each of the 6 themes has its own backdrop piece: id `backdrop:<name>` with fiesta -> party, playa -> beach, nieve -> snow, jardin -> garden, noche -> night, arcoiris -> rainbow. The default backdrop `stage` (today's pastel rainbow look) is always owned and gives nothing.
+- AUTO-APPLIED (my decision, not a fifth picker: the runway has no room for one on a phone): when the player performs a theme and owns that theme's backdrop, the scene shows behind the dog and adds +3 jury points (a flat scene bonus, additive: the clothing rules, the 4-slot set bonus and the star thresholds 5 and 9 do NOT change, so every old path to 3 stars still works).
+- Rarities: garden and beach common, party, snow and night rare, rainbow magic (collection 15 -> 21: 10 common, 8 rare, 3 magic). A chest roll mixes clothes and backdrops in the unowned pool of the rolled rarity.
+- Split in two steps: P5a pure rules (data, score, save, probes), P5b drawing and screens (6 baked scenes, Collection row, reveal with the scene, runway scene tag, 'Tickets +0' not green).
