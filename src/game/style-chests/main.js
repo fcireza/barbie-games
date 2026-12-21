@@ -13,7 +13,7 @@ import { canOpen, rollChest, refill, nextFreeIn, ownedBySlot, collectionProgress
 import { createSave } from './save.js';
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
-  floatAt, REVEAL, revealAt, revealReady, chestsLayout, collectionLayout, runwayLayout, revealLayout, resultLayout, selectLayout, frame,
+  floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, revealLayout, resultLayout, selectLayout, frame,
 } from './view.js';
 
 const MAX_DT = 0.05;
