@@ -8,12 +8,12 @@ import { getStorage, loadLooks, saveLook, DOGS } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { measureReserve, measureReserveBottom } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
-import { SLOTS, DEFAULTS, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS_PER_TICKET } from './data.js';
-import { canOpen, rollChest, refill, nextFreeIn, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete, breakdown } from './logic.js';
+import { SLOTS, DEFAULTS, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS_PER_TICKET } from './data.js';
+import { canOpen, rollChest, tierValueHint, refill, nextFreeIn, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete, breakdown } from './logic.js';
 import { createSave } from './save.js';
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
-  floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, juryLines, revealLayout, resultLayout, selectLayout, frame,
+  floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, juryLines, revealLayout, resultLayout, selectLayout, frame, oddsLine,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -25,6 +25,8 @@ const RARITY_COLOR = { common: '#4aa8e8', rare: '#9a5cf0', magic: '#f5a800' };
 const SPARK_COLORS = { common: ['#ffffff', '#9fd8ff', '#ffd23f'], rare: ['#ffffff', '#d9b8ff', '#ff7cc4', '#7fd6ff'], magic: ['#ffffff', '#ffe27a', '#ffc400', '#ffb3e0', '#c8f0ff'] };
 const PALETTES = {
   neutral: { body: '#ff9ad0', lid: '#ff6fb5', band: '#ffd23f', edge: '#b2276f' },
+  silver: { body: '#c4d0e0', lid: '#8fa3bf', band: '#f4f8ff', edge: '#3f4f6b' },
+  gold: { body: '#ffd84a', lid: '#f2a900', band: '#fff2a8', edge: '#6b3d00' },
   common: { body: '#8fd3ff', lid: '#5ab8f0', band: '#ffffff', edge: '#2a74a8' },
   rare: { body: '#c79bff', lid: '#a06bff', band: '#ffe0f5', edge: '#5f2fb0' },
   magic: { body: '#ffd23f', lid: '#ffb300', band: '#fff6c2', edge: '#a86a00' },
@@ -122,6 +124,8 @@ function glowSprite(rgb) {
     g.fillRect(0, 0, 256, 256);
   });
 }
+const TIER_PALETTE = { wood: 'neutral', silver: 'silver', gold: 'gold' };
+const TIER_ACCENT = { wood: '#e0218a', silver: '#6f86a8', gold: '#d99a00' };
 const GLOW_RGB = { common: '120,200,255', rare: '190,140,255', magic: '255,205,60' };
 
 // A chest is two sprites: a base (200x110, body top at y=20) and a lid (200x80, flat bottom) per palette.
@@ -203,6 +207,19 @@ function shelfSprite(w, h) {
     g.stroke();
     g.fillStyle = 'rgba(255,255,255,0.35)';
     g.fillRect(8, 4, w - 16, 3);
+  });
+}
+
+// The cost plate under a chest (pre-rendered once per tier and size; the text is drawn on top each frame).
+function plateSprite(tier, w, h) {
+  return sprite(`plate:${tier}:${Math.round(w)}x${Math.round(h)}`, w + 4, h + 4, (g) => {
+    g.translate(2, 2);
+    roundRect(g, 0, 0, w, h, h / 2);
+    g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.fill();
+    g.lineWidth = 3;
+    g.strokeStyle = TIER_ACCENT[tier];
+    g.stroke();
   });
 }
 
@@ -372,13 +389,15 @@ function start() {
   };
 
   const openChest = (i) => {
-    if (!canOpen(state)) {
+    const tier = TIER_ORDER[i];
+    if (!canOpen(state, tier)) {
       pop.chests[i] = 1;
-      say(fill(strings.noTickets, { time: formatClock(nextFreeIn(state, Date.now()) ?? 0) }), 2.5);
+      const missing = TIERS[tier].cost - state.tickets;
+      say(missing === 1 ? strings.needTicket : fill(strings.needTickets, { n: missing }), 2.5);
       return;
     }
     const prev = { brillos: state.brillos, pity: pityLeft(state).fraction };
-    const roll = rollChest(state, Math.random);
+    const roll = rollChest(state, Math.random, tier);
     state = roll.state;
     persist();
     ui.reveal = { chest: i, roll, t: 0, popped: false, prev };
@@ -606,21 +625,29 @@ function start() {
     text(ctx, pl.next ? strings.pityNext : fill(strings.pityLabel, { n: pl.left }), pity.x + pity.w / 2, pity.y + pity.h / 2 + 1, 15, INK, 'center', pity.w - 16);
     // the shelf and the three chests
     const first = l.chests[0];
-    const plankY = first.y + first.h - 14;
+    const plankY = first.plankY;
     ctx.drawImage(shelfSprite(l.chests[2].x + l.chests[2].w - first.x + 40, 26), first.x - 20, plankY);
     const rv = ui.reveal;
     l.chests.forEach((c, i) => {
-      const scale = Math.min(c.w / 220, (c.h - 20) / 170);
+      const scale = Math.min(c.w / 220, (c.sprite.h - 20) / 170);
+      const affordable = canOpen(state, c.tier);
       let squash = 1;
       let dx = 0;
       if (rv && rv.chest === i) squash = revealAt(rv.roll.rarity, rv.t, reduced).squash;
       else if (pop.chests[i] > 0 && !reduced) dx = shakeOffset(pop.chests[i], ui.clock, 8).x;
       const bob = reduced || (rv && rv.chest === i) ? 0 : Math.sin(ui.clock * 2 + i * 1.7) * 3;
-      ctx.globalAlpha = needGo ? 0.55 : 1;
+      ctx.globalAlpha = affordable ? 1 : 0.55;
       if (rv && rv.chest === i && squash < 1 && !reduced) dx = Math.sin(rv.t * 60) * 3 * (1 - squash) * 7;
-      drawChest(ctx, 'neutral', c.x + c.w / 2 + dx, plankY + 6 + bob, scale, 0, squash);
+      drawChest(ctx, TIER_PALETTE[c.tier], c.x + c.w / 2 + dx, plankY + 6 + bob, scale, 0, squash);
+      ctx.drawImage(plateSprite(c.tier, c.plate.w, c.plate.h), c.plate.x - 2, c.plate.y - 2);
+      const midY = c.plate.y + c.plate.h / 2 + 1;
+      text(ctx, strings.tiers[c.tier], c.plate.x + 16, midY, 16, INK, 'left', c.plate.w * 0.45);
+      const cost = TIERS[c.tier].cost;
+      text(ctx, cost === 1 ? strings.costOne : fill(strings.costMany, { n: cost }), c.plate.x + c.plate.w - 16, midY, 16, INK, 'right', c.plate.w * 0.45);
+      const pct = Math.round(tierValueHint(state, c.tier).chanceNew * 100);
+      text(ctx, fill(strings.newChance, { pct }), c.chance.x + c.chance.w / 2, c.chance.y + c.chance.h / 2, 15, INK, 'center', c.chance.w);
       ctx.globalAlpha = 1;
-      if (!rv) sparkle(ctx, c.x + c.w / 2 + 52 * scale, plankY - 150 * scale + Math.sin(ui.clock * 3 + i) * (reduced ? 0 : 3), 8, 'rgba(255,255,255,0.9)');
+      if (!rv && affordable) sparkle(ctx, c.x + c.w / 2 + 52 * scale, plankY - 150 * scale + Math.sin(ui.clock * 3 + i) * (reduced ? 0 : 3), 8, 'rgba(255,255,255,0.9)');
       if (ui.showFocus && ui.focus === c.id && !rv) drawFocus(ctx, c, ui.clock);
       if (ui.pressed === c.id) {
         roundRect(ctx, c.x, c.y, c.w, c.h, 18);
@@ -662,7 +689,7 @@ function start() {
         if (cell.h > 56) text(ctx, strings.rarity[piece.rarity], tx, py + 11, 13, color, 'left', cell.x + cell.w - tx - 6);
       }
     }
-    text(ctx, fill(strings.odds, ODDS), l.odds.x + 4, l.odds.y + 9, 14, INK, 'left', l.odds.w - 8);
+    text(ctx, oddsLine(strings), l.odds.x + 4, l.odds.y + 9, 14, INK, 'left', l.odds.w - 8);
     text(ctx, fill(strings.oddsGuarantee, PITY), l.odds.x + 4, l.odds.y + 29, 13, INK, 'left', l.odds.w - 8);
     button(ctx, l.changeDog, strings.changeDog, ui, { size: 18 });
     button(ctx, l.reset, ui.armedUntil ? inputMode.hint(strings, 'resetConfirm') : strings.reset, ui, { size: 18, warn: true });
@@ -796,6 +823,7 @@ function start() {
     drawChest(ctx, rarity, dog.cx + sh.x, chestBottom, chestScale, at.lid, at.squash, true);
     // text column
     const tx = l.text.x;
+    text(ctx, strings.tierChest[rv.roll.tier], l.panel.x + 215, l.panel.y + 20, 20, INK, 'center', 400);
     text(ctx, strings.rarity[rarity], tx, l.text.top + 22, 34, color, 'center', 340);
     text(ctx, pieceName(piece.id), tx, l.text.top + 58, 22, INK, 'center', 340);
     text(ctx, rv.roll.duplicate ? strings.duplicate : strings.isNew, tx, l.text.top + 86, 18, rv.roll.duplicate ? 'rgba(90,42,106,0.8)' : '#2e8b3d', 'center', 340);

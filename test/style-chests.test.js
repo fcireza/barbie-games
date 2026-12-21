@@ -771,9 +771,9 @@ test('strings: every *Touch text names no key (Enter, Esc, Space, P, E, M, arrow
 
 test('strings: the odds text says base odds and mentions the guarantee, with the real numbers', () => {
   for (const [lang, base, guarantee] of [[strings.es.game, 'probabilidades base', 'garant'], [strings.en.game, 'base odds', 'guarantee']]) {
-    const odds = fill(lang.odds, { common: ODDS.common, rare: ODDS.rare, magic: ODDS.magic });
+    const odds = oddsLine(lang);
     assert.ok(odds.toLowerCase().includes(base), odds);
-    assert.ok(odds.includes('70') && odds.includes('25') && odds.includes('5%'), odds);
+    assert.ok(odds.includes('70/25/5'), odds);
     const g = fill(lang.oddsGuarantee, { rare: PITY.rare, magic: PITY.magic });
     assert.ok(g.toLowerCase().includes(guarantee) && g.includes('7') && g.includes('20'), g);
     assert.doesNotMatch(odds + g, /\{/);
@@ -963,4 +963,259 @@ test('meter lines: decided from the worst-case text width and the meter width; d
   }
   assert.equal(meterLineCount(10, 380), 1);
   assert.equal(meterLineCount(200, 150), 2);
+});
+
+// ---- pass 3: three chest tiers (wood, silver, gold) ----
+import { TIERS, TIER_ORDER } from '../src/game/style-chests/data.js';
+import { bestTierFor, tierValueHint } from '../src/game/style-chests/logic.js';
+import { oddsLine } from '../src/game/style-chests/view.js';
+
+const rich = (extra = {}) => ({ ...newState('barbie'), tickets: 10, ...extra });
+const idsOf = (rarity) => PIECES.filter((p) => p.rarity === rarity).map((p) => p.id);
+
+test('tiers data: wood 1 ticket 70/25/5, silver 2 tickets 0/85/15, gold 4 tickets 0/50/50, in this order; ODDS stays the wood odds', () => {
+  assert.deepEqual(TIER_ORDER, ['wood', 'silver', 'gold']);
+  assert.deepEqual(TIERS, {
+    wood: { cost: 1, odds: { common: 70, rare: 25, magic: 5 } },
+    silver: { cost: 2, odds: { common: 0, rare: 85, magic: 15 } },
+    gold: { cost: 4, odds: { common: 0, rare: 50, magic: 50 } },
+  });
+  for (const t of TIER_ORDER) assert.equal(TIERS[t].odds.common + TIERS[t].odds.rare + TIERS[t].odds.magic, 100);
+  assert.deepEqual(ODDS, TIERS.wood.odds);
+});
+
+test('tier odds: 20000 seeded rolls per tier land within 3 points of the table; silver and gold never give common', () => {
+  for (const tier of TIER_ORDER) {
+    const random = seeded(99);
+    const hits = { common: 0, rare: 0, magic: 0 };
+    const N = 20000;
+    for (let i = 0; i < N; i += 1) {
+      const r = rollChest(rich(), random, tier);
+      hits[r.rarity] += 1;
+      assert.equal(r.tier, tier);
+      assert.equal(r.cost, TIERS[tier].cost);
+      assert.equal(r.state.tickets, 10 - TIERS[tier].cost + r.ticketsFromBrillos);
+    }
+    for (const r of RARITIES) assert.ok(Math.abs((hits[r] / N) * 100 - TIERS[tier].odds[r]) < 3, `${tier} ${r}: ${hits[r] / N}`);
+    if (tier !== 'wood') assert.equal(hits.common, 0, `${tier} gave a common`);
+  }
+});
+
+test('rollChest: the tier defaults to wood and the result carries tier and cost', () => {
+  const a = rollChest(newState('barbie'), seeded(7));
+  const b = rollChest(newState('barbie'), seeded(7), 'wood');
+  assert.deepEqual(a, b);
+  assert.deepEqual([a.tier, a.cost], ['wood', 1]);
+  const g = rollChest(rich(), seeded(3), 'gold');
+  assert.equal(g.state.tickets, 6);
+  assert.equal(g.state.pityRare, 0);
+  assert.equal(g.state.pityMagic, g.rarity === 'magic' ? 0 : 1);
+});
+
+test('canOpen and no-tickets per tier: unaffordable leaves the very same state and no piece', () => {
+  const cases = [['wood', 0, false], ['wood', 1, true], ['silver', 1, false], ['silver', 2, true], ['gold', 3, false], ['gold', 4, true]];
+  for (const [tier, tickets, ok] of cases) {
+    const s = deepFreeze({ ...newState('barbie'), tickets });
+    assert.equal(canOpen(s, tier), ok, `${tier} with ${tickets}`);
+    if (ok) continue;
+    const r = rollChest(s, () => { throw new Error('random must not be read'); }, tier);
+    assert.equal(r.state, s);
+    assert.deepEqual([r.piece, r.rarity, r.error, r.tier, r.cost, r.brillosGained, r.pityTriggered], [null, null, 'no-tickets', tier, TIERS[tier].cost, 0, null]);
+  }
+  assert.equal(canOpen(newState('barbie')), true);
+  assert.equal(canOpen({ ...newState('barbie'), tickets: 0 }), false);
+});
+
+test('pity still holds with a tier mix: silver resets the rare counter, gold or magic the magic one, every chest counts', () => {
+  // six wood commons, then a silver chest: rare or better, rare counter back to 0, magic counter keeps counting
+  let s = rich({ tickets: 100 });
+  for (let i = 0; i < 6; i += 1) s = rollChest(s, () => 0, 'wood').state;
+  assert.deepEqual([s.pityRare, s.pityMagic], [6, 6]);
+  const silver = rollChest(s, () => 0, 'silver');
+  assert.equal(silver.rarity, 'rare');
+  assert.deepEqual([silver.state.pityRare, silver.state.pityMagic, silver.pityTriggered], [0, 7, null]);
+  // a wood chest at 6 without a rare is still forced to rare or better
+  const forced = rollChest(s, () => 0, 'wood');
+  assert.notEqual(forced.rarity, 'common');
+  assert.equal(forced.pityTriggered, 'rare');
+  // 19 silver chests never give a magic with a low roll; the 20th chest of ANY tier is then magic
+  let t = rich({ tickets: 200 });
+  for (let i = 0; i < 19; i += 1) {
+    const r = rollChest(t, () => 0, 'silver');
+    assert.equal(r.rarity, 'rare');
+    t = r.state;
+  }
+  assert.equal(t.pityMagic, 19);
+  for (const tier of TIER_ORDER) {
+    const r = rollChest(t, () => 0, tier);
+    assert.equal(r.rarity, 'magic', tier);
+    assert.equal(r.pityTriggered, 'magic');
+    assert.deepEqual([r.state.pityMagic, r.state.pityRare], [0, 0]);
+  }
+  // a natural magic from gold resets the magic counter
+  const naturalMagic = rollChest({ ...rich(), pityMagic: 5, pityRare: 3 }, () => 0.99, 'gold');
+  assert.equal(naturalMagic.rarity, 'magic');
+  assert.deepEqual([naturalMagic.state.pityRare, naturalMagic.state.pityMagic], [0, 0]);
+});
+
+test('tiers keep the piece rules: prefer an unowned piece of the rolled rarity, duplicates give brillos', () => {
+  const rares = idsOf('rare');
+  const one = rollChest(rich({ owned: rares.slice(1) }), () => 0, 'silver');
+  assert.equal(one.piece.id, rares[0]);
+  assert.equal(one.duplicate, false);
+  const dup = rollChest(rich({ owned: rares, brillos: 2 }), () => 0, 'silver');
+  assert.equal(dup.duplicate, true);
+  assert.deepEqual([dup.brillosGained, dup.ticketsFromBrillos, dup.state.brillos, dup.state.tickets], [3, 1, 0, 10 - 2 + 1]);
+});
+
+test('tierValueHint: exact chance of a new piece on hand-made states', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+  const none = rich();
+  assert.deepEqual(tierValueHint(none, 'wood'), { unownedRarePieces: 5, unownedMagicPieces: 2, chanceNew: 1 });
+  for (const t of TIER_ORDER) near(tierValueHint(none, t).chanceNew, 1);
+  const raresOwned = rich({ owned: idsOf('rare') });
+  assert.deepEqual([tierValueHint(raresOwned, 'wood').unownedRarePieces, tierValueHint(raresOwned, 'wood').unownedMagicPieces], [0, 2]);
+  near(tierValueHint(raresOwned, 'wood').chanceNew, 0.75);
+  near(tierValueHint(raresOwned, 'silver').chanceNew, 0.15);
+  near(tierValueHint(raresOwned, 'gold').chanceNew, 0.5);
+  const commonsOwned = rich({ owned: idsOf('common') });
+  near(tierValueHint(commonsOwned, 'wood').chanceNew, 0.3);
+  near(tierValueHint(commonsOwned, 'silver').chanceNew, 1);
+  near(tierValueHint(commonsOwned, 'gold').chanceNew, 1);
+  const upperOwned = rich({ owned: [...idsOf('rare'), ...idsOf('magic')] });
+  near(tierValueHint(upperOwned, 'wood').chanceNew, 0.7);
+  assert.equal(tierValueHint(upperOwned, 'silver').chanceNew, 0);
+  assert.equal(tierValueHint(upperOwned, 'gold').chanceNew, 0);
+  assert.deepEqual(tierValueHint(upperOwned, 'gold'), { unownedRarePieces: 0, unownedMagicPieces: 0, chanceNew: 0 });
+  for (const t of TIER_ORDER) assert.equal(tierValueHint(full(), t).chanceNew, 0);
+  const frozen = deepFreeze(rich({ owned: ['bow:violet'] }));
+  assert.equal(tierValueHint(frozen, 'silver').unownedRarePieces, 4);
+});
+
+test('tierValueHint agrees with 20000 simulated rolls within 3 points (rollChest prefers unowned, falls back to a duplicate)', () => {
+  const states = [rich(), rich({ owned: idsOf('rare') }), rich({ owned: [...idsOf('common'), idsOf('magic')[0]] }), rich({ owned: [...idsOf('rare'), ...idsOf('magic'), ...idsOf('common').slice(0, 3)] })];
+  for (const s of states) for (const tier of TIER_ORDER) {
+    const random = seeded(2025);
+    const N = 20000;
+    let fresh = 0;
+    for (let i = 0; i < N; i += 1) if (!rollChest(s, random, tier).duplicate) fresh += 1;
+    const predicted = tierValueHint(s, tier).chanceNew * 100;
+    assert.ok(Math.abs((fresh / N) * 100 - predicted) < 3, `${tier}: simulated ${(fresh / N) * 100} vs hint ${predicted}`);
+  }
+});
+
+test('bestTierFor: the most expensive tier the tickets pay for, null when none', () => {
+  const pick = (tickets) => bestTierFor({ ...newState('barbie'), tickets });
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 99].map(pick), [null, 'wood', 'silver', 'silver', 'gold', 'gold', 'gold']);
+});
+
+test('chests layout: each column holds sprite, plate and chance line in order, inside the canvas, above the hint', () => {
+  for (const ts of [44, 60, 118]) for (const reserve of [0, 120, 380]) for (const bottom of BOTTOMS) for (const needGo of [false, true]) {
+    const right = W - reserve;
+    const where = `ts ${ts} reserve ${reserve} bottom ${bottom} needGo ${needGo}`;
+    const k = chestsLayout({ ts, right, bottom, needGo });
+    assert.equal(k.chests.length, 3);
+    assert.deepEqual(k.chests.map((c) => c.tier), TIER_ORDER);
+    k.chests.forEach((c, i) => {
+      assert.equal(c.id, `chest:${i}`);
+      assert.ok(c.w >= ts && c.h >= ts, `control size ${where}`);
+      assert.ok(c.sprite.h >= 40 && c.sprite.y === c.y && c.plankY > c.sprite.y && c.plankY + 12 <= c.plate.y, `sprite and shelf ${where}`);
+      assert.ok(c.plate.y + c.plate.h <= c.chance.y && c.plate.h >= 22 && c.chance.h >= 18, `plate above chance ${where}`);
+      for (const r of [c.plate, c.chance]) {
+        assert.ok(r.x >= c.x && r.x + r.w <= c.x + c.w + 1e-9 && r.y >= c.y && r.y + r.h <= c.y + c.h + 1e-9, `inside its control ${where}`);
+        assert.ok(r.x >= 0 && r.x + r.w <= W && r.y + r.h <= H - bottom, `inside the canvas ${where}`);
+      }
+      assert.ok(c.plate.w >= 140, `plate fits '2 tickets' ${where}`);
+      assert.ok(k.hint.y - 9 >= c.chance.y + c.chance.h + 4, `hint below the chance line ${where}`);
+      assert.ok(c.y >= k.pity.y + k.pity.h, `chests clear of the pity bar ${where}`);
+    });
+    for (let i = 1; i < 3; i += 1) assert.ok(k.chests[i].x >= k.chests[i - 1].x + k.chests[i - 1].w, `columns do not overlap ${where}`);
+    assert.ok(k.hint.y + 9 <= H - bottom, `hint above the strip ${where}`);
+    if (k.go) assert.ok(k.hint.y + 9 <= k.go.y && k.chests[0].y + k.chests[0].h <= k.go.y, `clear of the Go button ${where}`);
+    const list = buildControls({ screen: 'game', view: 'chests', ts, right, bottom, needGo });
+    for (const c of list) assert.ok(c.w >= ts - 1e-9 && c.h >= ts - 1e-9 && c.y + c.h <= H - bottom + 1e-9, `${c.id} ${where}`);
+    assert.deepEqual(list.filter((c) => c.id.startsWith('chest:')).map((c) => c.id), ['chest:0', 'chest:1', 'chest:2']);
+  }
+});
+
+test('chests focus: left and right walk wood, silver, gold and stop at the ends', () => {
+  const list = buildControls({ ts: 44, right: 850, screen: 'game', view: 'chests' });
+  assert.equal(moveFocus(list, 'chest:0', 'right'), 'chest:1');
+  assert.equal(moveFocus(list, 'chest:1', 'right'), 'chest:2');
+  assert.equal(moveFocus(list, 'chest:2', 'right'), 'chest:2');
+  assert.equal(moveFocus(list, 'chest:2', 'left'), 'chest:1');
+  assert.equal(moveFocus(list, 'chest:0', 'left'), 'chest:0');
+});
+
+test('tier strings: es and en name the tiers, price them, hint the chance and explain a missing-tickets tap', () => {
+  const expected = {
+    es: { tiers: ['Madera', 'Plata', 'Oro'], one: '1 ticket', many: '2 tickets', chance: 'Pieza nueva: 62%', need: 'Te faltan 3 tickets', needOne: 'Te falta 1 ticket', pick: 'Elegí un cofre', gold: 'Cofre de oro' },
+    en: { tiers: ['Wood', 'Silver', 'Gold'], one: '1 ticket', many: '2 tickets', chance: 'New piece: 62%', need: 'You need 3 more tickets', needOne: 'You need 1 more ticket', pick: 'Pick a chest', gold: 'Gold chest' },
+  };
+  for (const [name, lang] of [['es', strings.es.game], ['en', strings.en.game]]) {
+    const e = expected[name];
+    assert.deepEqual(TIER_ORDER.map((t) => lang.tiers[t]), e.tiers);
+    assert.equal(lang.costOne, e.one);
+    assert.equal(fill(lang.costMany, { n: 2 }), e.many);
+    assert.equal(fill(lang.newChance, { pct: 62 }), e.chance);
+    assert.equal(fill(lang.needTickets, { n: 3 }), e.need);
+    assert.equal(lang.needTicket, e.needOne);
+    assert.equal(lang.tierChest.gold, e.gold);
+    assert.ok(lang.openHint.startsWith(e.pick), lang.openHint);
+    assert.ok(lang.openHintTouch.startsWith(e.pick), lang.openHintTouch);
+    assert.doesNotMatch(lang.openHintTouch, /\b(Enter|Esc|Space|arrows?|flechas?|keys?|teclas?)\b|[←→↑↓]/i);
+    assert.ok(lang.openHintTouch.length > 0 && lang.openHintTouch !== lang.openHint);
+  }
+});
+
+test('odds text lists the three tiers base odds and keeps the pity note truthful (es and en)', () => {
+  for (const [lang, names, base] of [[strings.es.game, ['Madera', 'Plata', 'Oro'], 'probabilidades base'], [strings.en.game, ['Wood', 'Silver', 'Gold'], 'base odds']]) {
+    const line = oddsLine(lang);
+    assert.ok(line.toLowerCase().includes(base), line);
+    assert.doesNotMatch(line, /[{}]|undefined|NaN/);
+    for (const [i, n] of names.entries()) {
+      const o = TIERS[TIER_ORDER[i]].odds;
+      assert.ok(line.includes(`${n} ${o.common}/${o.rare}/${o.magic}`), `${n} in ${line}`);
+    }
+    const g = fill(lang.oddsGuarantee, PITY);
+    assert.ok(g.includes('7') && g.includes('20'), g);
+  }
+});
+
+// ---- probes: does the tier decision change the pace? ----
+// A saver waits to pay for gold while gold can still give it a new piece; stuck at the free-ticket cap (3) it spends what it can.
+function playSaver(seed) {
+  const random = seeded(seed);
+  let s = newState('barbie');
+  let now = 0;
+  let last;
+  for (let guard = 0; guard < 6000 && collectionProgress(s).owned < PIECES.length; guard += 1) {
+    s = refill(s, now);
+    const useful = [...TIER_ORDER].reverse().filter((t) => tierValueHint(s, t).chanceNew > 0);
+    const top = useful[0]; // the most expensive tier that can still give something new
+    if (top && canOpen(s, top)) { s = rollChest(s, random, top).state; continue; }
+    let paid = false;
+    for (let turn = 0; turn < THEMES.length && !paid; turn += 1) {
+      last = nextTheme(s, last);
+      const r = performShow(s, last, defaultLook());
+      s = r.state;
+      paid = r.ticketsEarned > 0;
+    }
+    if (paid) continue;
+    if (s.tickets < FREE_TICKET_CAP) { now += nextFreeIn(s, now); continue; } // saving up
+    const fallback = useful.find((t) => canOpen(s, t));
+    if (!fallback) { now += nextFreeIn(s, now) ?? FREE_TICKET_MS; continue; }
+    s = rollChest(s, random, fallback).state;
+  }
+  return { owned: collectionProgress(s).owned, minutes: now / MIN };
+}
+
+test('saver probe: waiting to afford gold still completes the collection in a finite time (median of 200 runs, vs wood only)', () => {
+  const saver = RUNS.map((seed) => playSaver(seed));
+  const wood = RUNS.map((seed) => play(seed, false).minutes);
+  const m = median(saver.map((r) => r.minutes));
+  const w = median(wood);
+  console.log(`# saver median ${m} min (min ${Math.min(...saver.map((r) => r.minutes))}, max ${Math.max(...saver.map((r) => r.minutes))}) vs wood-only median ${w} min`);
+  assert.ok(saver.every((r) => r.owned === PIECES.length), 'a saver run did not finish');
+  assert.ok(Number.isFinite(m) && m < 200, `saver median ${m} minutes`);
 });

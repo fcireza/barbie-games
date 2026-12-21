@@ -2,6 +2,7 @@
 //   controlUnits(clientWidth)   -> canvas units that equal 44 CSS px at the current scale (never below 44)
 //   frame({ ts, right })        -> the top bar: tab rects, counters strip and where the content starts (`top`)
 //   buildControls(opts)         -> every tappable control (id + rect) of the current screen, in focus order
+//   oddsLine(strings)           -> the three tiers' base odds as one text line
 //   chestsLayout / collectionLayout / runwayLayout / revealLayout / resultLayout -> rects used by drawing and controls
 //   hitControl, moveFocus       -> pointer hit-testing and arrow-key focus between controls
 //   meterFill, slotBadge, juryText -> the live jury meter on the runway (the rect is `meter` of runwayLayout)
@@ -13,13 +14,16 @@
 import { pickLayout } from '../characters/pick.js';
 import { characters } from '../characters/index.js';
 import { easeOutBack } from '../feel.js';
-import { SLOTS, PIECES, PITY, STAR_THRESHOLDS } from './data.js';
+import { SLOTS, PIECES, PITY, STAR_THRESHOLDS, TIERS, TIER_ORDER } from './data.js';
 
 export const W = 960;
 export const H = 540;
 export const VIEWS = ['chests', 'collection', 'runway'];
 export const METER_MAX = 12; // the jury meter's full bar, in points (a good look scores 9-14, so it never sits at the very end)
 const PAD = 20;
+const PLATE_H = 28; // the cost plate under a chest
+const CHANCE_H = 22; // the 'New piece: 62%' line under the plate
+const CHEST_FOOT = 16 + PLATE_H + 2 + CHANCE_H + 4; // from the sprite's bottom to the end of the column
 const BOTTOM = H - 10; // minus `bottom` (the page controls strip over the canvas, see safe-area.js reservedBottom)
 
 export const controlUnits = (clientWidth, cssPx = 44) => (clientWidth > 0 ? Math.max(cssPx, (cssPx * W) / clientWidth) : cssPx);
@@ -57,14 +61,29 @@ export function chestsLayout({ ts, right, needGo = false, bottom = 0 }) {
   const free = { x: right - FREE_W, y: pity.y, w: FREE_W, h: pity.h };
   const y0 = pity.y + pity.h + 12;
   const goH = needGo ? ts + 10 : 0;
-  const h = Math.min(230, BOT - y0 - 28 - goH);
+  // A chest column (one tappable control): the sprite on its shelf plank, then the cost plate, then the 'new piece' line.
+  const spriteH = Math.max(40, Math.min(230, BOT - y0 - 28 - goH - CHEST_FOOT));
+  const h = spriteH + CHEST_FOOT;
   const w = 240;
   const gap = 24;
   const x0 = (W - (3 * w + 2 * gap)) / 2;
-  const chests = [0, 1, 2].map((i) => ({ id: `chest:${i}`, x: x0 + i * (w + gap), y: y0, w, h }));
+  const chests = TIER_ORDER.map((tier, i) => {
+    const x = x0 + i * (w + gap);
+    const plateY = y0 + spriteH + 16;
+    return {
+      id: `chest:${i}`, tier, x, y: y0, w, h,
+      sprite: { x, y: y0, w, h: spriteH }, plankY: y0 + spriteH - 14,
+      plate: { x: x + 20, y: plateY, w: w - 40, h: PLATE_H },
+      chance: { x: x + 10, y: plateY + PLATE_H + 2, w: w - 20, h: CHANCE_H },
+    };
+  });
   const go = needGo ? { id: 'goRunway', x: W / 2 - 160, y: BOT - ts, w: 320, h: ts } : null;
   return { frame: f, pity, free, chests, go, hint: { x: W / 2, y: y0 + h + 26 } };
 }
+
+// The base odds of every tier on one line: 'Probabilidades base (común/rara/mágica): Madera 70/25/5 · Plata 0/85/15 · Oro 0/50/50.'
+export const oddsLine = (strings) =>
+  fill(strings.odds, { tiers: TIER_ORDER.map((t) => `${strings.tiers[t]} ${TIERS[t].odds.common}/${TIERS[t].odds.rare}/${TIERS[t].odds.magic}`).join(' · ') });
 
 export function collectionLayout({ ts, right, bottom = 0 }) {
   const BOT = BOTTOM - bottom;

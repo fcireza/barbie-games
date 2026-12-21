@@ -5,7 +5,8 @@
 //   PIECES             [{ id: 'bow:violet', slot, option, rarity }] the 15 collectibles, ordered by slot then option
 //   PIECE_BY_ID        { id: piece } lookup
 //   THEMES             [{ id, likes: { slot: [optionId] } }] the 6 runway themes (likes are non-default options)
-//   ODDS               base chest odds in percent per rarity (sum 100)
+//   TIERS, TIER_ORDER  the three chests { wood, silver, gold }: { cost: tickets, odds: percent per rarity (sum 100) }, cheapest first
+//   ODDS               the wood odds (kept for backward compatibility; same object as TIERS.wood.odds)
 //   PITY               { rare: 7, magic: 20 } chests after which a rare-or-better / a magic is guaranteed
 //   BRILLOS            sparkles a duplicate gives per rarity
 //   MILESTONE_TICKETS  { stars: tickets paid once for reaching that level of a theme } (1+1+2 = 4 per theme, 24 in all)
@@ -54,7 +55,14 @@ export const THEMES = [
   { id: 'arcoiris', likes: { bow: ['gold', 'sky', 'mint'], wings: ['rose', 'gold'], collar: ['stars', 'hearts'], accessory: ['flowerCrown', 'starClip'] } },
 ];
 
-export const ODDS = { common: 70, rare: 25, magic: 5 };
+// Chest tiers (pass 3): a real choice between price and odds. Silver and gold never give a common.
+export const TIERS = {
+  wood: { cost: 1, odds: { common: 70, rare: 25, magic: 5 } },
+  silver: { cost: 2, odds: { common: 0, rare: 85, magic: 15 } },
+  gold: { cost: 4, odds: { common: 0, rare: 50, magic: 50 } },
+};
+export const TIER_ORDER = ['wood', 'silver', 'gold'];
+export const ODDS = TIERS.wood.odds;
 export const PITY = { rare: 7, magic: 20 };
 export const BRILLOS = { common: 1, rare: 3, magic: 6 };
 export const BRILLOS_PER_TICKET = 5;

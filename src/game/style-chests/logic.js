@@ -9,10 +9,15 @@
 //
 // API
 //   newState(dog)                -> state (5 tickets, refillAt 0; unknown dog -> 'barbie')
-//   canOpen(state)               -> boolean (tickets >= 1)
-//   rollChest(state, random)     -> { state, piece, rarity, duplicate, brillosGained, ticketsFromBrillos,
-//                                     pityTriggered: 'rare'|'magic'|null }; without tickets returns the same
-//                                     state, piece null and error 'no-tickets'. Calls random exactly twice.
+//   canOpen(state, tier='wood')  -> boolean (tickets >= the tier's cost; unknown tier -> false)
+//   rollChest(state, random, tier='wood') -> { state, piece, rarity, duplicate, brillosGained, ticketsFromBrillos,
+//                                     pityTriggered: 'rare'|'magic'|null, tier, cost }; spends the tier's cost and rolls
+//                                     with the tier's odds. Without enough tickets returns the same state, piece null and
+//                                     error 'no-tickets' (an unknown tier: 'unknown-tier'). Calls random exactly twice.
+//                                     pityTriggered 'rare' only when the guarantee changed the odds (never for silver/gold).
+//   bestTierFor(state)           -> the most expensive tier the tickets pay for, or null when not even wood
+//   tierValueHint(state, tier)   -> { unownedRarePieces, unownedMagicPieces, chanceNew 0..1 }: the chance that one roll of the
+//                                     tier gives a piece not owned yet, from the tier's base odds (pity is not counted)
 //   ownedBySlot(state)           -> { slot: [optionId] } owned options per slot, defaults first
 //   collectionProgress(state)    -> { owned, total } pieces (defaults not counted; total 15)
 //   scoreLook(look, themeId)     -> { score, matches, bonusComplete } (matches = slots matching the theme)
@@ -34,7 +39,7 @@
 // ticketsFromBrillos and pityTriggered, so the screen decides bursts, "+n brillos" and the converted ticket.
 import { DOGS } from '../look.js';
 import {
-  SLOTS, DEFAULTS, RARITIES, PIECES, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS, BRILLOS_PER_TICKET,
+  SLOTS, DEFAULTS, RARITIES, PIECES, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS, BRILLOS_PER_TICKET,
   START_TICKETS, STAR_THRESHOLDS, MAX_COUNT, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP,
 } from './data.js';
 
@@ -71,30 +76,47 @@ export function nextFreeIn(state, now) {
   return state.refillAt > 0 ? Math.max(0, Math.min(FREE_TICKET_MS, state.refillAt - now)) : FREE_TICKET_MS;
 }
 
-export const canOpen = (state) => state.tickets >= 1;
+export const canOpen = (state, tier = 'wood') => Object.hasOwn(TIERS, tier) && state.tickets >= TIERS[tier].cost;
+
+export const bestTierFor = (state) => [...TIER_ORDER].reverse().find((tier) => canOpen(state, tier)) ?? null;
 
 const pickIndex = (random, length) => Math.min(length - 1, Math.floor(random() * length));
 
-// Rarity of one chest: base odds, narrowed by the pity guarantees.
-function rollRarity(state, value) {
+// Rarity of one chest: the tier's odds, narrowed by the pity guarantees.
+function rollRarity(state, value, odds) {
   if (state.pityMagic >= PITY.magic - 1) return { rarity: 'magic', pityTriggered: 'magic' };
   const forceRare = state.pityRare >= PITY.rare - 1;
-  const weights = forceRare ? { rare: ODDS.rare, magic: ODDS.magic } : ODDS;
+  const weights = forceRare ? { rare: odds.rare, magic: odds.magic } : odds;
   const total = Object.values(weights).reduce((a, b) => a + b, 0);
   let x = value * total;
   for (const rarity of RARITIES) {
     if (!(rarity in weights)) continue;
-    if (x < weights[rarity]) return { rarity, pityTriggered: forceRare && rarity !== 'common' ? 'rare' : null };
+    if (x < weights[rarity]) return { rarity, pityTriggered: forceRare && odds.common > 0 && rarity !== 'common' ? 'rare' : null };
     x -= weights[rarity];
   }
-  return { rarity: 'magic', pityTriggered: forceRare ? 'rare' : null };
+  return { rarity: 'magic', pityTriggered: forceRare && odds.common > 0 ? 'rare' : null };
 }
 
-export function rollChest(state, random) {
-  if (!canOpen(state)) {
-    return { state, piece: null, rarity: null, duplicate: false, brillosGained: 0, ticketsFromBrillos: 0, pityTriggered: null, error: 'no-tickets' };
+// Chance (0..1) that a roll of `tier` gives a piece the player does not own: a rolled rarity with an unowned piece always
+// does, a fully owned one gives a duplicate (the rule rollChest follows). Base odds only; the pity counters are not read.
+export function tierValueHint(state, tier) {
+  const odds = TIERS[tier]?.odds;
+  const unowned = (rarity) => PIECES.filter((p) => p.rarity === rarity && !state.owned.includes(p.id)).length;
+  const unownedRarePieces = unowned('rare');
+  const unownedMagicPieces = unowned('magic');
+  if (!odds) return { unownedRarePieces, unownedMagicPieces, chanceNew: 0 };
+  const total = Object.values(odds).reduce((a, b) => a + b, 0);
+  const chanceNew = RARITIES.reduce((sum, rarity) => sum + (unowned(rarity) > 0 ? odds[rarity] : 0), 0) / total;
+  return { unownedRarePieces, unownedMagicPieces, chanceNew };
+}
+
+export function rollChest(state, random, tier = 'wood') {
+  const spec = TIERS[tier];
+  const cost = spec?.cost ?? 0;
+  if (!canOpen(state, tier)) {
+    return { state, piece: null, rarity: null, duplicate: false, brillosGained: 0, ticketsFromBrillos: 0, pityTriggered: null, tier, cost, error: spec ? 'no-tickets' : 'unknown-tier' };
   }
-  const { rarity, pityTriggered } = rollRarity(state, random());
+  const { rarity, pityTriggered } = rollRarity(state, random(), spec.odds);
   const ofRarity = PIECES.filter((p) => p.rarity === rarity);
   const unowned = ofRarity.filter((p) => !state.owned.includes(p.id));
   const pool = unowned.length > 0 ? unowned : ofRarity;
@@ -106,13 +128,13 @@ export function rollChest(state, random) {
   const next = {
     ...state,
     owned: duplicate ? [...state.owned] : [...state.owned, piece.id],
-    tickets: Math.min(MAX_COUNT, state.tickets - 1 + ticketsFromBrillos),
+    tickets: Math.min(MAX_COUNT, state.tickets - cost + ticketsFromBrillos),
     brillos: totalBrillos % BRILLOS_PER_TICKET,
     pityRare: rarity === 'common' ? state.pityRare + 1 : 0,
     pityMagic: rarity === 'magic' ? 0 : state.pityMagic + 1,
     stars: { ...state.stars },
   };
-  return { state: next, piece, rarity, duplicate, brillosGained, ticketsFromBrillos, pityTriggered };
+  return { state: next, piece, rarity, duplicate, brillosGained, ticketsFromBrillos, pityTriggered, tier, cost };
 }
 
 export function ownedBySlot(state) {
