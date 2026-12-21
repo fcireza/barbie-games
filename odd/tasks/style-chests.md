@@ -1,0 +1,74 @@
+# Style Chests: a dress-up and luck game of our own
+
+Eighth original game of Patitas Pixel. Branch `feat/style-chests` from main (09eb2cc). Commits stay local until the user
+asks for a push. Read until `## Log`.
+
+## Specs
+
+- **S1 Request.** Verbatim (L1): "con la nueva skill de game, hazme un juego pripio de vestimenta y luck". Answers,
+  verbatim: "luck" → "Las dos cosas" (look and chance); format → "Cofres y colección". Skills: `game-loop` leads, with
+  `rpg` (items, rarity), `save-systems`, `game-feel`, `game-ui-ux`, `game-visuals`, `input-systems`, `performance-optimization`.
+- **S2 Concept.** "Cofres de Estilo" (es) / "Style Chests" (en), slug `style-chests`, a canvas game 960x540 like the
+  others, played by Barbie, Lula or Milo. Core loop: open chests (luck) -> get a clothing piece of a rarity -> grow a
+  collection -> put a look together from what you own for a themed runway show -> the jury gives 1-3 stars -> stars are
+  tickets for more chests. Win/long-term goal: complete the collection (every piece owned) and earn 3 stars on every theme.
+- **S3 Pieces.** The collectibles are the existing look options in `src/game/look.js` (`LOOK_OPTIONS`: bow pink, violet,
+  sky, mint, gold; wings rainbow, sky, rose, gold; collar none, pearls, hearts, stars, bell; accessory none, flowerCrown,
+  starClip, scarf, glasses). The player always owns the defaults (bow pink, wings rainbow, collar none, accessory none);
+  the other 15 are collectible. Each piece has a fixed rarity in a data table (common, rare, magic) that must cover every
+  non-default option id (a test enforces it, so adding an option to look.js without a rarity fails). Drawing a piece
+  on the character uses the existing look/character code (do not edit look.js or characters/); a piece is shown in the
+  chest reveal as the dog wearing it, not as an abstract icon.
+- **S4 Luck rules** (pure, in `logic.js`, tested; `rollChest(state, random)` with an injected random). Base odds common
+  70%, rare 25%, magic 5%. Fairness: a pity counter guarantees at least a rare after 7 chests without one and a magic after
+  20 chests without one (the counters reset when the tier drops). A duplicate gives sparkles ("brillos": 1 common, 3 rare, 6
+  magic); every 5 brillos auto-convert into 1 chest ticket (the conversion is shown). While some pieces are missing, a
+  roll prefers an unowned piece of the rolled rarity (a duplicate only when that rarity is fully owned). Never soft-locks:
+  a runway show is always playable and always pays at least 1 ticket, so tickets never run out for good.
+- **S5 Runway** (pure, tested). 6 themes (for example fiesta, playa, nieve, jardín, noche, arcoíris) each with `likes` per
+  slot (lists of option ids). Score of a look = per filled non-default slot: +2 if it matches the theme, +1 for rare, +2
+  for magic; +2 when all four slots hold non-default pieces. Stars: score >= 9 -> 3, >= 5 -> 2, else 1 (tickets =
+  stars). Tests: with the full collection every theme can reach 3 stars; with only the defaults every theme gives 1 star;
+  the score is deterministic.
+- **S6 Persistence.** Own save in `localStorage` under `barbie-games-closet`: `{ v: 1, owned: [...], tickets, brillos,
+  pityRare, pityMagic, stars: { theme: n }, dog }`, validated on read (unknown ids dropped, numbers clamped to sane
+  ranges, wrong shape = fresh save), memory fallback when storage is blocked (same pattern as `favorites.js`/`look.js`).
+  New player starts with 5 tickets. A "Borrar progreso" action needs two taps (confirm). It does not touch the shared look
+  of the other games, except an optional button "Usar este look en todos los juegos" ONLY if `look.js` already exports a
+  simple saver; skip it otherwise and say so.
+- **S7 Screens and controls.** Three views with a tab bar (Cofres | Colección | Pasarela): (a) Chests: 3 chests on a
+  shelf, ticket and brillos counters, a pity bar for the next guaranteed rare, tap a chest (or Enter) to open it, a reveal
+  with the rarity effect and the dog wearing the piece, "Equipar" shortcut; (b) Collection: grid by slot, owned pieces
+  with a rarity border, unowned as silhouettes with a "?" and the odds hint, progress "9/15"; (c) Runway: theme card with
+  its likes shown as small hints, four slot pickers (previous/next or tap the piece) from owned pieces, "Desfilar", a result
+  with stars and tickets earned, then the next theme. Touch first: every control >= 44 CSS px at the current scale (use
+  the `touchSize` pattern), no keyboard needed, plus keyboard (arrows, Enter, Tab-less: same as other games). Text that
+  names keys has a `<key>Touch` variant shown through `src/game/input-mode.js`.
+- **S8 Page contract (same as the other 7 games).** `#game` container with `data-strings`, poster launcher (dynamic import
+  of `game/style-chests/main.js`), `bindPause`/`sync` from `src/game/pause.js` (pause freezes animations; the menus stay
+  readable), fullscreen, controls strip and the `controls` and `controlsTouch` paragraph, HUD clear of the page buttons via
+  `src/game/safe-area.js`, shared helpers `src/game/feel.js` (easing, trauma, hit-stop, `reducedMotion()`), reduced motion
+  (no shake or flash, instant reveal), CSP intact (no inline script, no `data:` images), nothing flashes more than 3 times a
+  second, strings in `src/game/style-chests/strings.js` in es and en with parity tests, `*Touch` strings naming no keys.
+- **S9 Feel and performance.** Chest opening: anticipation (squash), lid pop with `easeOutBack`, a burst by rarity (magic
+  gets a longer sparkle shower, never a full-screen flash), floating "+n brillos" on duplicates, a count-up on tickets, the
+  pity bar filling smoothly. Static layers (shelf, backdrop, chest sprites per rarity, slot frames) pre-rendered once; no
+  gradient created per frame in the draw loop.
+- **S10 Registration and docs.** Add the slug to `src/game/registry.js` (the game becomes the 8th), a cover
+  `src/assets/covers/style-chests.png` (224x140, a screenshot of the game rendered by headless Chrome), the home card and
+  play page strings, and update every test and doc that counts the original games (tests pin "7"; README; the demo
+  artboards under `design/` mention 7 and are refreshed by the parent later). Conventional Commits, tests with the behavior.
+
+## Tasks
+
+- [ ] T29 (S3-S6) Pure rules, data and save: `src/game/style-chests/{data,logic,save}.js` + `test/style-chests.test.js`. Commit: -
+- [ ] T30 (S7-S10) The game: `main.js` (canvas, three views, reveal effects), `strings.js`, registry, cover, page strings, count updates. Commit: -
+- [ ] T31 Parent verification in headless Chrome (desktop, phone portrait and landscape, touch, reduced motion), design tour and README, merge. Commit: -
+
+## Log
+
+- L1 (user): "con la nueva skill de game, hazme un juego pripio de vestimenta y luck"
+- L2 (answers): luck = both look and chance; format = chests and collection.
+- L3 (evidence): look options in src/game/look.js:6-11; registry in src/game/registry.js (6 slugs + Rainbow Paws separate);
+  games are added per `odd/tasks/original-minigames.md`; shared modules available: feel.js, safe-area.js, input-mode.js,
+  pause.js; a game's main.js exposes nothing, it runs `start()` at import; the poster launcher imports it dynamically.
