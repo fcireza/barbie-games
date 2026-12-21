@@ -1,0 +1,259 @@
+// Style Chests view helpers (S7, S9). Pure: no DOM, no clock; main.js draws with these rectangles and timings.
+//   controlUnits(clientWidth)   -> canvas units that equal 44 CSS px at the current scale (never below 44)
+//   frame({ ts, right })        -> the top bar: tab rects, counters strip and where the content starts (`top`)
+//   buildControls(opts)         -> every tappable control (id + rect) of the current screen, in focus order
+//   chestsLayout / collectionLayout / runwayLayout / revealLayout / resultLayout -> rects used by drawing and controls
+//   hitControl, moveFocus       -> pointer hit-testing and arrow-key focus between controls
+//   cycleOption, stepCounter, approach, pityLeft, tapReset, floatAt, fill -> small pure reducers
+//   REVEAL, revealAt, revealReady -> the chest-opening timeline by rarity (anticipation, lid pop, burst, flashes)
+// `ts` is the minimum control size in canvas units (controlUnits at the current scale); `right` is where the HUD
+// must stop (W minus the space the page buttons cover, see safe-area.js).
+import { pickLayout } from '../characters/pick.js';
+import { characters } from '../characters/index.js';
+import { easeOutBack } from '../feel.js';
+import { SLOTS, PIECES, PITY } from './data.js';
+
+export const W = 960;
+export const H = 540;
+export const VIEWS = ['chests', 'collection', 'runway'];
+const PAD = 20;
+const BOTTOM = H - 10;
+
+export const controlUnits = (clientWidth, cssPx = 44) => (clientWidth > 0 ? Math.max(cssPx, (cssPx * W) / clientWidth) : cssPx);
+
+// Replaces {name} with values; unknown names stay as they are.
+export const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+
+// ---- Layout ----
+export function frame({ ts, right }) {
+  const gap = 8;
+  const rowY = 8;
+  const avail = Math.max(0, right - PAD);
+  const single = avail >= 800; // tabs and counters share one row when there is room
+  const tabW = single ? 170 : Math.max(0, (avail - 2 * gap) / 3);
+  const tabs = VIEWS.map((view, i) => ({ id: `tab:${view}`, view, x: PAD + i * (tabW + gap), y: rowY, w: tabW, h: ts }));
+  const tabsEnd = PAD + 3 * tabW + 2 * gap;
+  const counters = single
+    ? { x: tabsEnd + 16, y: rowY, w: Math.max(0, right - tabsEnd - 16), h: ts }
+    : { x: PAD, y: rowY + ts + 6, w: avail, h: 30 };
+  const top = single ? rowY + ts + 10 : counters.y + counters.h + 8;
+  return { tabs, counters, top, right, single };
+}
+
+export function chestsLayout({ ts, right, needGo = false }) {
+  const f = frame({ ts, right });
+  const pity = { x: PAD, y: f.top, w: Math.min(520, right - PAD), h: 24 };
+  const y0 = pity.y + pity.h + 12;
+  const goH = needGo ? ts + 10 : 0;
+  const h = Math.min(230, BOTTOM - y0 - 28 - goH);
+  const w = 240;
+  const gap = 24;
+  const x0 = (W - (3 * w + 2 * gap)) / 2;
+  const chests = [0, 1, 2].map((i) => ({ id: `chest:${i}`, x: x0 + i * (w + gap), y: y0, w, h }));
+  const go = needGo ? { id: 'goRunway', x: W / 2 - 160, y: BOTTOM - ts, w: 320, h: ts } : null;
+  return { frame: f, pity, chests, go, hint: { x: W / 2, y: y0 + h + 14 } };
+}
+
+export function collectionLayout({ ts, right }) {
+  const f = frame({ ts, right });
+  const changeDog = { id: 'changeDog', x: PAD, y: BOTTOM - ts, w: 270, h: ts };
+  const reset = { id: 'reset', x: PAD + 282, y: BOTTOM - ts, w: 270, h: ts };
+  const odds = { x: PAD, y: changeDog.y - 44, w: W - 2 * PAD, h: 38 };
+  const progress = { x: PAD, y: f.top, h: 22 };
+  const gridTop = f.top + 26;
+  const rowH = (odds.y - 6 - gridTop) / SLOTS.length;
+  const cellW = 180;
+  const rows = SLOTS.map((slot, r) => ({
+    slot,
+    y: gridTop + r * rowH,
+    h: rowH,
+    cells: PIECES.filter((p) => p.slot === slot).map((p, i) => ({ id: p.id, piece: p, x: 170 + i * (cellW + 10), y: gridTop + r * rowH + 3, w: cellW, h: rowH - 6 })),
+  }));
+  return { frame: f, rows, odds, progress, changeDog, reset };
+}
+
+export function runwayLayout({ ts, right }) {
+  const f = frame({ ts, right });
+  const show = { id: 'show', x: W / 2 - 150, y: BOTTOM - ts, w: 300, h: ts };
+  const colW = Math.max(250, 2 * ts + 130);
+  const rowH = Math.max(ts, Math.min(96, (show.y - 8 - f.top - 8) / 2));
+  const slots = SLOTS.map((slot, i) => {
+    const x = i < 2 ? PAD : W - PAD - colW;
+    const y = f.top + (i % 2) * (rowH + 8);
+    return { slot, x, y, w: colW, h: rowH, prev: { id: `prev:${slot}`, x, y, w: ts, h: rowH }, next: { id: `next:${slot}`, x: x + ts, y, w: colW - ts, h: rowH } };
+  });
+  const centerW = W - 2 * (PAD + colW) - 20;
+  const dogTop = f.top + 62;
+  const availH = show.y - 8 - dogTop;
+  const r = Math.max(10, Math.min(centerW / 2.4, availH / 2.4));
+  return { frame: f, slots, show, theme: { cx: W / 2, y: f.top + 14, starsY: f.top + 44 }, dog: { cx: W / 2, cy: dogTop + availH / 2, r } };
+}
+
+export function revealLayout({ ts, right }) {
+  const f = frame({ ts, right });
+  const panel = { x: 60, y: f.top, w: 840, h: BOTTOM - f.top };
+  const colX = panel.x + 450;
+  const next = { id: 'continue', x: colX, y: panel.y + panel.h - 16 - ts, w: 360, h: ts };
+  const equip = { id: 'equip', x: colX, y: next.y - 10 - ts, w: 360, h: ts };
+  const r = Math.max(10, Math.min(150, panel.h / 2 - 30));
+  return { frame: f, panel, equip, next, dog: { cx: panel.x + 215, cy: panel.y + panel.h / 2 + 10, r }, text: { x: colX + 180, top: panel.y + 16, bottom: equip.y - 8 } };
+}
+
+export function resultLayout({ ts, right }) {
+  const f = frame({ ts, right });
+  const panel = { x: 130, y: f.top, w: 700, h: BOTTOM - f.top };
+  const useLook = { id: 'useLook', x: panel.x + 20, y: panel.y + panel.h - 16 - ts, w: 330, h: ts };
+  const next = { id: 'nextTheme', x: panel.x + 360, y: useLook.y, w: 320, h: ts };
+  const r = Math.max(10, Math.min(120, (panel.h - ts - 52) / 2.4, 79));
+  return { frame: f, panel, useLook, next, dog: { cx: panel.x + 150, cy: panel.y + (panel.h - ts - 32) / 2 + 10, r }, text: { x: panel.x + 490, y: panel.y + 30 } };
+}
+
+export function selectLayout() {
+  return pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h: 340, gap: 30 });
+}
+
+const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
+
+// `modal` is 'reveal' or 'result' while one of those panels covers the view: only its buttons answer then.
+export function buildControls({ screen, view, ts, right, modal = null, needGo = false }) {
+  if (screen === 'select') return selectLayout().map((c) => ({ id: `dog:${c.id}`, x: c.x, y: c.y, w: c.w, h: c.h }));
+  if (modal === 'reveal') {
+    const l = revealLayout({ ts, right });
+    return [rect(l.equip), rect(l.next)];
+  }
+  if (modal === 'result') {
+    const l = resultLayout({ ts, right });
+    return [rect(l.useLook), rect(l.next)];
+  }
+  const tabs = frame({ ts, right }).tabs.map(rect);
+  if (view === 'chests') {
+    const l = chestsLayout({ ts, right, needGo });
+    return [...tabs, ...l.chests.map(rect), ...(l.go ? [rect(l.go)] : [])];
+  }
+  if (view === 'collection') {
+    const l = collectionLayout({ ts, right });
+    return [...tabs, rect(l.changeDog), rect(l.reset)];
+  }
+  const l = runwayLayout({ ts, right });
+  return [...tabs, ...l.slots.flatMap((s) => [rect(s.prev), rect(s.next)]), rect(l.show)];
+}
+
+// ---- Hit-testing and focus ----
+export function hitControl(list, point) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const c = list[i];
+    if (point.x >= c.x && point.x <= c.x + c.w && point.y >= c.y && point.y <= c.y + c.h) return c.id;
+  }
+  return null;
+}
+
+const centerOf = (c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 });
+const AXES = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+
+// The control nearest in `dir` ('left'|'right'|'up'|'down'; left and right keep to the row); stays put at an edge; an unknown id goes to the first control.
+export function moveFocus(list, id, dir) {
+  if (!list.length) return null;
+  const cur = list.find((c) => c.id === id);
+  if (!cur || !AXES[dir]) return cur ? cur.id : list[0].id;
+  const [ax, ay] = AXES[dir];
+  const from = centerOf(cur);
+  let best = null;
+  let bestScore = Infinity;
+  for (const c of list) {
+    if (c === cur) continue;
+    const to = centerOf(c);
+    const along = (to.x - from.x) * ax + (to.y - from.y) * ay;
+    if (along <= 1e-9) continue;
+    // Sideways moves stay in the row: the other control must overlap this one vertically.
+    if (ax !== 0 && (c.y >= cur.y + cur.h || c.y + c.h <= cur.y)) continue;
+    const across = Math.abs((to.x - from.x) * ay) + Math.abs((to.y - from.y) * ax);
+    const score = along + 0.5 * across;
+    if (score < bestScore) { best = c; bestScore = score; }
+  }
+  return (best ?? cur).id;
+}
+
+// ---- Small reducers ----
+// Next (+1) or previous (-1) of the given options, wrapping; an unknown current goes to the first.
+export function cycleOption(options, current, dir) {
+  if (!options.length) return current;
+  const i = options.indexOf(current);
+  if (i < 0) return options[0];
+  return options[(i + (dir < 0 ? -1 : 1) + options.length) % options.length];
+}
+
+// Counter count-up at `rate` units per second; never overshoots. Infinity snaps.
+export function stepCounter(shown, target, dt, rate) {
+  const step = rate * dt;
+  return shown < target ? Math.min(target, shown + step) : Math.max(target, shown - step);
+}
+
+// Smooth approach (bars): exponential easing, snapped when it is within a thousandth.
+export function approach(shown, target, dt, k) {
+  const next = shown + (target - shown) * (1 - Math.exp(-k * dt));
+  return Math.abs(target - next) < 0.001 ? target : next;
+}
+
+// The pity bar: chests left until the guaranteed rare (1 = the next one), how full the bar is.
+export function pityLeft(state) {
+  const left = Math.max(1, Math.min(PITY.rare, PITY.rare - state.pityRare));
+  return { left, fraction: Math.min(1, Math.max(0, state.pityRare / PITY.rare)), next: left === 1 };
+}
+
+// Two taps to erase: the first arms for `windowMs`, a second tap while armed fires. `armedUntil` is 0 when not armed.
+export function tapReset(armedUntil, now, windowMs = 3500) {
+  if (armedUntil > now) return { fire: true, armedUntil: 0 };
+  return { fire: false, armedUntil: now + windowMs };
+}
+
+// Floating "+n brillos": fades out; rises with an overshoot unless motion is reduced.
+export function floatAt(age, life, reduced) {
+  const k = Math.min(1, Math.max(0, age / life));
+  return { alpha: Math.max(0, 1 - k * k), rise: reduced ? 0 : easeOutBack(Math.min(1, k * 2)) * 26 };
+}
+
+// ---- The chest opening ----
+// Per rarity: sparkles in the burst, seconds of sparkle shower after the lid pops, shake (trauma 0-1) and the start
+// times (seconds after the pop) of its soft glows. The glow is local (a halo around the chest) and capped at flashMax;
+// no rarity has more than two, so there are never more than 3 per second.
+export const REVEAL = {
+  anticipate: 0.45,
+  pop: 0.35,
+  flashDur: 0.3,
+  flashMax: 0.6,
+  showerRate: 36,
+  rarity: {
+    common: { burst: 12, shower: 0, trauma: 0, flashes: [] },
+    rare: { burst: 26, shower: 0.6, trauma: 0.25, flashes: [0] },
+    magic: { burst: 44, shower: 2.2, trauma: 0.4, flashes: [0, 0.6] },
+  },
+};
+
+export function revealAt(rarity, t, reduced) {
+  if (reduced) return { phase: 'done', squash: 1, lid: 1, shake: 0, flash: 0, showerRate: 0 };
+  const spec = REVEAL.rarity[rarity] ?? REVEAL.rarity.common;
+  if (t < REVEAL.anticipate) {
+    const k = Math.max(0, t) / REVEAL.anticipate;
+    return { phase: 'anticipate', squash: 1 - 0.14 * Math.sin(Math.PI * k), lid: 0, shake: 0, flash: 0, showerRate: 0 };
+  }
+  const since = t - REVEAL.anticipate;
+  const p = Math.min(1, since / REVEAL.pop);
+  const after = since - REVEAL.pop;
+  const end = Math.max(0.6, spec.shower);
+  const flash = spec.flashes.reduce((m, s) => {
+    const d = since - s;
+    return d >= 0 && d < REVEAL.flashDur ? Math.max(m, Math.sin((Math.PI * d) / REVEAL.flashDur) * REVEAL.flashMax) : m;
+  }, 0);
+  return {
+    phase: since < REVEAL.pop ? 'pop' : after < end ? 'burst' : 'done',
+    squash: 1 + 0.1 * Math.sin(Math.PI * p),
+    lid: easeOutBack(p),
+    shake: spec.trauma * Math.max(0, 1 - since / 0.4),
+    flash,
+    showerRate: after >= 0 && after < spec.shower ? REVEAL.showerRate : 0,
+  };
+}
+
+// The Equip / Continue buttons answer only once the lid has popped (a double tap must not skip the reveal).
+export const revealReady = (rarity, t, reduced) => reduced || t >= REVEAL.anticipate + REVEAL.pop;

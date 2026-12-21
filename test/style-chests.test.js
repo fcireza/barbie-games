@@ -325,3 +325,272 @@ test('save: throwing or null storage falls back to memory and never throws', () 
   assert.equal(n.load().tickets, 9);
   assert.equal(n.reset().tickets, START_TICKETS);
 });
+
+// ---- view.js: layout, hit-testing, focus, counters and reveal timing (pure; the drawing itself has no harness) ----
+import {
+  W, H, VIEWS, controlUnits, frame, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach,
+  revealAt, revealReady, REVEAL, pityLeft, tapReset, floatAt, fill, collectionLayout, runwayLayout, chestsLayout,
+} from '../src/game/style-chests/view.js';
+
+test('view: control units are 44 CSS px at the current scale, never below 44 units', () => {
+  assert.equal(controlUnits(960), 44);
+  assert.ok(Math.abs(controlUnits(358) - (44 * 960) / 358) < 1e-9);
+  assert.equal(controlUnits(1920), 44);
+  assert.equal(controlUnits(0), 44);
+  assert.equal(controlUnits(NaN), 44);
+});
+
+const CASES = [];
+for (const ts of [44, 60, 118]) for (const right of [940, 850]) CASES.push({ ts, right });
+CASES.push({ ts: 44, right: 576 }, { ts: 60, right: 576 }); // a phone at 118 units never has a reserve: its page buttons sit above the canvas
+
+test('view: the tab bar and counters stay inside the free width and every tab is at least ts', () => {
+  for (const { ts, right } of CASES) {
+    const f = frame({ ts, right });
+    assert.equal(f.tabs.length, 3);
+    assert.deepEqual(f.tabs.map((t) => t.view), VIEWS);
+    for (const t of f.tabs) {
+      assert.ok(t.w >= ts && t.h >= ts, `tab ${t.id} ${t.w}x${t.h} at ts ${ts}`);
+      assert.ok(t.x >= 0 && t.x + t.w <= right + 1e-9, `tab ${t.id} passes the page buttons (right ${right})`);
+    }
+    assert.ok(f.counters.x >= 0 && f.counters.x + f.counters.w <= right + 1e-9);
+    assert.ok(f.top > f.tabs[0].y + ts && f.top < H / 2);
+  }
+});
+
+const STATES = [
+  { screen: 'select' },
+  ...VIEWS.flatMap((view) => [{ screen: 'game', view }, { screen: 'game', view, needGo: true }]),
+  { screen: 'game', view: 'chests', modal: 'reveal' },
+  { screen: 'game', view: 'runway', modal: 'result' },
+];
+
+test('view: every control of every screen is at least ts, inside the canvas and clear of the others', () => {
+  for (const { ts, right } of CASES) {
+    for (const s of STATES) {
+      const list = buildControls({ ts, right, ...s });
+      assert.ok(list.length > 0);
+      const ids = list.map((c) => c.id);
+      assert.equal(new Set(ids).size, ids.length, `duplicate ids ${ids}`);
+      for (const c of list) {
+        const where = `${c.id} in ${JSON.stringify(s)} at ts ${ts}, right ${right}: ${[c.x, c.y, c.w, c.h].map(Math.round)}`;
+        assert.ok(c.w >= ts - 1e-9 && c.h >= ts - 1e-9, `too small: ${where}`);
+        assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= W + 1e-9 && c.y + c.h <= H + 1e-9, `outside: ${where}`);
+      }
+      list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
+        const overlap = a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
+        assert.ok(!overlap, `${a.id} overlaps ${b.id} in ${JSON.stringify(s)} at ts ${ts}, right ${right}`);
+      }));
+    }
+  }
+});
+
+test('view: which controls exist in each state', () => {
+  const ids = (s) => buildControls({ ts: 44, right: 850, ...s }).map((c) => c.id);
+  assert.deepEqual(ids({ screen: 'select' }), ['dog:barbie', 'dog:lula', 'dog:milo']);
+  assert.deepEqual(ids({ screen: 'game', view: 'chests' }), ['tab:chests', 'tab:collection', 'tab:runway', 'chest:0', 'chest:1', 'chest:2']);
+  assert.ok(ids({ screen: 'game', view: 'chests', needGo: true }).includes('goRunway'));
+  assert.ok(!ids({ screen: 'game', view: 'chests' }).includes('goRunway'));
+  assert.deepEqual(ids({ screen: 'game', view: 'chests', modal: 'reveal' }), ['equip', 'continue']);
+  assert.deepEqual(ids({ screen: 'game', view: 'runway', modal: 'result' }), ['useLook', 'nextTheme']);
+  assert.deepEqual(ids({ screen: 'game', view: 'collection' }).slice(3), ['changeDog', 'reset']);
+  const runway = ids({ screen: 'game', view: 'runway' }).slice(3);
+  assert.deepEqual(runway, [...SLOTS.flatMap((s) => [`prev:${s}`, `next:${s}`]), 'show']);
+});
+
+test('view: hitControl finds the control under a point, and null elsewhere', () => {
+  const list = [{ id: 'a', x: 10, y: 10, w: 100, h: 50 }, { id: 'b', x: 120, y: 10, w: 100, h: 50 }];
+  assert.equal(hitControl(list, { x: 10, y: 10 }), 'a');
+  assert.equal(hitControl(list, { x: 110, y: 60 }), 'a');
+  assert.equal(hitControl(list, { x: 150, y: 30 }), 'b');
+  assert.equal(hitControl(list, { x: 115, y: 30 }), null);
+  assert.equal(hitControl(list, { x: 9.9, y: 30 }), null);
+  assert.equal(hitControl([], { x: 1, y: 1 }), null);
+  assert.equal(hitControl(list, null), null);
+});
+
+test('view: arrows move the focus between controls; at an edge it stays; a lost focus goes to the first control', () => {
+  const list = buildControls({ ts: 44, right: 850, screen: 'game', view: 'chests' });
+  assert.equal(moveFocus(list, 'chest:0', 'right'), 'chest:1');
+  assert.equal(moveFocus(list, 'chest:1', 'right'), 'chest:2');
+  assert.equal(moveFocus(list, 'chest:2', 'right'), 'chest:2');
+  assert.equal(moveFocus(list, 'chest:1', 'left'), 'chest:0');
+  assert.equal(moveFocus(list, 'chest:0', 'left'), 'chest:0');
+  assert.equal(moveFocus(list, 'chest:1', 'up').startsWith('tab:'), true);
+  assert.equal(moveFocus(list, 'tab:chests', 'right'), 'tab:collection');
+  assert.equal(moveFocus(list, 'tab:chests', 'down').startsWith('chest:'), true);
+  assert.equal(moveFocus(list, 'nope', 'left'), list[0].id);
+  assert.equal(moveFocus([], 'x', 'left'), null);
+  const runway = buildControls({ ts: 44, right: 850, screen: 'game', view: 'runway' });
+  assert.equal(moveFocus(runway, 'prev:bow', 'right'), 'next:bow');
+  assert.equal(moveFocus(runway, 'next:bow', 'down'), 'next:wings');
+  assert.equal(moveFocus(runway, 'next:wings', 'down'), 'show');
+  assert.match(moveFocus(runway, 'show', 'up'), /^(prev|next):/);
+  for (const c of runway) for (const d of ['left', 'right', 'up', 'down']) assert.ok(runway.some((x) => x.id === moveFocus(runway, c.id, d)));
+});
+
+test('view: cycleOption walks only the given owned options and wraps both ways', () => {
+  assert.equal(cycleOption(['pink', 'gold'], 'pink', 1), 'gold');
+  assert.equal(cycleOption(['pink', 'gold'], 'gold', 1), 'pink');
+  assert.equal(cycleOption(['pink', 'gold'], 'pink', -1), 'gold');
+  assert.equal(cycleOption(['pink', 'sky', 'gold'], 'sky', -1), 'pink');
+  assert.equal(cycleOption(['pink'], 'pink', 1), 'pink');
+  assert.equal(cycleOption(['pink', 'gold'], 'mint', 1), 'pink');
+  assert.equal(cycleOption([], 'x', 1), 'x');
+  const state = { ...newState('barbie'), owned: ['bow:gold'] };
+  assert.deepEqual(ownedBySlot(state).bow, ['pink', 'gold']);
+  assert.equal(cycleOption(ownedBySlot(state).bow, 'pink', 1), 'gold');
+});
+
+test('view: counters count up without overshooting, and snap when asked', () => {
+  assert.equal(stepCounter(3, 3, 0.1, 6), 3);
+  assert.equal(stepCounter(3, 8, 0.1, 6), 3.6);
+  assert.equal(stepCounter(3, 8, 10, 6), 8);
+  assert.equal(stepCounter(8, 3, 0.1, 6), 7.4);
+  assert.equal(stepCounter(8, 3, 10, 6), 3);
+  assert.equal(stepCounter(3, 8, 0.1, Infinity), 8);
+  assert.equal(approach(0, 1, 0.1, 8) > 0 && approach(0, 1, 0.1, 8) < 1, true);
+  assert.equal(approach(0.9999, 1, 0.1, 8), 1);
+  assert.equal(approach(1, 0, 1000, 8), 0);
+  assert.ok(approach(0, 1, 0.2, 8) > approach(0, 1, 0.1, 8));
+});
+
+test('view: the pity bar says how many chests are left for the guaranteed rare', () => {
+  assert.deepEqual(pityLeft({ pityRare: 0 }), { left: 7, fraction: 0, next: false });
+  const six = pityLeft({ pityRare: 6 });
+  assert.deepEqual([six.left, six.next], [1, true]);
+  assert.ok(Math.abs(six.fraction - 6 / 7) < 1e-9);
+  assert.ok(pityLeft({ pityRare: 3 }).fraction > 0 && pityLeft({ pityRare: 3 }).fraction < 1);
+  assert.equal(pityLeft({ pityRare: 99 }).left, 1);
+});
+
+test('view: the reveal is instant under reduced motion, with no shake, no flash and no shower', () => {
+  for (const r of RARITIES) {
+    const at = revealAt(r, 0, true);
+    assert.equal(at.phase, 'done');
+    assert.deepEqual([at.shake, at.flash, at.squash, at.showerRate], [0, 0, 1, 0]);
+    assert.equal(at.lid, 1);
+    assert.equal(revealReady(r, 0, true), true);
+    assert.equal(revealAt(r, 5, true).phase, 'done');
+  }
+});
+
+test('view: the reveal anticipates, pops the lid with an overshoot and settles, by rarity', () => {
+  const t0 = revealAt('common', 0, false);
+  assert.equal(t0.phase, 'anticipate');
+  assert.equal(t0.lid, 0);
+  const mid = revealAt('common', REVEAL.anticipate * 0.75, false);
+  assert.ok(mid.squash < 1 && mid.squash > 0.8, `squash ${mid.squash}`);
+  assert.equal(revealAt('common', REVEAL.anticipate + 0.01, false).phase, 'pop');
+  const lids = Array.from({ length: 40 }, (_, i) => revealAt('rare', REVEAL.anticipate + (REVEAL.pop * i) / 39, false).lid);
+  assert.ok(Math.max(...lids) > 1, 'easeOutBack overshoots');
+  assert.ok(Math.abs(lids.at(-1) - 1) < 1e-9);
+  assert.equal(revealAt('rare', REVEAL.anticipate + REVEAL.pop + 0.01, false).phase, 'burst');
+  assert.equal(revealAt('rare', 10, false).phase, 'done');
+  assert.equal(revealAt('magic', 10, false).lid, 1);
+  assert.equal(revealReady('magic', 0.1, false), false);
+  assert.equal(revealReady('magic', REVEAL.anticipate + REVEAL.pop + 0.01, false), true);
+});
+
+test('view: magic gets the longest sparkle shower, common none; no full-screen flash and at most 3 flashes per second', () => {
+  const shower = (r) => REVEAL.rarity[r].shower;
+  assert.equal(shower('common'), 0);
+  assert.ok(shower('rare') > 0 && shower('magic') > shower('rare'));
+  assert.ok(REVEAL.rarity.magic.burst > REVEAL.rarity.rare.burst && REVEAL.rarity.rare.burst > REVEAL.rarity.common.burst);
+  for (const r of RARITIES) {
+    let peak = 0;
+    const edges = [];
+    let was = 0;
+    for (let t = 0; t < 6; t += 0.01) {
+      const f = revealAt(r, t, false).flash;
+      assert.ok(f >= 0 && f <= REVEAL.flashMax, `${r} flash ${f}`);
+      peak = Math.max(peak, f);
+      if (f > 0.05 && was <= 0.05) edges.push(t);
+      was = f;
+    }
+    assert.ok(REVEAL.flashMax <= 0.7, 'a glow around the chest, never a white-out');
+    for (const e of edges) assert.ok(edges.filter((x) => x >= e && x < e + 1).length <= 3, `${r}: more than 3 flashes in a second`);
+    assert.equal(r === 'common' ? peak === 0 : peak > 0, true, r);
+  }
+  assert.equal(revealAt('magic', REVEAL.anticipate + REVEAL.pop + 0.3, false).showerRate > 0, true);
+  assert.equal(revealAt('common', REVEAL.anticipate + REVEAL.pop + 0.3, false).showerRate, 0);
+  assert.equal(revealAt('magic', 10, false).showerRate, 0);
+});
+
+test('view: two taps to erase, the second only within the window', () => {
+  let r = tapReset(0, 1000);
+  assert.deepEqual([r.fire, r.armedUntil > 1000], [false, true]);
+  const again = tapReset(r.armedUntil, 1000 + 500);
+  assert.deepEqual([again.fire, again.armedUntil], [true, 0]);
+  const late = tapReset(r.armedUntil, r.armedUntil + 1);
+  assert.deepEqual([late.fire, late.armedUntil > r.armedUntil], [false, true]);
+});
+
+test('view: floating text rises and fades; reduced motion keeps it still', () => {
+  const a = floatAt(0, 1, false);
+  const b = floatAt(0.5, 1, false);
+  assert.ok(a.alpha > b.alpha && b.rise > a.rise);
+  assert.equal(floatAt(1, 1, false).alpha, 0);
+  assert.deepEqual([floatAt(0.5, 1, true).rise, floatAt(0.5, 1, true).alpha > 0], [0, true]);
+  assert.equal(fill('+{n} brillos', { n: 3 }), '+3 brillos');
+  assert.equal(fill('a {x} {x}', { x: 'b' }), 'a b b');
+  assert.equal(fill('keep {y}', { x: 1 }), 'keep {y}');
+});
+
+test('view: the layouts leave room for their rows', () => {
+  for (const { ts, right } of CASES) {
+    const c = collectionLayout({ ts, right });
+    assert.equal(c.rows.length, 4);
+    assert.deepEqual(c.rows.map((r) => r.cells.length), SLOTS.map((s) => PIECES.filter((p) => p.slot === s).length));
+    assert.ok(c.rows.every((r) => r.cells.every((x) => x.h > 30 && x.x + x.w <= W)));
+    assert.ok(c.rows.at(-1).cells[0].y + c.rows.at(-1).cells[0].h <= c.odds.y);
+    const w = runwayLayout({ ts, right });
+    assert.ok(w.dog.r > 40 && w.dog.cy + w.dog.r * 1.1 <= w.show.y + 1, `dog fits above Desfilar at ts ${ts} right ${right}`);
+    const k = chestsLayout({ ts, right, needGo: true });
+    assert.ok(k.chests.every((x) => x.h >= ts) && k.go.y >= k.chests[0].y + k.chests[0].h);
+  }
+});
+
+// ---- strings.js: es/en parity and touch wording ----
+import * as strings from '../src/game/style-chests/strings.js';
+
+const leaves = (o, path = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? leaves(v, `${path}${k}.`) : [[`${path}${k}`, v]]));
+
+test('strings: es and en have the same keys, no empty text, and the registry-facing page fields', () => {
+  assert.deepEqual(leaves(strings.es).map(([k]) => k), leaves(strings.en).map(([k]) => k));
+  for (const lang of [strings.es, strings.en]) {
+    for (const [k, v] of leaves(lang)) assert.ok(typeof v === 'string' && v.trim(), `${k} is empty`);
+    for (const key of ['title', 'card', 'howTo', 'controls', 'controlsTouch', 'canvasLabel']) assert.equal(typeof lang[key], 'string', key);
+  }
+  assert.equal(strings.es.title, 'Cofres de Estilo');
+  assert.equal(strings.en.title, 'Style Chests');
+  assert.deepEqual(Object.keys(strings.es.game.rarity), ['common', 'rare', 'magic']);
+  assert.deepEqual(Object.keys(strings.es.game.pieces).sort(), [...SLOTS.flatMap((s) => LOOK_OPTIONS[s].map((o) => `${s}:${o}`))].sort());
+  assert.deepEqual(Object.keys(strings.es.game.themes), THEMES.map((t) => t.id));
+  assert.deepEqual(strings.es.game.rarity, { common: 'Común', rare: 'Rara', magic: 'Mágica' });
+});
+
+test('strings: every *Touch text names no key (Enter, Esc, Space, P, E, M, arrows, WASD, A/D, 1 2 3)', () => {
+  const KEYS = /\b(Enter|Esc|Escape|Space|Espacio|WASD|A\/D|P|E|M|flechas?|arrows?|teclas?|keys?)\b|[←→↑↓]|1 2 3/;
+  let touch = 0;
+  for (const lang of [strings.es, strings.en]) {
+    for (const [k, v] of leaves(lang)) {
+      if (!k.endsWith('Touch')) continue;
+      touch += 1;
+      assert.doesNotMatch(v, KEYS, `${k}: ${v}`);
+      assert.ok(leaves(lang).some(([plain]) => plain === k.slice(0, -5)), `${k} has no plain twin`);
+    }
+  }
+  assert.ok(touch >= 8, `only ${touch} touch strings`);
+});
+
+test('strings: the odds text says base odds and mentions the guarantee, with the real numbers', () => {
+  for (const [lang, base, guarantee] of [[strings.es.game, 'probabilidades base', 'garant'], [strings.en.game, 'base odds', 'guarantee']]) {
+    const odds = fill(lang.odds, { common: ODDS.common, rare: ODDS.rare, magic: ODDS.magic });
+    assert.ok(odds.toLowerCase().includes(base), odds);
+    assert.ok(odds.includes('70') && odds.includes('25') && odds.includes('5%'), odds);
+    const g = fill(lang.oddsGuarantee, { rare: PITY.rare, magic: PITY.magic });
+    assert.ok(g.toLowerCase().includes(guarantee) && g.includes('7') && g.includes('20'), g);
+    assert.doesNotMatch(odds + g, /\{/);
+  }
+});
