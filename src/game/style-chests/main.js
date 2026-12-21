@@ -6,7 +6,7 @@ import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, saveLook, DOGS } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
-import { measureReserve } from '../safe-area.js';
+import { measureReserve, measureReserveBottom } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
 import { SLOTS, DEFAULTS, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS_PER_TICKET } from './data.js';
 import { canOpen, rollChest, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete } from './logic.js';
@@ -329,7 +329,7 @@ function start() {
   const ui = {
     screen: 'select', view: 'chests', focus: null, showFocus: false, pressed: null, clock: 0, paused: false,
     chosen: Math.max(0, DOGS.indexOf(state.dog)), look: { ...DEFAULTS }, themeId: nextTheme(state),
-    reveal: null, result: null, armedUntil: 0, toast: null, reserve: 0, ts: 44,
+    reveal: null, result: null, armedUntil: 0, toast: null, reserve: 0, reserveBottom: 0, ts: 44,
   };
   let fx = { particles: [], floats: [] };
   const shown = { tickets: state.tickets, brillos: state.brillos, pity: pityLeft(state).fraction, ticketPulse: 0, brilloPulse: 0 };
@@ -512,14 +512,14 @@ function start() {
     if (rv) {
       rv.t += dt;
       const at = revealAt(rv.roll.rarity, rv.t, reduced);
-      if (!rv.popped && at.phase !== 'anticipate') afterPop(revealLayout({ ts: ui.ts, right: W - Math.max(20, ui.reserve) }));
+      if (!rv.popped && at.phase !== 'anticipate') afterPop(revealLayout({ ts: ui.ts, right: W - Math.max(20, ui.reserve), bottom: ui.reserveBottom }));
       if (!rv.popped) {
         targetTickets -= rv.roll.ticketsFromBrillos;
         targetBrillos = rv.prev.brillos;
         targetPity = rv.prev.pity;
       }
       if (at.showerRate > 0) {
-        const l = revealLayout({ ts: ui.ts, right: W - Math.max(20, ui.reserve) });
+        const l = revealLayout({ ts: ui.ts, right: W - Math.max(20, ui.reserve), bottom: ui.reserveBottom });
         const n = Math.round(at.showerRate * dt + Math.random() * 0.5);
         for (let i = 0; i < n; i += 1) spawn(fx, l.panel.x + 20 + Math.random() * 400, l.panel.y + 6, 1, 40, rv.roll.rarity, Math.random, 190);
       }
@@ -572,7 +572,7 @@ function start() {
 
   const drawChests = (right) => {
     const needGo = !canOpen(state);
-    const l = chestsLayout({ ts: ui.ts, right, needGo });
+    const l = chestsLayout({ ts: ui.ts, right, bottom: ui.reserveBottom, needGo });
     // pity bar
     const { pity } = l;
     const pl = pityLeft(state);
@@ -619,7 +619,7 @@ function start() {
   };
 
   const drawCollection = (right) => {
-    const l = collectionLayout({ ts: ui.ts, right });
+    const l = collectionLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
     const prog = collectionProgress(state);
     text(ctx, fill(strings.progress, { n: prog.owned, total: prog.total }), l.progress.x + 4, l.progress.y + 11, 20, PINK, 'left', 300);
     if (!save.persistent) text(ctx, strings.storageOff, right, l.progress.y + 11, 13, '#b3261e', 'right', Math.max(100, right - 340));
@@ -652,7 +652,7 @@ function start() {
   };
 
   const drawRunway = (right) => {
-    const l = runwayLayout({ ts: ui.ts, right });
+    const l = runwayLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
     const theme = THEMES.find((t) => t.id === ui.themeId);
     text(ctx, strings.themes[theme.id], l.theme.cx, l.theme.y, 24, PINK, 'center', 300);
     for (let i = 0; i < 3; i += 1) star(ctx, l.theme.cx + (i - 1) * 30, l.theme.starsY, 24, i < (state.stars[theme.id] ?? 0));
@@ -708,7 +708,7 @@ function start() {
     const rv = ui.reveal;
     const { rarity, piece } = rv.roll;
     const at = revealAt(rarity, rv.t, reduced);
-    const l = revealLayout({ ts: ui.ts, right });
+    const l = revealLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
     const color = RARITY_COLOR[rarity];
     ctx.fillStyle = 'rgba(60,20,90,0.3)';
     ctx.fillRect(0, 0, W, H);
@@ -741,7 +741,7 @@ function start() {
 
   const drawResult = (right) => {
     const rs = ui.result;
-    const l = resultLayout({ ts: ui.ts, right });
+    const l = resultLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
     ctx.fillStyle = 'rgba(60,20,90,0.3)';
     ctx.fillRect(0, 0, W, H);
     panel(ctx, l.panel.x, l.panel.y, l.panel.w, l.panel.h, 'rgba(255,255,255,0.96)');
@@ -803,7 +803,7 @@ function start() {
       if (modal() === 'reveal') drawReveal(right);
       else if (ui.result) drawResult(right);
       drawFx(ctx, fx, reduced);
-      if (ui.toast) text(ctx, ui.toast.text, W / 2, H - 6 - ui.ts - 10, 18, '#b3261e', 'center', W - 80);
+      if (ui.toast) text(ctx, ui.toast.text, W / 2, H - ui.reserveBottom - 6 - ui.ts - 10, 18, '#b3261e', 'center', W - 80);
     }
     if (isPaused()) {
       drawPauseOverlay(ctx, W, H, strings.paused);
@@ -817,9 +817,10 @@ function start() {
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
     ui.ts = controlUnits(canvas.clientWidth);
+    ui.reserveBottom = measureReserveBottom(root, canvas);
     ui.reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
     if (!isPaused()) step(dt);
-    controls = buildControls({ screen: ui.screen, view: ui.view, ts: ui.ts, right: W - Math.max(20, ui.reserve), modal: modal(), needGo: !canOpen(state) });
+    controls = buildControls({ screen: ui.screen, view: ui.view, ts: ui.ts, right: W - Math.max(20, ui.reserve), bottom: ui.reserveBottom, modal: modal(), needGo: !canOpen(state) });
     if (!controls.some((c) => c.id === ui.focus)) ui.focus = ui.screen === 'select' ? `dog:${DOGS[ui.chosen]}` : defaultFocus();
     if (ui.screen === 'select' && ui.focus?.startsWith('dog:')) ui.chosen = Math.max(0, DOGS.indexOf(ui.focus.slice(4)));
     render();

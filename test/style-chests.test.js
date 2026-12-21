@@ -342,7 +342,8 @@ test('view: control units are 44 CSS px at the current scale, never below 44 uni
 
 const CASES = [];
 for (const ts of [44, 60, 118]) for (const right of [940, 850]) CASES.push({ ts, right });
-CASES.push({ ts: 44, right: 576 }, { ts: 60, right: 576 }); // a phone at 118 units never has a reserve: its page buttons sit above the canvas
+CASES.push({ ts: 44, right: 576 }, { ts: 60, right: 576 });
+const BOTTOMS = [0, 20, 28]; // a phone at 118 units never has a reserve: its page buttons sit above the canvas
 
 test('view: the tab bar and counters stay inside the free width and every tab is at least ts', () => {
   for (const { ts, right } of CASES) {
@@ -366,22 +367,33 @@ const STATES = [
 ];
 
 test('view: every control of every screen is at least ts, inside the canvas and clear of the others', () => {
-  for (const { ts, right } of CASES) {
+  for (const { ts, right } of CASES) for (const bottom of BOTTOMS) {
     for (const s of STATES) {
-      const list = buildControls({ ts, right, ...s });
+      const list = buildControls({ ts, right, bottom, ...s });
       assert.ok(list.length > 0);
       const ids = list.map((c) => c.id);
       assert.equal(new Set(ids).size, ids.length, `duplicate ids ${ids}`);
       for (const c of list) {
-        const where = `${c.id} in ${JSON.stringify(s)} at ts ${ts}, right ${right}: ${[c.x, c.y, c.w, c.h].map(Math.round)}`;
+        const where = `${c.id} in ${JSON.stringify(s)} at ts ${ts}, right ${right}, bottom ${bottom}: ${[c.x, c.y, c.w, c.h].map(Math.round)}`;
         assert.ok(c.w >= ts - 1e-9 && c.h >= ts - 1e-9, `too small: ${where}`);
-        assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= W + 1e-9 && c.y + c.h <= H + 1e-9, `outside: ${where}`);
+        assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.w <= W + 1e-9 && c.y + c.h <= H - bottom + 1e-9, `outside: ${where}`);
       }
       list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
         const overlap = a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
-        assert.ok(!overlap, `${a.id} overlaps ${b.id} in ${JSON.stringify(s)} at ts ${ts}, right ${right}`);
+        assert.ok(!overlap, `${a.id} overlaps ${b.id} in ${JSON.stringify(s)} at ts ${ts}, right ${right}, bottom ${bottom}`);
       }));
     }
+  }
+});
+
+test('view: with a 28 unit bottom reserve no control and no hint reaches into the strip', () => {
+  for (const s of STATES) for (const c of buildControls({ ts: 44, right: 850, bottom: 28, ...s })) assert.ok(c.y + c.h <= H - 28 + 1e-9, `${c.id} in ${JSON.stringify(s)}`);
+  for (const bottom of BOTTOMS) for (const needGo of [false, true]) {
+    const k = chestsLayout({ ts: 44, right: 850, bottom, needGo });
+    const shelfEnd = k.chests[0].y + k.chests[0].h - 14 + 26;
+    assert.ok(k.hint.y - 9 >= shelfEnd + 4, `hint clear of the shelf (bottom ${bottom})`);
+    assert.ok(k.hint.y + 9 <= H - bottom, `hint above the strip (bottom ${bottom})`);
+    if (k.go) assert.ok(k.hint.y + 9 <= k.go.y, 'hint above the Go button');
   }
 });
 

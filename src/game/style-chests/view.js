@@ -7,7 +7,8 @@
 //   cycleOption, stepCounter, approach, pityLeft, tapReset, floatAt, fill -> small pure reducers
 //   REVEAL, revealAt, revealReady -> the chest-opening timeline by rarity (anticipation, lid pop, burst, flashes)
 // `ts` is the minimum control size in canvas units (controlUnits at the current scale); `right` is where the HUD
-// must stop (W minus the space the page buttons cover, see safe-area.js).
+// must stop (W minus the space the page buttons cover, see safe-area.js); `bottom` is the strip kept free at the
+// bottom (canvas units, default 0). The hint under the shelf is `hint` of chestsLayout; its text ends above H - bottom.
 import { pickLayout } from '../characters/pick.js';
 import { characters } from '../characters/index.js';
 import { easeOutBack } from '../feel.js';
@@ -17,7 +18,7 @@ export const W = 960;
 export const H = 540;
 export const VIEWS = ['chests', 'collection', 'runway'];
 const PAD = 20;
-const BOTTOM = H - 10;
+const BOTTOM = H - 10; // minus `bottom` (the page controls strip over the canvas, see safe-area.js reservedBottom)
 
 export const controlUnits = (clientWidth, cssPx = 44) => (clientWidth > 0 ? Math.max(cssPx, (cssPx * W) / clientWidth) : cssPx);
 
@@ -40,24 +41,26 @@ export function frame({ ts, right }) {
   return { tabs, counters, top, right, single };
 }
 
-export function chestsLayout({ ts, right, needGo = false }) {
+export function chestsLayout({ ts, right, needGo = false, bottom = 0 }) {
+  const BOT = BOTTOM - bottom;
   const f = frame({ ts, right });
   const pity = { x: PAD, y: f.top, w: Math.min(520, right - PAD), h: 24 };
   const y0 = pity.y + pity.h + 12;
   const goH = needGo ? ts + 10 : 0;
-  const h = Math.min(230, BOTTOM - y0 - 28 - goH);
+  const h = Math.min(230, BOT - y0 - 28 - goH);
   const w = 240;
   const gap = 24;
   const x0 = (W - (3 * w + 2 * gap)) / 2;
   const chests = [0, 1, 2].map((i) => ({ id: `chest:${i}`, x: x0 + i * (w + gap), y: y0, w, h }));
-  const go = needGo ? { id: 'goRunway', x: W / 2 - 160, y: BOTTOM - ts, w: 320, h: ts } : null;
-  return { frame: f, pity, chests, go, hint: { x: W / 2, y: y0 + h + 14 } };
+  const go = needGo ? { id: 'goRunway', x: W / 2 - 160, y: BOT - ts, w: 320, h: ts } : null;
+  return { frame: f, pity, chests, go, hint: { x: W / 2, y: y0 + h + 26 } };
 }
 
-export function collectionLayout({ ts, right }) {
+export function collectionLayout({ ts, right, bottom = 0 }) {
+  const BOT = BOTTOM - bottom;
   const f = frame({ ts, right });
-  const changeDog = { id: 'changeDog', x: PAD, y: BOTTOM - ts, w: 270, h: ts };
-  const reset = { id: 'reset', x: PAD + 282, y: BOTTOM - ts, w: 270, h: ts };
+  const changeDog = { id: 'changeDog', x: PAD, y: BOT - ts, w: 270, h: ts };
+  const reset = { id: 'reset', x: PAD + 282, y: BOT - ts, w: 270, h: ts };
   const odds = { x: PAD, y: changeDog.y - 44, w: W - 2 * PAD, h: 38 };
   const progress = { x: PAD, y: f.top, h: 22 };
   const gridTop = f.top + 26;
@@ -72,9 +75,10 @@ export function collectionLayout({ ts, right }) {
   return { frame: f, rows, odds, progress, changeDog, reset };
 }
 
-export function runwayLayout({ ts, right }) {
+export function runwayLayout({ ts, right, bottom = 0 }) {
+  const BOT = BOTTOM - bottom;
   const f = frame({ ts, right });
-  const show = { id: 'show', x: W / 2 - 150, y: BOTTOM - ts, w: 300, h: ts };
+  const show = { id: 'show', x: W / 2 - 150, y: BOT - ts, w: 300, h: ts };
   const colW = Math.max(250, 2 * ts + 130);
   const rowH = Math.max(ts, Math.min(96, (show.y - 8 - f.top - 8) / 2));
   const slots = SLOTS.map((slot, i) => {
@@ -89,9 +93,10 @@ export function runwayLayout({ ts, right }) {
   return { frame: f, slots, show, theme: { cx: W / 2, y: f.top + 14, starsY: f.top + 44 }, dog: { cx: W / 2, cy: dogTop + availH / 2, r } };
 }
 
-export function revealLayout({ ts, right }) {
+export function revealLayout({ ts, right, bottom = 0 }) {
+  const BOT = BOTTOM - bottom;
   const f = frame({ ts, right });
-  const panel = { x: 60, y: f.top, w: 840, h: BOTTOM - f.top };
+  const panel = { x: 60, y: f.top, w: 840, h: BOT - f.top };
   const colX = panel.x + 450;
   const next = { id: 'continue', x: colX, y: panel.y + panel.h - 16 - ts, w: 360, h: ts };
   const equip = { id: 'equip', x: colX, y: next.y - 10 - ts, w: 360, h: ts };
@@ -99,9 +104,10 @@ export function revealLayout({ ts, right }) {
   return { frame: f, panel, equip, next, dog: { cx: panel.x + 215, cy: panel.y + panel.h / 2 + 10, r }, text: { x: colX + 180, top: panel.y + 16, bottom: equip.y - 8 } };
 }
 
-export function resultLayout({ ts, right }) {
+export function resultLayout({ ts, right, bottom = 0 }) {
+  const BOT = BOTTOM - bottom;
   const f = frame({ ts, right });
-  const panel = { x: 130, y: f.top, w: 700, h: BOTTOM - f.top };
+  const panel = { x: 130, y: f.top, w: 700, h: BOT - f.top };
   const useLook = { id: 'useLook', x: panel.x + 20, y: panel.y + panel.h - 16 - ts, w: 330, h: ts };
   const next = { id: 'nextTheme', x: panel.x + 360, y: useLook.y, w: 320, h: ts };
   const r = Math.max(10, Math.min(120, (panel.h - ts - 52) / 2.4, 79));
@@ -115,26 +121,26 @@ export function selectLayout() {
 const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
 
 // `modal` is 'reveal' or 'result' while one of those panels covers the view: only its buttons answer then.
-export function buildControls({ screen, view, ts, right, modal = null, needGo = false }) {
+export function buildControls({ screen, view, ts, right, bottom = 0, modal = null, needGo = false }) {
   if (screen === 'select') return selectLayout().map((c) => ({ id: `dog:${c.id}`, x: c.x, y: c.y, w: c.w, h: c.h }));
   if (modal === 'reveal') {
-    const l = revealLayout({ ts, right });
+    const l = revealLayout({ ts, right, bottom });
     return [rect(l.equip), rect(l.next)];
   }
   if (modal === 'result') {
-    const l = resultLayout({ ts, right });
+    const l = resultLayout({ ts, right, bottom });
     return [rect(l.useLook), rect(l.next)];
   }
   const tabs = frame({ ts, right }).tabs.map(rect);
   if (view === 'chests') {
-    const l = chestsLayout({ ts, right, needGo });
+    const l = chestsLayout({ ts, right, bottom, needGo });
     return [...tabs, ...l.chests.map(rect), ...(l.go ? [rect(l.go)] : [])];
   }
   if (view === 'collection') {
-    const l = collectionLayout({ ts, right });
+    const l = collectionLayout({ ts, right, bottom });
     return [...tabs, rect(l.changeDog), rect(l.reset)];
   }
-  const l = runwayLayout({ ts, right });
+  const l = runwayLayout({ ts, right, bottom });
   return [...tabs, ...l.slots.flatMap((s) => [rect(s.prev), rect(s.next)]), rect(l.show)];
 }
 

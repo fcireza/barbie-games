@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reservedRight, overlapsCanvas } from '../src/game/safe-area.js';
+import { reservedRight, reservedBottom, overlapsCanvas, measureReserveBottom } from '../src/game/safe-area.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 
@@ -55,4 +55,36 @@ test('overlapsCanvas: a button below or beside the canvas does not overlap', () 
 test('overlapsCanvas: missing or non-finite rects do not overlap', () => {
   assert.equal(overlapsCanvas(null, canvasRect), false);
   assert.equal(overlapsCanvas(box(NaN, 0, 10, 10), canvasRect), false);
+});
+
+// ---- reservedBottom: the controls strip over the bottom of the canvas ----
+test('reservedBottom: a 26px strip over the bottom of a 1280x800 canvas reserves its height plus the margin', () => {
+  // canvas 960x540 shown at 1066x600 CSS px, strip 26px tall flush with the canvas bottom
+  const r = reservedBottom({ canvasH: 540, clientH: 600, canvasTop: 100, stripTop: 700 - 26 });
+  near(r, (26 + 6) * 540 / 600);
+});
+
+test('reservedBottom: a strip below or not over the canvas reserves nothing', () => {
+  assert.equal(reservedBottom({ canvasH: 540, clientH: 600, canvasTop: 100, stripTop: 700 }), 0);
+  assert.equal(reservedBottom({ canvasH: 540, clientH: 600, canvasTop: 100, stripTop: 760 }), 0);
+});
+
+test('reservedBottom: NaN or zero height reserves nothing', () => {
+  assert.equal(reservedBottom({ canvasH: 540, clientH: NaN, canvasTop: 0, stripTop: 10 }), 0);
+  assert.equal(reservedBottom({ canvasH: 540, clientH: 0, canvasTop: 0, stripTop: 10 }), 0);
+  assert.equal(reservedBottom({ canvasH: 540, clientH: 600, canvasTop: 0, stripTop: NaN }), 0);
+  assert.equal(reservedBottom({ canvasH: NaN, clientH: 600, canvasTop: 0, stripTop: 10 }), 0);
+});
+
+test('reservedBottom: never more than 20% of the canvas height', () => {
+  near(reservedBottom({ canvasH: 540, clientH: 600, canvasTop: 0, stripTop: 100 }), 108);
+});
+
+test('measureReserveBottom: reads .game-controls and ignores a strip outside the canvas', () => {
+  const el = (r) => ({ getBoundingClientRect: () => r });
+  const canvas = { height: 540, getBoundingClientRect: () => ({ ...box(0, 100, 1066, 700), width: 1066, height: 600 }) };
+  const withStrip = (r) => ({ querySelector: (sel) => (sel === '.game-controls' ? el(r) : null) });
+  near(measureReserveBottom(withStrip(box(0, 674, 1066, 700)), canvas), (26 + 6) * 540 / 600);
+  assert.equal(measureReserveBottom(withStrip(box(0, 700, 1066, 726)), canvas), 0);
+  assert.equal(measureReserveBottom({ querySelector: () => null }, canvas), 0);
 });

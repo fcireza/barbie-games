@@ -37,3 +37,26 @@ export function measureReserve(container, canvas) {
     buttonsLeft: lefts.length ? Math.min(...lefts) : NaN,
   });
 }
+
+const MAX_BOTTOM_SHARE = 0.2; // the strip must never swallow the playfield
+
+// Canvas units, from the bottom edge, to keep free of controls under the page's controls strip. Inputs but canvasH are CSS pixels.
+export function reservedBottom({ canvasH, clientH, canvasTop, stripTop, margin = 6 }) {
+  if (![canvasH, clientH, canvasTop, stripTop, margin].every(Number.isFinite) || clientH <= 0) return 0;
+  if (stripTop >= canvasTop + clientH) return 0;
+  const scale = canvasH / clientH;
+  const covered = Math.max(0, canvasH - (stripTop - canvasTop) * scale);
+  return Math.min(canvasH * MAX_BOTTOM_SHARE, covered + margin * scale);
+}
+
+// Reads `.game-controls` inside `container`; only a strip that overlaps the canvas counts (on small screens it sits below it).
+export function measureReserveBottom(container, canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const strip = container.querySelector('.game-controls')?.getBoundingClientRect();
+  return reservedBottom({
+    canvasH: canvas.height,
+    clientH: rect.height,
+    canvasTop: rect.top,
+    stripTop: overlapsCanvas(strip, rect) ? strip.top : NaN,
+  });
+}
