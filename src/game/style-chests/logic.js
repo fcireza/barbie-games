@@ -19,17 +19,22 @@
 //   tierValueHint(state, tier)   -> { unownedRarePieces, unownedMagicPieces, chanceNew 0..1 }: the chance that one roll of the
 //                                     tier gives a piece not owned yet, from the tier's base odds (pity is not counted)
 //   ownedBySlot(state)           -> { slot: [optionId] } owned options per slot, defaults first
-//   collectionProgress(state)    -> { owned, total } pieces (defaults not counted; total 15)
-//   scoreLook(look, themeId)     -> { score, matches, bonusComplete } (matches = slots matching the theme)
+//   collectionProgress(state)    -> { owned, total } pieces (defaults not counted; total 21: 15 clothes + 6 backdrops)
+//   collectionByKind(state)      -> { clothing: { owned, total: 15 }, scenes: { owned, total: 6 } }
+//   ownedScenes(state)           -> the owned backdrop option ids (BACKDROPS order); the stage is implied, never listed
+//   sceneFor(state, themeId)     -> the backdrop id to draw for that theme: its own if owned, else DEFAULT_BACKDROP ('stage')
+//   scoreLook(look, themeId)     -> { score, matches, bonusComplete, sceneBonus } (matches = slots matching the theme);
+//                                     an optional look.backdrop equal to the theme's own backdrop adds SCENE_BONUS (3)
 //   starsFor(score)              -> 1 | 2 | 3
-//   breakdown(look, themeId)     -> { slots: { slot: { liked, rarityPoints, points } }, setBonus 0|2, score, stars, nextStars 2|3|null,
-//                                     pointsToNext|null } the live jury meter; sums to scoreLook's score
+//   breakdown(look, themeId)     -> { slots: { slot: { liked, rarityPoints, points } }, setBonus 0|2, scene: { owned, points 0|3 }, score, stars, nextStars 2|3|null,
+//                                     pointsToNext|null } the live jury meter; sums (slots + setBonus + scene) to scoreLook's score
 //   refill(state, now)           -> state: free tickets accrue only while tickets < FREE_TICKET_CAP, one per
 //                                     FREE_TICKET_MS (`now` in ms is injected; rollChest/performShow never read the clock)
 //   nextFreeIn(state, now)       -> ms until the next free ticket, or null when none is pending (tickets >= cap)
-//   performShow(state, themeId, look) -> { state, score, stars, ticketsEarned } or, on a look using a piece
+//   performShow(state, themeId, look) -> { state, score, stars, ticketsEarned, sceneBonus } (the scene comes from sceneFor, never
+//                                     from the caller) or, on a look using a piece
 //                                     not owned / invalid / unknown theme, { state (same), score:0, stars:0,
-//                                     ticketsEarned:0, error: 'not-owned'|'invalid-look'|'unknown-theme' }
+//                                     ticketsEarned:0, sceneBonus:0, error: 'not-owned'|'invalid-look'|'unknown-theme' }
 //                                     Tickets are paid only for milestones: every level above the stored best of the
 //                                     theme that this show reaches pays MILESTONE_TICKETS[level] (0 -> 3 pays 1+1+2 = 4);
 //                                     a show with stars <= the stored best pays 0 and the best stays.
@@ -39,7 +44,7 @@
 // ticketsFromBrillos and pityTriggered, so the screen decides bursts, "+n brillos" and the converted ticket.
 import { DOGS } from '../look.js';
 import {
-  SLOTS, DEFAULTS, RARITIES, PIECES, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS, BRILLOS_PER_TICKET,
+  SLOTS, DEFAULTS, RARITIES, PIECES, CLOTHING_PIECES, BACKDROP_PIECES, DEFAULT_BACKDROP, SCENE_BONUS, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS, BRILLOS_PER_TICKET,
   START_TICKETS, STAR_THRESHOLDS, MAX_COUNT, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP,
 } from './data.js';
 
@@ -149,6 +154,19 @@ export const collectionProgress = (state) => ({
   total: PIECES.length,
 });
 
+export const collectionByKind = (state) => ({
+  clothing: { owned: CLOTHING_PIECES.filter((p) => state.owned.includes(p.id)).length, total: CLOTHING_PIECES.length },
+  scenes: { owned: BACKDROP_PIECES.filter((p) => state.owned.includes(p.id)).length, total: BACKDROP_PIECES.length },
+});
+
+export const ownedScenes = (state) => BACKDROP_PIECES.filter((p) => state.owned.includes(p.id)).map((p) => p.option);
+
+// The scene to draw for a theme: its own backdrop once owned, else the default stage.
+export function sceneFor(state, themeId) {
+  const backdrop = THEMES.find((t) => t.id === themeId)?.backdrop;
+  return backdrop && state.owned.includes(`backdrop:${backdrop}`) ? backdrop : DEFAULT_BACKDROP;
+}
+
 const RARITY_BONUS = { common: 0, rare: 1, magic: 2 };
 
 export function scoreLook(look, themeId) {
@@ -169,7 +187,8 @@ export function scoreLook(look, themeId) {
   }
   const bonusComplete = filled === SLOTS.length;
   if (bonusComplete) score += 2;
-  return { score, matches, bonusComplete };
+  const sceneBonus = theme && look?.backdrop === theme.backdrop ? SCENE_BONUS : 0;
+  return { score: score + sceneBonus, matches, bonusComplete, sceneBonus };
 }
 
 // The jury's reasoning, live: the same rules as scoreLook, split per slot. Pure; the sum of the slot points and the
@@ -190,17 +209,19 @@ export function breakdown(look, themeId) {
     slots[slot] = { liked, rarityPoints, points };
   }
   const setBonus = filled === SLOTS.length ? 2 : 0;
-  score += setBonus;
+  const owned = Boolean(theme) && look?.backdrop === theme.backdrop;
+  const scene = { owned, points: owned ? SCENE_BONUS : 0 };
+  score += setBonus + scene.points;
   const stars = starsFor(score);
   const nextStars = stars === 3 ? null : stars + 1;
   const pointsToNext = nextStars === null ? null : (nextStars === 3 ? STAR_THRESHOLDS.three : STAR_THRESHOLDS.two) - score;
-  return { slots, setBonus, score, stars, nextStars, pointsToNext };
+  return { slots, setBonus, scene, score, stars, nextStars, pointsToNext };
 }
 
 export const starsFor = (score) => (score >= STAR_THRESHOLDS.three ? 3 : score >= STAR_THRESHOLDS.two ? 2 : 1);
 
 export function performShow(state, themeId, look) {
-  const fail = (error) => ({ state, score: 0, stars: 0, ticketsEarned: 0, error });
+  const fail = (error) => ({ state, score: 0, stars: 0, ticketsEarned: 0, sceneBonus: 0, error });
   if (!THEMES.some((t) => t.id === themeId)) return fail('unknown-theme');
   const have = ownedBySlot(state);
   for (const slot of SLOTS) {
@@ -210,7 +231,7 @@ export function performShow(state, themeId, look) {
     if (!known) return fail('invalid-look');
     if (!have[slot].includes(option)) return fail('not-owned');
   }
-  const { score } = scoreLook(look, themeId);
+  const { score, sceneBonus } = scoreLook({ ...look, backdrop: sceneFor(state, themeId) }, themeId);
   const stars = starsFor(score);
   let ticketsEarned = 0;
   for (let level = (state.stars[themeId] ?? 0) + 1; level <= stars; level += 1) ticketsEarned += MILESTONE_TICKETS[level];
@@ -224,6 +245,7 @@ export function performShow(state, themeId, look) {
     score,
     stars,
     ticketsEarned,
+    sceneBonus,
   };
 }
 

@@ -1,26 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_OPTIONS } from '../src/game/look.js';
-import { SLOTS, DEFAULTS, RARITIES, PIECES, THEMES, ODDS, PITY, BRILLOS, BRILLOS_PER_TICKET, START_TICKETS, STAR_THRESHOLDS, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP } from '../src/game/style-chests/data.js';
-import { newState, canOpen, rollChest, ownedBySlot, collectionProgress, scoreLook, starsFor, performShow, nextTheme, isComplete, refill, nextFreeIn } from '../src/game/style-chests/logic.js';
+import { SLOTS, DEFAULTS, RARITIES, PIECES, CLOTHING_PIECES, BACKDROP_PIECES, BACKDROPS, DEFAULT_BACKDROP, SCENE_BONUS, RARITY_TABLE, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS, BRILLOS_PER_TICKET, START_TICKETS, STAR_THRESHOLDS, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP } from '../src/game/style-chests/data.js';
+import { newState, canOpen, rollChest, ownedBySlot, ownedScenes, sceneFor, collectionByKind, collectionProgress, scoreLook, starsFor, performShow, nextTheme, isComplete, refill, nextFreeIn } from '../src/game/style-chests/logic.js';
 import { createSave, KEY, sanitize } from '../src/game/style-chests/save.js';
 
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const seq = (...values) => { let i = 0; return () => values[i++ % values.length]; };
 const deepFreeze = (o) => { Object.values(o).forEach((v) => typeof v === 'object' && v && deepFreeze(v)); return Object.freeze(o); };
-const full = () => ({ ...newState('barbie'), owned: PIECES.map((p) => p.id) });
+const full = () => ({ ...newState('barbie'), owned: PIECES.map((p) => p.id) }); // all 21 (pass 5: 15 clothes + 6 backdrops)
+const clothesOnly = () => ({ ...newState('barbie'), owned: CLOTHING_PIECES.map((p) => p.id) }); // the pre-pass-5 'full': no scene is owned
 const defaultLook = () => ({ ...DEFAULTS });
 const bestLook = (state) => Object.fromEntries(SLOTS.map((s) => [s, ownedBySlot(state)[s].at(-1)]));
 const sanitizeRefill = (refillAt) => sanitize({ v: 1, owned: [], refillAt }).refillAt;
 const memoryStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m }; };
 
-test('data: pieces are exactly the non-default look options, each with a known rarity', () => {
+// INTENT KEPT, COUNTS CHANGED (pass 5, 15 -> 21): the 15 clothing pieces are still exactly the non-default look options;
+// PIECES now also holds the 6 backdrops, so the totals are 21 and the rarity counts 10/8/3 (were 8/5/2).
+test('data: pieces are exactly the non-default look options plus the six backdrops, each with a known rarity', () => {
   const expected = SLOTS.flatMap((s) => LOOK_OPTIONS[s].filter((o) => o !== DEFAULTS[s]).map((o) => `${s}:${o}`));
-  assert.deepEqual(PIECES.map((p) => p.id), expected);
-  assert.equal(PIECES.length, 15);
+  assert.deepEqual(CLOTHING_PIECES.map((p) => p.id), expected);
+  assert.equal(CLOTHING_PIECES.length, 15);
+  assert.deepEqual(PIECES.map((p) => p.id), [...expected, ...BACKDROPS.map((b) => `backdrop:${b.id}`)]);
+  assert.equal(PIECES.length, 21);
   for (const p of PIECES) assert.ok(RARITIES.includes(p.rarity), `${p.id} has no rarity`);
   const n = (r) => PIECES.filter((p) => p.rarity === r).length;
-  assert.deepEqual([n('common'), n('rare'), n('magic')], [8, 5, 2]);
+  assert.deepEqual([n('common'), n('rare'), n('magic')], [10, 8, 3]);
   assert.deepEqual(Object.keys(LOOK_OPTIONS), SLOTS);
   assert.equal(ODDS.common + ODDS.rare + ODDS.magic, 100);
   assert.deepEqual([PITY.rare, PITY.magic, BRILLOS_PER_TICKET, START_TICKETS], [7, 20, 5, 5]);
@@ -121,15 +126,15 @@ test('duplicates give brillos and every 5 brillos become a ticket', () => {
   assert.deepEqual([rare.state.brillos, rare.state.tickets], [2, 3]); // 3 - 1 + 1
   const magic = rollChest({ ...s, brillos: 0 }, seq(0.99, 0));
   assert.deepEqual([magic.rarity, magic.brillosGained, magic.state.brillos, magic.state.tickets], ['magic', 6, 1, 3]);
-  assert.equal(collectionProgress(magic.state).owned, 15);
+  assert.equal(collectionProgress(magic.state).owned, 21);
 });
 
 test('an unowned piece of the rolled rarity is preferred; a duplicate only when that rarity is complete', () => {
   const commons = PIECES.filter((p) => p.rarity === 'common').map((p) => p.id);
-  let s = { ...newState('barbie'), tickets: 100, owned: commons.slice(0, 7) };
+  let s = { ...newState('barbie'), tickets: 100, owned: commons.slice(0, 9) }; // pass 5: 10 commons now (8 clothes + 2 backdrops), one missing as before
   for (const r of [0, 0.5, 0.99]) {
     const roll = rollChest(s, seq(0, r));
-    assert.equal(roll.piece.id, commons[7]);
+    assert.equal(roll.piece.id, commons[9]);
     assert.equal(roll.duplicate, false);
   }
   s = { ...s, owned: commons };
@@ -144,26 +149,27 @@ test('an unowned piece of the rolled rarity is preferred; a duplicate only when 
   assert.equal(seen.size, 5);
 });
 
-test('ownedBySlot includes the defaults; collectionProgress counts the 15 pieces', () => {
+// COUNTS CHANGED (15 -> 21): collectionProgress counts the backdrops too; ownedBySlot stays clothing-only.
+test('ownedBySlot includes the defaults; collectionProgress counts the 21 pieces', () => {
   const s = newState('barbie');
   assert.deepEqual(ownedBySlot(s), { bow: ['pink'], wings: ['rainbow'], collar: ['none'], accessory: ['none'] });
-  assert.deepEqual(collectionProgress(s), { owned: 0, total: 15 });
+  assert.deepEqual(collectionProgress(s), { owned: 0, total: 21 });
   const t = { ...s, owned: ['bow:gold', 'collar:bell'] };
   assert.deepEqual(ownedBySlot(t).bow, ['pink', 'gold']);
   assert.deepEqual(ownedBySlot(t).collar, ['none', 'bell']);
-  assert.deepEqual(collectionProgress(t), { owned: 2, total: 15 });
-  assert.deepEqual(collectionProgress(full()), { owned: 15, total: 15 });
+  assert.deepEqual(collectionProgress(t), { owned: 2, total: 21 });
+  assert.deepEqual(collectionProgress(full()), { owned: 21, total: 21 });
 });
 
 test('scoreLook: matches +2, rare +1, magic +2, all four slots +2; deterministic', () => {
-  assert.deepEqual(scoreLook(defaultLook(), 'fiesta'), { score: 0, matches: 0, bonusComplete: false });
+  assert.deepEqual(scoreLook(defaultLook(), 'fiesta'), { score: 0, matches: 0, bonusComplete: false, sceneBonus: 0 });
   // bow:violet is liked by fiesta (+2) and rare (+1)
-  assert.deepEqual(scoreLook({ ...defaultLook(), bow: 'violet' }, 'fiesta'), { score: 3, matches: 1, bonusComplete: false });
-  assert.deepEqual(scoreLook({ ...defaultLook(), bow: 'violet' }, 'playa'), { score: 1, matches: 0, bonusComplete: false });
-  assert.deepEqual(scoreLook({ ...defaultLook(), bow: 'gold' }, 'playa'), { score: 2, matches: 0, bonusComplete: false });
+  assert.deepEqual(scoreLook({ ...defaultLook(), bow: 'violet' }, 'fiesta'), { score: 3, matches: 1, bonusComplete: false, sceneBonus: 0 });
+  assert.deepEqual(scoreLook({ ...defaultLook(), bow: 'violet' }, 'playa'), { score: 1, matches: 0, bonusComplete: false, sceneBonus: 0 });
+  assert.deepEqual(scoreLook({ ...defaultLook(), bow: 'gold' }, 'playa'), { score: 2, matches: 0, bonusComplete: false, sceneBonus: 0 });
   // playa: sky bow (2) + sky wings (2) + pearls (2) + scarf (2) + bonus (2)
   const look = { bow: 'sky', wings: 'sky', collar: 'pearls', accessory: 'scarf' };
-  assert.deepEqual(scoreLook(look, 'playa'), { score: 10, matches: 4, bonusComplete: true });
+  assert.deepEqual(scoreLook(look, 'playa'), { score: 10, matches: 4, bonusComplete: true, sceneBonus: 0 });
   assert.deepEqual(scoreLook(look, 'playa'), scoreLook(look, 'playa'));
 });
 
@@ -181,7 +187,7 @@ test('performShow: milestones pay 0->1: 1, 1->2: 1, 2->3: 2, 0->3: 4; repeats an
   assert.deepEqual(MILESTONE_TICKETS, { 1: 1, 2: 1, 3: 2 });
   assert.equal(starsFor(scoreLook(TWO, 'fiesta').score), 2);
   assert.equal(starsFor(scoreLook(THREE, 'fiesta').score), 3);
-  const s = full();
+  const s = clothesOnly(); // pass 5: the 15 clothes only (the owned scene would add +3 and change these stars)
   for (const [from, look, stars, pay] of [[0, defaultLook(), 1, 1], [1, defaultLook(), 1, 0], [1, TWO, 2, 1], [2, TWO, 2, 0], [2, THREE, 3, 2], [0, TWO, 2, 2], [0, THREE, 3, 4], [1, THREE, 3, 3], [3, THREE, 3, 0]]) {
     const r = performShow(withBest(s, 'fiesta', from), 'fiesta', look);
     assert.deepEqual([r.stars, r.ticketsEarned, r.state.tickets, r.state.stars.fiesta, r.error], [stars, pay, s.tickets + pay, Math.max(from, stars), undefined], `from ${from} to ${stars}`);
@@ -219,13 +225,15 @@ test('performShow rejects an unowned or invalid look without touching the state'
   }
 });
 
-test('every theme is winnable: 3 stars with the full collection', () => {
+// INTENT KEPT (pass 5): winnable with the 15 clothes alone and no scene; the scene variant is a new test below.
+test('every theme is winnable: 3 stars with the 15 clothes only', () => {
   for (const t of THEMES) {
-    const s = full();
+    const s = clothesOnly();
     const best = SLOTS.map((slot) => t.likes[slot].find((o) => s.owned.includes(`${slot}:${o}`)));
     const look = Object.fromEntries(SLOTS.map((slot, i) => [slot, best[i]]));
     const r = performShow(s, t.id, look);
     assert.equal(r.stars, 3, `${t.id} scored ${r.score}`);
+    assert.equal(r.sceneBonus, 0);
     assert.equal(r.ticketsEarned, 4); // 0 -> 3 stars crosses 1+1+2
   }
 });
@@ -350,23 +358,28 @@ function play(seed, thoughtful) {
   let s = newState('barbie');
   let now = 0;
   let longestWait = 0;
+  let chests = 0;
+  let shows = 0;
+  let paidShows = 0;
   let last;
   for (let guard = 0; guard < 4000 && collectionProgress(s).owned < PIECES.length; guard += 1) {
     s = refill(s, now);
-    if (canOpen(s)) { s = rollChest(s, random).state; continue; }
+    if (canOpen(s)) { s = rollChest(s, random).state; chests += 1; continue; }
     let paid = false;
     for (let turn = 0; turn < THEMES.length && !paid; turn += 1) { // one show per theme at most while nothing else is possible
       last = nextTheme(s, last);
       const r = performShow(s, last, thoughtful ? bestLookFor(s, last) : defaultLook());
       s = r.state;
+      shows += 1;
       paid = r.ticketsEarned > 0;
+      if (paid) paidShows += 1;
     }
     if (paid) continue;
     const wait = nextFreeIn(s, now);
     longestWait = Math.max(longestWait, wait);
     now += wait;
   }
-  return { owned: collectionProgress(s).owned, minutes: now / MIN, longestWait };
+  return { owned: collectionProgress(s).owned, minutes: now / MIN, longestWait, chests, shows, paidShows };
 }
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
@@ -380,7 +393,7 @@ test('no soft lock with the clock: an eyes-closed player never waits more than F
   }
 });
 
-test('eyes-closed probe: never choosing a look needs at least 35 simulated minutes for all 15 pieces (median of 200 runs)', () => {
+test('eyes-closed probe: never choosing a look needs at least 35 simulated minutes for all 21 pieces (median of 200 runs)', () => {
   const minutes = RUNS.map((seed) => play(seed, false).minutes);
   const m = median(minutes);
   console.log(`# eyes-closed median ${m} min (min ${Math.min(...minutes)}, max ${Math.max(...minutes)})`);
@@ -817,8 +830,9 @@ test('breakdown: slot points and the set bonus add up to scoreLook for every loo
   for (const t of THEMES) for (const look of looks) {
     const b = breakdown(look, t.id);
     const s = scoreLook(look, t.id);
-    const sum = SLOTS.reduce((a, slot) => a + b.slots[slot].points, 0) + b.setBonus;
+    const sum = SLOTS.reduce((a, slot) => a + b.slots[slot].points, 0) + b.setBonus + b.scene.points;
     assert.equal(sum, s.score, `${t.id} ${JSON.stringify(look)}`);
+    assert.deepEqual(b.scene, { owned: false, points: 0 }); // no backdrop in the look: the old rules
     assert.equal(b.score, s.score);
     assert.equal(b.stars, starsFor(s.score));
     assert.equal(b.setBonus, s.bonusComplete ? 2 : 0);
@@ -1071,10 +1085,10 @@ test('tiers keep the piece rules: prefer an unowned piece of the rolled rarity, 
 test('tierValueHint: exact chance of a new piece on hand-made states', () => {
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
   const none = rich();
-  assert.deepEqual(tierValueHint(none, 'wood'), { unownedRarePieces: 5, unownedMagicPieces: 2, chanceNew: 1 });
+  assert.deepEqual(tierValueHint(none, 'wood'), { unownedRarePieces: 8, unownedMagicPieces: 3, chanceNew: 1 });
   for (const t of TIER_ORDER) near(tierValueHint(none, t).chanceNew, 1);
   const raresOwned = rich({ owned: idsOf('rare') });
-  assert.deepEqual([tierValueHint(raresOwned, 'wood').unownedRarePieces, tierValueHint(raresOwned, 'wood').unownedMagicPieces], [0, 2]);
+  assert.deepEqual([tierValueHint(raresOwned, 'wood').unownedRarePieces, tierValueHint(raresOwned, 'wood').unownedMagicPieces], [0, 3]);
   near(tierValueHint(raresOwned, 'wood').chanceNew, 0.75);
   near(tierValueHint(raresOwned, 'silver').chanceNew, 0.15);
   near(tierValueHint(raresOwned, 'gold').chanceNew, 0.5);
@@ -1089,7 +1103,7 @@ test('tierValueHint: exact chance of a new piece on hand-made states', () => {
   assert.deepEqual(tierValueHint(upperOwned, 'gold'), { unownedRarePieces: 0, unownedMagicPieces: 0, chanceNew: 0 });
   for (const t of TIER_ORDER) assert.equal(tierValueHint(full(), t).chanceNew, 0);
   const frozen = deepFreeze(rich({ owned: ['bow:violet'] }));
-  assert.equal(tierValueHint(frozen, 'silver').unownedRarePieces, 4);
+  assert.equal(tierValueHint(frozen, 'silver').unownedRarePieces, 7);
 });
 
 test('tierValueHint agrees with 20000 simulated rolls within 3 points (rollChest prefers unowned, falls back to a duplicate)', () => {
@@ -1217,7 +1231,7 @@ test('saver probe: waiting to afford gold still completes the collection in a fi
   const w = median(wood);
   console.log(`# saver median ${m} min (min ${Math.min(...saver.map((r) => r.minutes))}, max ${Math.max(...saver.map((r) => r.minutes))}) vs wood-only median ${w} min`);
   assert.ok(saver.every((r) => r.owned === PIECES.length), 'a saver run did not finish');
-  assert.ok(Number.isFinite(m) && m < 200, `saver median ${m} minutes`);
+  assert.ok(Number.isFinite(m) && m < 300, `saver median ${m} minutes`); // pass 5: bound 200 -> 300 for the bigger pool (21 pieces)
 });
 
 // ---- pass 4: synthesized sound (sound.js is pure data; main.js owns the Web Audio graph) ----
@@ -1502,4 +1516,254 @@ test('mute button: left of the page buttons (right is the reserve edge), with a 
     assert.ok(m.x + m.w <= right - 4 + 1e-9, `mute ends at ${m.x + m.w}, right ${right}, ts ${ts}`);
     assert.ok(m.w >= ts - 1e-9 && m.h >= ts - 1e-9);
   }
+});
+
+// ---- pass 5: six runway backdrops, a fifth kind of collectible (rules only; the drawing is step B) ----
+const own = (...ids) => ({ ...clothesOnly(), owned: [...clothesOnly().owned, ...ids.map((id) => `backdrop:${id}`)] });
+const lookWithBackdrop = (look, backdrop) => ({ ...look, backdrop });
+const BEST_LIKED = (t) => Object.fromEntries(SLOTS.map((slot) => [slot, t.likes[slot][0]]));
+
+test('backdrops data: six scenes, one per theme, in this order; the default scene is not a piece; SLOTS and DEFAULTS stay clothing-only', () => {
+  assert.deepEqual(BACKDROPS, [
+    { id: 'party', theme: 'fiesta', rarity: 'rare' },
+    { id: 'beach', theme: 'playa', rarity: 'common' },
+    { id: 'snow', theme: 'nieve', rarity: 'rare' },
+    { id: 'garden', theme: 'jardin', rarity: 'common' },
+    { id: 'night', theme: 'noche', rarity: 'rare' },
+    { id: 'rainbow', theme: 'arcoiris', rarity: 'magic' },
+  ]);
+  assert.deepEqual([DEFAULT_BACKDROP, SCENE_BONUS], ['stage', 3]);
+  assert.deepEqual(BACKDROP_PIECES, BACKDROPS.map((b) => ({ id: `backdrop:${b.id}`, slot: 'backdrop', option: b.id, rarity: b.rarity })));
+  assert.equal(PIECE_BY_ID['backdrop:rainbow'], PIECES.at(-1));
+  assert.equal(PIECE_BY_ID[`backdrop:${DEFAULT_BACKDROP}`], undefined);
+  assert.deepEqual(SLOTS, ['bow', 'wings', 'collar', 'accessory']);
+  assert.deepEqual(Object.keys(DEFAULTS), SLOTS);
+  assert.equal(PIECES.filter((p) => SLOTS.includes(p.slot)).length, 15);
+});
+
+test('rarity table covers every non-default look option AND every backdrop (adding either without a rarity fails)', () => {
+  const ids = [...SLOTS.flatMap((s) => LOOK_OPTIONS[s].filter((o) => o !== DEFAULTS[s]).map((o) => `${s}:${o}`)), ...BACKDROPS.map((b) => `backdrop:${b.id}`)];
+  assert.equal(ids.length, 21);
+  for (const id of ids) assert.ok(RARITIES.includes(RARITY_TABLE[id]), `${id} has no rarity in RARITY_TABLE`);
+  assert.deepEqual(Object.keys(RARITY_TABLE).sort(), [...ids].sort(), 'the table holds nothing but real pieces');
+  for (const id of ids) assert.equal(PIECE_BY_ID[id].rarity, RARITY_TABLE[id], id);
+  for (const b of BACKDROPS) assert.ok(RARITIES.includes(b.rarity), `backdrop ${b.id} has no rarity`);
+});
+
+test('themes <-> backdrops is a bijection: each theme names its own scene and each scene names its theme', () => {
+  assert.equal(new Set(THEMES.map((t) => t.backdrop)).size, THEMES.length);
+  assert.equal(new Set(BACKDROPS.map((b) => b.theme)).size, BACKDROPS.length);
+  assert.equal(THEMES.length, BACKDROPS.length);
+  for (const t of THEMES) {
+    const b = BACKDROPS.find((x) => x.id === t.backdrop);
+    assert.ok(b, `${t.id} names an unknown backdrop ${t.backdrop}`);
+    assert.equal(b.theme, t.id);
+  }
+  for (const b of BACKDROPS) assert.equal(THEMES.find((t) => t.id === b.theme)?.backdrop, b.id);
+});
+
+test('sceneFor: the own backdrop once owned, the stage before (and for another theme\'s or an unknown theme)', () => {
+  const s = newState('barbie');
+  for (const t of THEMES) assert.equal(sceneFor(s, t.id), 'stage');
+  const t = own('beach');
+  assert.equal(sceneFor(t, 'playa'), 'beach');
+  for (const other of THEMES.filter((x) => x.id !== 'playa')) assert.equal(sceneFor(t, other.id), 'stage', other.id);
+  assert.equal(sceneFor(full(), 'arcoiris'), 'rainbow');
+  assert.equal(sceneFor(full(), 'nope'), 'stage');
+  assert.deepEqual(THEMES.map((x) => sceneFor(full(), x.id)), BACKDROPS.map((b) => b.id));
+  const frozen = deepFreeze(own('snow'));
+  assert.equal(sceneFor(frozen, 'nieve'), 'snow');
+});
+
+test('scoreLook: look.backdrop adds the scene bonus only when it is the theme\'s own; the old fields are unchanged', () => {
+  const base = { ...defaultLook(), bow: 'violet' };
+  const plain = scoreLook(base, 'fiesta');
+  assert.deepEqual(plain, { score: 3, matches: 1, bonusComplete: false, sceneBonus: 0 });
+  assert.deepEqual(scoreLook(lookWithBackdrop(base, 'party'), 'fiesta'), { score: 6, matches: 1, bonusComplete: false, sceneBonus: 3 });
+  for (const wrong of ['stage', 'beach', 'rainbow', 'volcano', undefined, null, '', 7]) {
+    assert.deepEqual(scoreLook(lookWithBackdrop(base, wrong), 'fiesta'), plain, String(wrong));
+  }
+  // every scene pays only on its own theme
+  for (const b of BACKDROPS) for (const t of THEMES) {
+    assert.equal(scoreLook(lookWithBackdrop(defaultLook(), b.id), t.id).sceneBonus, b.theme === t.id ? 3 : 0, `${b.id} on ${t.id}`);
+  }
+  assert.equal(scoreLook(lookWithBackdrop(defaultLook(), 'party'), 'nope').sceneBonus, 0);
+  const frozen = deepFreeze(lookWithBackdrop(base, 'party'));
+  assert.equal(scoreLook(frozen, 'fiesta').score, 6);
+});
+
+test('scene bonus through performShow: only on its own theme and only when owned; the caller passes no scene', () => {
+  const owned = own('party');
+  const look = { ...defaultLook(), bow: 'violet' }; // fiesta: 3 points
+  const on = performShow(owned, 'fiesta', look);
+  assert.deepEqual([on.score, on.sceneBonus, on.stars, on.error], [6, 3, 2, undefined]);
+  // not owned: nothing, even when the look claims the backdrop
+  for (const [state, claim] of [[clothesOnly(), undefined], [clothesOnly(), 'party'], [own('beach'), 'party']]) {
+    const r = performShow(state, 'fiesta', lookWithBackdrop(look, claim));
+    assert.deepEqual([r.score, r.sceneBonus, r.stars], [3, 0, 1]);
+  }
+  // owned but on another theme: nothing
+  const elsewhere = performShow(owned, 'playa', look);
+  assert.deepEqual([elsewhere.score, elsewhere.sceneBonus], [1, 0]);
+  // every theme x its own scene owned: +3, with the other five scenes owned: still the same score as without
+  for (const t of THEMES) {
+    const b = t.backdrop;
+    const withIt = performShow(own(b), t.id, defaultLook());
+    assert.deepEqual([withIt.score, withIt.sceneBonus], [3, 3], t.id);
+    const withOthers = performShow(own(...BACKDROPS.map((x) => x.id).filter((id) => id !== b)), t.id, defaultLook());
+    assert.deepEqual([withOthers.score, withOthers.sceneBonus], [0, 0], t.id);
+  }
+});
+
+test('performShow with a scene: milestones still pay per star level reached, and the scene can tip a score over a threshold', () => {
+  const noScene = clothesOnly();
+  const scene = own('party');
+  // 3 points -> 1 star without the scene, 6 -> 2 stars with it
+  const three = { ...defaultLook(), bow: 'violet' };
+  assert.equal(scoreLook(three, 'fiesta').score, 3);
+  const a = performShow(noScene, 'fiesta', three);
+  const b = performShow(scene, 'fiesta', three);
+  assert.deepEqual([a.stars, a.ticketsEarned, a.sceneBonus], [1, 1, 0]);
+  assert.deepEqual([b.stars, b.ticketsEarned, b.sceneBonus, b.state.stars.fiesta, b.state.tickets], [2, 2, 3, 2, scene.tickets + 2]);
+  // 7 points -> 2 stars without, 10 -> 3 stars with
+  const seven = { bow: 'gold', wings: 'rose', collar: 'none', accessory: 'none' };
+  assert.equal(scoreLook(seven, 'fiesta').score, 7);
+  const c = performShow(noScene, 'fiesta', seven);
+  const d = performShow(scene, 'fiesta', seven);
+  assert.deepEqual([c.stars, c.ticketsEarned], [2, 2]);
+  assert.deepEqual([d.score, d.stars, d.ticketsEarned, d.sceneBonus], [10, 3, 4, 3]);
+  // from 2 stars the scene pays only the extra level, and a repeat pays 0
+  const from2 = performShow({ ...scene, stars: { ...scene.stars, fiesta: 2 } }, 'fiesta', seven);
+  assert.deepEqual([from2.stars, from2.ticketsEarned], [3, 2]);
+  assert.equal(performShow(d.state, 'fiesta', seven).ticketsEarned, 0);
+  // a scene that does not cross a threshold changes the score but not the stars or the tickets (clothes 9 -> 12, 3 stars either way)
+  const nine = performShow(own('night'), 'noche', { bow: 'gold', wings: 'gold', collar: 'stars', accessory: 'starClip' });
+  assert.deepEqual([nine.stars, nine.ticketsEarned], [3, 4]);
+  // the old rejections still hold and never read the scene
+  for (const [look, error] of [[{ ...defaultLook(), bow: 'gold' }, 'not-owned'], [{ ...defaultLook(), bow: 'nope' }, 'invalid-look'], [{ bow: 'pink' }, 'invalid-look']]) {
+    const sceneOnly = { ...newState('barbie'), owned: ['backdrop:party'] }; // no clothes: gold is not owned
+    const r = performShow(sceneOnly, 'fiesta', look);
+    assert.equal(r.state, sceneOnly);
+    assert.equal(r.error, error);
+    assert.deepEqual([r.ticketsEarned, r.sceneBonus], [0, 0]);
+  }
+  assert.equal(performShow(scene, 'nope', three).error, 'unknown-theme');
+});
+
+test('breakdown: slots + set bonus + scene equal scoreLook for every look of every theme, with and without every backdrop value', () => {
+  const looks = allLooks();
+  for (const backdrop of [undefined, 'stage', ...BACKDROPS.map((b) => b.id), 'volcano']) {
+    for (const t of THEMES) for (const base of looks) {
+      const look = backdrop === undefined ? base : lookWithBackdrop(base, backdrop);
+      const b = breakdown(look, t.id);
+      const s = scoreLook(look, t.id);
+      const own = backdrop === t.backdrop;
+      assert.deepEqual(b.scene, { owned: own, points: own ? 3 : 0 }, `${t.id} ${backdrop}`);
+      assert.equal(s.sceneBonus, own ? 3 : 0);
+      assert.equal(SLOTS.reduce((a, slot) => a + b.slots[slot].points, 0) + b.setBonus + b.scene.points, s.score, `${t.id} ${JSON.stringify(look)}`);
+      assert.equal(b.score, s.score);
+      assert.equal(b.stars, starsFor(s.score));
+    }
+  }
+  // the next-star distance counts the scene
+  const b = breakdown(lookWithBackdrop({ ...defaultLook(), bow: 'violet' }, 'party'), 'fiesta');
+  assert.deepEqual([b.score, b.stars, b.nextStars, b.pointsToNext], [6, 2, 3, 3]);
+});
+
+test('every theme reaches 3 stars with the 15 clothes only (no scene) AND with the scene (+3)', () => {
+  for (const t of THEMES) {
+    const look = Object.fromEntries(SLOTS.map((slot) => [slot, t.likes[slot][0]]));
+    const plain = performShow(clothesOnly(), t.id, look);
+    assert.equal(plain.stars, 3, `${t.id} clothes only scored ${plain.score}`);
+    assert.equal(plain.sceneBonus, 0);
+    const scened = performShow(full(), t.id, look);
+    assert.equal(scened.stars, 3);
+    assert.deepEqual([scened.sceneBonus, scened.score], [3, plain.score + 3], t.id);
+    assert.equal(scened.ticketsEarned, 4);
+  }
+  assert.ok(THEMES.every((t) => scoreLook(BEST_LIKED(t), t.id).score >= STAR_THRESHOLDS.three));
+});
+
+test('collectionByKind, collectionProgress and ownedScenes count the backdrops; ownedBySlot stays clothing-only', () => {
+  const s = newState('barbie');
+  assert.deepEqual(collectionByKind(s), { clothing: { owned: 0, total: 15 }, scenes: { owned: 0, total: 6 } });
+  assert.deepEqual(ownedScenes(s), []);
+  const t = { ...s, owned: ['bow:gold', 'backdrop:night', 'collar:bell', 'backdrop:beach'] };
+  assert.deepEqual(collectionByKind(t), { clothing: { owned: 2, total: 15 }, scenes: { owned: 2, total: 6 } });
+  assert.deepEqual(collectionProgress(t), { owned: 4, total: 21 });
+  assert.deepEqual(ownedScenes(t), ['beach', 'night']); // option ids, in BACKDROPS order
+  assert.deepEqual(ownedBySlot(t), { bow: ['pink', 'gold'], wings: ['rainbow'], collar: ['none', 'bell'], accessory: ['none'] });
+  assert.deepEqual(collectionByKind(full()), { clothing: { owned: 15, total: 15 }, scenes: { owned: 6, total: 6 } });
+  assert.deepEqual(ownedScenes(full()), BACKDROPS.map((b) => b.id));
+  assert.deepEqual(collectionByKind(clothesOnly()), { clothing: { owned: 15, total: 15 }, scenes: { owned: 0, total: 6 } });
+  assert.doesNotThrow(() => { collectionByKind(deepFreeze(t)); ownedScenes(deepFreeze(t)); });
+  assert.equal(isComplete({ ...clothesOnly(), stars: Object.fromEntries(THEMES.map((x) => [x.id, 3])) }), false, 'the scenes belong to the collection');
+});
+
+test('a backdrop is rolled from each tier by its rarity; silver and gold never give a common', () => {
+  const missingFrom = (id) => ({ ...full(), tickets: 10, owned: full().owned.filter((x) => x !== id) });
+  const cases = [['wood', 'backdrop:beach'], ['wood', 'backdrop:party'], ['wood', 'backdrop:rainbow'], ['silver', 'backdrop:snow'], ['silver', 'backdrop:rainbow'], ['gold', 'backdrop:night'], ['gold', 'backdrop:rainbow']];
+  for (const [tier, id] of cases) {
+    const random = seeded(20260);
+    let seen = 0;
+    for (let i = 0; i < 20000; i += 1) {
+      const r = rollChest(missingFrom(id), random, tier);
+      if (tier !== 'wood') assert.notEqual(r.rarity, 'common', `${tier} gave a common`);
+      if (r.piece.id === id) {
+        seen += 1;
+        assert.equal(r.duplicate, false);
+        assert.equal(r.rarity, PIECE_BY_ID[id].rarity);
+        assert.ok(r.state.owned.includes(id));
+      }
+    }
+    assert.ok(seen > 0, `${tier} never gave ${id} in 20000 rolls`);
+  }
+  // a common backdrop never comes from silver or gold, however many rolls
+  for (const tier of ['silver', 'gold']) {
+    const random = seeded(77);
+    for (let i = 0; i < 20000; i += 1) assert.ok(!['backdrop:beach', 'backdrop:garden'].includes(rollChest({ ...newState('barbie'), tickets: 10 }, random, tier).piece.id), tier);
+  }
+});
+
+test('rolls mix clothes and backdrops in the unowned pool of the rolled rarity; duplicates pay brillos as for any piece', () => {
+  const commons = PIECES.filter((p) => p.rarity === 'common').map((p) => p.id);
+  const onlyBackdrops = { ...newState('barbie'), tickets: 10, owned: commons.filter((id) => !id.startsWith('backdrop:')) };
+  const r = rollChest(onlyBackdrops, seq(0, 0));
+  assert.equal(r.piece.slot, 'backdrop');
+  assert.equal(r.rarity, 'common');
+  const dup = rollChest({ ...full(), tickets: 3, brillos: 3 }, seq(0, 0.99)); // last common = a backdrop, already owned
+  assert.deepEqual([dup.duplicate, dup.piece.slot, dup.brillosGained, dup.ticketsFromBrillos], [true, 'backdrop', 1, 0]);
+});
+
+test('save: a backdrop id loads, an old save of 15 or fewer ids stays valid, a forged backdrop is dropped', () => {
+  const storage = memoryStorage();
+  const withScene = { ...newState('lula'), owned: ['bow:gold', 'backdrop:beach', 'backdrop:rainbow'] };
+  const a = createSave(storage);
+  assert.equal(a.save(withScene), true);
+  assert.deepEqual(createSave(storage).load().owned, ['bow:gold', 'backdrop:beach', 'backdrop:rainbow']);
+  assert.deepEqual(createSave(storage).load(), withScene);
+  // a save written before pass 5 (all 15 clothes, no scene) loads whole and unchanged
+  const old = { v: 1, ...clothesOnly(), dog: 'milo' };
+  storage.setItem(KEY, JSON.stringify(old));
+  const loaded = createSave(storage).load();
+  assert.deepEqual(loaded.owned, clothesOnly().owned);
+  assert.deepEqual(collectionByKind(loaded), { clothing: { owned: 15, total: 15 }, scenes: { owned: 0, total: 6 } });
+  assert.equal(loaded.dog, 'milo');
+  // forged ids: unknown scene, the default scene (never a piece), wrong prefix, prototype keys
+  storage.setItem(KEY, JSON.stringify({ v: 1, owned: ['backdrop:volcano', 'backdrop:stage', 'backdrop:', 'Backdrop:beach', 'backdrop:garden', 'backdrop:garden', '__proto__', 'backdrop:__proto__'] }));
+  assert.deepEqual(createSave(storage).load().owned, ['backdrop:garden']);
+  assert.deepEqual(sanitize({ v: 1, owned: ['backdrop:volcano'] }).owned, []);
+});
+
+// ---- pass 5 economy probes: re-measured with 21 pieces (chests + shows to finish, next to the old 34) ----
+test('economy with 21 pieces: the thoughtful player\'s actions to finish are reported and the ceiling moved past the old 34', () => {
+  const runs = RUNS.map((seed) => ({ eyes: play(seed, false), wise: play(seed, true) }));
+  const wiseActions = runs.map((r) => r.wise.chests + r.wise.shows);
+  const eyes = median(runs.map((r) => r.eyes.minutes));
+  const wise = median(runs.map((r) => r.wise.minutes));
+  const noWait = runs.filter((r) => r.wise.minutes === 0).length;
+  console.log(`# pass 5 thoughtful actions to finish: median ${median(wiseActions)} (chests ${median(runs.map((r) => r.wise.chests))}, shows ${median(runs.map((r) => r.wise.shows))} of which ${median(runs.map((r) => r.wise.paidShows))} paid); chests + paid shows median ${median(runs.map((r) => r.wise.chests + r.wise.paidShows))}, min ${Math.min(...wiseActions)}, max ${Math.max(...wiseActions)}; ${noWait}/200 without waiting; minutes eyes-closed ${eyes}, thoughtful ${wise}`);
+  assert.ok(runs.every((r) => r.eyes.owned === PIECES.length && r.wise.owned === PIECES.length), 'every run owns all 21');
+  const comparable = median(runs.map((r) => r.wise.chests + r.wise.paidShows)); // the same count as the old 34 (27 chests + 7 shows that paid)
+  assert.ok(comparable > 34, `thoughtful finishes in ${comparable} chests + paying shows (was 34 with 15 pieces)`);
 });

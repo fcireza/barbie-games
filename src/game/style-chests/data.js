@@ -2,9 +2,14 @@
 //   SLOTS              ['bow','wings','collar','accessory'] (the four look slots, in drawing order)
 //   DEFAULTS           { slot: optionId } options the player owns from the start (never a piece)
 //   RARITIES           ['common','rare','magic'] (low to high)
-//   PIECES             [{ id: 'bow:violet', slot, option, rarity }] the 15 collectibles, ordered by slot then option
+//   PIECES             [{ id: 'bow:violet', slot, option, rarity }] the 21 collectibles: the 15 clothing pieces (ordered by slot
+//                      then option) followed by the 6 backdrops { id: 'backdrop:beach', slot: 'backdrop', option: 'beach', rarity }
+//   CLOTHING_PIECES, BACKDROP_PIECES  the 15 and the 6 (SLOTS and DEFAULTS stay clothing-only)
+//   BACKDROPS          [{ id, theme, rarity }] the 6 runway scenes, each the own scene of one theme (bijection)
+//   DEFAULT_BACKDROP   'stage': the scene everybody owns; it gives nothing. SCENE_BONUS: jury points of an owned own scene
 //   PIECE_BY_ID        { id: piece } lookup
-//   THEMES             [{ id, likes: { slot: [optionId] } }] the 6 runway themes (likes are non-default options)
+//   RARITY_TABLE       { pieceId: rarity } for every non-default look option and every backdrop
+//   THEMES             [{ id, backdrop, likes: { slot: [optionId] } }] the 6 runway themes (likes are non-default options)
 //   TIERS, TIER_ORDER  the three chests { wood, silver, gold }: { cost: tickets, odds: percent per rarity (sum 100) }, cheapest first
 //   ODDS               the wood odds (kept for backward compatibility; same object as TIERS.wood.odds)
 //   PITY               { rare: 7, magic: 20 } chests after which a rare-or-better / a magic is guaranteed
@@ -37,22 +42,36 @@ const RARITY_OF = {
   'accessory:glasses': 'common',
 };
 
+// Pass 5: a fifth kind of collectible, the runway backdrops. Each theme owns exactly one (BACKDROPS.theme <-> THEMES.backdrop).
+export const BACKDROPS = [
+  { id: 'party', theme: 'fiesta', rarity: 'rare' },
+  { id: 'beach', theme: 'playa', rarity: 'common' },
+  { id: 'snow', theme: 'nieve', rarity: 'rare' },
+  { id: 'garden', theme: 'jardin', rarity: 'common' },
+  { id: 'night', theme: 'noche', rarity: 'rare' },
+  { id: 'rainbow', theme: 'arcoiris', rarity: 'magic' },
+];
+export const DEFAULT_BACKDROP = 'stage';
+export const SCENE_BONUS = 3;
+
 // Built from LOOK_OPTIONS so a new option without a rarity is caught by the tests (rarity undefined).
-export const PIECES = SLOTS.flatMap((slot) =>
+export const CLOTHING_PIECES = SLOTS.flatMap((slot) =>
   LOOK_OPTIONS[slot]
     .filter((option) => option !== DEFAULTS[slot])
     .map((option) => ({ id: `${slot}:${option}`, slot, option, rarity: RARITY_OF[`${slot}:${option}`] })),
 );
+export const BACKDROP_PIECES = BACKDROPS.map((b) => ({ id: `backdrop:${b.id}`, slot: 'backdrop', option: b.id, rarity: b.rarity }));
+export const PIECES = [...CLOTHING_PIECES, ...BACKDROP_PIECES];
 export const PIECE_BY_ID = Object.fromEntries(PIECES.map((p) => [p.id, p]));
-export const RARITY_TABLE = RARITY_OF;
+export const RARITY_TABLE = { ...RARITY_OF, ...Object.fromEntries(BACKDROP_PIECES.map((p) => [p.id, p.rarity])) };
 
 export const THEMES = [
-  { id: 'fiesta', likes: { bow: ['violet', 'gold'], wings: ['rose', 'gold'], collar: ['stars', 'bell'], accessory: ['starClip', 'glasses'] } },
-  { id: 'playa', likes: { bow: ['sky', 'mint'], wings: ['sky'], collar: ['pearls', 'bell'], accessory: ['glasses', 'scarf'] } },
-  { id: 'nieve', likes: { bow: ['sky', 'violet'], wings: ['sky', 'rose'], collar: ['pearls', 'hearts'], accessory: ['scarf', 'starClip'] } },
-  { id: 'jardin', likes: { bow: ['mint', 'violet'], wings: ['rose'], collar: ['hearts', 'bell'], accessory: ['flowerCrown'] } },
-  { id: 'noche', likes: { bow: ['violet', 'gold'], wings: ['gold', 'sky'], collar: ['stars', 'pearls'], accessory: ['starClip', 'glasses'] } },
-  { id: 'arcoiris', likes: { bow: ['gold', 'sky', 'mint'], wings: ['rose', 'gold'], collar: ['stars', 'hearts'], accessory: ['flowerCrown', 'starClip'] } },
+  { id: 'fiesta', backdrop: 'party', likes: { bow: ['violet', 'gold'], wings: ['rose', 'gold'], collar: ['stars', 'bell'], accessory: ['starClip', 'glasses'] } },
+  { id: 'playa', backdrop: 'beach', likes: { bow: ['sky', 'mint'], wings: ['sky'], collar: ['pearls', 'bell'], accessory: ['glasses', 'scarf'] } },
+  { id: 'nieve', backdrop: 'snow', likes: { bow: ['sky', 'violet'], wings: ['sky', 'rose'], collar: ['pearls', 'hearts'], accessory: ['scarf', 'starClip'] } },
+  { id: 'jardin', backdrop: 'garden', likes: { bow: ['mint', 'violet'], wings: ['rose'], collar: ['hearts', 'bell'], accessory: ['flowerCrown'] } },
+  { id: 'noche', backdrop: 'night', likes: { bow: ['violet', 'gold'], wings: ['gold', 'sky'], collar: ['stars', 'pearls'], accessory: ['starClip', 'glasses'] } },
+  { id: 'arcoiris', backdrop: 'rainbow', likes: { bow: ['gold', 'sky', 'mint'], wings: ['rose', 'gold'], collar: ['stars', 'hearts'], accessory: ['flowerCrown', 'starClip'] } },
 ];
 
 // Chest tiers (pass 3): a real choice between price and odds. Silver and gold never give a common.

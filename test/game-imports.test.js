@@ -38,7 +38,11 @@ async function read(url) { try { return await readFile(url, 'utf8'); } catch { r
 async function gameFolders() {
   const out = [{ main: 'main.js', dir: '', siblings: ['logic.js', 'strings.js'] }];
   for (const d of await readdir(GAME_DIR, { withFileTypes: true })) {
-    if (d.isDirectory() && d.name !== 'characters') out.push({ main: `${d.name}/main.js`, dir: `${d.name}/`, siblings: ['logic.js', 'strings.js', 'view.js', 'data.js', 'save.js'] });
+    if (d.isDirectory() && d.name !== 'characters') {
+      // Every sibling module of the game (logic, strings, view, data, save, sound, scenes...), not a fixed list.
+      const siblings = (await readdir(new URL(`${d.name}/`, GAME_DIR))).filter((f) => f.endsWith('.js') && f !== 'main.js');
+      out.push({ main: `${d.name}/main.js`, dir: `${d.name}/`, siblings });
+    }
   }
   return out;
 }
