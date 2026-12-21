@@ -13,7 +13,7 @@ import { canOpen, rollChest, refill, nextFreeIn, ownedBySlot, collectionProgress
 import { createSave } from './save.js';
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
-  floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, revealLayout, resultLayout, selectLayout, frame,
+  floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, juryLines, revealLayout, resultLayout, selectLayout, frame,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -670,8 +670,10 @@ function start() {
 
   // The live jury meter: how many points the look has now, where the 2- and 3-star ticks are, what is missing.
   const drawMeter = (m, live) => {
-    const lines = juryText(strings, live).split(' · ');
-    lines.forEach((line, i) => text(ctx, line, m.text.cx, m.text.y + i * 16, 14, INK, 'center', m.w));
+    juryLines(strings, live, m.lines).forEach((line, i) => {
+      const box = m.textLines[i];
+      text(ctx, line, m.x + m.w / 2, box.y + box.h / 2, 14, INK, 'center', m.w);
+    });
     const { bar } = m;
     ctx.drawImage(meterTrack(bar.w, bar.h), bar.x - 2, bar.y - 2);
     const fillW = Math.max(0, (bar.w - 4) * meterFill(shown.meter));
@@ -683,14 +685,17 @@ function start() {
     for (const t of m.ticks) {
       const lit = live.score >= t.points;
       ctx.fillStyle = 'rgba(90,42,106,0.7)';
-      ctx.fillRect(t.x - 1, bar.y - 3, 2, bar.h + 6);
+      ctx.fillRect(t.x - 1, t.lineY, 2, t.lineH);
       star(ctx, t.x, t.y, 22, lit);
-      text(ctx, String(t.stars), t.x + 15, t.y + 1, 12, lit ? '#8a5d00' : INK, 'left');
+      text(ctx, String(t.stars), t.labelX, t.y + 1, 12, lit ? '#8a5d00' : INK, 'left');
     }
   };
 
+  // The longest jury text decides once how many lines the meter reserves, so the layout never jumps with the score.
+  const juryChars = Math.max(juryText(strings, { score: 88, nextStars: 3, pointsToNext: 88 }).length, juryText(strings, { score: 88, nextStars: null }).length);
+
   const drawRunway = (right) => {
-    const l = runwayLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
+    const l = runwayLayout({ ts: ui.ts, right, bottom: ui.reserveBottom, chars: juryChars });
     const theme = THEMES.find((t) => t.id === ui.themeId);
     text(ctx, strings.themes[theme.id], l.theme.cx, l.theme.y, 24, PINK, 'center', 300);
     for (let i = 0; i < 3; i += 1) star(ctx, l.theme.cx + (i - 1) * 30, l.theme.starsY, 24, i < (state.stars[theme.id] ?? 0));

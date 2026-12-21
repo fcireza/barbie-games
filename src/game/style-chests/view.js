@@ -85,7 +85,7 @@ export function collectionLayout({ ts, right, bottom = 0 }) {
   return { frame: f, rows, odds, progress, changeDog, reset };
 }
 
-export function runwayLayout({ ts, right, bottom = 0 }) {
+export function runwayLayout({ ts, right, bottom = 0, lines, chars }) {
   const BOT = BOTTOM - bottom;
   const f = frame({ ts, right });
   const show = { id: 'show', x: W / 2 - 150, y: BOT - ts, w: 300, h: ts };
@@ -97,19 +97,14 @@ export function runwayLayout({ ts, right, bottom = 0 }) {
     return { slot, x, y, w: colW, h: rowH, prev: { id: `prev:${slot}`, x, y, w: ts, h: rowH }, next: { id: `next:${slot}`, x: x + ts, y, w: colW - ts, h: rowH } };
   });
   const centerW = W - 2 * (PAD + colW) - 20;
-  // The jury meter sits right above Desfilar, in the middle column: text (two lines when the column is narrow), the bar
-  // with a star tick at each threshold drawn over it.
+  // The jury meter sits right above Desfilar, in the middle column. `lines` (1 or 2) is how many text lines it draws;
+  // when omitted it follows from `chars` (the longest jury text, see meterLineCount), else 1.
   const meterW = Math.max(150, Math.min(380, centerW));
-  const lines = meterW < 330 ? 2 : 1;
-  const textH = lines * 16;
-  const meterH = textH + 4 + 20;
-  const meterY = show.y - 8 - meterH;
-  const barH = 14;
-  const bar = { x: W / 2 - meterW / 2 + 12, y: meterY + textH + 4 + (20 - barH) / 2, w: meterW - 24, h: barH };
-  const meter = {
-    x: W / 2 - meterW / 2, y: meterY, w: meterW, h: meterH, lines, text: { cx: W / 2, y: meterY + 8 }, bar,
-    ticks: [[2, STAR_THRESHOLDS.two], [3, STAR_THRESHOLDS.three]].map(([stars, points]) => ({ stars, points, x: bar.x + bar.w * meterFill(points), y: bar.y + bar.h / 2 })),
-  };
+  const rows = lines ?? (chars ? meterLineCount(chars, meterW) : 1);
+  const meterH = meterHeight(rows);
+  const meterY = show.y - 6 - meterH;
+  const meter = { x: W / 2 - meterW / 2, y: meterY, w: meterW, h: meterH, lines: rows };
+  Object.assign(meter, meterGeometry({ meter, lines: rows }));
   const dogTop = f.top + 62;
   const availH = meter.y - 8 - dogTop;
   const r = Math.max(10, Math.min(centerW / 2.4, availH / 2.4));
@@ -117,12 +112,42 @@ export function runwayLayout({ ts, right, bottom = 0 }) {
 }
 
 // Jury meter helpers (pure). Fill is score / METER_MAX clamped to 0-1.
+// Inner geometry of the meter (pure). From the top: a 1-unit pad, `lines` text lines of METER_LINE_H, a gap, then the bar with
+// a star tick at each threshold. A tick's star (22 units) pokes 4 above and below the 14-unit bar, so its label box
+// (star + digit) is `box`; the bar zone starts 4 units under the text. Everything stays inside the meter rect.
+export const METER_LINE_H = 18;
+const METER_BAR_H = 14;
+const METER_PAD = 1;
+const TICK_POKE = 4;
+export const meterHeight = (lines) => METER_PAD + lines * METER_LINE_H + 4 + TICK_POKE + METER_BAR_H + TICK_POKE + METER_PAD;
+
+// Text lines needed for a jury text of `chars` characters in a meter of `width` units (bold 14px is about 7.6 units a char).
+export const meterLineCount = (chars, width) => (chars * 7.6 <= width - 16 ? 1 : 2);
+
+export function meterGeometry({ meter, lines }) {
+  const textLines = Array.from({ length: lines }, (_, i) => ({ y: meter.y + METER_PAD + i * METER_LINE_H, h: METER_LINE_H }));
+  const barY = meter.y + METER_PAD + lines * METER_LINE_H + 4 + TICK_POKE;
+  const bar = { x: meter.x + 12, y: barY, w: meter.w - 24, h: METER_BAR_H };
+  const ticks = [[2, STAR_THRESHOLDS.two], [3, STAR_THRESHOLDS.three]].map(([stars, points]) => {
+    const x = bar.x + bar.w * meterFill(points);
+    const y = bar.y + bar.h / 2;
+    return { stars, points, x, y, lineY: bar.y - 3, lineH: bar.h + 6, labelX: x + 15, box: { x: x - 11, y: y - 11, w: 34, h: 22 } };
+  });
+  return { textLines, bar, ticks };
+}
+
 export const meterFill = (score) => (Number.isFinite(score) ? Math.min(1, Math.max(0, score / METER_MAX)) : 0);
 
 // The small badge on a slot card: null when the piece earns nothing, else { check: liked by the theme, label: '+n' }.
 export const slotBadge = (slot) => (slot && slot.points > 0 ? { check: Boolean(slot.liked), label: `+${slot.points}` } : null);
 
 // 'Jurado: 7 puntos · 2 más para 3 estrellas' / '... · ¡Puntaje máximo!' from a breakdown and the strings table.
+// The jury text as drawn: one line, or two split at the ' · ' (one line per clause).
+export const juryLines = (strings, b, lines) => {
+  const full = juryText(strings, b);
+  return lines === 2 ? full.split(' · ') : [full];
+};
+
 export const juryText = (strings, b) => {
   const points = b.score === 1 ? strings.pointOne : strings.pointMany;
   if (b.nextStars === null) return fill(strings.juryMax, { score: b.score, points });

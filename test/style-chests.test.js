@@ -903,3 +903,64 @@ test('strings: the jury texts exist in es and en and name no keys', () => {
   assert.equal(strings.es.game.resultScore, 'Puntaje {score}');
   assert.equal(strings.es.game.juryMax, 'Jurado: {score} {points} · ¡Puntaje máximo!');
 });
+
+// ---- pass 2 fix: the meter's inner geometry (text above the bar, tick labels clear of both) ----
+import { meterGeometry, meterLineCount, juryLines, METER_LINE_H } from '../src/game/style-chests/view.js';
+
+const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const within = (a, o) => a.x >= o.x - 1e-9 && a.y >= o.y - 1e-9 && a.x + a.w <= o.x + o.w + 1e-9 && a.y + a.h <= o.y + o.h + 1e-9;
+const worstChars = (lang) => Math.max(juryText(lang, { score: 88, nextStars: 3, pointsToNext: 88 }).length, juryText(lang, { score: 88, nextStars: null }).length);
+
+test('meter geometry: text lines sit above the bar, tick labels clear of the text, all inside the meter and the canvas', () => {
+  for (const lines of [1, 2]) for (const ts of [44, 60, 118]) for (const reserve of [0, 120, 380]) for (const bottom of [0, 20, 28]) {
+    const right = W - Math.max(20, reserve);
+    const l = runwayLayout({ ts, right, bottom, lines });
+    const m = l.meter;
+    const tag = `lines ${lines} ts ${ts} reserve ${reserve} bottom ${bottom}`;
+    assert.equal(m.lines, lines, tag);
+    assert.equal(m.textLines.length, lines, tag);
+    assert.equal(METER_LINE_H, 18);
+    const g = meterGeometry({ meter: m, lines });
+    assert.deepEqual(g.textLines, m.textLines);
+    const canvas = { x: 0, y: 0, w: W, h: H - bottom };
+    const boxes = [...g.textLines.map((t) => ({ x: m.x, w: m.w, y: t.y, h: t.h })), g.bar, ...g.ticks.map((t) => t.box)];
+    for (const b of boxes) assert.ok(within(b, m) && within(b, canvas), `inside meter and canvas, ${tag}`);
+    g.textLines.forEach((t, i) => {
+      assert.equal(t.h, METER_LINE_H);
+      if (i > 0) assert.ok(t.y >= g.textLines[i - 1].y + g.textLines[i - 1].h - 1e-9, `lines stack, ${tag}`);
+    });
+    const textEnd = Math.max(...g.textLines.map((t) => t.y + t.h));
+    assert.ok(g.bar.y >= textEnd + 4, `bar below the text, ${tag}`);
+    for (const t of g.ticks) {
+      for (const tl of g.textLines) assert.ok(!hit(t.box, { x: m.x, w: m.w, y: tl.y, h: tl.h }), `tick label touches the text, ${tag}`);
+      assert.ok(t.box.y >= textEnd + 4 - 1e-9, `tick label at least 4 below the text, ${tag}`);
+      assert.ok(t.box.x <= t.x && t.x <= t.box.x + t.box.w && t.lineY >= g.bar.y - 4 && t.lineY + t.lineH <= g.bar.y + g.bar.h + 4, `tick mark on the bar, ${tag}`);
+      assert.ok(t.box.y + t.box.h + 4 <= l.show.y, `tick label 4 above Desfilar, ${tag}`);
+    }
+    assert.ok(g.bar.y + g.bar.h + 4 <= l.show.y, `bar 4 above Desfilar, ${tag}`);
+    assert.ok(m.y + m.h + 4 <= l.show.y, `meter 4 above Desfilar, ${tag}`);
+    const controls = buildControls({ screen: 'play', view: 'runway', ts, right, bottom });
+    for (const c of controls) assert.ok(!hit(m, c), `meter overlaps ${c.id}, ${tag}`);
+    for (const s of l.slots) assert.ok(!hit(m, s), `meter overlaps ${s.slot} card, ${tag}`);
+    assert.ok(l.dog.cy + l.dog.r * 1.1 <= m.y + 1 && l.dog.r > 30, `dog above the meter, ${tag}`);
+    assert.ok(m.h >= lines * METER_LINE_H + 14 + 8, `meter height follows the line count, ${tag}`);
+  }
+  assert.ok(runwayLayout({ ts: 44, right: 940, lines: 2 }).meter.h > runwayLayout({ ts: 44, right: 940, lines: 1 }).meter.h);
+});
+
+test('meter lines: decided from the worst-case text width and the meter width; drawn lines match the layout', () => {
+  for (const lang of [strings.es.game, strings.en.game]) {
+    const chars = worstChars(lang);
+    for (const [ts, expected] of [[44, 1], [60, 1], [118, 2]]) {
+      const l = runwayLayout({ ts, right: 940, bottom: 0, lines: meterLineCount(chars, runwayLayout({ ts, right: 940 }).meter.w) });
+      assert.equal(l.meter.lines, expected, `ts ${ts} chars ${chars}`);
+      for (const b of [{ score: 0, nextStars: 2, pointsToNext: 5, stars: 1 }, { score: 16, nextStars: null, pointsToNext: null, stars: 3 }, { score: 88, nextStars: 3, pointsToNext: 88, stars: 2 }]) {
+        const drawn = juryLines(lang, b, l.meter.lines);
+        assert.equal(drawn.length, l.meter.lines);
+        assert.equal(drawn.join(' · '), juryText(lang, b));
+      }
+    }
+  }
+  assert.equal(meterLineCount(10, 380), 1);
+  assert.equal(meterLineCount(200, 150), 2);
+});
