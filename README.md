@@ -97,6 +97,8 @@ Style Chests keeps its own save under `barbie-games-closet` (`{ v: 1, owned, tic
 only its optional "use this look in all games" button writes the shared look of the chosen dog.
 Its three chests are tiers (`TIERS` in `src/game/style-chests/data.js`): Wood 1 ticket (common 70, rare 25, magic 5), Silver 2 tickets (rare 85, magic 15), Gold 4 tickets (rare 50, magic 50); the pity guarantees apply to every tier.
 The collection has 21 pieces: 15 clothes plus 6 runway backdrops (`BACKDROPS`, one per theme; an owned own backdrop adds +3 jury points, `SCENE_BONUS`).
+Its collection has 21 pieces: 15 clothes and 6 runway scenes (party, beach, snow, garden, night, rainbow). The scenes are drawn with canvas primitives in `src/game/style-chests/scenes.js`, baked lazily (one per frame) into offscreen canvases; the Runway shows the theme's own scene when owned (+3 jury points), the Collection has a Scenes row and a rolled scene is revealed as a framed picture.
+
 Its sound is synthesized with Web Audio (no audio files, `src/game/style-chests/sound.js` holds the voices as data): created on the first tap or key, buses into a master gain (the mute, button or M) into a -6 dB limiter, suspended on pause.
 
 Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in

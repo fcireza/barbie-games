@@ -8,13 +8,15 @@ import { getStorage, loadLooks, saveLook, DOGS } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { measureReserve, measureReserveBottom } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
-import { SLOTS, DEFAULTS, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS_PER_TICKET } from './data.js';
-import { canOpen, rollChest, tierValueHint, refill, nextFreeIn, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete, breakdown } from './logic.js';
+import { SLOTS, DEFAULTS, DEFAULT_BACKDROP, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS_PER_TICKET } from './data.js';
+import { canOpen, rollChest, tierValueHint, refill, nextFreeIn, ownedBySlot, collectionByKind, performShow, nextTheme, isComplete, breakdown, sceneFor } from './logic.js';
+import { createSceneCache } from './scenes.js';
 import { createSave } from './save.js';
 import { voicesFor, busOf, masterGain, dbToGain, canStartVoice, activeAt, resultCues, meterCross } from './sound.js';
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
   floatAt, countersGeometry, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, juryLines, revealLayout, resultLayout, selectLayout, frame, oddsLine,
+  revealKind, themeForScene, sceneTag, progressLine, sceneFade, juryLook, ticketsTone, resultLines,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -61,6 +63,30 @@ function panel(ctx, x, y, w, h, fillStyle = 'rgba(255,255,255,0.78)', stroke = '
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 2;
   ctx.stroke();
+}
+
+// A translucent plate behind text drawn over a scene, so every scene (the night too) stays readable.
+function plate(ctx, r, alpha = 0.66) {
+  roundRect(ctx, r.x, r.y, r.w, r.h, Math.min(14, r.h / 2));
+  ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+  ctx.fill();
+}
+
+// A padlock drawn with primitives (no emoji): shackle, body and keyhole; `u` scales it (1 = about 12 units wide).
+function padlock(ctx, cx, cy, u, color) {
+  ctx.beginPath();
+  ctx.arc(cx, cy - 2 * u, 4.5 * u, Math.PI, 0);
+  ctx.lineWidth = 2.5 * u;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  roundRect(ctx, cx - 6.5 * u, cy - 2 * u, 13 * u, 10.5 * u, 2.5 * u);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy + 2.6 * u, 1.7 * u, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
 }
 
 function star(ctx, cx, cy, size, on) {
@@ -114,6 +140,22 @@ function backdrop() {
     });
     g.globalAlpha = 1;
     for (let i = 0; i < 16; i += 1) sparkle(g, (i * 211) % W, (i * 97) % H, 5 + (i % 3) * 3, 'rgba(255,255,255,0.7)');
+  });
+}
+
+// The six scenes: each is baked LAZILY the first time it is needed, at most one per frame (sceneCache.beginFrame in the loop), then reused.
+// `sceneImage` is null while a scene waits for its bake slot; callers fall back to the default stage for that frame.
+const sceneCache = createSceneCache({ makeCanvas: () => document.createElement('canvas') });
+const sceneImage = (id) => (id === DEFAULT_BACKDROP ? backdrop() : sceneCache.get(id));
+// A mini picture of a baked scene (cover-cropped to w x h), painted once per size.
+function sceneThumb(id, w, h) {
+  const full = sceneCache.get(id);
+  if (!full) return null;
+  return sprite(`scene-thumb:${id}:${Math.round(w)}x${Math.round(h)}`, w, h, (g, cw, ch) => {
+    const srcH = Math.min(full.height, (full.width * ch) / cw);
+    const srcW = (srcH * cw) / ch;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(full, (full.width - srcW) / 2, (full.height - srcH) / 2, srcW, srcH, 0, 0, cw, ch);
   });
 }
 
@@ -468,6 +510,8 @@ function start() {
   let audio = null; // created on the first gesture (browsers keep audio locked until then)
   let tapCount = 0;
   let meterPrev = { theme: null, score: 0 };
+  let fade = { id: DEFAULT_BACKDROP, from: DEFAULT_BACKDROP, k: 1 }; // the Runway background: the scene shown and the one fading out
+  const liveLook = () => juryLook(ui.look, sceneFor(state, ui.themeId)); // the look the jury scores: with the theme's own scene when owned
   const baseLabel = canvas.getAttribute('aria-label') ?? '';
 
   const say = (message, seconds = 3) => { ui.toast = { text: message, until: ui.clock + seconds }; };
@@ -549,7 +593,8 @@ function start() {
     ui.reveal.popped = true;
     const spec = REVEAL.rarity[roll.rarity];
     trauma = reduced ? 0 : addTrauma(trauma, spec.trauma);
-    if (!reduced) spawn(fx, layout.dog.cx, layout.dog.cy - layout.dog.r * 0.3, spec.burst, 330, roll.rarity);
+    const spot = revealKind(roll.piece) === 'scene' ? layout.scene.dog : layout.dog;
+    if (!reduced) spawn(fx, spot.cx, spot.cy - spot.r * 0.3, spec.burst, 330, roll.rarity);
     play(`reveal_${roll.rarity}`);
     if (roll.duplicate) play('duplicate', { delay: 0.3 });
     if (roll.ticketsFromBrillos > 0) play('brillos_ticket', { delay: 0.6 });
@@ -582,8 +627,11 @@ function start() {
     if (id === 'continue') { ui.reveal = null; ui.focus = null; return; }
     if (id === 'equip') {
       const piece = ui.reveal.roll.piece;
-      ui.look = { ...ui.look, [piece.slot]: piece.option };
-      pop.slots[piece.slot] = 1;
+      if (revealKind(piece) === 'scene') ui.themeId = themeForScene(piece.option) ?? ui.themeId; // 'Ver en la pasarela': that theme's runway
+      else {
+        ui.look = { ...ui.look, [piece.slot]: piece.option };
+        pop.slots[piece.slot] = 1;
+      }
       play('equip');
       ui.reveal = null;
       ui.view = 'runway';
@@ -728,7 +776,7 @@ function start() {
     shown.tickets = reduced ? targetTickets : stepCounter(shown.tickets, targetTickets, dt, 6);
     shown.brillos = reduced ? targetBrillos : stepCounter(shown.brillos, targetBrillos, dt, 6);
     shown.pity = reduced ? targetPity : approach(shown.pity, targetPity, dt, 5);
-    const liveScore = breakdown(ui.look, ui.themeId).score;
+    const liveScore = breakdown(liveLook(), ui.themeId).score;
     shown.meter = reduced ? liveScore : approach(shown.meter, liveScore, dt, 9);
     if (ui.screen === 'game' && meterPrev.theme === ui.themeId) {
       const cross = meterCross(meterPrev.score, liveScore); // the live jury score passed the 2- or 3-star mark
@@ -737,6 +785,12 @@ function start() {
     meterPrev = { theme: ui.themeId, score: liveScore };
     if (!reduced && Math.round(shown.tickets) > before[0]) shown.ticketPulse = 1;
     if (!reduced && Math.round(shown.brillos) > before[1]) shown.brilloPulse = 1;
+    // The Runway shows the theme's own scene when owned (the default stage otherwise); a scene waiting for its bake slot is not switched to yet.
+    if (ui.screen === 'game' && ui.view === 'runway') {
+      let target = sceneFor(state, ui.themeId);
+      if (target !== DEFAULT_BACKDROP && !sceneCache.get(target)) target = fade.id;
+      fade = sceneFade(fade, target, dt, reduced);
+    } else if (fade.id !== DEFAULT_BACKDROP || fade.k < 1) fade = { id: DEFAULT_BACKDROP, from: DEFAULT_BACKDROP, k: 1 };
     stepFx(fx, dt);
   };
 
@@ -833,11 +887,26 @@ function start() {
     text(ctx, hint, l.hint.x, l.hint.y, 17, isComplete(state) ? '#a86a00' : INK, 'center', W - 60);
   };
 
+  // A scene cell of the Collection (not a control): the baked picture scaled down with its name, or a locked silhouette with '?' and the rarity.
+  const drawSceneCell = (cell, piece, owned, color) => {
+    const { thumb, strip } = cell;
+    const img = owned ? sceneThumb(piece.option, thumb.w, thumb.h) : null;
+    if (img) ctx.drawImage(img, thumb.x, thumb.y);
+    else {
+      roundRect(ctx, thumb.x, thumb.y, thumb.w, thumb.h, 8);
+      ctx.fillStyle = owned ? 'rgba(200,185,225,0.7)' : 'rgba(139,114,173,0.75)';
+      ctx.fill();
+      if (!owned) text(ctx, '?', thumb.x + thumb.w / 2, thumb.y + thumb.h * 0.38, Math.max(16, Math.min(30, thumb.h * 0.6)), '#ffffff', 'center');
+    }
+    plate(ctx, strip, 0.86);
+    const label = owned ? strings.scenes[piece.option] : strings.rarity[piece.rarity];
+    text(ctx, label, strip.x + strip.w / 2, strip.y + strip.h / 2 + 1, Math.min(13, strip.h - 3), owned ? INK : color, 'center', strip.w - 6);
+  };
+
   const drawCollection = (right) => {
     const l = collectionLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
-    const prog = collectionProgress(state);
-    text(ctx, fill(strings.progress, { n: prog.owned, total: prog.total }), l.progress.x + 4, l.progress.y + 11, 20, PINK, 'left', 300);
-    if (!save.persistent) text(ctx, strings.storageOff, right, l.progress.y + 11, 13, '#b3261e', 'right', Math.max(100, right - 340));
+    text(ctx, progressLine(strings, collectionByKind(state)), l.progress.x + 4, l.progress.y + 11, 20, PINK, 'left', l.progress.w);
+    if (!save.persistent) text(ctx, strings.storageOff, right, l.progress.y + 11, 13, '#b3261e', 'right', l.storage.w);
     for (const row of l.rows) {
       text(ctx, strings.slots[row.slot], 24, row.y + row.h / 2, Math.min(20, Math.max(13, row.h * 0.4)), INK, 'left', 140);
       for (const cell of row.cells) {
@@ -845,6 +914,7 @@ function start() {
         const owned = state.owned.includes(piece.id);
         const color = RARITY_COLOR[piece.rarity];
         ctx.drawImage(slotFrame(cell.w, cell.h, owned ? color : 'rgba(120,90,160,0.45)', owned), cell.x - 4, cell.y - 4);
+        if (piece.slot === 'backdrop') { drawSceneCell(cell, piece, owned, color); continue; }
         const r = Math.min(cell.h * 0.4, 46);
         const px = cell.x + r * 1.25;
         const py = cell.y + cell.h / 2;
@@ -892,12 +962,36 @@ function start() {
   // The longest jury text decides once how many lines the meter reserves, so the layout never jumps with the score.
   const juryChars = Math.max(juryText(strings, { score: 88, nextStars: 3, pointsToNext: 88 }).length, juryText(strings, { score: 88, nextStars: null }).length);
 
+  // The scene tag under the theme stars: lit with the bonus when the scene is owned, dim with a padlock (and what it would give) when not.
+  const drawSceneTag = (t, theme) => {
+    const tag = sceneTag({ strings, themeId: theme.id, owned: state.owned.includes(`backdrop:${theme.backdrop}`), compact: t.compact });
+    const midY = t.y + t.h / 2;
+    roundRect(ctx, t.x, t.y, t.w, t.h, t.h / 2);
+    ctx.fillStyle = tag.lit ? 'rgba(255,248,205,0.97)' : 'rgba(232,225,244,0.78)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = tag.lit ? '#d99a00' : 'rgba(120,90,160,0.6)';
+    ctx.stroke();
+    const color = tag.lit ? INK : 'rgba(90,42,106,0.92)';
+    if (t.compact) {
+      if (tag.lit) text(ctx, tag.text, t.x + t.w / 2, midY + 1, 13, INK, 'center', t.w - 4);
+      else padlock(ctx, t.x + t.w / 2, midY, 1, '#7a5a96');
+      return;
+    }
+    if (tag.lit) sparkle(ctx, t.x + 15, midY, 8, '#ffb300');
+    else padlock(ctx, t.x + 15, midY, 0.9, '#7a5a96');
+    text(ctx, tag.text, t.x + 30, midY + 1, 13, color, 'left', t.w - 36);
+  };
+
   const drawRunway = (right) => {
     const l = runwayLayout({ ts: ui.ts, right, bottom: ui.reserveBottom, chars: juryChars });
     const theme = THEMES.find((t) => t.id === ui.themeId);
-    text(ctx, strings.themes[theme.id], l.theme.cx, l.theme.y, 24, PINK, 'center', 300);
+    plate(ctx, l.heading); // the title, the stars and the tag sit on a plate: readable over any scene
+    text(ctx, strings.themes[theme.id], l.theme.cx, l.theme.y, 24, PINK, 'center', l.heading.w - 16);
     for (let i = 0; i < 3; i += 1) star(ctx, l.theme.cx + (i - 1) * 30, l.theme.starsY, 24, i < (state.stars[theme.id] ?? 0));
-    const live = breakdown(ui.look, ui.themeId);
+    drawSceneTag(l.tag, theme);
+    const live = breakdown(liveLook(), ui.themeId);
+    plate(ctx, { x: l.meter.x - 6, y: l.meter.y - 4, w: l.meter.w + 12, h: l.meter.h + 8 });
     drawMeter(l.meter, live);
     const bob = reduced ? 0 : Math.sin(ui.clock * 2) * 4;
     ctx.drawImage(glowSprite('255,255,255'), l.dog.cx - l.dog.r * 1.3, l.dog.cy - l.dog.r * 1.3, l.dog.r * 2.6, l.dog.r * 2.6);
@@ -984,24 +1078,54 @@ function start() {
     const since = Math.max(0, rv.t - REVEAL.anticipate - REVEAL.pop);
     // halo: steady for rare and magic, brighter during a glow; always local to the panel (never full-screen)
     const halo = (rarity === 'common' ? 0.18 : 0.35) + at.flash;
-    ctx.globalAlpha = Math.min(0.9, halo);
-    ctx.drawImage(glowSprite(GLOW_RGB[rarity]), dog.cx - dog.r * 1.6 + sh.x, dog.cy - dog.r * 1.6 + sh.y, dog.r * 3.2, dog.r * 3.2);
-    ctx.globalAlpha = 1;
-    const chestScale = Math.min(1, dog.r / 150) * 0.6;
-    const chestBottom = dog.cy + dog.r * 1.05 + sh.y;
+    const scene = revealKind(piece) === 'scene';
+    const grow = Math.max(0.05, easeOutBack(reduced ? 1 : since / 0.45));
     const rise = reduced ? 1 : easeOutCubic(since / 0.5);
-    drawDog(ctx, state.dog, withPiece(piece.slot, piece.option), dog.cx + sh.x, dog.cy - dog.r * 0.15 + sh.y, dog.r, Math.max(0.05, easeOutBack(reduced ? 1 : since / 0.45)), (1 - rise) * dog.r * 0.5);
-    drawChest(ctx, rarity, dog.cx + sh.x, chestBottom, chestScale, at.lid, at.squash, true);
+    if (scene) {
+      // a rolled scene: a framed picture of it, the dog (unchanged) standing in front, the chest under it
+      const { picture: pic, dog: sd, chest } = l.scene;
+      const pcx = pic.x + pic.w / 2 + sh.x;
+      const pcy = pic.y + pic.h / 2 + sh.y;
+      ctx.globalAlpha = Math.min(0.9, halo);
+      ctx.drawImage(glowSprite(GLOW_RGB[rarity]), pcx - pic.w * 0.62, pcy - pic.h * 0.75, pic.w * 1.24, pic.h * 1.5);
+      ctx.globalAlpha = 1;
+      ctx.save();
+      ctx.translate(pcx, pcy);
+      ctx.scale(grow, grow);
+      ctx.translate(-pcx, -pcy);
+      roundRect(ctx, pic.x - 6 + sh.x, pic.y - 6 + sh.y, pic.w + 12, pic.h + 12, 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.save();
+      roundRect(ctx, pic.x + sh.x, pic.y + sh.y, pic.w, pic.h, 8);
+      ctx.clip();
+      ctx.drawImage(sceneImage(piece.option) ?? backdrop(), pic.x + sh.x, pic.y + sh.y, pic.w, pic.h);
+      ctx.restore();
+      ctx.restore();
+      drawDog(ctx, state.dog, DEFAULTS, sd.cx + sh.x, sd.cy + sh.y, sd.r, grow, (1 - rise) * sd.r * 0.5);
+      drawChest(ctx, rarity, chest.cx + sh.x, chest.bottom + sh.y, chest.scale, at.lid, at.squash, true);
+    } else {
+      ctx.globalAlpha = Math.min(0.9, halo);
+      ctx.drawImage(glowSprite(GLOW_RGB[rarity]), dog.cx - dog.r * 1.6 + sh.x, dog.cy - dog.r * 1.6 + sh.y, dog.r * 3.2, dog.r * 3.2);
+      ctx.globalAlpha = 1;
+      const chestScale = Math.min(1, dog.r / 150) * 0.6;
+      const chestBottom = dog.cy + dog.r * 1.05 + sh.y;
+      drawDog(ctx, state.dog, withPiece(piece.slot, piece.option), dog.cx + sh.x, dog.cy - dog.r * 0.15 + sh.y, dog.r, grow, (1 - rise) * dog.r * 0.5);
+      drawChest(ctx, rarity, dog.cx + sh.x, chestBottom, chestScale, at.lid, at.squash, true);
+    }
     // text column
     const tx = l.text.x;
     text(ctx, strings.tierChest[rv.roll.tier], l.panel.x + 215, l.panel.y + 20, 20, INK, 'center', 400);
     text(ctx, strings.rarity[rarity], tx, l.text.top + 22, 34, color, 'center', 340);
-    text(ctx, pieceName(piece.id), tx, l.text.top + 58, 22, INK, 'center', 340);
+    text(ctx, scene ? fill(strings.sceneTitle, { name: strings.scenes[piece.option] }) : pieceName(piece.id), tx, l.text.top + 58, 22, INK, 'center', 340);
     text(ctx, rv.roll.duplicate ? strings.duplicate : strings.isNew, tx, l.text.top + 86, 18, rv.roll.duplicate ? 'rgba(90,42,106,0.8)' : '#2e8b3d', 'center', 340);
     if (rv.roll.ticketsFromBrillos > 0) text(ctx, fill(strings.converted, { n: rv.roll.ticketsFromBrillos }), tx, l.text.top + 140, 16, '#2e8b3d', 'center', 340);
     const ready = revealReady(rarity, rv.t, reduced);
     ctx.globalAlpha = ready ? 1 : 0.4;
-    button(ctx, l.equip, strings.equip, ui, { primary: true });
+    button(ctx, l.equip, scene ? strings.seeOnRunway : strings.equip, ui, { primary: true });
     button(ctx, l.next, strings.continue, ui);
     ctx.globalAlpha = 1;
   };
@@ -1021,15 +1145,17 @@ function start() {
       const s = 48 * (i < rs.stars ? Math.max(0.01, easeOutBack(appear)) : 1);
       star(ctx, x + (i - 1) * 66, l.text.y + 66, s, i < rs.stars);
     }
-    text(ctx, fill(strings.resultScore, { score: rs.score }), x, l.text.y + 100, 16, INK, 'center', 380);
+    const rows = resultLines(rs.sceneBonus > 0);
+    text(ctx, fill(strings.resultScore, { score: rs.score }), x, l.text.y + rows.score, 16, INK, 'center', 380);
+    if (rows.scene !== null) text(ctx, fill(strings.sceneBonusLine, { n: rs.sceneBonus }), x, l.text.y + rows.scene, 16, '#8a4fc0', 'center', 380);
     const count = Math.round(rs.counted);
-    text(ctx, fill(strings.ticketsEarned, { n: count }), x, l.text.y + 128, 30, '#2e8b3d', 'center', 380);
-    let tipEnd = l.text.y + 150;
+    text(ctx, fill(strings.ticketsEarned, { n: count }), x, l.text.y + rows.tickets, 30, ticketsTone(rs.ticketsEarned) === 'gain' ? '#2e8b3d' : INK, 'center', 380);
+    let tipEnd = l.text.y + rows.tickets + 22;
     if (rs.ticketsEarned === 0) {
       const words = strings.noMilestone.split(' ');
       const mid = Math.ceil(words.length / 2); // two short lines instead of one squeezed one
-      [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].forEach((line, i) => text(ctx, line, x, l.text.y + 160 + i * 18, 15, INK, 'center', 380));
-      tipEnd = l.text.y + 196;
+      [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].forEach((line, i) => text(ctx, line, x, l.text.y + rows.tip + i * 18, 15, INK, 'center', 380));
+      tipEnd = l.text.y + rows.tip + 36;
     }
     if (isComplete(state)) text(ctx, strings.complete, x, tipEnd + 18, 15, '#a86a00', 'center', 380);
     button(ctx, l.useLook, rs.saved ? strings.lookSaved : strings.useLook, ui, { size: 17, active: rs.saved });
@@ -1062,7 +1188,14 @@ function start() {
   };
 
   const render = () => {
-    ctx.drawImage(backdrop(), 0, 0);
+    if (ui.screen === 'game' && ui.view === 'runway') {
+      if (fade.k < 1 && fade.from !== fade.id) {
+        ctx.drawImage(sceneImage(fade.from) ?? backdrop(), 0, 0);
+        ctx.globalAlpha = fade.k;
+        ctx.drawImage(sceneImage(fade.id) ?? backdrop(), 0, 0);
+        ctx.globalAlpha = 1;
+      } else ctx.drawImage(sceneImage(fade.id) ?? backdrop(), 0, 0);
+    } else ctx.drawImage(backdrop(), 0, 0);
     if (!reduced) for (let i = 0; i < 5; i += 1) sparkle(ctx, 120 + i * 190, 40 + ((i * 83) % 60) + Math.sin(ui.clock * 2 + i) * 4, 6 + (i % 2) * 3, 'rgba(255,255,255,0.8)');
     if (ui.screen === 'select') {
       drawSelect();
@@ -1092,6 +1225,7 @@ function start() {
   let last = performance.now();
   const frameLoop = (now) => {
     reduced = reducedMotion();
+    sceneCache.beginFrame(); // at most one scene is baked per frame
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
     ui.ts = controlUnits(canvas.clientWidth);

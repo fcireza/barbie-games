@@ -10,13 +10,16 @@
 //   meterFill, slotBadge, juryText -> the live jury meter on the runway (the rect is `meter` of runwayLayout)
 //   cycleOption, stepCounter, approach, pityLeft, tapReset, floatAt, fill -> small pure reducers
 //   REVEAL, revealAt, revealReady -> the chest-opening timeline by rarity (anticipation, lid pop, burst, flashes)
+//   Pass 5b (scenes): sceneTag (the pill under the theme stars), juryLook (the look the live meter scores: with the theme's own scene),
+//   sceneFade (crossfade of the runway background), revealKind / themeForScene (a rolled backdrop is shown as a picture and goes to
+//   its theme), progressLine (the collection header per kind), resultLines / ticketsTone (the result's text rows and tone)
 // `ts` is the minimum control size in canvas units (controlUnits at the current scale); `right` is where the HUD
 // must stop (W minus the space the page buttons cover, see safe-area.js); `bottom` is the strip kept free at the
 // bottom (canvas units, default 0). The hint under the shelf is `hint` of chestsLayout; its text ends above H - bottom.
 import { pickLayout } from '../characters/pick.js';
 import { characters } from '../characters/index.js';
 import { easeOutBack } from '../feel.js';
-import { SLOTS, PIECES, PITY, STAR_THRESHOLDS, TIERS, TIER_ORDER } from './data.js';
+import { SLOTS, PIECES, PITY, STAR_THRESHOLDS, TIERS, TIER_ORDER, THEMES, SCENE_BONUS } from './data.js';
 
 export const W = 960;
 export const H = 540;
@@ -135,18 +138,37 @@ export function collectionLayout({ ts, right, bottom = 0 }) {
   const changeDog = { id: 'changeDog', x: PAD, y: BOT - ts, w: 270, h: ts };
   const reset = { id: 'reset', x: PAD + 282, y: BOT - ts, w: 270, h: ts };
   const odds = { x: PAD, y: changeDog.y - 44, w: W - 2 * PAD, h: 38 };
-  const progress = { x: PAD, y: f.top, h: 22 };
+  // The header ('Prendas 6/15 · Escenarios 2/6') and, to its right, the 'cannot save' note.
+  const progressW = Math.max(200, Math.min(440, (right - PAD) * 0.62));
+  const progress = { x: PAD, y: f.top, w: progressW, h: 22 };
+  const storage = { x: PAD + progressW + 8, y: f.top, w: Math.max(0, right - PAD - progressW - 8), h: 22 };
   const gridTop = f.top + 26;
-  const rowH = (odds.y - 6 - gridTop) / SLOTS.length;
-  const cellW = 180;
-  const rows = SLOTS.map((slot, r) => ({
-    slot,
-    y: gridTop + r * rowH,
-    h: rowH,
-    cells: PIECES.filter((p) => p.slot === slot).map((p, i) => ({ id: p.id, piece: p, x: 170 + i * (cellW + 10), y: gridTop + r * rowH + 3, w: cellW, h: rowH - 6 })),
-  }));
-  return { frame: f, rows, odds, progress, changeDog, reset };
+  const kinds = [...SLOTS, 'backdrop']; // four clothing rows and the scenes row (cells are not controls)
+  const rowH = (odds.y - 6 - gridTop) / kinds.length;
+  const rows = kinds.map((slot, r) => {
+    const scene = slot === 'backdrop';
+    const gap = scene ? 8 : 10;
+    const cellW = scene ? (W - PAD - 170 - 5 * gap) / 6 : 180;
+    return {
+      slot,
+      y: gridTop + r * rowH,
+      h: rowH,
+      cells: PIECES.filter((p) => p.slot === slot).map((p, i) => {
+        const cell = { id: p.id, piece: p, x: 170 + i * (cellW + gap), y: gridTop + r * rowH + 3, w: cellW, h: rowH - 6 };
+        if (!scene) return cell;
+        // a scene cell: the baked picture fills it, the name sits on a strip along the bottom
+        const stripH = Math.max(12, Math.min(20, cell.h * 0.4));
+        return { ...cell, thumb: { x: cell.x + 3, y: cell.y + 3, w: cell.w - 6, h: cell.h - 6 }, strip: { x: cell.x + 3, y: cell.y + cell.h - 3 - stripH, w: cell.w - 6, h: stripH } };
+      }),
+    };
+  });
+  return { frame: f, rows, odds, progress, storage, changeDog, reset };
 }
+
+export const SCENE_TAG_W = 260; // the full pill: 'Escenario de la nieve: +3' at 13px plus its icon
+export const SCENE_CHIP_W = 36; // the compact chip (padlock or '+3') when the centre column is too narrow: it sits right of the stars
+const STARS_HALF = 42; // the three theme stars span about 84 units
+export const SCENE_TAG_H = 24;
 
 export function runwayLayout({ ts, right, bottom = 0, lines, chars }) {
   const BOT = BOTTOM - bottom;
@@ -168,10 +190,21 @@ export function runwayLayout({ ts, right, bottom = 0, lines, chars }) {
   const meterY = show.y - 6 - meterH;
   const meter = { x: W / 2 - meterW / 2, y: meterY, w: meterW, h: meterH, lines: rows };
   Object.assign(meter, meterGeometry({ meter, lines: rows }));
-  const dogTop = f.top + 62;
+  // The scene tag under the theme stars: a full pill while the centre column holds it, else a chip (padlock or '+3').
+  const tagFull = centerW >= SCENE_TAG_W;
+  // The chip does not take a row of its own (the dog keeps its room): it sits on the stars row, right of the three stars.
+  const starsY = f.top + 44;
+  const tagW = tagFull ? SCENE_TAG_W : Math.max(0, Math.min(SCENE_CHIP_W, centerW / 2 - STARS_HALF - 4));
+  const tag = tagFull
+    ? { x: W / 2 - tagW / 2, y: starsY + 16, w: tagW, h: SCENE_TAG_H, compact: false }
+    : { x: W / 2 + STARS_HALF + 4, y: starsY - SCENE_TAG_H / 2, w: tagW, h: SCENE_TAG_H, compact: true };
+  // The translucent plate behind the theme title, its stars and the tag keeps them readable over every scene.
+  const headW = Math.max(0, Math.min(centerW, tagFull ? Math.max(tagW + 16, 220) : 220));
+  const heading = { x: W / 2 - headW / 2, y: f.top + 1, w: headW, h: (tagFull ? tag.y + tag.h + 4 : starsY + 18) - (f.top + 1) };
+  const dogTop = tagFull ? tag.y + tag.h + 8 : f.top + 62;
   const availH = meter.y - 8 - dogTop;
   const r = Math.max(10, Math.min(centerW / 2.4, availH / 2.4));
-  return { frame: f, slots, show, meter, theme: { cx: W / 2, y: f.top + 14, starsY: f.top + 44 }, dog: { cx: W / 2, cy: dogTop + availH / 2, r } };
+  return { frame: f, slots, show, meter, theme: { cx: W / 2, y: f.top + 14, starsY }, tag, heading, dog: { cx: W / 2, cy: dogTop + availH / 2, r } };
 }
 
 // Jury meter helpers (pure). Fill is score / METER_MAX clamped to 0-1.
@@ -225,7 +258,20 @@ export function revealLayout({ ts, right, bottom = 0 }) {
   const next = { id: 'continue', x: colX, y: panel.y + panel.h - 16 - ts, w: 360, h: ts };
   const equip = { id: 'equip', x: colX, y: next.y - 10 - ts, w: 360, h: ts };
   const r = Math.max(10, Math.min(150, panel.h / 2 - 30));
-  return { frame: f, panel, equip, next, dog: { cx: panel.x + 215, cy: panel.y + panel.h / 2 + 10, r }, text: { x: colX + 180, top: panel.y + 16, bottom: equip.y - 8 } };
+  // A rolled scene: a framed 16:9 picture in the left area, the dog standing in front of it, the small chest under it.
+  const leftW = colX - 20 - (panel.x + 20);
+  const picH = Math.max(60, Math.min(230, panel.h - 40 - 80, (leftW * 9) / 16));
+  const picW = (picH * 16) / 9;
+  const picture = { x: panel.x + 20 + (leftW - picW) / 2, y: panel.y + 40, w: picW, h: picH };
+  const sr = picH * 0.36;
+  const chestBottom = panel.y + panel.h - 10;
+  const chestRoom = chestBottom - (picture.y + picH) - 4;
+  const scene = {
+    picture,
+    dog: { cx: picture.x + picW / 2, cy: picture.y + picH - sr * 1.15 - 4, r: sr },
+    chest: { cx: picture.x + picW / 2, bottom: chestBottom, scale: Math.max(0.2, Math.min(0.6, chestRoom / 150)) },
+  };
+  return { frame: f, panel, equip, next, scene, dog: { cx: panel.x + 215, cy: panel.y + panel.h / 2 + 10, r }, text: { x: colX + 180, top: panel.y + 16, bottom: equip.y - 8 } };
 }
 
 export function resultLayout({ ts, right, bottom = 0 }) {
@@ -388,3 +434,37 @@ export function revealAt(rarity, t, reduced) {
 
 // The Equip / Continue buttons answer only once the lid has popped (a double tap must not skip the reveal).
 export const revealReady = (rarity, t, reduced) => reduced || t >= REVEAL.anticipate + REVEAL.pop;
+
+// ---- Pass 5b: scenes ----
+// What a rolled piece is: a runway backdrop is shown as a picture (and goes to the runway of its theme), clothes are worn.
+export const revealKind = (piece) => (piece?.slot === 'backdrop' ? 'scene' : 'clothing');
+export const themeForScene = (option) => THEMES.find((t) => t.backdrop === option)?.id ?? null;
+
+// 'Prendas 6/15 · Escenarios 2/6' from collectionByKind(state).
+export const progressLine = (strings, byKind) =>
+  fill(strings.kindProgress, { clothes: `${byKind.clothing.owned}/${byKind.clothing.total}`, scenes: `${byKind.scenes.owned}/${byKind.scenes.total}` });
+
+// The scene tag under the theme stars. Owned: a lit pill 'Escenario: Playa +3'. Not owned: a dim pill with a padlock that says what the
+// scene would give ('Escenario de la playa: +3'). `compact` (the chip) keeps only '+3' when lit, only the padlock when locked.
+export function sceneTag({ strings, themeId, owned, compact = false }) {
+  const backdrop = THEMES.find((t) => t.id === themeId)?.backdrop;
+  const n = SCENE_BONUS;
+  if (owned) return { lit: true, icon: 'lit', text: compact ? `+${n}` : fill(strings.sceneOwned, { name: strings.scenes[backdrop] ?? '', n }) };
+  return { lit: false, icon: 'lock', text: compact ? '' : fill(strings.sceneLocked, { of: strings.sceneOf[backdrop] ?? '', n }) };
+}
+
+// The look the live jury scores: the player's look with the scene that will be drawn behind it (sceneFor(state, theme)).
+export const juryLook = (look, sceneId) => ({ ...look, backdrop: sceneId });
+
+// Crossfade of the runway background. `fade` is { id: the scene shown (or fading in), from: the one fading out, k: 0..1 }.
+// A new target restarts the fade (instantly done under reduced motion); otherwise k eases to 1.
+export function sceneFade(fade, target, dt, reduced) {
+  if (target !== fade.id) return reduced ? { id: target, from: target, k: 1 } : { id: target, from: fade.id, k: 0 };
+  return fade.k >= 1 ? fade : { ...fade, k: reduced ? 1 : approach(fade.k, 1, dt, 6) };
+}
+
+// 'Tickets +n' is green only when n > 0.
+export const ticketsTone = (n) => (Number.isFinite(n) && n > 0 ? 'gain' : 'ink');
+
+// Vertical offsets (from the result's text.y) of the result rows. With a scene bonus the extra line goes under the score.
+export const resultLines = (hasScene) => (hasScene ? { score: 100, scene: 120, tickets: 146, tip: 176 } : { score: 100, scene: null, tickets: 128, tip: 160 });

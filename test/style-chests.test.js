@@ -738,8 +738,8 @@ test('view: floating text rises and fades; reduced motion keeps it still', () =>
 test('view: the layouts leave room for their rows', () => {
   for (const { ts, right } of CASES) {
     const c = collectionLayout({ ts, right });
-    assert.equal(c.rows.length, 4);
-    assert.deepEqual(c.rows.map((r) => r.cells.length), SLOTS.map((s) => PIECES.filter((p) => p.slot === s).length));
+    assert.equal(c.rows.length, 5); // pass 5b: the four slots and the scenes row
+    assert.deepEqual(c.rows.map((r) => r.cells.length), [...SLOTS, 'backdrop'].map((s) => PIECES.filter((p) => p.slot === s).length));
     assert.ok(c.rows.every((r) => r.cells.every((x) => x.h > 30 && x.x + x.w <= W)));
     assert.ok(c.rows.at(-1).cells[0].y + c.rows.at(-1).cells[0].h <= c.odds.y);
     const w = runwayLayout({ ts, right });
@@ -1766,4 +1766,337 @@ test('economy with 21 pieces: the thoughtful player\'s actions to finish are rep
   assert.ok(runs.every((r) => r.eyes.owned === PIECES.length && r.wise.owned === PIECES.length), 'every run owns all 21');
   const comparable = median(runs.map((r) => r.wise.chests + r.wise.paidShows)); // the same count as the old 34 (27 chests + 7 shows that paid)
   assert.ok(comparable > 34, `thoughtful finishes in ${comparable} chests + paying shows (was 34 with 15 pieces)`);
+});
+
+// ---- Pass 5, step B: drawing and screens. Scenes (scenes.js), their cache, and the pure layout/text helpers ----
+import { SCENE_IDS, drawScene, createSceneCache, SCENE_W, SCENE_H } from '../src/game/style-chests/scenes.js';
+import {
+  revealLayout, resultLayout, revealKind, themeForScene, sceneTag, progressLine, sceneFade, juryLook, ticketsTone, resultLines,
+  SCENE_TAG_W, SCENE_CHIP_W, meterHeight,
+} from '../src/game/style-chests/view.js';
+
+const CTX_METHODS = new Set(['save', 'restore', 'scale', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'arc', 'arcTo', 'quadraticCurveTo', 'bezierCurveTo', 'ellipse', 'rect', 'fill', 'stroke', 'fillRect', 'strokeRect', 'createLinearGradient', 'createRadialGradient']);
+const CTX_PROPS = new Set(['fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'lineCap', 'lineJoin']);
+// A mock 2d context: only the known methods exist (an unknown one throws when called), every call is logged, gradients are counted.
+function mockCtx() {
+  const log = [];
+  const colors = { fill: new Set(), stroke: new Set(), stops: [] };
+  let gradients = 0;
+  const ctx = new Proxy({}, {
+    get: (_, name) => {
+      if (!CTX_METHODS.has(name)) return undefined;
+      return (...args) => {
+        log.push([name, ...args]);
+        if (name === 'createLinearGradient' || name === 'createRadialGradient') {
+          gradients += 1;
+          const index = gradients;
+          return { addColorStop: (o, c) => { assert.ok(o >= 0 && o <= 1); colors.stops.push([index, c]); } };
+        }
+        return undefined;
+      };
+    },
+    set: (_, name, value) => {
+      assert.ok(CTX_PROPS.has(name), `unknown ctx property ${name}`);
+      if (name === 'fillStyle' && typeof value === 'string') colors.fill.add(value);
+      if (name === 'strokeStyle' && typeof value === 'string') colors.stroke.add(value);
+      log.push(['set:' + name, value]);
+      return true;
+    },
+  });
+  return { ctx, log, colors, gradientCount: () => gradients };
+}
+const bake = (id) => { const m = mockCtx(); drawScene(m.ctx, id, 960, 540); return m; };
+const calls = (m) => m.log.filter(([n]) => !n.startsWith('set:'));
+const hexRgb = (c) => { const h = /^#([0-9a-f]{6})$/i.exec(c)?.[1]; return h ? [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) : null; };
+
+test('scenes: the six ids are exactly the backdrops, in order, at the logical 960x540', () => {
+  assert.deepEqual(SCENE_IDS, BACKDROPS.map((b) => b.id));
+  assert.deepEqual(SCENE_IDS, ['party', 'beach', 'snow', 'garden', 'night', 'rainbow']);
+  assert.deepEqual([SCENE_W, SCENE_H], [960, 540]);
+});
+
+test('scenes: every id draws without throwing, with known ctx methods only, finite numbers, inside the canvas', () => {
+  for (const id of SCENE_IDS) {
+    const m = bake(id);
+    const list = calls(m);
+    assert.ok(list.length > 80, `${id} draws something real (${list.length} calls)`);
+    for (const [name, ...args] of list) {
+      assert.ok(args.every((a) => Number.isFinite(a)), `${id}.${name} has a non-finite argument ${args}`);
+      if (name === 'fillRect' || name === 'strokeRect' || name === 'rect') {
+        const [x, y, w, h] = args;
+        assert.ok(x >= -40 && y >= -40 && x + w <= 1000 && y + h <= 580, `${id}.${name} outside the canvas: ${args}`);
+      } else if (name === 'arc' || name === 'ellipse') {
+        assert.ok(args[0] >= -60 && args[0] <= 1020 && args[1] >= -60 && args[1] <= 600, `${id}.${name} centred outside: ${args}`);
+        assert.ok(args[2] >= 0 && args[2] < 700, `${id}.${name} radius ${args[2]}`);
+      } else if (['moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo'].includes(name)) {
+        for (let i = 0; i < args.length; i += 2) assert.ok(args[i] >= -60 && args[i] <= 1020 && args[i + 1] >= -60 && args[i + 1] <= 600, `${id}.${name} point outside: ${args}`);
+      }
+    }
+    assert.equal(list.filter(([n]) => n === 'save').length, list.filter(([n]) => n === 'restore').length, `${id} balances save/restore`);
+  }
+});
+
+test('scenes: a bake is bounded (under 1500 calls, a handful of gradients) and fills the whole canvas', () => {
+  for (const id of SCENE_IDS) {
+    const m = bake(id);
+    assert.ok(calls(m).length < 1500, `${id}: ${calls(m).length} calls`);
+    assert.ok(m.gradientCount() >= 1 && m.gradientCount() <= 12, `${id}: ${m.gradientCount()} gradients`);
+    assert.ok(m.log.some(([n, x, y, w, h]) => n === 'fillRect' && x <= 0 && y <= 0 && w >= 960 && h >= 540), `${id} paints the full canvas first`);
+  }
+});
+
+test('scenes: the six are clearly different (call logs and colour sets)', () => {
+  const logs = SCENE_IDS.map((id) => JSON.stringify(bake(id).log));
+  assert.equal(new Set(logs).size, 6);
+  const palettes = SCENE_IDS.map((id) => { const m = bake(id); return new Set([...m.colors.fill, ...m.colors.stroke]); });
+  palettes.forEach((a, i) => palettes.slice(i + 1).forEach((b, j) => {
+    const shared = [...a].filter((c) => b.has(c)).length;
+    assert.ok(shared / Math.min(a.size, b.size) < 0.4, `${SCENE_IDS[i]} and ${SCENE_IDS[i + 1 + j]} share too many colours`);
+  }));
+});
+
+test('scenes: the same id baked twice gives the same calls (deterministic, no Math.random)', () => {
+  const real = Math.random;
+  Math.random = () => { throw new Error('scenes must not use Math.random'); };
+  try { for (const id of SCENE_IDS) assert.equal(JSON.stringify(bake(id).log), JSON.stringify(bake(id).log)); } finally { Math.random = real; }
+});
+
+test('scenes: the night is dusk indigo, never near black (all UI text stays readable)', () => {
+  const m = bake('night');
+  const all = [...m.colors.fill, ...m.colors.stroke, ...m.colors.stops.map(([, c]) => c)];
+  for (const c of all) { const rgb = hexRgb(c); if (rgb) assert.ok(Math.max(...rgb) >= 90, `${c} is too dark`); }
+  const sky = m.colors.stops.filter(([i]) => i === 1).map(([, c]) => hexRgb(c));
+  assert.ok(sky.length >= 2 && sky.every((rgb) => rgb && rgb[2] > rgb[1] && Math.max(...rgb) >= 130), 'the sky gradient is a bright-enough indigo');
+});
+
+test('scenes: the rainbow draws seven saturated bands, richer than the pastel default', () => {
+  const m = bake('rainbow');
+  const bands = [...m.colors.stroke].map(hexRgb).filter((rgb) => rgb && Math.max(...rgb) - Math.min(...rgb) >= 150);
+  assert.ok(bands.length >= 7, `${bands.length} saturated stroke colours`);
+  const arcs = calls(m).filter(([n, , , r]) => n === 'arc' && r > 250);
+  assert.ok(arcs.length >= 7);
+});
+
+test('scenes: nothing else draws for an unknown id, and a different canvas size is just a scale', () => {
+  const m = mockCtx();
+  assert.equal(drawScene(m.ctx, 'stage', 960, 540), false);
+  assert.equal(m.log.length, 0);
+  const half = mockCtx();
+  assert.equal(drawScene(half.ctx, 'beach', 480, 270), true);
+  assert.deepEqual(half.log.find(([n]) => n === 'scale').slice(1), [0.5, 0.5]);
+});
+
+test('scene cache: lazy, at most one bake per frame, a baked scene is reused, unknown ids never bake', () => {
+  const baked = [];
+  const make = () => { const m = mockCtx(); return { width: 0, height: 0, getContext: () => m.ctx }; };
+  const cache = createSceneCache({ makeCanvas: make, draw: (ctx, id) => { baked.push(id); return true; } });
+  assert.equal(baked.length, 0, 'nothing is baked up front');
+  assert.equal(cache.has('beach'), false);
+  const beach = cache.get('beach');
+  assert.ok(beach && beach.width === 960 && beach.height === 540);
+  assert.equal(cache.get('snow'), null, 'a second bake in the same frame is refused');
+  assert.equal(cache.get('party'), null);
+  assert.deepEqual(baked, ['beach']);
+  assert.equal(cache.get('beach'), beach, 'reused, even in the same frame, without baking');
+  cache.beginFrame();
+  assert.ok(cache.get('snow'));
+  assert.equal(cache.get('garden'), null);
+  cache.beginFrame();
+  assert.equal(cache.get('stage'), null, 'the default stage is not a baked scene');
+  assert.equal(cache.get('nope'), null);
+  assert.equal(cache.has('snow'), true);
+  assert.deepEqual(baked, ['beach', 'snow']);
+  for (const id of SCENE_IDS) { cache.beginFrame(); cache.get(id); }
+  cache.beginFrame();
+  const before = baked.length;
+  for (const id of SCENE_IDS) assert.ok(cache.get(id));
+  assert.equal(baked.length, before, 'six scenes baked once each, then never again');
+  assert.deepEqual([...baked].sort(), [...SCENE_IDS].sort());
+});
+
+// ---- runway: the scene tag, the heading plate and the dog ----
+const RW_CASES = [];
+for (const ts of [44, 60, 118]) for (const reserve of [0, 120, 380]) for (const bottom of [0, 20, 28]) RW_CASES.push({ ts, right: W - Math.max(20, reserve), bottom, tag: `ts ${ts} reserve ${reserve} bottom ${bottom}` });
+
+test('runway layout: the scene tag sits under the theme stars, in the centre column, clear of the cards, meter, dog and controls', () => {
+  for (const { ts, right, bottom, tag: name } of RW_CASES) {
+    const l = runwayLayout({ ts, right, bottom });
+    const t = l.tag;
+    assert.ok(t.x >= 0 && t.y >= 0 && t.x + t.w <= W && t.y + t.h <= H - bottom, `tag inside the canvas, ${name}`);
+    if (t.compact) assert.ok(t.x >= l.theme.cx + 42 && t.x + t.w <= l.heading.x + l.heading.w, `chip right of the stars, inside the plate, ${name}`);
+    else assert.ok(t.y >= l.theme.starsY + 12, `tag under the stars, ${name}`);
+    assert.ok(t.w > 0 && t.h >= 20, `tag has a size, ${name}`);
+    for (const s of l.slots) assert.ok(!hit(t, s), `tag overlaps the ${s.slot} card, ${name}`);
+    assert.ok(!hit(t, l.meter) && !hit(t, l.show), `tag overlaps the meter or Desfilar, ${name}`);
+    assert.ok(t.y + t.h <= l.dog.cy - l.dog.r * 1.1, `tag above the dog, ${name}`);
+    for (const c of buildControls({ screen: 'game', view: 'runway', ts, right, bottom })) assert.ok(!hit(t, c), `tag overlaps ${c.id}, ${name}`);
+    assert.ok(within(l.heading, { x: 0, y: l.frame.top, w: W, h: H - bottom }), `heading plate inside, ${name}`);
+    assert.ok(within(t, l.heading) && l.heading.y <= l.theme.y - 12 && l.heading.y + l.heading.h >= l.theme.starsY + 12, `the plate holds the title, the stars and the tag, ${name}`);
+    for (const s of l.slots) assert.ok(!hit(l.heading, s), `heading plate overlaps the ${s.slot} card, ${name}`);
+    assert.equal(t.compact, t.w < SCENE_TAG_W, `compact only when the full tag does not fit, ${name}`);
+    assert.equal(t.compact, 4 * ts > 640 - SCENE_TAG_W, `full tag while it fits (ts ${ts})`);
+    assert.ok(l.dog.r > 30, `the dog keeps a usable radius, ${name}`);
+    if (bottom === 0 && right === 940) assert.ok(l.dog.r > 40, `dog radius on the roomy screen, ${name}`);
+  }
+  assert.equal(runwayLayout({ ts: 44, right: 940 }).tag.w, SCENE_TAG_W);
+  assert.equal(runwayLayout({ ts: 118, right: 940 }).tag.w, SCENE_CHIP_W, 'at ts 118 only the padlock or the +3 chip fits');
+});
+
+test('runway layout: the previous geometry still holds (cards, meter above Desfilar, dog above the meter)', () => {
+  for (const { ts, right, bottom, tag } of RW_CASES) {
+    const l = runwayLayout({ ts, right, bottom });
+    assert.ok(l.meter.y + l.meter.h <= l.show.y, tag);
+    assert.ok(l.dog.cy + l.dog.r * 1.1 <= l.meter.y + 1, tag);
+    assert.equal(l.slots.length, 4);
+    assert.equal(l.meter.h, meterHeight(l.meter.lines));
+  }
+});
+
+test('sceneTag: owned is a lit pill with the bonus, unowned a dim pill naming what the scene gives (es and en, full and compact)', () => {
+  const t = (lang, themeId, owned, compact = false) => sceneTag({ strings: lang, themeId, owned, compact });
+  assert.deepEqual(t(strings.en.game, 'playa', true), { lit: true, icon: 'lit', text: 'Scene: Beach +3' });
+  assert.deepEqual(t(strings.es.game, 'playa', true), { lit: true, icon: 'lit', text: 'Escenario: Playa +3' });
+  assert.deepEqual(t(strings.es.game, 'playa', false), { lit: false, icon: 'lock', text: 'Escenario de la playa: +3' });
+  assert.deepEqual(t(strings.en.game, 'playa', false), { lit: false, icon: 'lock', text: 'Beach scene: +3' });
+  assert.deepEqual(t(strings.es.game, 'noche', true, true), { lit: true, icon: 'lit', text: '+3' });
+  assert.deepEqual(t(strings.en.game, 'noche', false, true), { lit: false, icon: 'lock', text: '' });
+  for (const lang of [strings.es.game, strings.en.game]) for (const theme of THEMES) for (const owned of [true, false]) {
+    const tag = t(lang, theme.id, owned);
+    assert.doesNotMatch(tag.text, /\{|undefined/, tag.text);
+    assert.ok(tag.text.includes('+3'));
+    assert.ok(estimateTextWidth(tag.text, 13) + 34 <= SCENE_TAG_W, `${tag.text} fits the tag`);
+  }
+  assert.equal(t(strings.es.game, 'nope', false).text.includes('undefined'), false);
+});
+
+test('juryLook: the live meter counts the theme\'s own scene when owned, and equals what the show pays', () => {
+  const owned = own('beach');
+  const look = { bow: 'sky', wings: 'sky', collar: 'pearls', accessory: 'glasses' };
+  const live = breakdown(juryLook(look, sceneFor(owned, 'playa')), 'playa');
+  assert.equal(live.scene.points, SCENE_BONUS);
+  assert.equal(live.score, performShow(owned, 'playa', look).score);
+  const without = breakdown(juryLook(look, sceneFor(clothesOnly(), 'playa')), 'playa');
+  assert.equal(without.scene.points, 0);
+  assert.equal(live.score - without.score, SCENE_BONUS);
+  assert.equal(breakdown(juryLook(look, sceneFor(owned, 'fiesta')), 'fiesta').scene.points, 0, 'another theme\'s scene gives nothing');
+  const frozen = deepFreeze({ ...look });
+  assert.deepEqual(juryLook(frozen, 'beach'), { ...look, backdrop: 'beach' });
+  assert.equal('backdrop' in look, false);
+});
+
+
+test('sceneFade: instant under reduced motion, a smooth crossfade otherwise that always ends at 1', () => {
+  const start = { id: 'stage', from: 'stage', k: 1 };
+  assert.deepEqual(sceneFade(start, 'stage', 0.016, false), start);
+  assert.deepEqual(sceneFade(start, 'beach', 0.016, true), { id: 'beach', from: 'beach', k: 1 });
+  let f = sceneFade(start, 'beach', 0.016, false);
+  assert.deepEqual([f.id, f.from, f.k], ['beach', 'stage', 0]);
+  const ks = [f.k];
+  for (let i = 0; i < 120 && f.k < 1; i += 1) { f = sceneFade(f, 'beach', 0.016, false); ks.push(f.k); }
+  assert.equal(f.k, 1);
+  assert.ok(ks.every((k, i) => i === 0 || k >= ks[i - 1]) && ks.length > 10 && ks.length < 120, 'monotonic and takes a few tenths of a second');
+  const mid = sceneFade({ id: 'beach', from: 'stage', k: 0.4 }, 'snow', 0.016, false);
+  assert.deepEqual([mid.id, mid.from, mid.k], ['snow', 'beach', 0]);
+});
+
+test('reveal kind: a backdrop piece is a scene, everything else is clothing; a scene belongs to one theme', () => {
+  for (const p of CLOTHING_PIECES) assert.equal(revealKind(p), 'clothing', p.id);
+  for (const p of BACKDROP_PIECES) assert.equal(revealKind(p), 'scene', p.id);
+  assert.equal(revealKind(null), 'clothing');
+  assert.deepEqual(BACKDROPS.map((b) => themeForScene(b.id)), THEMES.map((t) => t.id));
+  assert.equal(themeForScene('stage'), null);
+});
+
+test('reveal layout: a framed picture on the left with the dog and the chest in it, clear of the text column and the buttons', () => {
+  for (const { ts, right, bottom, tag } of RW_CASES) {
+    const l = revealLayout({ ts, right, bottom });
+    const p = l.scene.picture;
+    assert.ok(within(p, l.panel), `picture inside the panel, ${tag}`);
+    assert.ok(p.x + p.w <= l.equip.x - 10, `picture left of the text column, ${tag}`);
+    assert.ok(Math.abs(p.w / p.h - 16 / 9) < 0.02, `picture keeps the 16:9 of the scene, ${tag}`);
+    assert.ok(p.y >= l.panel.y + 30, `picture below the chest title, ${tag}`);
+    const d = l.scene.dog;
+    assert.ok(d.r >= 20 && d.cx - d.r * 1.15 >= p.x && d.cx + d.r * 1.15 <= p.x + p.w && d.cy - d.r * 1.15 >= p.y && d.cy + d.r * 1.15 <= p.y + p.h + 1, `dog stands inside the picture, ${tag}`);
+    const c = l.scene.chest;
+    assert.ok(c.bottom <= l.panel.y + l.panel.h && c.cx > l.panel.x && c.scale >= 0.2 && c.scale <= 0.6, `chest under the picture, ${tag}`);
+    for (const b of [l.equip, l.next]) assert.ok(!hit(p, b), `picture overlaps ${b.id}, ${tag}`);
+    assert.deepEqual(l.dog.r > 0, true, 'the clothing reveal keeps its dog');
+  }
+});
+
+test('collection layout: five rows (four slots and the scenes), six scene cells, all clear of each other, the odds and the buttons', () => {
+  for (const { ts, right, bottom, tag } of RW_CASES) {
+    const l = collectionLayout({ ts, right, bottom });
+    assert.deepEqual(l.rows.map((r) => r.slot), [...SLOTS, 'backdrop'], tag);
+    const scenes = l.rows.at(-1);
+    assert.deepEqual(scenes.cells.map((c) => c.id), BACKDROP_PIECES.map((p) => p.id), tag);
+    const canvas = { x: 0, y: 0, w: W, h: H - bottom };
+    for (const row of l.rows) {
+      for (const c of row.cells) {
+        assert.ok(within(c, canvas) && c.w > 60 && c.h > 14, `cell ${c.id} inside, ${tag}`);
+        assert.ok(c.y >= row.y && c.y + c.h <= row.y + row.h + 1e-9, `cell ${c.id} inside its row, ${tag}`);
+      }
+      row.cells.forEach((a, i) => row.cells.slice(i + 1).forEach((b) => assert.ok(!hit(a, b), `${a.id} overlaps ${b.id}, ${tag}`)));
+      assert.ok(row.y + row.h <= l.odds.y, `row ${row.slot} above the odds, ${tag}`);
+    }
+    l.rows.forEach((a, i) => l.rows.slice(i + 1).forEach((b) => assert.ok(a.y + a.h <= b.y + 1e-9, `rows ${a.slot} and ${b.slot} overlap, ${tag}`)));
+    for (const c of scenes.cells) {
+      assert.ok(within(c.thumb, c) && within(c.strip, c), `thumb and name strip inside the cell, ${tag}`);
+      assert.ok(Math.abs(c.thumb.w / c.thumb.h) > 1, `thumbnail is landscape, ${tag}`);
+    }
+    assert.ok(l.odds.y + l.odds.h <= Math.min(l.changeDog.y, l.reset.y) && l.changeDog.y + l.changeDog.h <= H - bottom, `odds and buttons clear of the strip, ${tag}`);
+    assert.ok(l.changeDog.h >= ts && l.reset.h >= ts && l.changeDog.w >= ts, `buttons keep ts, ${tag}`);
+    assert.ok(!hit(l.progress, l.storage) && l.progress.x + l.progress.w <= right && l.storage.x + l.storage.w <= right + 1e-9, `header and storage note do not collide, ${tag}`);
+    assert.ok(l.progress.y + l.progress.h <= l.rows[0].y + 4, `header above the grid, ${tag}`);
+  }
+  const roomy = collectionLayout({ ts: 44, right: 940 });
+  assert.ok(roomy.rows.every((r) => r.h >= 50), 'rows stay roomy on a desktop');
+  assert.deepEqual(buildControls({ screen: 'game', view: 'collection', ts: 44, right: 940 }).map((c) => c.id).slice(3), ['changeDog', 'reset', 'mute'], 'the scene cells are not controls');
+});
+
+test('collection header: clothes and scenes counted apart, es and en', () => {
+  const some = { ...clothesOnly(), owned: [...CLOTHING_PIECES.slice(0, 6).map((p) => p.id), 'backdrop:beach', 'backdrop:night'] };
+  assert.equal(progressLine(strings.es.game, collectionByKind(some)), 'Prendas 6/15 · Escenarios 2/6');
+  assert.equal(progressLine(strings.en.game, collectionByKind(some)), 'Clothes 6/15 · Scenes 2/6');
+  assert.equal(progressLine(strings.es.game, collectionByKind(newState('barbie'))), 'Prendas 0/15 · Escenarios 0/6');
+  assert.equal(progressLine(strings.en.game, collectionByKind(full())), 'Clothes 15/15 · Scenes 6/6');
+});
+
+test('result: the scene line sits under the score, the tickets and the tip move down, nothing overlaps; +0 tickets are not green', () => {
+  const plain = resultLines(false);
+  const scene = resultLines(true);
+  assert.equal(plain.scene, null);
+  assert.ok(scene.score < scene.scene && scene.scene + 14 <= scene.tickets && scene.tickets + 18 <= scene.tip);
+  assert.ok(plain.score + 14 <= plain.tickets && plain.tickets + 18 <= plain.tip);
+  assert.equal(plain.score, scene.score, 'the score line does not jump');
+  assert.equal(ticketsTone(0), 'ink');
+  assert.equal(ticketsTone(-1), 'ink');
+  assert.equal(ticketsTone(1), 'gain');
+  assert.equal(ticketsTone(4), 'gain');
+  assert.equal(ticketsTone(NaN), 'ink');
+  const r = resultLayout({ ts: 44, right: 940 });
+  assert.ok(r.text.y + scene.tip + 36 + 18 <= r.useLook.y, 'the tip (two lines) and the complete line stay above the buttons on a desktop');
+});
+
+test('strings pass 5b: names of the six scenes, the tag, the header, the reveal title, the shortcut and the result line (es and en)', () => {
+  const es = strings.es.game;
+  const en = strings.en.game;
+  assert.deepEqual(es.scenes, { party: 'Fiesta', beach: 'Playa', snow: 'Nieve', garden: 'Jardín', night: 'Noche', rainbow: 'Arcoíris' });
+  assert.deepEqual(en.scenes, { party: 'Party', beach: 'Beach', snow: 'Snow', garden: 'Garden', night: 'Night', rainbow: 'Rainbow' });
+  assert.deepEqual(Object.keys(es.scenes), SCENE_IDS);
+  assert.deepEqual(Object.keys(es.sceneOf), SCENE_IDS);
+  assert.deepEqual(Object.keys(en.sceneOf), SCENE_IDS);
+  assert.equal(es.sceneOf.party, 'Escenario de fiesta');
+  assert.equal(es.slots.backdrop, 'Escenario');
+  assert.equal(en.slots.backdrop, 'Scene');
+  assert.equal(es.seeOnRunway, 'Ver en la pasarela');
+  assert.equal(en.seeOnRunway, 'See on the runway');
+  assert.equal(fill(es.sceneBonusLine, { n: 3 }), 'Escenario +3');
+  assert.equal(fill(en.sceneBonusLine, { n: 3 }), 'Scene +3');
+  assert.equal(fill(es.sceneTitle, { name: es.scenes.beach }), 'Escenario: Playa');
+  assert.equal(fill(en.sceneTitle, { name: en.scenes.beach }), 'Scene: Beach');
+  assert.match(strings.es.howTo, /escenario/i);
+  assert.match(strings.en.howTo, /scene/i);
+  for (const lang of [es, en]) for (const k of ['sceneBonusLine', 'sceneOwned', 'sceneLocked', 'sceneTitle', 'kindProgress']) assert.doesNotMatch(fill(lang[k], { n: 3, name: 'x', of: 'y', clothes: 'a', scenes: 'b' }), /\{/, k);
+  assert.equal(es.progress, undefined, 'the old single-number header is gone');
 });
