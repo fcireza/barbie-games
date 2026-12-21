@@ -61,7 +61,7 @@ asks for a push. Read until `## Log`.
 
 ## Tasks
 
-- [ ] T29 (S3-S6) Pure rules, data and save: `src/game/style-chests/{data,logic,save}.js` + `test/style-chests.test.js`. Commit: -
+- [x] T29 (S3-S6) Pure rules, data and save: `src/game/style-chests/{data,logic,save}.js` + `test/style-chests.test.js`. Commit: 7a92d83
 - [ ] T30 (S7-S10) The game: `main.js` (canvas, three views, reveal effects), `strings.js`, registry, cover, page strings, count updates. Commit: -
 - [ ] T31 Parent verification in headless Chrome (desktop, phone portrait and landscape, touch, reduced motion), design tour and README, merge. Commit: -
 
@@ -72,3 +72,4 @@ asks for a push. Read until `## Log`.
 - L3 (evidence): look options in src/game/look.js:6-11; registry in src/game/registry.js (6 slugs + Rainbow Paws separate);
   games are added per `odd/tasks/original-minigames.md`; shared modules available: feel.js, safe-area.js, input-mode.js,
   pause.js; a game's main.js exposes nothing, it runs `start()` at import; the poster launcher imports it dynamically.
+- L4 (T29 result): rules, data, save and 24 tests; the worker wrote code before tests (no RED run), 463 tests pass. A 2000-chest simulation completes the collection (15/15). Effective rates with the pity guarantee are about rare 26% and magic 8-9%, above the nominal 70/25/5: the in-game odds text must say 'probabilidades base' and mention the guarantee. First worker launch failed because Homebrew bumped node to 26.15.1_1 and the harness kept the old path; a symlink /opt/homebrew/Cellar/node/26.15.1 -> 26.15.1_1 was created with the user's OK (remove it later).
