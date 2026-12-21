@@ -91,3 +91,10 @@ asks for a push. Read until `## Log`.
 - Replay in real Chrome: the first replay FOUND A CRASH (`formatClock` used but never imported in main.js; 497 unit tests were green). Fixed, and a static test now checks every game's main.js for names it uses but never imports (it caught the bug when written red first). Second replay: no console errors; no-tickets state shows 'Ticket gratis en 2:56' and the hint; a show that pays 0 explains why.
 - Not verified: the real passage of 3 minutes (the countdown reaching 0 in the browser), a phone.
 - Newcomer observation that decides pass 2: on the runway nothing says WHY a look gets 1, 2 or 3 stars (the jury's score and thresholds are invisible), so dressing is guessing instead of a feedback loop.
+
+### Pass 2 (live jury meter): KEPT. Budget used: 2 of 16. Best build: a0f826c.
+- Change: on the Runway, each slot card shows a check badge and '+n' when its current piece is liked by the theme or adds rarity points; a meter shows the live score with ticks at 5 and 9 (the 2 and 3 star marks) and text 'Jurado: N puntos · M más para K estrellas'; the result shows 'Puntaje N'. Pure `breakdown` checked against `scoreLook` over all 500 combinations of the 6 themes.
+- Evidence: replayed in real Chrome (desktop and landscape phone, no console errors). Defaulted look reads 0 points; one liked piece 3 points with the bar filling; a full liked look 14 and the result paid Tickets +4 (0 -> 3 stars, 1+1+2).
+- Defect found only in the browser: the layout reserved one text line but the drawing wrote two, so the second line overlapped the bar and the star ticks and the max text was hidden. The first layout test checked only the meter rect. Fixed with a pure `meterGeometry` and a geometry test over all ts, reserves and line counts (a0f826c); re-replayed: one line above the bar on desktop, two lines above it on the phone.
+- Not verified: portrait phone, a magic reveal.
+- Decision for pass 3: the three chests are identical, so luck has no decision. Make them three tiers with different cost and odds.
