@@ -98,3 +98,10 @@ asks for a push. Read until `## Log`.
 - Defect found only in the browser: the layout reserved one text line but the drawing wrote two, so the second line overlapped the bar and the star ticks and the max text was hidden. The first layout test checked only the meter rect. Fixed with a pure `meterGeometry` and a geometry test over all ts, reserves and line counts (a0f826c); re-replayed: one line above the bar on desktop, two lines above it on the phone.
 - Not verified: portrait phone, a magic reveal.
 - Decision for pass 3: the three chests are identical, so luck has no decision. Make them three tiers with different cost and odds.
+
+### Pass 3 (chest tiers): KEPT. Budget used: 3 of 16. Best build: 01a079b.
+- Change: the three chests are tiers: Madera 1 ticket (70/25/5), Plata 2 tickets (0/85/15), Oro 4 tickets (0/50/50); each shows its cost plate and 'Pieza nueva: N%' (exact chance of a new piece); the reveal names the tier; unaffordable chests fade and a tap says 'Te falta N ticket(s)'; the Collection lists the three tiers' base odds and keeps the pity note.
+- Evidence: per-tier odds verified by 20000-roll simulations within 3 points; exact `tierValueHint`; replayed in real Chrome (no console errors): tiers distinct, gold cost 4 spent 7 -> 3, a gold reveal gave a magic piece titled 'Cofre de oro', silver spent 2 (3 -> 1) and gave a rare, an unaffordable gold chest faded with 'Te falta 1 ticket'. Pace probes (median simulated minutes): wood-only eyes-closed 42; saver (waits for gold) 66; thoughtful 0.
+- Design notes: the free ticket stops at 3, so gold (4) is only reachable with milestone tickets from the runway (gold is the reward for dressing well). A thoughtful player still completes the 15 pieces from the start tickets plus the 24 milestone tickets without waiting (about 35 actions): the content ceiling is the next weakness (endgame pass).
+- Not verified: portrait phone, the reveal title position against the dog's ears on a narrow screen.
+- Decision for pass 4: the game has no sound; the chest opening (the moment worth showing a friend) is silent.
