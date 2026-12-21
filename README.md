@@ -88,6 +88,7 @@ Spanish page and an English page under `en/`.
 | Paw Valley / Valle de las Patitas | `play/paw-valley/` |
 | Paw Wardrobe / Vestidor de Patitas | `play/paw-wardrobe/` |
 | Style Chests / Cofres de Estilo | `play/style-chests/` |
+| Paw Home / Casa de Patitas | `play/pet-home/` |
 
 The dogs share a look (bow, wings, collar, accessory) chosen in Paw Wardrobe and kept in `localStorage`
 (`rainbow-paws-look-<dog>`, one per player); the chosen dog is kept under `rainbow-paws-dog`. `src/game/look.js` reads and
@@ -101,8 +102,11 @@ Its collection has 21 pieces: 15 clothes and 6 runway scenes (party, beach, snow
 
 Its sound is synthesized with Web Audio (no audio files, `src/game/style-chests/sound.js` holds the voices as data): created on the first tap or key, buses into a master gain (the mute, button or M) into a -6 dB limiter, suspended on pause.
 
+Paw Home (Casa de Patitas) is a virtual pet that lives in real time: its own save `barbie-games-pet` (`{ v: 1, dog, name, needs, asleep, sleepSince, awakeOverride, lastSeen, bornAt, hearts, careDays, stats }`) is caught up with `advance` on every visit (at most 24 h of decay per return) and the game tells what happened while the player was away.
+The rules are pure (`src/game/pet-home/{data,logic,save}.js`), the layout and timings are pure (`view.js`) and the pet is drawn only through `src/game/pet-home/rig.js`, the art slot: today it composes the character factory with the look of the shared `rainbow-paws-look-<dog>` save; photo cutouts will replace that one file. Slice 1 has the Sala and the Cocina; the bath, the bedroom, sound and a shop are not drawn yet.
+
 Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in
-`test/<slug>.test.js`. `src/game/registry.js` lists the seven slugs; `src/site.js` builds both pages of each from its
+`test/<slug>.test.js`. `src/game/registry.js` lists the eight slugs; `src/site.js` builds both pages of each from its
 `strings.js` and lists them on the home page after Rainbow Paws.
 
 ## Architecture

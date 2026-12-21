@@ -6,6 +6,7 @@ import * as crystalMemory from '../game/crystal-memory/strings.js';
 import * as pawValley from '../game/paw-valley/strings.js';
 import * as pawWardrobe from '../game/paw-wardrobe/strings.js';
 import * as styleChests from '../game/style-chests/strings.js';
+import * as petHome from '../game/pet-home/strings.js';
 
 // Page text of each original game, by slug (the order of GAMES decides the home list).
 export const GAME_STRINGS = {
@@ -16,6 +17,7 @@ export const GAME_STRINGS = {
   'paw-valley': pawValley,
   'paw-wardrobe': pawWardrobe,
   'style-chests': styleChests,
+  'pet-home': petHome,
 };
 
 export const STRINGS = {
