@@ -123,3 +123,9 @@ asks for a push. Read until `## Log`.
 - AUTO-APPLIED (my decision, not a fifth picker: the runway has no room for one on a phone): when the player performs a theme and owns that theme's backdrop, the scene shows behind the dog and adds +3 jury points (a flat scene bonus, additive: the clothing rules, the 4-slot set bonus and the star thresholds 5 and 9 do NOT change, so every old path to 3 stars still works).
 - Rarities: garden and beach common, party, snow and night rare, rainbow magic (collection 15 -> 21: 10 common, 8 rare, 3 magic). A chest roll mixes clothes and backdrops in the unowned pool of the rolled rarity.
 - Split in two steps: P5a pure rules (data, score, save, probes), P5b drawing and screens (6 baked scenes, Collection row, reveal with the scene, runway scene tag, 'Tickets +0' not green).
+
+### Pass 5, step A (rules): committed. Pure core only; the screens still show 15 clothes.
+- Result (200 seeded runs, real rules): collection is now 21 pieces (10 common, 8 rare, 3 magic); eyes-closed median 78 min to own all 21 (min 33, max 114); thoughtful 24 min (31% of eyes-closed); saver 111 min. The ceiling moved: a thoughtful player needs a median of 51 comparable actions (27 chests + 7 shows before: 34), and the runs that finish without waiting for a free ticket fell from 156 of 200 to 31 of 200.
+- The scene bonus (+3) is additive; thresholds 5 and 9, the 4-slot set bonus and the milestone payments did not change; every theme still reaches 3 stars with clothes only and with the scene (tested).
+- Known mismatch until step B: the Collection header reads n/21 while its grid lists 15 clothes; `isComplete` now also needs the 6 scenes.
+- Guard hardened: test/game-imports.test.js now scans every sibling module of each game (it missed sound.js before).
