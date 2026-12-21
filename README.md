@@ -75,7 +75,7 @@ characters, art or music. `pnpm build` copies every `.js` under `src/game/` (sub
 
 ## Original games
 
-Seven original games star Barbie, Lula and Milo, all drawn with canvas code (960x540, no images, no network). Each has a
+Eight original games star Barbie, Lula and Milo, all drawn with canvas code (960x540, no images, no network). Each has a
 Spanish page and an English page under `en/`.
 
 | Game | Page |
@@ -87,13 +87,17 @@ Spanish page and an English page under `en/`.
 | Crystal Memory / Memoria de Cristales | `play/crystal-memory/` |
 | Paw Valley / Valle de las Patitas | `play/paw-valley/` |
 | Paw Wardrobe / Vestidor de Patitas | `play/paw-wardrobe/` |
+| Style Chests / Cofres de Estilo | `play/style-chests/` |
 
 The dogs share a look (bow, wings, collar, accessory) chosen in Paw Wardrobe and kept in `localStorage`
 (`rainbow-paws-look-<dog>`, one per player); the chosen dog is kept under `rainbow-paws-dog`. `src/game/look.js` reads and
 validates both, and `src/game/dog.js` draws the dog with that look in every game.
 
+Style Chests keeps its own save under `barbie-games-closet` (`{ v: 1, owned, tickets, brillos, pityRare, pityMagic, stars, dog }`);
+only its optional "use this look in all games" button writes the shared look of the chosen dog.
+
 Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in
-`test/<slug>.test.js`. `src/game/registry.js` lists the six slugs; `src/site.js` builds both pages of each from its
+`test/<slug>.test.js`. `src/game/registry.js` lists the seven slugs; `src/site.js` builds both pages of each from its
 `strings.js` and lists them on the home page after Rainbow Paws.
 
 ## Architecture
@@ -140,7 +144,7 @@ in `creatures.js`).
 uses `DOG_RADIUS × scale` and the edge margin `DOG_EDGE_MARGIN × scale`; Cloud Glide uses `DOG_R × scale` and widens the
 gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearance; Paw Valley uses `DOG_RADIUS × scale`,
 samples collisions at least every `TILE / 2`, and grows the talk and pickup ranges by the extra radius. Color Workshop,
-Rainbow Beat, Crystal Memory and Paw Wardrobe have no hitbox, only the visual rule.
+Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only the visual rule.
 
 ### Catalog (`src/catalog/`)
 

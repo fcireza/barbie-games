@@ -55,7 +55,7 @@ test('renderSite builds Spanish at the root and English under en/, only for play
 test('the index lists only playable games with filter data', () => {
   const html = site().get('index.html');
   assert.match(html, /<html lang="es">/);
-  assert.match(html, /9 juegos para jugar en el navegador\./);
+  assert.match(html, /10 juegos para jugar en el navegador\./);
   assert.doesNotMatch(html, /Rainbow Adventure/);
   assert.match(html, /<li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia" data-title="barbie fairytopia mermaidia" data-platforms="Web \(Flash\)" data-decade="2000">/);
   assert.match(html, /<option value="1990">Década de 1990<\/option>/);
@@ -93,14 +93,14 @@ test('the home page splits Destacado and the main list into originals then catal
     assert.deepEqual(cards.map(kindOf), [...cards.map(kindOf)].sort((a, b) => (a === b ? 0 : a === 'original' ? -1 : 1)), 'originals first');
     const ids = cards.map((c) => c.match(/data-id="([^"]+)"/)[1]);
     assert.equal(new Set(ids).size, ids.length, 'every card exactly once');
-    assert.equal(ids.length, 9);
+    assert.equal(ids.length, 10);
   }
 });
 
 test('the English index mirrors the Spanish one with its own paths', () => {
   const html = site().get('en/index.html');
   assert.match(html, /<html lang="en">/);
-  assert.match(html, /9 games playable in the browser\./);
+  assert.match(html, /10 games playable in the browser\./);
   assert.match(html, /<option value="1990">1990s<\/option>/);
   assert.match(html, /href="\.\.\/style\.css"/);
   assert.match(html, /src="\.\.\/app\.js"/);
@@ -224,9 +224,10 @@ const TITLES = {
   'crystal-memory': ['Memoria de Cristales', 'Crystal Memory'],
   'paw-valley': ['Valle de las Patitas', 'Paw Valley'],
   'paw-wardrobe': ['Vestidor de Patitas', 'Paw Wardrobe'],
+  'style-chests': ['Cofres de Estilo', 'Style Chests'],
 };
 
-test('the registry lists the six original games in order', () => {
+test('the registry lists the seven original games after Rainbow Paws, in order', () => {
   assert.deepEqual(GAMES, Object.keys(TITLES));
 });
 
@@ -404,7 +405,7 @@ test('the home list holds every original game and every playable catalog game on
     const ids = cards.map((c) => c.match(/data-id="([^"]+)"/)[1]);
     assert.deepEqual(ids, ['original:rainbow-paws', ...GAMES.map((s) => `original:${s}`), 'barbie-race-and-ride', 'barbie-fairytopia-mermaidia']);
     assert.equal(new Set(ids).size, ids.length);
-    assert.equal(cards.filter((c) => c.includes('data-kind="original"')).length, 7);
+    assert.equal(cards.filter((c) => c.includes('data-kind="original"')).length, 8);
     assert.equal(cards.filter((c) => c.includes('data-kind="catalog"')).length, 2);
     assert.ok(site().get(path).includes(lang === 'es' ? 'data-template="{shown} de {total} juegos"' : 'data-template="{shown} of {total} games"'));
   }
@@ -464,7 +465,7 @@ test('game and play pages have a favorite button with the game id outside any li
   for (const slug of GAMES) assert.ok(site().get(`en/play/${slug}/index.html`).includes(button(`original:${slug}`, 'Add to favorites', 'Remove from favorites')), slug);
 });
 
-// A cover is a small thumbnail (2x the 112x70 card size). The bound keeps seven of them light for the home page.
+// A cover is a small thumbnail (2x the 112x70 card size). The bound keeps eight of them light for the home page.
 const COVER_MAX_BYTES = 60_000;
 test('each original game has its own cover image in src/assets/covers, small enough for a thumbnail', async () => {
   const { stat } = await import('node:fs/promises');
