@@ -641,7 +641,7 @@ function start() {
           text(ctx, '?', px, py + 1, Math.max(16, r * 0.9), '#ffffff', 'center');
         }
         const tx = cell.x + r * 2.5 + 4;
-        text(ctx, owned ? pieceName(piece.id) : strings.rarity[piece.rarity], tx, py - (cell.h > 56 ? 9 : 0), 14, owned ? INK : 'rgba(90,42,106,0.7)', 'left', cell.x + cell.w - tx - 6);
+        text(ctx, owned ? pieceName(piece.id) : '???', tx, py - (cell.h > 56 ? 9 : 0), 14, owned ? INK : 'rgba(90,42,106,0.7)', 'left', cell.x + cell.w - tx - 6);
         if (cell.h > 56) text(ctx, strings.rarity[piece.rarity], tx, py + 11, 13, color, 'left', cell.x + cell.w - tx - 6);
       }
     }
