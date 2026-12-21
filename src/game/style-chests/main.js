@@ -11,6 +11,7 @@ import { createInputMode } from '../input-mode.js';
 import { SLOTS, DEFAULTS, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS_PER_TICKET } from './data.js';
 import { canOpen, rollChest, tierValueHint, refill, nextFreeIn, ownedBySlot, collectionProgress, performShow, nextTheme, isComplete, breakdown } from './logic.js';
 import { createSave } from './save.js';
+import { voicesFor, busOf, masterGain, dbToGain, canStartVoice, activeAt, resultCues, meterCross } from './sound.js';
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
   floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, juryLines, revealLayout, resultLayout, selectLayout, frame, oddsLine,
@@ -307,6 +308,104 @@ function button(ctx, c, label, ui, opts = {}) {
   if (ui.showFocus && ui.focus === c.id) drawFocus(ctx, c, ui.clock);
 }
 
+// ---- Sound: the Web Audio graph. The voices (pitch, length, level) are data in sound.js. ----
+// Created on the first tap or key: voice -> bus (sfx or ui) -> master gain (the mute) -> limiter at -6 dB -> speakers.
+function createAudio(muted) {
+  const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    const ctx = new Ctor();
+    const master = ctx.createGain();
+    master.gain.value = masterGain(muted);
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
+    const buses = { sfx: ctx.createGain(), ui: ctx.createGain() };
+    buses.sfx.gain.value = 1;
+    buses.ui.gain.value = dbToGain(-2); // small interface sounds sit a little under the rewards
+    buses.sfx.connect(master);
+    buses.ui.connect(master);
+    return { ctx, master, buses, live: [] };
+  } catch {
+    return null;
+  }
+}
+
+// One oscillator with a quick attack and an exponential release (no clicks).
+function playVoice(audio, bus, v, at) {
+  const { ctx } = audio;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = v.wave;
+  osc.frequency.setValueAtTime(v.freq, at);
+  if (v.slideTo) osc.frequency.exponentialRampToValueAtTime(v.slideTo, at + v.dur * 0.9);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(dbToGain(v.gainDb), at + Math.min(0.01, v.dur * 0.25));
+  g.gain.exponentialRampToValueAtTime(0.0001, at + v.dur);
+  osc.connect(g);
+  g.connect(bus);
+  osc.start(at);
+  osc.stop(at + v.dur + 0.03);
+}
+
+// Schedules every voice of an event; a voice that would be the 7th sounding at its start is dropped.
+function playEvent(audio, bus, event, opts) {
+  const { ctx } = audio;
+  const now = ctx.currentTime;
+  audio.live = audio.live.filter((v) => v.start + v.dur > now);
+  const base = now + 0.01 + (opts.delay ?? 0);
+  for (const v of voicesFor(event, opts)) {
+    const at = base + v.start;
+    if (!canStartVoice(activeAt(audio.live, at))) continue;
+    audio.live.push({ start: at, dur: v.dur });
+    playVoice(audio, audio.buses[bus], v, at);
+  }
+}
+
+// The mute button: a speaker with sound waves, or with a slash when muted (drawn, no emoji fonts).
+function drawSpeaker(ctx, c, muted) {
+  const u = Math.min(c.w, c.h) / 44;
+  ctx.save();
+  ctx.translate(c.x + c.w / 2 - 3 * u, c.y + c.h / 2);
+  ctx.scale(u, u);
+  ctx.beginPath();
+  ctx.moveTo(-11, -5);
+  ctx.lineTo(-5, -5);
+  ctx.lineTo(3, -12);
+  ctx.lineTo(3, 12);
+  ctx.lineTo(-5, 5);
+  ctx.lineTo(-11, 5);
+  ctx.closePath();
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  if (!muted) {
+    for (const r of [7, 13]) {
+      ctx.beginPath();
+      ctx.arc(3, 0, r, -0.85, 0.85);
+      ctx.stroke();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-14, -14);
+    ctx.lineTo(16, 14);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#b3261e';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- Particles and floating text ----
 function spawn(fx, x, y, count, speed, rarity, random = Math.random, gravity = 260) {
   const colors = SPARK_COLORS[rarity] ?? SPARK_COLORS.common;
@@ -366,6 +465,10 @@ function start() {
   const pop = { slots: Object.fromEntries(SLOTS.map((s) => [s, 0])), chests: [0, 0, 0] }; // 1 -> 0
   let trauma = 0;
   let controls = [];
+  let audio = null; // created on the first gesture (browsers keep audio locked until then)
+  let tapCount = 0;
+  let meterPrev = { theme: null, score: 0 };
+  const baseLabel = canvas.getAttribute('aria-label') ?? '';
 
   const say = (message, seconds = 3) => { ui.toast = { text: message, until: ui.clock + seconds }; };
   const persist = () => { if (!save.save(state) && !save.persistent) say(strings.storageOff, 5); };
@@ -373,12 +476,48 @@ function start() {
   const modal = () => (ui.reveal && revealAt(ui.reveal.roll.rarity, ui.reveal.t, reduced).phase !== 'anticipate' ? 'reveal' : ui.result ? 'result' : null);
   const locked = () => ui.reveal !== null && !revealReady(ui.reveal.roll.rarity, ui.reveal.t, reduced);
   const isPaused = () => ui.screen === 'game' && ui.paused;
-  const pause = () => { if (ui.screen === 'game') { ui.paused = true; ui.pressed = null; pauseBinding.sync(); } };
-  const resume = () => { ui.paused = false; pauseBinding.sync(); };
+  // Audio follows the pause and the hidden tab: suspended while frozen, resumed only when nothing holds it.
+  const suspendAudio = () => { try { audio?.ctx.suspend?.()?.catch?.(() => {}); } catch { /* already closed */ } };
+  const wakeAudio = () => {
+    if (!audio || audio.ctx.state !== 'suspended' || isPaused() || document.visibilityState === 'hidden') return;
+    try { audio.ctx.resume?.()?.catch?.(() => {}); } catch { /* blocked until a gesture */ }
+  };
+  const unlockAudio = () => { // called from a pointer or key gesture
+    if (!audio) audio = createAudio(state.muted);
+    wakeAudio();
+  };
+  const play = (event, opts = {}) => { // silent while muted, paused or before the first gesture
+    if (!audio || state.muted || isPaused()) return;
+    wakeAudio();
+    playEvent(audio, busOf(event), event, opts);
+  };
+  const tapSound = () => { play('tap', { variant: tapCount % 3 }); tapCount += 1; };
+  const soundLabel = () => (state.muted ? strings.soundOff : strings.soundOn);
+  const describeSound = () => canvas.setAttribute('aria-label', `${baseLabel}. ${soundLabel()}`);
+  const setMuted = (muted) => {
+    state = { ...state, muted };
+    persist();
+    if (audio) {
+      const gain = audio.master.gain;
+      if (gain.setTargetAtTime) gain.setTargetAtTime(masterGain(muted), audio.ctx.currentTime, 0.015);
+      else gain.value = masterGain(muted);
+    }
+    describeSound();
+    say(soundLabel(), 1.6);
+  };
+  const toggleMute = () => {
+    unlockAudio();
+    setMuted(!state.muted);
+    tapSound(); // heard only when the sound is now on
+  };
+  describeSound();
+  const pause = () => { if (ui.screen === 'game') { ui.paused = true; ui.pressed = null; suspendAudio(); pauseBinding.sync(); } };
+  const resume = () => { ui.paused = false; wakeAudio(); pauseBinding.sync(); };
   const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
 
   const setView = (view) => {
     if (!VIEWS.includes(view) || ui.reveal || ui.result) return;
+    if (ui.view !== view) play('tab');
     ui.view = view;
     ui.focus = `tab:${view}`;
   };
@@ -394,6 +533,7 @@ function start() {
       pop.chests[i] = 1;
       const missing = TIERS[tier].cost - state.tickets;
       say(missing === 1 ? strings.needTicket : fill(strings.needTickets, { n: missing }), 2.5);
+      play('error');
       return;
     }
     const prev = { brillos: state.brillos, pity: pityLeft(state).fraction };
@@ -402,6 +542,7 @@ function start() {
     persist();
     ui.reveal = { chest: i, roll, t: 0, popped: false, prev };
     ui.focus = null;
+    if (!reduced) play('shake'); // the wobble belongs to the anticipation, which reduced motion skips
   };
   const afterPop = (layout) => {
     const { roll } = ui.reveal;
@@ -409,6 +550,9 @@ function start() {
     const spec = REVEAL.rarity[roll.rarity];
     trauma = reduced ? 0 : addTrauma(trauma, spec.trauma);
     if (!reduced) spawn(fx, layout.dog.cx, layout.dog.cy - layout.dog.r * 0.3, spec.burst, 330, roll.rarity);
+    play(`reveal_${roll.rarity}`);
+    if (roll.duplicate) play('duplicate', { delay: 0.3 });
+    if (roll.ticketsFromBrillos > 0) play('brillos_ticket', { delay: 0.6 });
     const c = frame({ ts: ui.ts, right: W - Math.max(20, ui.reserve) }).counters;
     if (roll.brillosGained > 0) {
       fx.floats.push({ x: layout.text.x, y: layout.text.top + 118, age: 0, life: 1.4, text: fill(strings.brillosPlus, { n: roll.brillosGained }), color: RARITY_COLOR[roll.rarity] });
@@ -418,6 +562,7 @@ function start() {
   };
 
   const activate = (id) => {
+    if (id === 'mute') return toggleMute();
     if (ui.screen === 'select') {
       const dog = id.slice(4);
       ui.chosen = DOGS.indexOf(dog);
@@ -439,6 +584,7 @@ function start() {
       const piece = ui.reveal.roll.piece;
       ui.look = { ...ui.look, [piece.slot]: piece.option };
       pop.slots[piece.slot] = 1;
+      play('equip');
       ui.reveal = null;
       ui.view = 'runway';
       ui.focus = null;
@@ -467,13 +613,13 @@ function start() {
       if (r.error) return;
       state = r.state;
       persist();
-      ui.result = { ...r, theme: ui.themeId, t: 0, saved: false, counted: 0 };
+      ui.result = { ...r, theme: ui.themeId, t: 0, saved: false, counted: 0, cues: resultCues(r.stars), cued: 0 };
       ui.focus = null;
       if (!reduced) spawn(fx, 480, 200, r.stars * 10, 300, r.stars === 3 ? 'magic' : 'rare');
       return;
     }
     if (id === 'useLook') {
-      if (saveLook(storage, state.dog, ui.look)) ui.result.saved = true;
+      if (saveLook(storage, state.dog, ui.look)) { ui.result.saved = true; play('equip'); }
       else say(strings.storageOff, 4);
       return;
     }
@@ -489,6 +635,11 @@ function start() {
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    unlockAudio();
+    if (k === 'm') {
+      toggleMute();
+      return;
+    }
     if (k === 'p') {
       if (isPaused()) resume();
       else pause();
@@ -505,27 +656,34 @@ function start() {
     if (numberView) { setView(numberView); return; }
     if (!controls.some((c) => c.id === ui.focus)) ui.focus = defaultFocus();
     if (k in dirs) ui.focus = moveFocus(controls, ui.focus, dirs[k]);
-    else if (ui.focus) activate(ui.focus);
+    else if (ui.focus) {
+      if (ui.focus !== 'mute' && !ui.focus.startsWith('tab:')) tapSound();
+      activate(ui.focus);
+    }
   });
 
   canvas.addEventListener('pointerdown', (e) => {
+    unlockAudio();
     if (isPaused()) { resume(); return; }
-    if (locked()) return;
-    ui.showFocus = false;
     const id = hitControl(controls, toCanvas(e));
+    if (locked() && id !== 'mute') return; // the sound button answers even while a chest opens
+    ui.showFocus = false;
     ui.pressed = id;
     if (id) ui.focus = id;
+    if (id && id !== 'mute' && !id.startsWith('tab:')) tapSound();
   });
   canvas.addEventListener('pointerup', (e) => {
     const down = ui.pressed;
     ui.pressed = null;
-    if (down && !locked() && hitControl(controls, toCanvas(e)) === down) activate(down);
+    if (down && (!locked() || down === 'mute') && hitControl(controls, toCanvas(e)) === down) activate(down);
   });
   canvas.addEventListener('pointercancel', () => { ui.pressed = null; });
   // Nothing is held down here, but a press that started before the window lost focus must not fire later.
   const release = () => { ui.pressed = null; };
   window.addEventListener('blur', release);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') release(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { release(); suspendAudio(); } else wakeAudio();
+  });
 
   // ---- Per-frame update ----
   const step = (dt) => {
@@ -559,6 +717,12 @@ function start() {
     if (ui.result) {
       ui.result.t += dt;
       ui.result.counted = reduced ? ui.result.ticketsEarned : stepCounter(ui.result.counted, ui.result.ticketsEarned, dt, 3);
+      const rs = ui.result;
+      while (rs.cued < rs.cues.length && rs.t >= rs.cues[rs.cued].t) { // one star at a time, then the jingle
+        const { event, variant, stars } = rs.cues[rs.cued];
+        rs.cued += 1;
+        play(event, { variant, stars });
+      }
     }
     const before = [Math.round(shown.tickets), Math.round(shown.brillos)];
     shown.tickets = reduced ? targetTickets : stepCounter(shown.tickets, targetTickets, dt, 6);
@@ -566,6 +730,11 @@ function start() {
     shown.pity = reduced ? targetPity : approach(shown.pity, targetPity, dt, 5);
     const liveScore = breakdown(ui.look, ui.themeId).score;
     shown.meter = reduced ? liveScore : approach(shown.meter, liveScore, dt, 9);
+    if (ui.screen === 'game' && meterPrev.theme === ui.themeId) {
+      const cross = meterCross(meterPrev.score, liveScore); // the live jury score passed the 2- or 3-star mark
+      if (cross !== null) play('meter_tick', { variant: cross });
+    }
+    meterPrev = { theme: ui.themeId, score: liveScore };
     if (!reduced && Math.round(shown.tickets) > before[0]) shown.ticketPulse = 1;
     if (!reduced && Math.round(shown.brillos) > before[1]) shown.brilloPulse = 1;
     stepFx(fx, dt);
@@ -899,6 +1068,8 @@ function start() {
       const right = W - Math.max(20, ui.reserve);
       const f = frame({ ts: ui.ts, right });
       drawCounters(f.counters);
+      button(ctx, f.mute, '', ui, { active: state.muted });
+      drawSpeaker(ctx, f.mute, state.muted);
       if (!ui.reveal && !ui.result) drawTabs(f);
       else for (const tab of f.tabs) button(ctx, tab, strings.tabs[tab.view], { ...ui, focus: null }, { active: ui.view === tab.view, size: 20 });
       if (ui.view === 'chests') drawChests(right);
@@ -907,11 +1078,12 @@ function start() {
       if (modal() === 'reveal') drawReveal(right);
       else if (ui.result) drawResult(right);
       drawFx(ctx, fx, reduced);
-      if (ui.toast) text(ctx, ui.toast.text, W / 2, H - ui.reserveBottom - 6 - ui.ts - 10, 18, '#b3261e', 'center', W - 80);
     }
+    if (ui.toast) text(ctx, ui.toast.text, W / 2, ui.screen === 'select' ? 446 : H - ui.reserveBottom - 6 - ui.ts - 10, 18, '#b3261e', 'center', W - 80);
     if (isPaused()) {
       drawPauseOverlay(ctx, W, H, strings.paused);
       text(ctx, inputMode.hint(strings, 'resume'), W / 2, H / 2 + H / 10, 22, '#ffffff', 'center', W - 60);
+      text(ctx, inputMode.hint(strings, 'soundHint'), W / 2, H / 2 + H / 10 + 34, 18, '#ffffff', 'center', W - 60);
     }
   };
 

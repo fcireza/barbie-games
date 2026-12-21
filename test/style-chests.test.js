@@ -573,14 +573,14 @@ test('view: with a 28 unit bottom reserve no control and no hint reaches into th
 test('view: which controls exist in each state', () => {
   const ids = (s) => buildControls({ ts: 44, right: 850, ...s }).map((c) => c.id);
   assert.deepEqual(ids({ screen: 'select' }), ['dog:barbie', 'dog:lula', 'dog:milo']);
-  assert.deepEqual(ids({ screen: 'game', view: 'chests' }), ['tab:chests', 'tab:collection', 'tab:runway', 'chest:0', 'chest:1', 'chest:2']);
+  assert.deepEqual(ids({ screen: 'game', view: 'chests' }), ['tab:chests', 'tab:collection', 'tab:runway', 'chest:0', 'chest:1', 'chest:2', 'mute']);
   assert.ok(ids({ screen: 'game', view: 'chests', needGo: true }).includes('goRunway'));
   assert.ok(!ids({ screen: 'game', view: 'chests' }).includes('goRunway'));
-  assert.deepEqual(ids({ screen: 'game', view: 'chests', modal: 'reveal' }), ['equip', 'continue']);
-  assert.deepEqual(ids({ screen: 'game', view: 'runway', modal: 'result' }), ['useLook', 'nextTheme']);
-  assert.deepEqual(ids({ screen: 'game', view: 'collection' }).slice(3), ['changeDog', 'reset']);
+  assert.deepEqual(ids({ screen: 'game', view: 'chests', modal: 'reveal' }), ['equip', 'continue', 'mute']);
+  assert.deepEqual(ids({ screen: 'game', view: 'runway', modal: 'result' }), ['useLook', 'nextTheme', 'mute']);
+  assert.deepEqual(ids({ screen: 'game', view: 'collection' }).slice(3), ['changeDog', 'reset', 'mute']);
   const runway = ids({ screen: 'game', view: 'runway' }).slice(3);
-  assert.deepEqual(runway, [...SLOTS.flatMap((s) => [`prev:${s}`, `next:${s}`]), 'show']);
+  assert.deepEqual(runway, [...SLOTS.flatMap((s) => [`prev:${s}`, `next:${s}`]), 'show', 'mute']);
 });
 
 test('view: hitControl finds the control under a point, and null elsewhere', () => {
@@ -1218,4 +1218,220 @@ test('saver probe: waiting to afford gold still completes the collection in a fi
   console.log(`# saver median ${m} min (min ${Math.min(...saver.map((r) => r.minutes))}, max ${Math.max(...saver.map((r) => r.minutes))}) vs wood-only median ${w} min`);
   assert.ok(saver.every((r) => r.owned === PIECES.length), 'a saver run did not finish');
   assert.ok(Number.isFinite(m) && m < 200, `saver median ${m} minutes`);
+});
+
+// ---- pass 4: synthesized sound (sound.js is pure data; main.js owns the Web Audio graph) ----
+import {
+  EVENTS, SFX, MAX_VOICES, VARIANT_SEMITONES, voicesFor, totalDuration, peakVoices, busOf, resultCues, meterCross,
+  masterGain, dbToGain, pitchOf, canStartVoice, activeAt,
+} from '../src/game/style-chests/sound.js';
+
+const SOUND_CASES = [
+  ...EVENTS.filter((e) => e !== 'show_done').map((e) => [e, {}]),
+  ['show_done', { stars: 1 }], ['show_done', { stars: 2 }], ['show_done', { stars: 3 }],
+];
+
+test('sound: every event of the game exists and has voices; nothing else is in the table', () => {
+  assert.deepEqual(Object.keys(SFX).sort(), [...EVENTS].sort());
+  for (const e of ['tap', 'tab', 'shake', 'reveal_common', 'reveal_rare', 'reveal_magic', 'duplicate', 'brillos_ticket', 'star', 'show_done', 'error', 'meter_tick', 'equip']) assert.ok(EVENTS.includes(e), e);
+  for (const [e, opts] of SOUND_CASES) assert.ok(voicesFor(e, opts).length > 0, e);
+  assert.deepEqual(Object.keys(SFX.show_done), ['star_1', 'star_2', 'star_3']);
+  assert.deepEqual(voicesFor('nope'), []);
+  assert.ok(['ui', 'sfx'].includes(busOf('tap')) && busOf('tap') === 'ui' && busOf('reveal_magic') === 'sfx');
+});
+
+test('sound: every voice is in range (80-4000 Hz, even slid and at every variant), quiet (<= -9 dB) and well formed', () => {
+  for (const [e, opts] of SOUND_CASES) for (const variant of [0, 1, 2]) for (const v of voicesFor(e, { ...opts, variant })) {
+    const tag = `${e} variant ${variant}`;
+    assert.ok(['sine', 'triangle', 'square'].includes(v.wave), tag);
+    assert.ok(v.freq >= 80 && v.freq <= 4000, `${tag}: ${v.freq} Hz`);
+    if (v.slideTo !== undefined) assert.ok(v.slideTo >= 80 && v.slideTo <= 4000, `${tag}: slide to ${v.slideTo}`);
+    assert.ok(v.gainDb <= -9 && v.gainDb > -60, `${tag}: ${v.gainDb} dB`);
+    assert.ok(v.start >= 0 && v.dur > 0 && Number.isFinite(v.start + v.dur), tag);
+  }
+});
+
+test('sound: each event is shorter than 1.6 s and the reveal of a magic piece is the longest', () => {
+  for (const [e, opts] of SOUND_CASES) assert.ok(totalDuration(e, opts) < 1.6, `${e} ${totalDuration(e, opts)} s`);
+  const magic = totalDuration('reveal_magic');
+  assert.ok(magic > 1.2, `a fanfare, not a blip: ${magic} s`);
+  for (const [e, opts] of SOUND_CASES) if (e !== 'reveal_magic') assert.ok(totalDuration(e, opts) < magic, `${e} is shorter than reveal_magic`);
+  assert.ok(totalDuration('tap') <= 0.1, 'a tap is very short');
+  assert.ok(totalDuration('reveal_common') < totalDuration('reveal_rare') && totalDuration('reveal_rare') < magic);
+  assert.equal(totalDuration('nope'), 0);
+});
+
+test('sound: the rare reveal is an ascending arpeggio of at least 4 notes; common is two soft notes', () => {
+  const rare = voicesFor('reveal_rare');
+  assert.ok(rare.length >= 4);
+  for (let i = 1; i < rare.length; i += 1) {
+    assert.ok(rare[i].start > rare[i - 1].start, 'notes follow one another');
+    assert.ok(rare[i].freq > rare[i - 1].freq, `note ${i} rises`);
+  }
+  assert.equal(voicesFor('reveal_common').length, 2);
+  const magic = voicesFor('reveal_magic');
+  assert.ok(magic.length > rare.length);
+  assert.ok(magic.slice(0, 7).every((v, i, a) => i === 0 || v.freq > a[i - 1].freq), 'the climb rises');
+  assert.ok(Math.max(...magic.map((v) => v.freq)) > Math.max(...rare.map((v) => v.freq)), 'a shimmering top above the rare one');
+});
+
+test('sound: the show jingle is richer with every star (3 > 2 > 1 voices) and still short', () => {
+  const n = (stars) => voicesFor('show_done', { stars }).length;
+  assert.ok(n(3) > n(2) && n(2) > n(1), `${n(1)} ${n(2)} ${n(3)}`);
+  assert.ok(totalDuration('show_done', { stars: 3 }) > totalDuration('show_done', { stars: 1 }));
+  assert.equal(n(0), n(1));
+  assert.equal(n(7), n(3));
+  assert.equal(n(NaN), n(1));
+});
+
+test('sound: variants shift the pitch by a small musical interval, stay in range and leave timing and level alone', () => {
+  assert.deepEqual(VARIANT_SEMITONES, [0, 2, 4]);
+  for (const [e, opts] of SOUND_CASES) {
+    const base = voicesFor(e, opts);
+    for (const variant of [1, 2]) {
+      const shifted = voicesFor(e, { ...opts, variant });
+      assert.equal(shifted.length, base.length, e);
+      shifted.forEach((v, i) => {
+        assert.ok(v.freq > base[i].freq, `${e} variant ${variant} is higher`);
+        assert.ok(Math.abs(Math.log2(v.freq / base[i].freq) * 12 - VARIANT_SEMITONES[variant]) < 0.05, `${e}: ${VARIANT_SEMITONES[variant]} semitones`);
+        assert.equal(v.start, base[i].start);
+        assert.equal(v.dur, base[i].dur);
+        assert.equal(v.gainDb, base[i].gainDb);
+      });
+    }
+  }
+  const tap = [0, 1, 2].map((variant) => voicesFor('tap', { variant })[0].freq);
+  assert.equal(new Set(tap).size, 3);
+  assert.deepEqual(voicesFor('tap', { variant: 9 }), voicesFor('tap'));
+  assert.deepEqual(voicesFor('tap', { variant: -1 }), voicesFor('tap'));
+  assert.deepEqual(voicesFor('tap', { variant: 1.5 }), voicesFor('tap'));
+});
+
+test('sound: voicesFor never mutates the table, and arpeggios are expanded to one voice per note', () => {
+  const before = JSON.stringify(SFX);
+  for (const [e, opts] of SOUND_CASES) voicesFor(e, { ...opts, variant: 2 });
+  assert.equal(JSON.stringify(SFX), before);
+  for (const [e, opts] of SOUND_CASES) assert.ok(voicesFor(e, opts).every((v) => typeof v.freq === 'number' && v.freqs === undefined), e);
+});
+
+test('sound: the master is silent when muted; levels in dB; pitch in semitones', () => {
+  assert.equal(masterGain(true), 0);
+  assert.ok(masterGain(false) > 0 && masterGain(false) <= 1);
+  assert.equal(dbToGain(0), 1);
+  assert.ok(Math.abs(dbToGain(-6) - 0.501) < 0.001);
+  assert.ok(Math.abs(dbToGain(-20) - 0.1) < 1e-9);
+  assert.equal(dbToGain(NaN), 0);
+  assert.equal(dbToGain(-Infinity), 0);
+  assert.equal(pitchOf(0, 440), 440);
+  assert.equal(pitchOf(12, 440), 880);
+  assert.equal(pitchOf(-12, 440), 220);
+  assert.ok(Math.abs(pitchOf(7, 440) - 659.255) < 0.01);
+  assert.equal(pitchOf(0), 440);
+});
+
+test('sound: the voice cap stops the 7th voice, and no event needs more than the cap at once', () => {
+  assert.equal(MAX_VOICES, 6);
+  for (const active of [0, 1, 5]) assert.equal(canStartVoice(active), true, `${active} active`);
+  for (const active of [6, 7, 40, NaN, undefined]) assert.equal(canStartVoice(active), false, `${active} active`);
+  for (const [e, opts] of SOUND_CASES) assert.ok(peakVoices(e, opts) <= MAX_VOICES, `${e} peaks at ${peakVoices(e, opts)} voices`);
+  assert.equal(activeAt([{ start: 0, dur: 1 }, { start: 0.5, dur: 1 }], 0.7), 2);
+  assert.equal(activeAt([{ start: 0, dur: 1 }, { start: 0.5, dur: 1 }], 1), 1);
+  assert.equal(activeAt([], 0), 0);
+});
+
+test('sound: the result plays one star at a time, then the jingle of that many stars', () => {
+  for (const stars of [1, 2, 3]) {
+    const cues = resultCues(stars);
+    assert.equal(cues.length, stars + 1);
+    assert.deepEqual(cues.slice(0, stars).map((c) => c.event), Array(stars).fill('star'));
+    assert.deepEqual(cues.slice(0, stars).map((c) => c.variant), [0, 1, 2].slice(0, stars), 'every star sounds higher');
+    assert.deepEqual(cues.at(-1), { t: cues.at(-1).t, event: 'show_done', stars });
+    cues.forEach((c, i) => { if (i) assert.ok(c.t > cues[i - 1].t, 'in order'); });
+    assert.ok(cues[0].t >= 0.25 - 1e-9, 'the first star appears at 0.25 s as drawn');
+    assert.ok(cues.at(-1).t >= cues[stars - 1].t + totalDuration('star') * 0.4, 'the jingle follows the last star');
+  }
+});
+
+test('sound: the jury meter ticks only when the score crosses 5 or 9 upward', () => {
+  assert.equal(meterCross(4, 5), 0);
+  assert.equal(meterCross(8, 9), 2);
+  assert.equal(meterCross(0, 14), 2);
+  assert.equal(meterCross(0, 7), 0);
+  assert.equal(meterCross(5, 6), null);
+  assert.equal(meterCross(9, 12), null);
+  assert.equal(meterCross(9, 8), null);
+  assert.equal(meterCross(5, 4), null);
+  assert.equal(meterCross(3, 3), null);
+  assert.equal(meterCross(NaN, 9), null);
+  assert.equal(meterCross(2, undefined), null);
+});
+
+test('sound: the mute is saved with the progress, a save without it loads with the sound on, and erasing keeps it', () => {
+  assert.equal(newState('barbie').muted, false);
+  assert.equal(sanitize({ v: 1, owned: [] }).muted, false);
+  assert.equal(sanitize({ v: 1, owned: [], muted: true }).muted, true);
+  for (const bad of ['true', 1, null, 'yes', {}, []]) assert.equal(sanitize({ v: 1, owned: [], muted: bad }).muted, false, JSON.stringify(bad));
+  const storage = memoryStorage();
+  const a = createSave(storage);
+  a.load();
+  assert.equal(a.save({ ...newState('lula'), muted: true }), true);
+  assert.equal(JSON.parse(storage.m.get(KEY)).muted, true);
+  assert.equal(JSON.parse(storage.m.get(KEY)).v, 1, 'still version 1');
+  assert.equal(createSave(storage).load().muted, true);
+  assert.equal(a.reset().muted, true, 'Borrar progreso keeps the sound setting');
+  assert.equal(createSave(storage).load().muted, true);
+  // a save written before the mute existed
+  const old = { v: 1, ...newState('milo') };
+  delete old.muted;
+  storage.setItem(KEY, JSON.stringify(old));
+  assert.equal(createSave(storage).load().muted, false);
+  // rolling a chest and showing a look keep the setting
+  const muted = { ...newState('barbie'), muted: true };
+  assert.equal(rollChest(muted, seeded(3)).state.muted, true);
+  const unmuted = a.load();
+  assert.equal(typeof unmuted.muted, 'boolean');
+});
+
+test('mute button: at least ts, inside the canvas, right of the tabs and counters, above the content, clear of the page buttons', () => {
+  for (const ts of [44, 60, 118]) for (const right of [0, 120, 380].map((reserve) => W - Math.max(20, reserve))) for (const bottom of BOTTOMS) {
+    const tag = `ts ${ts} right ${right} bottom ${bottom}`;
+    const f = frame({ ts, right });
+    const m = f.mute;
+    assert.equal(m.id, 'mute');
+    assert.ok(m.w >= ts - 1e-9 && m.h >= ts - 1e-9, `size ${m.w}x${m.h}, ${tag}`);
+    assert.ok(m.x >= 0 && m.y >= 0 && m.x + m.w <= right + 1e-9 && m.y + m.h <= H, `inside, ${tag}`);
+    const apart = (a, b) => a.x + a.w <= b.x + 1e-9 || b.x + b.w <= a.x + 1e-9 || a.y + a.h <= b.y + 1e-9 || b.y + b.h <= a.y + 1e-9;
+    for (const t of f.tabs) assert.ok(apart(m, t), `mute over ${t.id}, ${tag}`);
+    assert.ok(apart(m, f.counters), `mute over the counters, ${tag}`);
+    assert.ok(f.counters.x + f.counters.w <= right + 1e-9 && f.tabs.every((t) => t.x + t.w <= right + 1e-9), tag);
+    assert.ok(f.top >= m.y + m.h, `content starts under the mute button, ${tag}`);
+    const chests = chestsLayout({ ts, right, bottom });
+    assert.ok(apart(m, chests.pity) && apart(m, chests.free), `pity bar clear of the mute, ${tag}`);
+    for (const c of buildControls({ ts, right, bottom, screen: 'game', view: 'runway' }).filter((x) => x.id !== 'mute')) assert.ok(apart(m, c), `${c.id}, ${tag}`);
+  }
+});
+
+test('mute button: it is a control on every game view and modal, last in focus order, reachable by arrows', () => {
+  for (const s of STATES.filter((x) => x.screen === 'game')) {
+    const list = buildControls({ ts: 44, right: 850, ...s });
+    assert.equal(list.at(-1).id, 'mute', JSON.stringify(s));
+    assert.equal(list.filter((c) => c.id === 'mute').length, 1);
+  }
+  const list = buildControls({ ts: 44, right: 850, screen: 'game', view: 'chests' });
+  assert.equal(moveFocus(list, 'tab:runway', 'right'), 'mute');
+  assert.equal(moveFocus(list, 'mute', 'left'), 'tab:runway');
+  assert.equal(hitControl(list, { x: frame({ ts: 44, right: 850 }).mute.x + 5, y: 20 }), 'mute');
+});
+
+test('sound strings: on/off labels and the hint exist in es and en, fill nothing, and the touch hint names no key', () => {
+  for (const [lang, on, off] of [[strings.es.game, 'Sonido: sí', 'Sonido: no'], [strings.en.game, 'Sound: on', 'Sound: off']]) {
+    assert.equal(lang.soundOn, on);
+    assert.equal(lang.soundOff, off);
+    assert.ok(lang.soundHint.length > 0 && lang.soundHintTouch.length > 0 && lang.soundHint !== lang.soundHintTouch);
+    assert.doesNotMatch(lang.soundHintTouch, /\b(Enter|Esc|Space|M|P|arrows?|flechas?|keys?|teclas?)\b|[←→↑↓]/);
+    assert.match(lang.soundHint, /\bM\b/);
+  }
+  assert.match(strings.es.controls, /\bM\b/);
+  assert.doesNotMatch(strings.es.controlsTouch + strings.en.controlsTouch, /\bM\b/);
+  assert.match(strings.es.controlsTouch + strings.en.controlsTouch, /sonido|sound/i);
 });

@@ -8,7 +8,7 @@
 //   pityMagic = chests opened since the last magic (0-19); at 19 the next chest is magic.
 //
 // API
-//   newState(dog)                -> state (5 tickets, refillAt 0; unknown dog -> 'barbie')
+//   newState(dog)                -> state (5 tickets, refillAt 0, muted false = sound on; unknown dog -> 'barbie')
 //   canOpen(state, tier='wood')  -> boolean (tickets >= the tier's cost; unknown tier -> false)
 //   rollChest(state, random, tier='wood') -> { state, piece, rarity, duplicate, brillosGained, ticketsFromBrillos,
 //                                     pityTriggered: 'rare'|'magic'|null, tier, cost }; spends the tier's cost and rolls
@@ -53,6 +53,7 @@ export function newState(dog) {
     stars: Object.fromEntries(THEMES.map((t) => [t.id, 0])),
     dog: DOGS.includes(dog) ? dog : 'barbie',
     refillAt: 0,
+    muted: false,
   };
 }
 

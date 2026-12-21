@@ -4,7 +4,7 @@
 //   createSave(storage) -> { load(), save(state), reset(), persistent }
 //     load()   -> a validated state (wrong shape or version -> fresh state); never throws
 //     save(s)  -> boolean: whether it reached storage (the memory copy is always updated)
-//     reset()  -> a fresh state (keeps the current dog), saved; returns it
+//     reset()  -> a fresh state (keeps the current dog and the sound setting), saved; returns it
 //     persistent (getter) -> false once storage is missing or has failed (memory fallback)
 //   parseSave(raw) -> validated state or null (null: not JSON, wrong shape or version)
 import { DOGS } from '../look.js';
@@ -33,6 +33,7 @@ export function sanitize(data) {
     pityMagic: count(data.pityMagic, 0, PITY.magic - 1),
     stars,
     dog: fresh.dog,
+    muted: data.muted === true, // optional: a save without it loads with the sound on
     refillAt: typeof data.refillAt === 'number' && Number.isFinite(data.refillAt) && data.refillAt >= 0 ? data.refillAt : 0,
   };
 }
@@ -78,7 +79,7 @@ export function createSave(storage) {
       return write(current);
     },
     reset() {
-      current = newState(current.dog);
+      current = { ...newState(current.dog), muted: current.muted }; // erasing progress keeps the sound setting
       write(current);
       return structuredClone(current);
     },

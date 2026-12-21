@@ -1,6 +1,6 @@
 // Style Chests view helpers (S7, S9). Pure: no DOM, no clock; main.js draws with these rectangles and timings.
 //   controlUnits(clientWidth)   -> canvas units that equal 44 CSS px at the current scale (never below 44)
-//   frame({ ts, right })        -> the top bar: tab rects, counters strip and where the content starts (`top`)
+//   frame({ ts, right })        -> the top bar: tab rects, counters strip, the mute button (`mute`, last at the right) and where the content starts (`top`)
 //   buildControls(opts)         -> every tappable control (id + rect) of the current screen, in focus order
 //   oddsLine(strings)           -> the three tiers' base odds as one text line
 //   chestsLayout / collectionLayout / runwayLayout / revealLayout / resultLayout -> rects used by drawing and controls
@@ -41,16 +41,21 @@ export const fill = (template, values) => String(template).replace(/\{(\w+)\}/g,
 export function frame({ ts, right }) {
   const gap = 8;
   const rowY = 8;
-  const avail = Math.max(0, right - PAD);
-  const single = avail >= 800; // tabs and counters share one row when there is room
-  const tabW = single ? 170 : Math.max(0, (avail - 2 * gap) / 3);
+  // The mute button (ts x ts) closes the top row at the right edge; tabs and counters keep to its left.
+  const mute = { id: 'mute', x: right - ts, y: rowY, w: ts, h: ts };
+  const limit = mute.x - gap;
+  const avail = Math.max(0, limit - PAD);
+  // Tabs and counters share one row when the counters keep 230 units beside tabs no narrower than max(ts, 120) (at most 170).
+  const rowTabW = (limit - PAD - 2 * gap - 16 - 230) / 3;
+  const single = rowTabW >= Math.max(ts, 120);
+  const tabW = single ? Math.min(170, rowTabW) : Math.max(0, (avail - 2 * gap) / 3);
   const tabs = VIEWS.map((view, i) => ({ id: `tab:${view}`, view, x: PAD + i * (tabW + gap), y: rowY, w: tabW, h: ts }));
   const tabsEnd = PAD + 3 * tabW + 2 * gap;
   const counters = single
-    ? { x: tabsEnd + 16, y: rowY, w: Math.max(0, right - tabsEnd - 16), h: ts }
-    : { x: PAD, y: rowY + ts + 6, w: avail, h: 30 };
+    ? { x: tabsEnd + 16, y: rowY, w: Math.max(0, limit - tabsEnd - 16), h: ts }
+    : { x: PAD, y: rowY + ts + 6, w: Math.max(0, right - PAD), h: 30 };
   const top = single ? rowY + ts + 10 : counters.y + counters.h + 8;
-  return { tabs, counters, top, right, single };
+  return { tabs, counters, mute, top, right, single };
 }
 
 export function chestsLayout({ ts, right, needGo = false, bottom = 0 }) {
@@ -203,25 +208,26 @@ const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
 // `modal` is 'reveal' or 'result' while one of those panels covers the view: only its buttons answer then.
 export function buildControls({ screen, view, ts, right, bottom = 0, modal = null, needGo = false }) {
   if (screen === 'select') return selectLayout().map((c) => ({ id: `dog:${c.id}`, x: c.x, y: c.y, w: c.w, h: c.h }));
+  const mute = frame({ ts, right }).mute;
   if (modal === 'reveal') {
     const l = revealLayout({ ts, right, bottom });
-    return [rect(l.equip), rect(l.next)];
+    return [rect(l.equip), rect(l.next), rect(mute)];
   }
   if (modal === 'result') {
     const l = resultLayout({ ts, right, bottom });
-    return [rect(l.useLook), rect(l.next)];
+    return [rect(l.useLook), rect(l.next), rect(mute)];
   }
   const tabs = frame({ ts, right }).tabs.map(rect);
   if (view === 'chests') {
     const l = chestsLayout({ ts, right, bottom, needGo });
-    return [...tabs, ...l.chests.map(rect), ...(l.go ? [rect(l.go)] : [])];
+    return [...tabs, ...l.chests.map(rect), ...(l.go ? [rect(l.go)] : []), rect(mute)];
   }
   if (view === 'collection') {
     const l = collectionLayout({ ts, right, bottom });
-    return [...tabs, rect(l.changeDog), rect(l.reset)];
+    return [...tabs, rect(l.changeDog), rect(l.reset), rect(mute)];
   }
   const l = runwayLayout({ ts, right, bottom });
-  return [...tabs, ...l.slots.flatMap((s) => [rect(s.prev), rect(s.next)]), rect(l.show)];
+  return [...tabs, ...l.slots.flatMap((s) => [rect(s.prev), rect(s.next)]), rect(l.show), rect(mute)];
 }
 
 // ---- Hit-testing and focus ----
