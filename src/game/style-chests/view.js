@@ -1,6 +1,8 @@
 // Style Chests view helpers (S7, S9). Pure: no DOM, no clock; main.js draws with these rectangles and timings.
 //   controlUnits(clientWidth)   -> canvas units that equal 44 CSS px at the current scale (never below 44)
 //   frame({ ts, right })        -> the top bar: tab rects, counters strip, the mute button (`mute`, last at the right) and where the content starts (`top`)
+//   countersGeometry({ counters, ticketsText, brillosText, fontSize }) -> where the ticket and sparkle groups are drawn so they fit
+//   estimateTextWidth(text, fontSize) -> conservative width of bold text (0.62 of the font size per character)
 //   buildControls(opts)         -> every tappable control (id + rect) of the current screen, in focus order
 //   oddsLine(strings)           -> the three tiers' base odds as one text line
 //   chestsLayout / collectionLayout / runwayLayout / revealLayout / resultLayout -> rects used by drawing and controls
@@ -42,7 +44,7 @@ export function frame({ ts, right }) {
   const gap = 8;
   const rowY = 8;
   // The mute button (ts x ts) closes the top row at the right edge; tabs and counters keep to its left.
-  const mute = { id: 'mute', x: right - ts, y: rowY, w: ts, h: ts };
+  const mute = { id: 'mute', x: right - 4 - ts, y: rowY, w: ts, h: ts }; // 4 units left of where the page buttons begin
   const limit = mute.x - gap;
   const avail = Math.max(0, limit - PAD);
   // Tabs and counters share one row when the counters keep 230 units beside tabs no narrower than max(ts, 120) (at most 170).
@@ -56,6 +58,43 @@ export function frame({ ts, right }) {
     : { x: PAD, y: rowY + ts + 6, w: Math.max(0, right - PAD), h: 30 };
   const top = single ? rowY + ts + 10 : counters.y + counters.h + 8;
   return { tabs, counters, mute, top, right, single };
+}
+
+// ---- The counters strip: ticket icon + text, sparkle icon + text ----
+export const estimateTextWidth = (text, fontSize) => 0.62 * fontSize * (text === undefined || text === null ? 0 : String(text).length);
+export const COUNTER_FONT = { max: 22, min: 14 };
+export const TICKET_ICON_HALF = 18; // the tilted ticket is about 36 units wide, centered on iconX
+export const BRILLO_ICON_HALF = 15; // the sparkle (radius 11, up to 15 while it pulses), centered on iconX
+const TICKET_PULSE = 1.25; // the ticket number grows by up to 25% when a ticket arrives: its width reserves that
+const COUNTER_ICON_GAP = 6;
+const COUNTER_MIN_GAP = 12;
+const COUNTER_MAX_GAP = 40;
+
+// Lays the two groups left to right inside `counters` with at least 12 units between them. It tries the full labels at
+// `fontSize`, then smaller fonts down to 14, then the compact form (numbers only: the last word of each text) the same way.
+// If even that does not fit it returns the compact 14 layout. The text a caller passes should be the widest it will draw
+// (for example tickets 99), so the layout never jumps while a counter counts up.
+export function countersGeometry({ counters, ticketsText, brillosText, fontSize = COUNTER_FONT.max }) {
+  const last = (t) => String(t ?? '').trim().split(/\s+/).pop();
+  const start = Math.min(COUNTER_FONT.max, Math.max(COUNTER_FONT.min, Math.floor(fontSize)));
+  let chosen = null;
+  for (const compact of [false, true]) {
+    const tt = compact ? last(ticketsText) : String(ticketsText ?? '');
+    const bt = compact ? last(brillosText) : String(brillosText ?? '');
+    for (let size = start; size >= COUNTER_FONT.min && !chosen; size -= 1) {
+      const tw = estimateTextWidth(tt, size) * TICKET_PULSE;
+      const bw = estimateTextWidth(bt, size);
+      const need = 2 * TICKET_ICON_HALF + COUNTER_ICON_GAP + tw + COUNTER_MIN_GAP + 2 * BRILLO_ICON_HALF + COUNTER_ICON_GAP - 2 + bw;
+      if (need <= counters.w + 1e-9 || (compact && size === COUNTER_FONT.min)) chosen = { compact, size, tt, bt, tw, bw, need };
+    }
+    if (chosen) break;
+  }
+  const { compact, size, tt, bt, tw, bw, need } = chosen;
+  const gap = COUNTER_MIN_GAP + Math.max(0, Math.min(COUNTER_MAX_GAP - COUNTER_MIN_GAP, counters.w - need));
+  const ticket = { iconX: counters.x + TICKET_ICON_HALF, textX: counters.x + 2 * TICKET_ICON_HALF + COUNTER_ICON_GAP, w: tw };
+  const left = ticket.textX + tw + gap;
+  const brillos = { iconX: left + BRILLO_ICON_HALF, textX: left + 2 * BRILLO_ICON_HALF + COUNTER_ICON_GAP - 2, w: bw };
+  return { ticket, brillos, fontSize: size, compact, ticketsText: tt, brillosText: bt };
 }
 
 export function chestsLayout({ ts, right, needGo = false, bottom = 0 }) {

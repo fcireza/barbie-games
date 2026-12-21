@@ -1435,3 +1435,71 @@ test('sound strings: on/off labels and the hint exist in es and en, fill nothing
   assert.doesNotMatch(strings.es.controlsTouch + strings.en.controlsTouch, /\bM\b/);
   assert.match(strings.es.controlsTouch + strings.en.controlsTouch, /sonido|sound/i);
 });
+
+// ---- pass 4 fix: the counters are drawn from a geometry that fits by construction ----
+import { estimateTextWidth, countersGeometry, TICKET_ICON_HALF, BRILLO_ICON_HALF, COUNTER_FONT } from '../src/game/style-chests/view.js';
+
+test('counters: the text width estimate is 0.62 of the font size per character', () => {
+  assert.equal(estimateTextWidth('', 22), 0);
+  assert.ok(Math.abs(estimateTextWidth('Tickets 2', 22) - 9 * 0.62 * 22) < 1e-9);
+  assert.ok(Math.abs(estimateTextWidth('ab', 10) - 12.4) < 1e-9);
+  assert.equal(estimateTextWidth(undefined, 22), 0);
+});
+
+const counterTexts = (lang, tickets, brillos) => ({ ticketsText: `${lang.tickets} ${tickets}`, brillosText: `${lang.brillos} ${brillos}/${BRILLOS_PER_TICKET}` });
+
+test('counters: groups never overlap, stay inside the counters rect and the mute button, for ts, reserves, languages and values', () => {
+  const RESERVES = [0, 120, 380];
+  for (const ts of [44, 60, 118]) for (const reserve of RESERVES) for (const bottom of BOTTOMS) for (const lang of [strings.es.game, strings.en.game]) for (const tickets of [0, 9, 99]) for (const brillos of [0, 4]) {
+    const right = W - Math.max(20, reserve);
+    const f = frame({ ts, right });
+    const c = f.counters;
+    const g = countersGeometry({ counters: c, ...counterTexts(lang, tickets, brillos), fontSize: 22 });
+    const tag = `ts ${ts} right ${right} bottom ${bottom} ${lang.tickets} ${tickets} ${brillos}/5 -> ${JSON.stringify(g)}`;
+    assert.ok(g.fontSize >= COUNTER_FONT.min && g.fontSize <= COUNTER_FONT.max, `font ${tag}`);
+    const t0 = g.ticket.iconX - TICKET_ICON_HALF;
+    const t1 = g.ticket.textX + g.ticket.w;
+    const b0 = g.brillos.iconX - BRILLO_ICON_HALF;
+    const b1 = g.brillos.textX + g.brillos.w;
+    assert.ok(t0 >= c.x - 1e-9, `ticket icon crosses the left edge, ${tag}`);
+    assert.ok(g.ticket.textX >= g.ticket.iconX + TICKET_ICON_HALF - 1e-9, `ticket text over its icon, ${tag}`);
+    assert.ok(g.brillos.textX >= g.brillos.iconX + BRILLO_ICON_HALF - 1e-9, `sparkles text over its icon, ${tag}`);
+    assert.ok(b0 - t1 >= 12 - 1e-9, `groups closer than 12 units (${b0 - t1}), ${tag}`);
+    assert.ok(b1 <= c.x + c.w + 1e-9, `crosses the counters rect, ${tag}`);
+    const sameRow = c.y < f.mute.y + f.mute.h && f.mute.y < c.y + c.h;
+    if (sameRow) assert.ok(b1 <= f.mute.x - 8 + 1e-9, `passes the mute button, ${tag}`);
+    // the text drawn is the estimate or less: its real width is estimated with the same factor
+    assert.ok(estimateTextWidth(g.brillosText, g.fontSize) <= g.brillos.w + 1e-9, tag);
+    assert.ok(estimateTextWidth(g.ticketsText, g.fontSize) * 1.25 <= g.ticket.w + 1e-9, `pulse headroom, ${tag}`);
+    if (g.compact) {
+      assert.doesNotMatch(g.ticketsText + g.brillosText, /[A-Za-zÁ-ú]/, `compact drops the words, ${tag}`);
+      assert.ok(g.ticketsText.endsWith(String(tickets)) && g.brillosText === `${brillos}/${BRILLOS_PER_TICKET}`, tag);
+    } else {
+      assert.equal(g.ticketsText, `${lang.tickets} ${tickets}`);
+    }
+  }
+});
+
+test('counters: the label stays at 22 when the row is roomy, shrinks (never below 14) when tight, and goes compact only after that', () => {
+  const es = strings.es.game;
+  const roomy = countersGeometry({ counters: frame({ ts: 44, right: 580 }).counters, ...counterTexts(es, 2, 0) });
+  assert.equal(roomy.fontSize, 22);
+  assert.equal(roomy.compact, false);
+  assert.equal(roomy.ticketsText, 'Tickets 2');
+  const tight = countersGeometry({ counters: frame({ ts: 44, right: 940 }).counters, ...counterTexts(es, 99, 4) });
+  assert.ok(tight.fontSize < 22 && tight.fontSize >= 14 && !tight.compact, JSON.stringify(tight));
+  const narrow = countersGeometry({ counters: { x: 20, y: 8, w: 200, h: 44 }, ...counterTexts(es, 2, 0) });
+  assert.equal(narrow.compact, true);
+  assert.equal(narrow.ticketsText, '2');
+  assert.equal(narrow.brillosText, '0/5');
+  assert.ok(narrow.fontSize >= 14);
+});
+
+test('mute button: left of the page buttons (right is the reserve edge), with a margin, for every reserve', () => {
+  for (const ts of [44, 60, 118]) for (const reserve of [0, 120, 380]) {
+    const right = W - Math.max(20, reserve);
+    const m = frame({ ts, right }).mute;
+    assert.ok(m.x + m.w <= right - 4 + 1e-9, `mute ends at ${m.x + m.w}, right ${right}, ts ${ts}`);
+    assert.ok(m.w >= ts - 1e-9 && m.h >= ts - 1e-9);
+  }
+});

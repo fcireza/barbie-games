@@ -14,7 +14,7 @@ import { createSave } from './save.js';
 import { voicesFor, busOf, masterGain, dbToGain, canStartVoice, activeAt, resultCues, meterCross } from './sound.js';
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
-  floatAt, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, juryLines, revealLayout, resultLayout, selectLayout, frame, oddsLine,
+  floatAt, countersGeometry, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, juryLines, revealLayout, resultLayout, selectLayout, frame, oddsLine,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -742,12 +742,14 @@ function start() {
 
   // ---- Drawing ----
   const drawCounters = (c) => {
+    // The geometry is built from the widest text (99 tickets, 4/5 sparkles) so the layout never jumps while counting.
+    const g = countersGeometry({ counters: c, ticketsText: `${strings.tickets} 99`, brillosText: `${strings.brillos} ${BRILLOS_PER_TICKET - 1}/${BRILLOS_PER_TICKET}` });
+    const number = (n) => (g.compact ? String(n) : null);
     const tickets = Math.round(shown.tickets);
     const sc = 1 + 0.25 * easeOutBack(shown.ticketPulse) * shown.ticketPulse;
     const midY = c.y + c.h / 2;
-    // ticket icon
     ctx.save();
-    ctx.translate(c.x + 18, midY);
+    ctx.translate(g.ticket.iconX, midY);
     ctx.rotate(-0.2);
     roundRect(ctx, -16, -10, 32, 20, 5);
     ctx.fillStyle = '#ffd23f';
@@ -757,13 +759,13 @@ function start() {
     ctx.stroke();
     ctx.restore();
     ctx.save();
-    ctx.translate(c.x + 42, midY);
+    ctx.translate(g.ticket.textX, midY);
     ctx.scale(sc, sc);
-    text(ctx, `${strings.tickets} ${tickets}`, 0, 0, 22, INK, 'left', 130);
+    text(ctx, number(tickets) ?? `${strings.tickets} ${tickets}`, 0, 0, g.fontSize, INK, 'left', g.ticket.w / 1.25);
     ctx.restore();
-    const bx = c.x + Math.min(190, c.w * 0.5);
-    sparkle(ctx, bx + 10, midY, 11 + shown.brilloPulse * 4, '#ffb300');
-    text(ctx, `${strings.brillos} ${Math.round(shown.brillos)}/${BRILLOS_PER_TICKET}`, bx + 28, midY, 22, INK, 'left', Math.max(60, c.x + c.w - bx - 30));
+    sparkle(ctx, g.brillos.iconX, midY, 11 + shown.brilloPulse * 4, '#ffb300');
+    const brillos = `${Math.round(shown.brillos)}/${BRILLOS_PER_TICKET}`;
+    text(ctx, g.compact ? brillos : `${strings.brillos} ${brillos}`, g.brillos.textX, midY, g.fontSize, INK, 'left', g.brillos.w);
   };
 
   const drawTabs = (f) => {
