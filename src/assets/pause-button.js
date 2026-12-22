@@ -1,7 +1,6 @@
 // The page pause button (S4): asks the game to toggle and mirrors the state the game reports. If no game answers
 // there is no state event, so the button never changes by itself.
-// build.js copies this script next to game/, so the shared module is ./game/pause.js in dist/ (the only place it runs).
-import { PAUSE_REQUEST, PAUSE_STATE } from './game/pause.js';
+import { PAUSE_REQUEST, PAUSE_STATE } from '../game/pause.js';
 
 export function initPauseButton(doc) {
   for (const button of doc.querySelectorAll('.pause-toggle')) {

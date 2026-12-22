@@ -1,0 +1,3 @@
+allowBuilds:
+  # The install script only swaps the CLI shim for the native binary; the build uses the JS API, which finds the binary itself.
+  esbuild: false

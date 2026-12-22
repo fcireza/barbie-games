@@ -85,7 +85,21 @@ export function initGameLauncher(doc) {
     if (state === 'error') button.focus();
   };
 
+  // The files of the game (data-game-preload, written by the build) are requested together when the player reaches for
+  // Play, so the import does not discover them one level at a time. Opening the page downloads nothing.
+  let requested = false;
+  const preload = () => {
+    if (requested) return;
+    requested = true;
+    for (const href of frame.dataset.gamePreload?.split(' ') ?? []) {
+      doc.head.append(Object.assign(doc.createElement('link'), { rel: 'modulepreload', href }));
+    }
+  };
+  button.addEventListener('pointerenter', preload);
+  button.addEventListener('focus', preload);
+
   async function load() {
+    preload(); // a click can come with no pointerenter or focus before it (assistive technology)
     try {
       await import(new URL(path, doc.baseURI).href);
       await nextFrame();
@@ -100,8 +114,13 @@ export function initGameLauncher(doc) {
   }
 
   button.addEventListener('click', () => {
+    // The hashed files of an old page are gone after a deploy, and browsers remember a failed import: a fresh page fixes both.
+    if (state === 'error') {
+      doc.defaultView.location.reload();
+      return;
+    }
     const before = state;
-    send(state === 'error' ? 'retry' : 'play');
+    send('play');
     if (state === 'loading' && before !== 'loading') load();
   });
 }

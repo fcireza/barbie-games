@@ -71,7 +71,8 @@ side of the screen), P or Esc to pause, Enter or a tap to continue.
 The rules are a pure module (`src/game/logic.js`, tested in `test/game.test.js`); `src/game/main.js` draws
 the dogs on a canvas and handles input. It uses no images, no third-party requests and no inline script
 (the site CSP is `default-src 'self'`). It is not affiliated with Mattel and reuses no Fairytopia names,
-characters, art or music. `pnpm build` copies every `.js` under `src/game/` (subfolders included) to `dist/game/`.
+characters, art or music. `pnpm build` bundles each game with esbuild
+into minified files with hashed names, and the start page requests them only when the player reaches for Play.
 
 ## Original games
 

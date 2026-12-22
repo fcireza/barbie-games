@@ -1,35 +1,90 @@
-// Generates the static site in dist/ from data/games.json.
-import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises';
+// Generates the static site in dist/ from data/games.json: pages, minified bundles with hashed names, and images.
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { relative } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as esbuild from 'esbuild';
 import { renderSite } from '../src/site.js';
 import { validateGame } from '../src/schema.js';
+import { GAMES } from '../src/game/registry.js';
+import { rewriteAssets } from './rewrite-assets.js';
 
 const root = new URL('../', import.meta.url);
-const dist = new URL('dist/', root);
-const games = JSON.parse(await readFile(new URL('data/games.json', root), 'utf8'));
 
-const invalid = games.flatMap((g) => validateGame(g).map((e) => `${g.id}: ${e}`));
-if (invalid.length) {
-  console.error(invalid.join('\n'));
-  process.exit(1);
+// What the site is made of. Bundles: name in the pages -> source. The pages load the first group; the games load on Play.
+const PAGE_BUNDLES = {
+  'app.js': 'src/assets/app.js',
+  'theme-init.js': 'src/assets/theme-init.js',
+  'style.css': 'src/assets/style.css',
+};
+const GAME_BUNDLES = Object.fromEntries(['game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`)].map((name) => [name, `src/${name}`]));
+const IMAGES = ['favicon.svg', 'logo-mark.svg']; // copied with their own names, like the covers
+
+// The oldest browsers with everything the source already uses: color-mix() and :has() in the CSS, structuredClone() in the games.
+const TARGET = ['chrome111', 'edge111', 'firefox121', 'safari16.4'];
+
+// Bundles the entries into `dist` and returns name -> { file, preload }, where preload lists the file and all it imports.
+async function bundle(entries, dist, options) {
+  const { metafile } = await esbuild.build({
+    absWorkingDir: fileURLToPath(root),
+    entryPoints: Object.entries(entries).map(([name, source]) => ({ in: source, out: name.replace(/\.\w+$/, '') })),
+    outdir: fileURLToPath(dist),
+    entryNames: '[dir]/[name]-[hash]',
+    chunkNames: 'chunks/[name]-[hash]',
+    bundle: true,
+    minify: true,
+    metafile: true,
+    target: TARGET,
+    external: ['*.svg'],
+    logLevel: 'warning',
+    ...options,
+  });
+  const sitePath = (output) => relative(fileURLToPath(dist), fileURLToPath(new URL(output, root))).replaceAll('\\', '/');
+  const outputs = Object.entries(metafile.outputs);
+  return new Map(Object.entries(entries).map(([name, source]) => {
+    const [entry] = outputs.find(([, output]) => output.entryPoint === source);
+    const preload = new Set([entry]);
+    for (const output of preload) for (const dep of metafile.outputs[output].imports) if (!dep.external) preload.add(dep.path);
+    return [name, { file: sitePath(entry), preload: [...preload].map(sitePath) }];
+  }));
 }
 
-await rm(dist, { recursive: true, force: true });
-await mkdir(dist, { recursive: true });
-const pages = renderSite(games);
-for (const { path, html } of pages) {
-  const file = new URL(path, dist);
-  await mkdir(new URL('./', file), { recursive: true });
-  await writeFile(file, html);
+// Builds the site into `dist` (a directory URL), replacing what was there, and returns the number of pages.
+export async function build(dist) {
+  const games = JSON.parse(await readFile(new URL('data/games.json', root), 'utf8'));
+  const invalid = games.flatMap((g) => validateGame(g).map((e) => `${g.id}: ${e}`));
+  if (invalid.length) throw new Error(invalid.join('\n'));
+
+  await rm(dist, { recursive: true, force: true });
+  await mkdir(dist, { recursive: true });
+
+  const bundles = new Map([
+    ...await bundle(PAGE_BUNDLES, dist, { format: 'iife' }), // one file each: theme-init.js is a classic script
+    ...await bundle(GAME_BUNDLES, dist, { format: 'esm', splitting: true }), // shared code and three.js become chunks
+  ]);
+
+  // Files copied as they are: site path -> source. The vendored code needs its LICENSE next to it (MIT asks for the notice).
+  const covers = await readdir(new URL('src/assets/covers/', root));
+  const licenses = (await readdir(new URL('src/game/', root), { recursive: true })).filter((file) => /(^|[\\/])LICENSE$/.test(file));
+  const copies = new Map([
+    ...IMAGES.map((file) => [file, `src/assets/${file}`]),
+    ...covers.map((file) => [`covers/${file}`, `src/assets/covers/${file}`]),
+    ...licenses.map((file) => [`game/${file}`, `src/game/${file}`]),
+  ]);
+  for (const [path, source] of copies) {
+    await mkdir(new URL('./', new URL(path, dist)), { recursive: true });
+    await copyFile(new URL(source, root), new URL(path, dist));
+  }
+
+  const pages = renderSite(games);
+  const files = new Set([...copies.keys(), ...pages.map(({ path }) => path)]);
+  for (const { path, html } of pages) {
+    const file = new URL(path, dist);
+    await mkdir(new URL('./', file), { recursive: true });
+    await writeFile(file, rewriteAssets(html, path, { bundles, files }));
+  }
+  return pages.length;
 }
-for (const asset of ['style.css', 'favicon.svg', 'logo-mark.svg', 'app.js', 'fullscreen.js', 'pause-button.js', 'launcher-state.js', 'game-launcher.js', 'favorites.js', 'filters.js', 'theme.js', 'theme-init.js', 'header-scroll.js']) await copyFile(new URL(`src/assets/${asset}`, root), new URL(asset, dist));
-// The covers of the original games.
-await mkdir(new URL('covers/', dist), { recursive: true });
-for (const cover of await readdir(new URL('src/assets/covers/', root))) await copyFile(new URL(`src/assets/covers/${cover}`, root), new URL(`covers/${cover}`, dist));
-await mkdir(new URL('game/', dist), { recursive: true });
-// Every .js under src/game/, keeping the game subfolders, plus the LICENSE of vendored code (MIT asks for its notice).
-for (const file of await readdir(new URL('src/game/', root), { recursive: true })) {
-  if (!file.endsWith('.js') && file.split('/').at(-1) !== 'LICENSE') continue;
-  await mkdir(new URL('./', new URL(`game/${file}`, dist)), { recursive: true });
-  await copyFile(new URL(`src/game/${file}`, root), new URL(`game/${file}`, dist));
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  console.log(`built ${await build(new URL('dist/', root))} pages in dist/`);
 }
-console.log(`built ${pages.length} pages in dist/`);
