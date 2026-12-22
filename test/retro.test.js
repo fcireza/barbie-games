@@ -41,9 +41,12 @@ test('the console page reaches only our site and the Archive, and has no inline 
 });
 
 // Runs the console page without EmulatorJS; returns the page, what it asked for and what it told the page around it.
-async function run(search, { movie = async () => new Response('ROM') } = {}) {
+async function run(search, { movie = async () => new Response('ROM'), touch = false } = {}) {
   const out = { sent: [], asked: [], script: null };
-  const win = {
+  const game = {};
+  const win = Object.assign(new EventTarget(), {
+    matchMedia: (query) => ({ matches: touch && query === '(pointer: coarse)' }),
+    MutationObserver: class { constructor(fn) { out.change = fn; } observe(target) { assert.equal(target, game); } disconnect() { out.change = () => {}; } },
     location: { search, origin: 'https://site.test' },
     fetch: (url) => { out.asked.push(url); return movie(url); },
     File,
@@ -52,10 +55,11 @@ async function run(search, { movie = async () => new Response('ROM') } = {}) {
       baseURI: 'https://site.test/retro/',
       body: { dataset: { emulator: '../emulatorjs/1.0.0/loader.js' }, append: (el) => { out.script = el; } },
       createElement: () => new EventTarget(),
+      querySelector: (s) => (s === '#game' ? game : s === '#game .ejs_error_text' && out.error ? {} : null),
     },
-  };
+  });
   await playRetro(win);
-  return { win, ...out };
+  return Object.assign(out, { win });
 }
 
 test('the console page hands the cartridge to EmulatorJS and reports when the game starts', async () => {
@@ -84,4 +88,36 @@ test('the console page reports a failure when the game is not listed, its cartri
 test('the frame adapts: all the room of a touch screen for the controls, the whole screen in fullscreen', () => {
   assert.match(css, /@media \(pointer: coarse\) \{\n  \.player\[data-own='retro'\][^@]*\.player\[data-own='retro'\] iframe[^{]*\{ aspect-ratio: auto; height: min\(/);
   assert.match(css, /\.player\[data-own\]:fullscreen iframe, \.player\[data-own\]\.is-fullscreen iframe \{ width: 100vw; height: 100dvh; aspect-ratio: auto; \}/);
+});
+
+test('a touch screen gets the touch controls, and only a touch screen', async () => {
+  for (const touch of [true, false]) {
+    const { win } = await run('?game=barbie-game-girl', { touch });
+    const shown = [];
+    win.EJS_emulator = { toggleVirtualGamepad: (show) => shown.push(show), getSettingValue: () => null };
+    win.EJS_onGameStart();
+    assert.deepEqual(shown, touch ? [true] : []);
+  }
+  const { win } = await run('?game=barbie-game-girl', { touch: true });
+  win.EJS_emulator = { toggleVirtualGamepad: () => assert.fail('the player turned them off'), getSettingValue: (name) => (name === 'virtual-gamepad' ? 'disabled' : null) };
+  win.EJS_onGameStart();
+});
+
+test('the keyboard reaches the game as soon as the frame has the focus', async () => {
+  const { win } = await run('?game=barbie-game-girl');
+  let focused = 0;
+  win.dispatchEvent(new Event('focus'));
+  win.EJS_emulator = { elements: { parent: { focus: () => { focused += 1; } } } };
+  win.dispatchEvent(new Event('focus'));
+  assert.equal(focused, 1);
+});
+
+test('an error of the emulator is reported at once', async () => {
+  const page = await run('?game=barbie-game-girl');
+  page.change();
+  assert.deepEqual(page.sent, []);
+  page.error = true;
+  page.change();
+  page.change();
+  assert.deepEqual(page.sent, [['player:failed', 'https://site.test']]);
 });

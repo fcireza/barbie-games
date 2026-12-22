@@ -12,10 +12,19 @@ export async function playRetro(win) {
   const doc = win.document;
   const loader = new URL(doc.body.dataset.emulator, doc.baseURI).href;
   const data = new URL('.', loader).href;
+  // The page around it focuses this frame after Play; the emulator only hears the keyboard on its own element.
+  win.addEventListener('focus', () => win.EJS_emulator?.elements?.parent?.focus());
   try {
     // The engine and the cartridge travel together; the emulator then finds the engine in the browser cache.
     win.fetch(`${data}cores/${game.core}-wasm.data`).catch(() => {});
     const rom = await download(game.url, win.fetch.bind(win));
+    // An error only shows as a text inside the emulator.
+    const errors = new win.MutationObserver(() => {
+      if (!doc.querySelector('#game .ejs_error_text')) return;
+      errors.disconnect();
+      tell(PLAYER_FAILED);
+    });
+    errors.observe(doc.querySelector('#game'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     Object.assign(win, {
       EJS_player: '#game',
       EJS_pathtodata: data,
@@ -29,7 +38,13 @@ export async function playRetro(win) {
       EJS_backgroundColor: '#000000',
       // Our page has its own fullscreen button; the rest needs servers we do not use.
       EJS_Buttons: { netplay: false, cacheManager: false, fullscreen: false, exitEmulation: false, screenRecord: false },
-      EJS_onGameStart: () => tell(PLAYER_READY),
+      EJS_onGameStart: () => {
+        errors.disconnect();
+        // The emulator shows its touch controls after a touch on its own start button, which nobody presses here.
+        const emulator = win.EJS_emulator;
+        if (win.matchMedia('(pointer: coarse)').matches && emulator?.getSettingValue('virtual-gamepad') !== 'disabled') emulator?.toggleVirtualGamepad(true);
+        tell(PLAYER_READY);
+      },
     });
     const script = doc.createElement('script');
     script.src = loader;

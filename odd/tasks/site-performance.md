@@ -58,3 +58,7 @@ Tests: `node --test`; build: `node scripts/build.js`.
   the Archive. GBA cartridges (4 to 8 MB) took 6 to 35 s, the Archive's speed. PlayStation (77 to 437 MB discs), MS-DOS, C64, Atari and
   MC-10 keep the Archive's player. Catalog games now sit under the title, fit large windows whole, and give touch screens room for controls.
   Checked at seven sizes with no sideways overflow. Pending: independent verification (Risk: items 2 and 5: 'unsafe-eval' in the console page).
+- Independent verification of the console player: hosts, storage, CSP, build and deploy held. It found two blockers, both fixed and
+  rechecked in Chrome with real clicks and touches: touch controls did not show, and the keyboard was dead until a click on the game. Its minor
+  finding is fixed too: an emulator error now goes to the Archive's player at once (2.5 s in the check, 90 s before).
+  Not checked: Safari, a real phone, a physical gamepad, tampered IndexedDB, whole games.
