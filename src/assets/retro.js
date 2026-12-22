@@ -43,6 +43,7 @@ export async function playRetro(win) {
         // The emulator shows its touch controls after a touch on its own start button, which nobody presses here.
         const emulator = win.EJS_emulator;
         if (win.matchMedia('(pointer: coarse)').matches && emulator?.getSettingValue('virtual-gamepad') !== 'disabled') emulator?.toggleVirtualGamepad(true);
+        setTimeout(() => emulator?.menu?.close()); // it opens over the game and its controls at the start
         tell(PLAYER_READY);
       },
     });

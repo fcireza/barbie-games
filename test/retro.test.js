@@ -94,8 +94,11 @@ test('a touch screen gets the touch controls, and only a touch screen', async ()
   for (const touch of [true, false]) {
     const { win } = await run('?game=barbie-game-girl', { touch });
     const shown = [];
-    win.EJS_emulator = { toggleVirtualGamepad: (show) => shown.push(show), getSettingValue: () => null };
+    let closed = 0;
+    win.EJS_emulator = { toggleVirtualGamepad: (show) => shown.push(show), getSettingValue: () => null, menu: { close: () => { closed += 1; } } };
     win.EJS_onGameStart();
+    await new Promise((resolve) => setTimeout(resolve));
+    assert.equal(closed, 1, 'the menu of the emulator does not open over the game');
     assert.deepEqual(shown, touch ? [true] : []);
   }
   const { win } = await run('?game=barbie-game-girl', { touch: true });
