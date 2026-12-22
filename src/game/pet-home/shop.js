@@ -73,16 +73,35 @@ export function nextGoal(state) {
 
 export const missing = (state, id) => canBuy(state, id).missing;
 
-// ---- Painters: flat fills in the style of the rooms (pink, violet, butter yellow), no gradients ----
+// ---- Painters: layered fills lit from the top left, like the furniture in rooms.js; no gradients (some callers draw live) ----
 const TAU = Math.PI * 2;
 function ell(g, cx, cy, rx, ry, fill, stroke, rot = 0) {
   g.beginPath();
   g.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), rot, 0, TAU);
   if (fill) { g.fillStyle = fill; g.fill(); }
   if (stroke) { g.strokeStyle = stroke; g.stroke(); }
+  if (!fill || Math.min(rx, ry) < 4 || rx > ry * 1.7) return; // eyes, dots, rugs and plates stay flat
+  g.beginPath(); // a crescent of shade on the lower right, then a soft highlight
+  g.ellipse(cx, cy, rx * 0.96, ry * 0.96, rot, 0, TAU);
+  g.ellipse(cx - rx * 0.12, cy - ry * 0.16, rx * 0.84, ry * 0.8, rot, 0, TAU);
+  g.fillStyle = 'rgba(60,15,60,0.16)';
+  g.fill('evenodd');
+  g.beginPath();
+  g.ellipse(cx - rx * 0.32, cy - ry * 0.4, rx * 0.3, ry * 0.2, rot - 0.3, 0, TAU);
+  g.fillStyle = 'rgba(255,255,255,0.38)';
+  g.fill();
 }
 function block(g, x, y, w, h, fill, stroke) {
-  if (fill) { g.fillStyle = fill; g.fillRect(x, y, w, h); }
+  if (fill) {
+    g.fillStyle = fill;
+    g.fillRect(x, y, w, h);
+    if (Math.min(w, h) >= 6) {
+      g.fillStyle = 'rgba(60,15,60,0.14)';
+      g.fillRect(x + w * 0.72, y, w * 0.28, h);
+      g.fillStyle = 'rgba(255,255,255,0.32)';
+      g.fillRect(x + w * 0.08, y, w * 0.12, h);
+    }
+  }
   if (stroke) { g.strokeStyle = stroke; g.strokeRect(x, y, w, h); }
 }
 function poly(g, pts, fill, stroke) {
