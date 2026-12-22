@@ -60,7 +60,7 @@ pet; publish style-chests first). Commits stay local until the user asks for a p
 - [x] T36 (loop pass 1) Behaviour state machine so the pet lives: `behavior.js`, rig poses, floor rectangle. Commit: 91cf8a2
 - [x] T37 (loop pass 2) Hearts shop that decorates the house: `shop.js`, optional `owned` in the save, shop panel, props per room. Commit: cd9b45e + plant preview fix
 - [x] T38 (loop pass 3) Synthesized sound with a mute, like Style Chests: `sound.js`, hooks in main.js. Commit: fbe596b
-- [ ] T39 (loop pass 4) Daily gift with a streak (hearts), once per local day: `gift.js`, optional `giftDay` in the save, a visible gift on arrival. No cross-game write (the Style Chests ticket idea is dropped: it would write another game's save). Commit: -
+- [x] T39 (loop pass 4) Daily gift with a streak (hearts), once per local day: `gift.js`, optional `giftDay` in the save, a visible gift on arrival. No cross-game write (the Style Chests ticket idea is dropped: it would write another game's save). Commit: 9e097e7
 - [x] T35 Bano and Dormitorio rooms (the clean need was unrecoverable), gendered Spanish for Milo, a cancel on the adoption pick, 4-room bar layout. Commit: 0b70a79
 
 ## Log
@@ -103,3 +103,9 @@ pet; publish style-chests first). Commits stay local until the user asks for a p
 - Replay (real Chrome, AudioContext wrapped to count nodes): 0 contexts before any gesture; 1 context and 2 oscillators after the first key (greeting); 6 after a feed; M saved `{"muted":true}` and 0 oscillators were created while muted; M again saved `{"muted":false}` and sound resumed; no console errors.
 - NOT verified: how it sounds (nobody listened: levels, the 110 Hz purr on small speakers), the speaker position at narrow widths in a browser, and the speaker is covered by the shop panel while it is open (M still works).
 - Budget used: 3 of 8. Next: P4 daily gift.
+
+### Pass 4 (kept): daily gift (P4)
+- Change: `gift.js` (one claim per local day, soft streak: a missed day halves it, never below 1), hearts 3,3,4,4,4,4,10 then repeating (tuned down from 3..7 + 10 after the economy script showed 77% of care hearts on a perfect streak; now about 23-44% extra at streak 1-3), optional `gift` in the save (VERSION 1; old shapes load), a present button only when ready, key G, bubble '+N, racha K', no auto-claim, no cross-game write (the Style Chests ticket idea was dropped on purpose). 753 tests (+23).
+- Replay (real Chrome, page clock moved by whole days): day 0 claim -> hearts 3, streak 1; a second tap changed nothing; next day -> 6, streak 2; after 3 missed days -> 9, streak 1 (halved from 2). Screens: present ready, bubble '+3, racha 1', pet happy; no console errors.
+- NOT verified: a phone size, the bubble over wall props, nobody heard the cues.
+- Budget used: 4 of 8. Remaining backlog (optional): P5 name the pet, P6 export/import code, P7 growth unlocks, P8 final review.
