@@ -16,7 +16,7 @@ Slug `kart-racer`, tenth original game.
 - [x] T2 (S6) pure race logic: track, physics, laps, AI, items, time trial, with tests. Commit: 5bd88bc
 - [x] T3 (S3) vendor three.js and render/play slice (main.js, world.js, strings). Commit: eb11b28
 - [x] T4 (S7) register game, cover, README, site tests (cover is a placeholder until T5). Commit: 70beeec
-- [x] T5 verify build + tests + real browser launch (Chrome headless via CDP: select, countdown, race, steer, item pickup, pause; 0 page errors; found and fixed a free first lap and an overlapping HUD). Commit: pending
+- [x] T5 verify build + tests + real browser launch (Chrome headless via CDP: select, countdown, race, steer, item pickup, pause; 0 page errors; found and fixed a free first lap and an overlapping HUD). Commit: ba68b61
 
 ## Log
 - L1: usando la skill game* prepara una rama con un juego estilo mario kart con dos personaje solamente, aplica un factory para los vehiculos, y otro para los personajes
