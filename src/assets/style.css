@@ -258,6 +258,10 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .poster-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* The start box of an original game sits low, so it does not cover the pet in the poster. */
 .game-frame .game-poster { align-items: end; padding-bottom: clamp(0.5rem, 4%, 2rem); box-sizing: border-box; }
+/* On small screens only the button shows: the page title is right above, and the full box would hide most of the poster. */
+.game-frame .poster-body { padding: 0.4rem; border-radius: 999px; }
+.game-frame .poster-body:has(.poster-status:not(:empty)) { padding: 0.75rem 1rem; border-radius: 16px; }
+.game-frame p.poster-title { display: none; }
 .game-poster::before { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 45%, transparent); }
 .poster-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; box-sizing: border-box; max-width: min(90%, 32rem); padding: 1rem 1.5rem; border-radius: 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); text-align: center; }
 .game-frame p.poster-title { max-width: none; margin: 0; color: var(--ink); font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
@@ -321,6 +325,8 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
   .game-frame { display: block; width: min(100%, calc(var(--game-room) * 16 / 9)); aspect-ratio: 16 / 9; }
   .game-frame canvas { height: 100%; aspect-ratio: auto; }
   .game-poster { grid-area: auto; }
+  .game-frame .poster-body { padding: 1rem 1.5rem; border-radius: 16px; }
+  .game-frame p.poster-title { display: block; }
   .game-frame p.game-controls { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--bg) 50%, transparent); opacity: 1; }
   .fs-toggle { position: absolute; top: 0.5rem; right: 0.5rem; margin-right: 0; }
   .pause-toggle { position: absolute; top: 0.5rem; right: 4rem; }
