@@ -1,11 +1,11 @@
 // Paw Valley: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
-import { circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
+import { circle, ellipse, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import {
-  TILE, COLS, ROWS, MAP, CREATURES, ITEMS, QUEST_IDS,
-  createGame, update, talk, findPath, areaAt, tileAt, nearbyCreature, visibleItems,
+  CREATURES, ITEMS, QUEST_IDS,
+  createGame, update, talk, findPath, nearbyCreature, visibleItems,
   questsDone, litLanterns, seedsFound, canPause,
   newlyDone, helpHop, burstPoint, stepInteractBuffer, tapRadius, HELP_FX_TIME, promptPill, hitPrompt,
 } from './logic.js';
@@ -13,64 +13,36 @@ import { bindPause } from '../pause.js';
 import { easeOutCubic, easeOutBack, reducedMotion } from '../feel.js';
 import { measureReserve } from '../safe-area.js';
 import { createInputMode, hintFor } from '../input-mode.js';
+import { fitCanvas, createBaker, fitLabel, drawTitle, drawHint, drawPickCard, drawMotes, paintVignette, roundRect, DISPLAY_FONT } from '../art.js';
+import { drawGround, scenery, drawWater, drawAtmosphere, drawGlow, paintParchment } from './map-art.js';
 
 const W = 960;
 const H = 540;
 const MAX_DT = 0.05;
-const INK = '#4a2a5e';
-const PINK = '#e0218a';
+const INK = '#43214f';
+const PINK = '#b0146c'; // dark enough for small text on parchment
+const DONE = '#146238';
 let reserve = 0; // canvas units at the top-right kept free for the page's pause and fullscreen buttons
+let scale = 1; // backing pixels per canvas unit
+const baker = createBaker();
+const ALL_COLOURED = Object.fromEntries(QUEST_IDS.map((id) => [id, 1]));
 
-// ---- colour helpers: areas are grey until their quest is done, then fade into colour ----
-const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const toHex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
-const FADE_STEPS = 24; // colour fades are drawn in 24 steps: the terrain layer is rebuilt per step, not per frame
-const toneCache = new Map();
-function tone(hex, f) {
-  const key = `${hex}${Math.round(f * FADE_STEPS)}`;
-  let out = toneCache.get(key);
-  if (!out) {
-    const c = rgb(hex);
-    const g = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
-    const grey = [g * 0.95 + 8, g * 0.97 + 8, g + 14];
-    out = toHex(grey.map((v, i) => v + (c[i] - v) * (Math.round(f * FADE_STEPS) / FADE_STEPS)));
-    toneCache.set(key, out);
-  }
-  return out;
-}
-
-const PAL = {
-  grassA: '#8fd68a', grassB: '#82cc7f', path: '#ecd3a0', bridge: '#c99a62', plank: '#a87a44',
-  water: '#6cc4f0', waterHi: '#b8e7fb', canopy: '#3fae6a', canopy2: '#58c47e', trunk: '#8a5a3a',
-  wall: '#f6e3d2', roof: '#e0218a', door: '#a87a44',
-};
-
-function panel(ctx, x, y, w, h, radius, fill, stroke) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
+const panel = (ctx, x, y, w, h, radius, fill, stroke, line = 2) => {
+  roundRect(ctx, x, y, w, h, radius);
   ctx.fillStyle = fill;
   ctx.fill();
   if (stroke) {
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = line;
     ctx.stroke();
   }
-}
+};
 
-// maxWidth shrinks the font until the line fits.
-function text(ctx, str, x, y, size, align = 'center', fill = INK, maxWidth = Infinity) {
-  ctx.font = `bold ${size}px system-ui, sans-serif`;
-  while (size > 10 && ctx.measureText(str).width > maxWidth) {
-    size -= 1;
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
-  }
-  ctx.textAlign = align;
-  ctx.fillStyle = fill;
-  ctx.fillText(str, x, y);
-}
+// Plain bold text; maxWidth shrinks the font until the line fits.
+const text = (ctx, str, x, y, size, align = 'center', fill = INK, maxWidth = 0) => fitLabel(ctx, str, x, y, size, fill, { align, maxWidth });
 
 function wrap(ctx, str, maxWidth, size) {
-  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  ctx.font = `700 ${size}px system-ui, sans-serif`;
   const lines = [];
   let line = '';
   for (const word of str.split(' ')) {
@@ -81,138 +53,75 @@ function wrap(ctx, str, maxWidth, size) {
   return lines;
 }
 
-// ---- world drawing ----
-const TREES = [];
-MAP.forEach((row, r) => [...row].forEach((t, c) => { if (t === 'T') TREES.push({ c, r }); }));
+const parchment = (ctx, x, y, w, h, opts) => baker.draw(ctx, `parchment:${Math.round(w)}x${Math.round(h)}`, x, y, w, h, (g) => paintParchment(g, w, h, opts), 20);
 
-// Static terrain (no water ripples): drawn once per fade step into an offscreen layer, see groundLayer.
-function drawGround(ctx, fades) {
-  const col = (hex, c, r) => tone(hex, fades[areaAt(c, r)]);
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const t = tileAt(c, r);
-      const x = c * TILE;
-      const y = r * TILE;
-      if (t === '~') {
-        ctx.fillStyle = col(PAL.water, c, r);
-        ctx.fillRect(x, y, TILE, TILE);
-      } else if (t === 'b') {
-        ctx.fillStyle = col(PAL.water, c, r);
-        ctx.fillRect(x, y, TILE, TILE);
-        ctx.fillStyle = col(PAL.bridge, c, r);
-        ctx.fillRect(x, y + 2, TILE, TILE - 4);
-        ctx.fillStyle = col(PAL.plank, c, r);
-        for (let i = 0; i < 4; i++) ctx.fillRect(x + i * 8 + 5, y + 2, 2, TILE - 4);
-      } else {
-        ctx.fillStyle = col(t === 'p' ? PAL.path : (c + r) % 2 ? PAL.grassA : PAL.grassB, c, r);
-        ctx.fillRect(x, y, TILE, TILE);
-      }
-      if (t === '#') drawWall(ctx, c, r, fades);
-    }
-  }
-}
-
-const WATER = [];
-MAP.forEach((row, r) => [...row].forEach((t, c) => { if (t === '~') WATER.push({ c, r, area: areaAt(c, r) }); }));
-let layer = null;
-let layerKey = '';
-// The ground layer for these fades, or null where there is no DOM (tests): then render draws it directly.
-function groundLayer(fades) {
-  if (typeof document === 'undefined') return null;
-  const key = QUEST_IDS.map((id) => fades[id]).join(',');
-  if (key !== layerKey) {
-    layer ??= Object.assign(document.createElement('canvas'), { width: W, height: H });
-    drawGround(layer.getContext('2d'), fades);
-    layerKey = key;
-  }
-  return layer;
-}
-
-// The only animated ground: water glints, one fill colour per area.
-function drawRipples(ctx, fades, time) {
-  let area = '';
-  for (const { c, r, area: a } of WATER) {
-    if (a !== area) { area = a; ctx.fillStyle = tone(PAL.waterHi, fades[a]); }
-    const wob = Math.sin(time * 2 + c * 1.3 + r) * 3;
-    ctx.fillRect(c * TILE + 6 + wob, r * TILE + 9, 12, 2);
-    ctx.fillRect(c * TILE + 12 - wob, r * TILE + 20, 10, 2);
-  }
-}
-
-function drawWall(ctx, c, r, fades) {
-  const a = fades[areaAt(c, r)];
-  const x = c * TILE;
-  const y = r * TILE;
-  if (tileAt(c, r - 1) !== '#') {
-    ctx.fillStyle = tone(PAL.roof, a);
-    ctx.fillRect(x, y, TILE, TILE);
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.fillRect(x, y + 4, TILE, 3);
-    ctx.fillRect(x, y + 14, TILE, 3);
-  } else {
-    ctx.fillStyle = tone(PAL.wall, a);
-    ctx.fillRect(x, y, TILE, TILE);
-    if (c === 5) {
-      ctx.fillStyle = tone(PAL.door, a);
-      ctx.beginPath();
-      ctx.roundRect(x + 5, y + 6, 20, 24, 8);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = tone('#9ad7f5', a);
-      ctx.fillRect(x + 7, y + 8, 16, 12);
-    }
-  }
-}
-
-function drawTree(ctx, c, r, fades) {
-  const f = fades[areaAt(c, r)];
-  const x = c * TILE + TILE / 2;
-  const y = r * TILE + TILE;
-  ctx.fillStyle = tone(PAL.trunk, f);
-  ctx.fillRect(x - 3, y - 12, 6, 12);
-  circle(ctx, x, y - 20, 15, tone(PAL.canopy, f));
-  circle(ctx, x - 5, y - 24, 8, tone(PAL.canopy2, f));
-}
-
-// ---- creatures: drawn by the character factory; only the "done" check mark is the game's own ----
-function drawCreature(ctx, id, x, y, time, done, hop = 0) {
+// ---- creatures: drawn by the character factory; ground ring, quest bubble and check mark are the game's own ----
+function drawCreature(ctx, id, x, y, time, state, hop = 0, still = false) {
+  const t = still ? 0 : time;
+  ellipse(ctx, x + 3, y + 12, 17, 7, 'rgba(12,30,24,0.35)');
+  ctx.strokeStyle = state === 'done' ? 'rgba(170,255,190,0.85)' : 'rgba(255,240,150,0.95)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 11, 18, 8, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  drawGlow(ctx, baker, x, y, 34, 0.55);
   characters.draw(ctx, id, x, y - hop, 20, time);
-  if (done) {
-    const by = y - hop + Math.sin(time * 2.4 + x) * 1.5;
-    circle(ctx, x + 15, by - 24, 9, '#2fae6a');
-    text(ctx, '✓', x + 15, by - 19, 13, 'center', '#fff');
+  if (state === 'done') {
+    const by = y - hop + Math.sin(t * 2.4 + x) * 1.5;
+    circle(ctx, x + 15, by - 24, 10, '#ffffff');
+    circle(ctx, x + 15, by - 24, 8.5, '#1d7a44');
+    text(ctx, '✓', x + 15, by - 23, 13, 'center', '#fff');
+  } else if (state === 'idle') {
+    const by = y - 29 + Math.sin(t * 4) * 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(x - 5, by + 8);
+    ctx.lineTo(x, by + 15);
+    ctx.lineTo(x + 5, by + 8);
+    ctx.fill();
+    circle(ctx, x, by, 11.5, '#ffffff');
+    circle(ctx, x, by, 9.5, PINK);
+    text(ctx, '!', x, by + 1, 16, 'center', '#fff');
   }
 }
 
 function drawItem(ctx, it, time, lit) {
   const x = it.x;
-  const y = it.y + Math.sin(time * 3 + x) * 1.5;
+  const y = it.y + (it.kind === 'lantern' ? 0 : Math.sin(time * 3 + x) * 2);
+  ellipse(ctx, it.x + 2, it.y + 11, 9, 3.5, 'rgba(12,30,24,0.35)');
+  if (it.kind !== 'lantern') drawGlow(ctx, baker, x, y, 30, 1);
   if (it.kind === 'spoon') {
-    glow(ctx, x, y, 22, '255,235,150', 0.55);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(-0.7);
-    ctx.fillStyle = '#b07a44';
-    ctx.fillRect(-1.5, -4, 3, 15);
-    ellipse(ctx, 0, -8, 5, 6.5, '#c68b50');
+    panel(ctx, -2.5, -4, 5, 17, 2.5, '#c48a4e', '#5a3416', 1.5);
+    ellipse(ctx, 0, -8, 7, 8.5, '#5a3416');
+    ellipse(ctx, 0, -8, 5.5, 7, '#e0a862');
+    ellipse(ctx, -1, -9, 2.5, 3.5, '#f6cd8e');
     ctx.restore();
   } else if (it.kind === 'book') {
-    glow(ctx, x, y, 22, '255,235,150', 0.55);
-    panel(ctx, x - 9, y - 11, 18, 22, 3, '#d8407e');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(x - 6, y - 8, 3, 16);
-    ctx.fillRect(x - 1, y - 4, 7, 2);
-    ctx.fillRect(x - 1, y + 1, 7, 2);
+    panel(ctx, x - 10, y - 12, 20, 24, 3, '#c22c6c', '#ffffff', 1.8);
+    ctx.fillStyle = '#fff6dc';
+    ctx.fillRect(x - 7, y - 10, 3, 20);
+    ctx.fillRect(x - 1, y - 5, 8, 2);
+    ctx.fillRect(x - 1, y, 8, 2);
   } else if (it.kind === 'lantern') {
-    if (lit) glow(ctx, x, y, 36, '255,224,120', 0.85);
-    ctx.fillStyle = '#6b5a7c';
-    ctx.fillRect(x - 1.5, y - 15, 3, 6);
-    panel(ctx, x - 7, y - 10, 14, 18, 5, lit ? '#ffe46a' : '#7e7390', '#4a2a5e');
-    if (lit) sparkle(ctx, x + 9, y - 12, 4 + Math.sin(time * 5) * 1, '#fff7c0');
+    drawGlow(ctx, baker, x, y - 2, 62, lit ? 1 : 0);
+    ctx.fillStyle = '#3d3550';
+    ctx.fillRect(x - 1.5, y - 17, 3, 7);
+    panel(ctx, x - 8, y - 10, 16, 19, 5, lit ? '#ffe46a' : '#4d5578', lit ? '#7a4a14' : '#dfe6ff', 1.8);
+    ctx.fillStyle = lit ? '#fffbe0' : '#8a92b4';
+    ctx.fillRect(x - 3, y - 6, 3, 11);
+    ctx.fillStyle = '#3d3550';
+    ctx.fillRect(x - 9, y - 11, 18, 3);
+    ctx.fillRect(x - 9, y + 8, 18, 3);
+    if (lit) sparkle(ctx, x + 10, y - 13, 4 + Math.sin(time * 5), '#fff7c0');
   } else if (it.kind === 'seed') {
-    glow(ctx, x, y, 20, '255,240,170', 0.5);
-    ellipse(ctx, x, y, 5, 7, '#9a6a3a', 0.5);
-    ellipse(ctx, x - 1.5, y - 2, 1.5, 2.5, 'rgba(255,255,255,0.6)', 0.5);
+    ellipse(ctx, x, y, 7, 9, '#4f2f16', 0.5);
+    ellipse(ctx, x, y, 5.5, 7.5, '#c48a4a', 0.5);
+    ellipse(ctx, x - 1.5, y - 2, 1.6, 2.8, 'rgba(255,255,255,0.75)', 0.5);
+    ellipse(ctx, x + 6, y - 9, 5, 2.6, '#8fe060', -0.6);
+    sparkle(ctx, x - 9, y - 8, 4, '#fff7c0');
   }
 }
 
@@ -224,42 +133,76 @@ function drawItems(ctx, gs, time) {
 
 // ---- HUD and panels ----
 function hud(ctx, gs, strings) {
-  const right = W - reserve; // the HUD stops left of the page buttons
-  panel(ctx, 8, 6, right - 16, 52, 22, 'rgba(255,255,255,0.88)', 'rgba(255,255,255,0.95)');
-  text(ctx, `${strings.hudQuests} ${questsDone(gs)}/5`, 26, 25, 15, 'left', PINK, 150);
+  const w = Math.round(W - reserve) - 12; // the HUD stops left of the page buttons
+  parchment(ctx, 6, 3, w, 60, { r: 16, rim: 5 });
+  const side = 168; // the tally column
+  text(ctx, `${strings.hudQuests} ${questsDone(gs)}/5`, 22, 23, 21, 'left', PINK, side - 20);
   const carried = gs.carrying ? strings.items[gs.carrying] : strings.nothing;
-  text(ctx, `${strings.hudCarrying}: ${carried}`, right - 26, 25, 15, 'right', INK, Math.min(260, right - 26 - 190));
-  const step = Math.min(186, (right - 44) / 5);
+  text(ctx, `${strings.hudCarrying}: ${carried}`, 22, 46, 14, 'left', INK, side - 14);
+  ctx.fillStyle = 'rgba(120,75,30,0.35)';
+  ctx.fillRect(side + 14, 12, 2, 42);
+  const col = (w - side - 24) / 3;
   QUEST_IDS.forEach((id, i) => {
-    const x = 22 + i * step;
+    const x = side + 24 + (i % 3) * col;
+    const y = 22 + Math.floor(i / 3) * 23;
     const done = gs.quests[id] === 'done';
-    circle(ctx, x + 6, 43, 6, done ? '#2fae6a' : 'rgba(224,33,138,0.18)');
-    if (done) text(ctx, '✓', x + 6, 47, 10, 'center', '#fff');
+    const active = gs.quests[id] === 'active';
+    if (active) panel(ctx, x - 3, y - 11, col - 6, 22, 11, 'rgba(255,196,70,0.4)', 'rgba(150,95,10,0.6)', 1.2);
+    circle(ctx, x + 8, y, 7.5, done ? DONE : active ? '#a86400' : '#fffdf4');
+    ctx.strokeStyle = done ? DONE : active ? '#a86400' : '#8a6a44';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    if (done) text(ctx, '✓', x + 8, y + 1, 11, 'center', '#fff');
+    else if (active) circle(ctx, x + 8, y, 2.8, '#ffffff'); // a shape as well as the colour
     let label = strings.quests[id];
     if (id === 'lumi' && gs.quests.lumi === 'active') label += ` ${litLanterns(gs)}/3`;
     if (id === 'coco' && gs.quests.coco === 'active') label += ` ${seedsFound(gs)}/3`;
-    text(ctx, label, x + 16, 48, 12, 'left', done ? '#1f7a4a' : INK, step - 20);
+    text(ctx, label, x + 20, y + 1, 15, 'left', done ? DONE : INK, col - 30);
   });
 }
 
-function dialoguePanel(ctx, gs, strings, lang, touch) {
+function dialoguePanel(ctx, gs, strings, lang, touch, time) {
   const d = gs.dialogue;
-  const y = H - 138;
-  panel(ctx, 40, y, W - 80, 118, 28, stops(ctx.createLinearGradient(0, y, 0, y + 118), [[0, 'rgba(255,255,255,0.96)'], [1, 'rgba(255,230,246,0.96)']]), PINK);
+  const y = H - 154;
+  parchment(ctx, 40, y, W - 80, 124, { r: 22, rim: 7 });
+  // the speaker's medallion
+  circle(ctx, 108, y + 62, 48, '#8a5a30');
+  circle(ctx, 108, y + 62, 43, '#bfe6ff');
+  circle(ctx, 108, y + 84, 24, 'rgba(70,140,60,0.55)');
+  characters.draw(ctx, d.who, 108, y + 68, 40, time);
   const who = characters.get(d.who);
-  text(ctx, `${who.name[lang]} · ${who.description[lang]}`, 66, y + 30, 18, 'left', PINK, W - 160);
-  const lines = wrap(ctx, strings.dialogue[d.lines[d.index]], W - 150, 19);
-  lines.slice(0, 2).forEach((ln, i) => text(ctx, ln, 66, y + 62 + i * 25, 19, 'left', INK, W - 150));
-  text(ctx, hintFor(strings, 'next', touch), W - 66, y + 104, 13, 'right', 'rgba(74,42,94,0.7)', 200);
+  text(ctx, `${who.name[lang]} · ${who.description[lang]}`, 176, y + 29, 19, 'left', PINK, W - 250);
+  const lines = wrap(ctx, strings.dialogue[d.lines[d.index]], W - 250, 21);
+  lines.slice(0, 2).forEach((ln, i) => text(ctx, ln, 176, y + 60 + i * 27, 21, 'left', INK, W - 250));
+  text(ctx, hintFor(strings, 'next', touch), W - 66, y + 106, 13, 'right', '#6d4a2a', 220);
 }
 
-function overlay(ctx, lines) {
-  ctx.fillStyle = 'rgba(30,16,50,0.55)';
+function dim(ctx) {
+  ctx.fillStyle = 'rgba(14,10,34,0.62)';
   ctx.fillRect(0, 0, W, H);
-  const h = 70 + lines.length * 46;
-  const y = H / 2 - h / 2;
-  panel(ctx, W / 2 - 320, y, 640, h, 32, stops(ctx.createLinearGradient(0, y, 0, y + h), [[0, 'rgba(120,70,170,0.92)'], [1, 'rgba(60,30,100,0.92)']]), 'rgba(255,255,255,0.55)');
-  lines.forEach(([str, size], i) => text(ctx, str, W / 2, y + 64 + i * 46, size, 'center', '#fff', 640 - 64));
+}
+
+function pauseCard(ctx, strings, touch) {
+  dim(ctx);
+  parchment(ctx, W / 2 - 250, H / 2 - 92, 500, 184, { r: 26, rim: 9 });
+  drawTitle(ctx, strings.pause, W / 2, H / 2 - 30, 48, { top: '#ffffff', bottom: '#ffd1ec', maxWidth: 440 });
+  text(ctx, hintFor(strings, 'resume', touch), W / 2, H / 2 + 44, 22, 'center', INK, 440);
+}
+
+// The valley is saved: the dog with its five friends under the card.
+function winCard(ctx, strings, kind, look, lang, touch, time) {
+  dim(ctx);
+  drawGlow(ctx, baker, W / 2, 250, 420, 0.8);
+  parchment(ctx, W / 2 - 320, 60, 640, 420, { r: 30, rim: 11 });
+  drawTitle(ctx, strings.winTitle, W / 2, 118, 38, { top: '#fff7c2', bottom: '#ffc94a', rim: '#b0146c', maxWidth: 570 });
+  text(ctx, strings.winText.replace('{dog}', characters.get(kind).name[lang]), W / 2, 176, 22, 'center', INK, 580);
+  ellipse(ctx, W / 2, 356, 270, 34, '#9ad46a');
+  ellipse(ctx, W / 2, 362, 230, 24, '#7dbb46');
+  QUEST_IDS.forEach((id, i) => characters.draw(ctx, id, W / 2 + [-232, -138, 94, 170, 242][i], 326, 36, time));
+  characters.draw(ctx, kind, W / 2 - 24, 278 + Math.sin(time * 3) * 3, 46, time, look);
+  text(ctx, hintFor(strings, 'again', touch), W / 2, 440, 19, 'center', PINK, 560);
+  for (const [dx, y, s] of [[-280, 214, 10], [274, 222, 8], [-262, 392, 6]]) sparkle(ctx, W / 2 + dx, y, s + Math.sin(time * 4 + dx) * 2, '#e8a81c');
+  heart(ctx, W / 2 + 278, 392, 16, '#e8468f');
 }
 
 // Pick-a-dog cards: one per player, laid out by pickLayout so the biggest dog fits.
@@ -268,21 +211,26 @@ const CARD_TEXT = 50; // card height below the character area (the name)
 const PICK_AREA = { x: 24, y: 134, w: 912, h: 260, gap: 16 };
 export const CARDS = pickLayout(PLAYERS, PICK_AREA).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
 
-function drawSelect(ctx, strings, chosen, looks, time, lang, touch) {
-  const g = stops(ctx.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [1, '#ffe3f3']]);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+// The select screen looks out over the whole valley in colour, at dusk.
+function paintSelectBack(g) {
+  drawGround(g, ALL_COLOURED, scale);
+  for (const t of scenery(baker, ALL_COLOURED, 0, true).sort((a, b) => a.y - b.y)) t.draw(g);
+  g.fillStyle = 'rgba(34,16,70,0.42)';
+  g.fillRect(0, 0, W, H);
+  paintVignette(g, W, H, '18,6,44', 0.66);
+}
+
+function drawSelect(ctx, strings, chosen, looks, time, lang, touch, reduced) {
+  baker.draw(ctx, 'select', 0, 0, W, H, paintSelectBack);
+  drawMotes(ctx, time, { count: 26, color: '#ffe9a0', reduced });
   const tx = W / 2 + 280 + 8 <= W - reserve ? W / 2 : (W - reserve) / 2; // moves left only when it would reach the buttons
-  panel(ctx, tx - 280, 22, 560, 100, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.title, tx, 70, 40, 'center', PINK, 520);
-  text(ctx, strings.pickTitle, tx, 104, 20, 'center', INK, 520);
+  drawTitle(ctx, strings.title, tx, 54, 52, { bottom: '#d9ffb0', rim: '#2f8a45', maxWidth: 540 });
+  drawHint(ctx, strings.pickTitle, tx, 106, { size: 19, maxWidth: 520 });
   CARDS.forEach((card, i) => {
-    const on = i === chosen;
-    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? PINK : 'rgba(224,33,138,0.25)');
-    characters.draw(ctx, card.id, card.cx, card.cy, card.base, time, looks[card.id]);
-    text(ctx, characters.get(card.id).name[lang], card.cx, card.y + card.h - 24, 24, 'center', on ? PINK : INK, card.w - 20);
+    const def = characters.get(card.id);
+    drawPickCard(ctx, baker, { x: card.x, y: card.y, w: card.w, h: card.h }, { id: card.id, name: def.name[lang], description: def.description[lang], on: i === chosen, time, look: looks[card.id], reduced });
   });
-  text(ctx, hintFor(strings, 'pickHint', touch), W / 2, 500, 20, 'center', INK, W - 80);
+  drawHint(ctx, hintFor(strings, 'pickHint', touch), W / 2, 488, { size: 19 });
 }
 
 // "Press E" pill above the creature in reach; pops in with a little overshoot unless motion is reduced.
@@ -292,8 +240,8 @@ function drawPrompt(ctx, id, label, age, reduced) {
   ctx.save();
   ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
   ctx.scale(k, k);
-  panel(ctx, -r.w / 2, -r.h / 2, r.w, r.h, 15, 'rgba(255,255,255,0.96)', PINK);
-  text(ctx, label, 0, 5, 15, 'center', INK, r.w - 16);
+  panel(ctx, -r.w / 2, -r.h / 2, r.w, r.h, 15, '#fff8e6', '#8a5a30', 3);
+  text(ctx, label, 0, 1, 15, 'center', INK, r.w - 16);
   ctx.restore();
 }
 
@@ -319,52 +267,54 @@ function drawCelebration(ctx, { id, age }) {
 //         touch (true: show touch wording), nearAge, cele: [{ id, age }], puffs: [{ x, y, age }], reduced }
 export function render(ctx, view, strings, time) {
   const lang = view.lang ?? 'es';
-  if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time, lang, view.touch); return; }
-  const { gs } = view;
-  const fades = Object.fromEntries(QUEST_IDS.map((id) => [id, Math.round(view.fades[id] * FADE_STEPS) / FADE_STEPS]));
   const reduced = view.reduced === true;
-  const ground = groundLayer(fades);
-  if (ground) ctx.drawImage(ground, 0, 0); else drawGround(ctx, fades);
-  drawRipples(ctx, fades, time);
-  for (const p of view.puffs ?? []) circle(ctx, p.x, p.y - p.age * 14, 3 + p.age * 8, `rgba(255,255,255,${0.5 * (1 - p.age / 0.4)})`);
-  drawItems(ctx, gs, time);
+  if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time, lang, view.touch, reduced); return; }
+  const { gs, fades } = view;
+  drawGround(ctx, fades, scale);
+  drawWater(ctx, fades, time, reduced);
+  for (const p of view.puffs ?? []) circle(ctx, p.x, p.y - p.age * 14, 3 + p.age * 8, `rgba(255,244,214,${0.6 * (1 - p.age / 0.4)})`);
+  drawItems(ctx, gs, reduced ? 0 : time); // no bobbing under reduced motion
   const near = gs.dialogue ? null : nearbyCreature(gs);
-  // Trees, creatures and the dog are depth-sorted by their feet.
-  const things = TREES.map((t) => ({ y: (t.r + 1) * TILE, draw: () => drawTree(ctx, t.c, t.r, fades) }));
+  // Scenery, creatures and the dog are depth-sorted by their feet.
+  const things = scenery(baker, fades, time, reduced);
   for (const id of QUEST_IDS) {
     const c = CREATURES[id];
     things.push({ y: c.y + 12, draw: () => {
       const cele = view.cele?.find((e) => e.id === id);
-      drawCreature(ctx, id, c.x, c.y, time, gs.quests[id] === 'done', cele && !reduced ? helpHop(cele.age) : 0);
-      if (gs.quests[id] === 'idle') text(ctx, '!', c.x, c.y - 24 + Math.sin(time * 4) * 2, 20, 'center', PINK);
+      drawCreature(ctx, id, c.x, c.y, time, gs.quests[id], cele && !reduced ? helpHop(cele.age) : 0, reduced);
     } });
   }
   things.push({ y: gs.dog.y + 14, draw: () => {
-    ctx.save();
     const moving = Math.abs(Math.sin(view.stepPhase ?? 0)) * 2.2 * (view.moveAmt ?? 0); // walk bob, eased in and out
     // Drawn at 20 x scale (the factory applies the scale), consistent with the hitbox radius 9 x scale.
-    const scale = characters.get(view.kind).scale;
-    characters.draw(ctx, view.kind, gs.dog.x, gs.dog.y - (10 + moving) * scale, 20, time, view.looks[view.kind]);
-    ctx.restore();
+    const size = characters.get(view.kind).scale;
+    ellipse(ctx, gs.dog.x + 3, gs.dog.y + 11 * size, 15 * size, 6 * size, 'rgba(12,30,24,0.38)');
+    drawGlow(ctx, baker, gs.dog.x, gs.dog.y - 8 * size, 36 * size, 0.5);
+    // a pale ring at the paws: the black pup must not sink into the shade
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(gs.dog.x, gs.dog.y + 11 * size, 15 * size, 6.5 * size, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    characters.draw(ctx, view.kind, gs.dog.x, gs.dog.y - (10 + moving) * size, 20, time, view.looks[view.kind]);
   } });
-  things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
+  things.sort((a, b) => a.y - b.y).forEach((t) => t.draw(ctx));
+  drawAtmosphere(ctx, baker, fades, time, reduced);
   if (!reduced) view.cele?.forEach((e) => drawCelebration(ctx, e));
   if (near) drawPrompt(ctx, near, hintFor(strings, 'talk', view.touch), view.nearAge ?? 1, reduced);
   if (view.path?.length) {
     const end = view.path[view.path.length - 1];
-    circle(ctx, end.x, end.y, 5 + Math.sin(time * 6) * 1.5, 'rgba(224,33,138,0.5)');
+    circle(ctx, end.x, end.y, 6 + (reduced ? 0 : Math.sin(time * 6) * 1.5), 'rgba(255,255,255,0.85)');
+    circle(ctx, end.x, end.y, 3.5, PINK);
   }
   hud(ctx, gs, strings);
   if (view.flash) {
-    panel(ctx, W / 2 - 160, 66, 320, 32, 16, 'rgba(255,255,255,0.9)', 'rgba(224,33,138,0.4)');
-    text(ctx, strings.notices[view.flash.key] ?? '', W / 2, 88, 16, 'center', PINK, 300);
+    parchment(ctx, W / 2 - 170, 68, 340, 36, { r: 14, rim: 4 });
+    text(ctx, strings.notices[view.flash.key] ?? '', W / 2, 87, 17, 'center', PINK, 310);
   }
-  if (gs.dialogue) dialoguePanel(ctx, gs, strings, lang, view.touch);
-  if (gs.status === 'won') {
-    overlay(ctx, [[strings.winTitle, 36], [strings.winText.replace('{dog}', characters.get(view.kind).name[lang]), 22], [hintFor(strings, 'again', view.touch), 18]]);
-    sparkle(ctx, W / 2 - 280, H / 2 - 90, 10 + Math.sin(time * 4) * 3, '#fff7c0');
-    heart(ctx, W / 2 + 280, H / 2 - 80, 14, '#ff8ec4');
-  } else if (view.paused) overlay(ctx, [[strings.pause, 44], [hintFor(strings, 'resume', view.touch), 22]]);
+  if (gs.dialogue) dialoguePanel(ctx, gs, strings, lang, view.touch, time);
+  if (gs.status === 'won') winCard(ctx, strings, view.kind, view.looks[view.kind], lang, view.touch, reduced ? 0 : time);
+  else if (view.paused) pauseCard(ctx, strings, view.touch);
 }
 
 function start() {
@@ -495,6 +445,8 @@ function start() {
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
     view.touch = mode.touch();
+    scale = fitCanvas(canvas, ctx); // sharp on any screen; also puts ctx back in logical units
+    baker.setScale(scale);
     reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
     if (view.screen === 'play' && !view.paused) {
       for (const e of view.cele) e.age += dt;
