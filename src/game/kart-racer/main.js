@@ -10,6 +10,7 @@ import { getStorage } from '../look.js';
 import { bindPause } from '../pause.js';
 import { addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createInputMode } from '../input-mode.js';
+import { readGamepad, mergeInputs, edgePressed, touchLayout, touchAction } from './input.js';
 
 const W = 960;
 const H = 540;
@@ -54,7 +55,7 @@ const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
 const START_BTN = { x: 570, y: 444, w: 330, h: 64 };
 const MUTE_BTN = { x: W / 2 - 22, y: 16, w: 44, h: 44 };
 const DRIFT_COLORS = ['#ffffff', '#35c2ff', '#ff9a1f'];
-const ITEM_BTN = { x: W / 2 - 40, y: H - 130, w: 80, h: 80 };
+const LAYOUT = touchLayout();
 const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
 function text(ctx, str, x, y, size, fill = INK, align = 'center', maxW = W - 80) {
@@ -175,9 +176,16 @@ function drawHud(ctx, s, strings, touch) {
   if (me.drift) text(ctx, strings.drift, W / 2, H - 60, 30, DRIFT_COLORS[driftLevel(me)], 'center', 220);
   bar(ctx, 20, H - 56, 180, me.speed / (me.vehicle.stats.topSpeed * 1.5), me.boost > 0 ? '#ffb000' : '#ff4fa3');
   if (r.boxes.length) {
-    const b = touch ? ITEM_BTN : { x: W - 120, y: H - 150, w: 96, h: 96 };
+    const b = touch ? LAYOUT.item : { x: W - 120, y: H - 150, w: 96, h: 96 };
     panel(ctx, b, 'rgba(255,255,255,0.85)', me.item ? PINK : null);
     text(ctx, me.item ? strings.items[me.item] : strings.noItem, b.x + b.w / 2, b.y + b.h / 2 + 7, me.item ? 18 : 14, INK, 'center', b.w - 8);
+  }
+  if (touch && s.status === 'racing') {
+    for (const [name, label] of [['drift', strings.touchDrift], ['brake', strings.touchBrake]]) {
+      const b = LAYOUT[name];
+      panel(ctx, b, 'rgba(255,255,255,0.45)', 'rgba(224,33,138,0.6)');
+      text(ctx, label, b.x + b.w / 2, b.y + b.h / 2 + 7, 18, INK, 'center', b.w - 8);
+    }
   }
   if (r.countdown > 0) text(ctx, Math.ceil(r.countdown) > 0 ? String(Math.ceil(r.countdown)) : strings.goNow, W / 2, H / 2, 120, '#fff', 'center', 300);
   else if (r.time < 0.8) text(ctx, strings.goNow, W / 2, H / 2, 110, '#ffe14a', 'center', 500);
@@ -290,7 +298,8 @@ async function start() {
   let lastBeep = null;
   let lastStatus = 'select';
   const keys = new Set();
-  const touches = new Map(); // pointerId -> -1 (steer left), 1 (steer right) or 0 (item button)
+  const touches = new Map(); // pointerId -> 'left' | 'right' (steer zones), 'drift' | 'brake' (held buttons)
+  let prevPad = null;
   let pausePressed = false;
   let itemPressed = false;
 
@@ -372,8 +381,9 @@ async function start() {
       else if (inside(MODE_BTN, p)) state = choose(state, { mode: cycle(MODES, state.mode, 1) });
       else if (inside(START_BTN, p)) confirm();
     } else if (state.status === 'racing') {
-      if (state.race.boxes.length && inside(ITEM_BTN, p)) itemPressed = true;
-      else { touches.set(e.pointerId, p.x < W / 2 ? -1 : 1); canvas.setPointerCapture?.(e.pointerId); }
+      const action = touchAction(p, LAYOUT);
+      if (action === 'item') { if (state.race.boxes.length) itemPressed = true; }
+      else if (action) { touches.set(e.pointerId, action); canvas.setPointerCapture?.(e.pointerId); }
     } else if (state.status === 'paused') pausePressed = true;
     else confirm();
   });
@@ -385,17 +395,23 @@ async function start() {
   const frame = (now) => {
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
-    const dir = [...touches.values()].reduce((a, b) => a + b, 0);
-    const right = keys.has('arrowright') || keys.has('d') || dir > 0;
-    const left = keys.has('arrowleft') || keys.has('a') || dir < 0;
-    const drive = {
+    const held = new Set(touches.values());
+    const right = keys.has('arrowright') || keys.has('d') || held.has('right');
+    const left = keys.has('arrowleft') || keys.has('a') || held.has('left');
+    const pad = [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected);
+    const padNow = readGamepad(pad);
+    const edge = edgePressed(prevPad, padNow);
+    prevPad = padNow;
+    if (edge.item) itemPressed = true;
+    if (edge.pause && (state.status === 'racing' || state.status === 'paused')) pausePressed = true;
+    if (edge.confirm) confirm();
+    const typed = {
       steer: (right ? 1 : 0) - (left ? 1 : 0),
       throttle: keys.has('arrowup') || keys.has('w') || input.touch() ? 1 : 0,
-      brake: keys.has('arrowdown') || keys.has('s'),
-      drift: keys.has('shift') || keys.has('x'),
-      item: itemPressed,
-      pause: pausePressed,
+      brake: keys.has('arrowdown') || keys.has('s') || held.has('brake'),
+      drift: keys.has('shift') || keys.has('x') || held.has('drift'),
     };
+    const drive = { ...mergeInputs(typed, { ...padNow, item: false, pause: false, confirm: false }), item: itemPressed, pause: pausePressed };
     if (state.status === 'select') bestCaptured = false;
     else if (!bestCaptured && state.race) { bestAtStart = state.best[state.mode][state.race.trackId]; bestCaptured = true; }
     const before = state;

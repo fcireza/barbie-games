@@ -2,6 +2,8 @@
 // racer palette come from the factories; nothing here changes the rules. `T` is the three.js module,
 // passed in so this file stays importable in Node.
 import { trackById } from './tracks.js';
+import { driftLevel } from './logic.js';
+import { createParticles, driftSparkColor } from './effects.js';
 
 const hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -180,6 +182,50 @@ function buildKart(T, k, isPlayer) {
   return g;
 }
 
+// A soft round dot for the particle clouds (otherwise points draw as squares).
+let dotTex = null;
+function softDot(T) {
+  if (!dotTex) {
+    const cv = document.createElement('canvas');
+    cv.width = 32; cv.height = 32;
+    const c = cv.getContext('2d');
+    const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 32, 32);
+    dotTex = new T.CanvasTexture(cv);
+  }
+  return dotTex;
+}
+
+// A fixed-size Points cloud fed from a particle list; one draw call, buffers reused every frame.
+function pointCloud(T, max, size, additive) {
+  const geo = new T.BufferGeometry();
+  const pos = new Float32Array(max * 3);
+  const col = new Float32Array(max * 3);
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage));
+  geo.setAttribute('color', new T.BufferAttribute(col, 3).setUsage(T.DynamicDrawUsage));
+  geo.setDrawRange(0, 0);
+  const mat = new T.PointsMaterial({ size, map: softDot(T), alphaTest: 0.02, vertexColors: true, transparent: true, opacity: additive ? 0.95 : 0.6, depthWrite: false, blending: additive ? T.AdditiveBlending : T.NormalBlending });
+  const pts = new T.Points(geo, mat);
+  pts.frustumCulled = false;
+  const tmp = new T.Color();
+  // Colours fade toward `fade` as a particle ages.
+  const sync = (list, fade) => {
+    const n = Math.min(max, list.length);
+    for (let i = 0; i < n; i += 1) {
+      const p = list[i];
+      tmp.set(p.color).lerp(fade, 1 - Math.max(0, p.life / p.max));
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+      col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+    }
+    geo.setDrawRange(0, n);
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+  };
+  return { pts, sync };
+}
+
 export function createWorld(T, canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setSize(canvas.width, canvas.height, false);
@@ -217,21 +263,132 @@ export function createWorld(T, canvas) {
   const peelGeo = new T.BoxGeometry(1.4, 0.4, 1.4);
   const peelMat = new T.MeshLambertMaterial({ color: 0xffe14a });
   const boxGeo = new T.BoxGeometry(1.8, 1.8, 1.8);
+  // Effects: shared geometry/materials, pooled particles; nothing here is created per frame.
+  const smoke = createParticles(160);
+  const sparks = createParticles(120);
+  const trail = createParticles(120);
+  const smokeCloud = pointCloud(T, 160, 1.7, false);
+  const sparkCloud = pointCloud(T, 120, 0.6, true);
+  const trailCloud = pointCloud(T, 120, 0.7, true);
+  scene.add(smokeCloud.pts, sparkCloud.pts, trailCloud.pts);
+  const black = new T.Color(0x000000);
+  const flameGeo = new T.ConeGeometry(0.55, 1, 10).translate(0, 0.5, 0);
+  const flameOuter = new T.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85 });
+  const flameInner = new T.MeshBasicMaterial({ color: 0xffe36b });
+  const shadowGeo = new T.CircleGeometry(1.9, 20);
+  const shadowMat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
+  const starGeo = new T.OctahedronGeometry(0.28);
+  const starMat = new T.MeshBasicMaterial({ color: 0xffe14a });
+  const ringGeo = new T.TorusGeometry(1.6, 0.06, 6, 24);
+  const ringMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false });
+  const fx = new Map(); // kart id -> its flame, shadow, place sprite, orbiting stars
+  const placeTex = [];
+  const placeTexture = (n) => {
+    if (!placeTex[n]) {
+      const cv = document.createElement('canvas');
+      cv.width = 64; cv.height = 64;
+      const c = cv.getContext('2d');
+      c.fillStyle = 'rgba(20,20,40,0.65)';
+      c.beginPath(); c.arc(32, 32, 29, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
+      c.fillStyle = '#fff'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(String(n), 32, 35);
+      placeTex[n] = new T.CanvasTexture(cv);
+    }
+    return placeTex[n];
+  };
+  const addKartFx = (m, seat) => {
+    const flame = new T.Group();
+    const outer = new T.Mesh(flameGeo, flameOuter);
+    const inner = new T.Mesh(flameGeo, flameInner);
+    inner.scale.set(0.55, 0.7, 0.55);
+    flame.add(outer, inner);
+    flame.rotation.x = -Math.PI / 2; // the tip points backwards
+    flame.position.set(0, 0.8, -2);
+    flame.visible = false;
+    const shadow = new T.Mesh(shadowGeo, shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.06;
+    const sprite = new T.Sprite(new T.SpriteMaterial({ transparent: true }));
+    sprite.scale.set(1.4, 1.4, 1);
+    sprite.position.y = seat + 5.4;
+    const orbit = [0, 1, 2].map(() => { const st = new T.Mesh(starGeo, starMat); st.visible = false; return st; });
+    m.add(flame, shadow, sprite, ...orbit);
+    return { flame, sprite, orbit, place: 0, acc: 0, seat };
+  };
   const pool = (list, count, make) => {
     while (list.length < count) { const m = make(); state.group.add(m); list.push(m); }
     list.forEach((m, i) => { m.visible = i < count; });
+  };
+
+  const bg = new T.Color();
+  // Per-kart effects from the kart's state; fields a kart does not have count as zero.
+  const kartEffects = (k, e, time, step, reduced) => {
+    const drifting = (k.drift ?? 0) !== 0 && (k.spin ?? 0) <= 0;
+    const sliding = drifting || (k.offTrack && (k.speed ?? 0) > 4);
+    const sin = Math.sin(k.heading);
+    const cos = Math.cos(k.heading);
+    const rear = (side, back) => [k.x + side * cos - back * sin, k.z - side * sin - back * cos];
+    if (!reduced) {
+      e.acc += step;
+      const smokeEvery = 1 / 28;
+      while (e.acc >= smokeEvery) {
+        e.acc -= smokeEvery;
+        if (sliding && Math.abs(k.speed ?? 0) > 3) {
+          const [x, z] = rear(Math.sign(Math.sin(time * 40)) * 1.1, 1.5);
+          smoke.emit({ x, y: 0.4, z, vx: (hash(time * 91 + k.index) - 0.5) * 2, vy: 0.8, vz: (hash(time * 57 + k.index) - 0.5) * 2, life: 0.7, size: 1.7, color: k.offTrack ? 0xc2a572 : 0xe6e6ee });
+        }
+        if (drifting) {
+          const color = driftSparkColor(driftLevel(k));
+          for (const side of [-1.2, 1.2]) {
+            const [x, z] = rear(side, 1.4);
+            sparks.emit({ x, y: 0.35, z, vx: (hash(time * 33 + side) - 0.5) * 5, vy: 2 + hash(time * 71 + side) * 3, vz: (hash(time * 19 - side) - 0.5) * 5, life: 0.35, size: 0.6, color });
+          }
+        }
+      }
+    }
+    e.orbit.forEach((st, i) => {
+      const on = !reduced && (k.spin ?? 0) > 0;
+      st.visible = on;
+      if (!on) return;
+      const a = time * 7 + i * 2.094;
+      st.position.set(Math.cos(a) * 1, e.seat + 2.5 + Math.sin(a * 2) * 0.1, Math.sin(a) * 1);
+      st.rotation.y = a * 2;
+    });
+    const boost = k.boost ?? 0;
+    e.flame.visible = boost > 0;
+    if (boost > 0) {
+      const len = 1.4 + Math.min(1, boost / 1.4) * 2.2;
+      const flick = reduced ? 1 : 0.85 + Math.sin(time * 60 + k.index * 3) * 0.15;
+      e.flame.children[0].scale.set(1, len * flick, 1);
+      e.flame.children[1].scale.set(0.55, len * 0.7 * flick, 0.55);
+    }
+    const place = k.place ?? 0;
+    if (place !== e.place) {
+      e.place = place;
+      e.sprite.visible = place >= 1 && place <= 4;
+      if (e.sprite.visible) { e.sprite.material.map = placeTexture(place); e.sprite.material.needsUpdate = true; }
+    }
   };
 
   return {
     // Draw the state. `reduced` keeps the camera from kicking; dt is real seconds since the last frame.
     render(s, time, dt, reduced) {
       const r = s.race;
+      const step = Math.min(0.1, dt || 0);
+      bg.set(scene.background ?? 0xffffff);
       if (r.trackId !== shownTrack) showTrack(r.trackId);
       const sig = r.karts.map((k) => `${k.racerId}:${k.vehicle.type}`).join();
       if (sig !== state.signature) {
         for (const m of state.karts.values()) state.group.remove(m);
         state.karts.clear();
-        r.karts.forEach((k) => { const m = buildKart(T, k, k.player); state.karts.set(k.id, m); state.group.add(m); });
+        fx.clear();
+        r.karts.forEach((k) => {
+          const m = buildKart(T, k, k.player);
+          fx.set(k.id, addKartFx(m, k.vehicle.model.shape === 'bike' ? 1.55 : k.vehicle.model.shape === 'float' ? 1.15 : 1.3));
+          state.karts.set(k.id, m);
+          state.group.add(m);
+        });
         state.signature = sig;
         state.camHeading = r.karts[0].heading;
       }
@@ -241,17 +398,29 @@ export function createWorld(T, canvas) {
         m.rotation.y = k.heading;
         m.children.forEach((c) => { if (c.userData.marker) c.position.y = 4.4 + Math.sin(time * 4) * 0.25; });
         m.visible = !(k.invuln > 0 && !k.spin && Math.floor(time * 12) % 2 === 0 && !reduced) || k.player;
+        kartEffects(k, fx.get(k.id), time, step, reduced);
       }
+      smoke.update(step, -1.2);
+      sparks.update(step, 14);
+      trail.update(step);
+      smokeCloud.sync(smoke.list, bg);
+      sparkCloud.sync(sparks.list, black);
+      trailCloud.sync(trail.list, black);
       pool(state.boxes, r.boxes.length, () => new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0xffffff })));
       r.boxes.forEach((b, i) => {
         const m = state.boxes[i];
         m.visible = b.timer <= 0;
         m.position.set(b.x, 1.6 + Math.sin(time * 2 + i) * 0.2, b.z);
         m.rotation.y = time * 1.5 + i;
+        if (!m.userData.ring) { m.userData.ring = new T.Mesh(ringGeo, ringMat); m.userData.ring.rotation.x = Math.PI / 2; m.add(m.userData.ring); }
+        m.userData.ring.scale.setScalar(reduced ? 1 : 1 + Math.sin(time * 3 + i) * 0.1);
         m.material.color.setHSL((time * 0.4 + i * 0.13) % 1, 0.85, 0.62);
       });
       pool(state.shells, r.shells.length, () => new T.Mesh(shellGeo, shellMat));
-      r.shells.forEach((sh, i) => state.shells[i].position.set(sh.x, 1, sh.z));
+      r.shells.forEach((sh, i) => {
+        state.shells[i].position.set(sh.x, 1, sh.z);
+        if (step > 0) trail.emit({ x: sh.x, y: 0.9, z: sh.z, life: 0.3, size: 0.7, color: 0x6dffa8 });
+      });
       pool(state.obstacles, r.obstacles.length, () => new T.Mesh(peelGeo, peelMat));
       r.obstacles.forEach((o, i) => { state.obstacles[i].position.set(o.x, 0.3, o.z); state.obstacles[i].rotation.y = i; });
       const me = r.karts[0];
