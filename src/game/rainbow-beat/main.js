@@ -1,13 +1,15 @@
 // Rainbow Beat: drawing, input and the Web Audio synthesizer. Rules live in logic.js.
 // Strings come from data-strings on #game (strings.js, `game`). All art and music are original.
-import { mix, circle, ellipse, stops, glow, sparkle, heart } from '../dog.js';
+import { mix, circle, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt } from './logic.js';
 import { bindPause } from '../pause.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
-import { measureReserve } from '../safe-area.js';
+import { measureReserve, measureReserveBottom } from '../safe-area.js';
+import { fitCanvas, createBaker, fitLabel, drawTitle, drawPickCard, drawPanel, drawButton, drawHint, drawMotes, roundRect, vertical, pseudo, DISPLAY_FONT } from '../art.js';
+import { STAGES, NOTE_BOX, paintStage, paintSpeakers, paintBeam, paintCrowd, drawPaws, paintPodium, paintBoard, paintNote } from './stage.js';
 import { createInputMode } from '../input-mode.js';
 
 const W = 960;
@@ -20,13 +22,21 @@ const COUNTDOWN = 3;
 const RESULT_DELAY = 0.8;
 const LANE_COLORS = ['#ff5fa8', '#ffb03b', '#38c995', '#4aa8ff'];
 const RAINBOW = ['#ff4d6d', '#ff9f43', '#ffd93d', '#4cd48b', '#4aa8ff', '#7b6cf6', '#c26cf0'];
-const JUDGE_COLORS = { perfect: '#e0218a', good: '#1c9a6b', miss: '#6b5b7b' };
+// Judgement lettering: fill colours and rim. The word itself carries the meaning.
+const JUDGE_LOOKS = {
+  perfect: { top: '#fffbe0', bottom: '#ffc933', rim: '#b5177a' },
+  good: { top: '#eafff4', bottom: '#5cf0ad', rim: '#0f6f4c' },
+  miss: { top: '#ffffff', bottom: '#c3b8d8', rim: '#4a3a6a' },
+};
+const FLOOR_Y = 505; // where the podium and speakers stand
 
 // Feedback state (game-feel): effects live here, never in the run, so the rules stay pure.
 const fx = { reduced: false, trauma: 0, parts: [], laneAt: [-9, -9, -9, -9], missAt: [-9, -9, -9, -9], milestone: null };
 let reserve = 0; // canvas units kept free at the top right: the page's pause and fullscreen buttons float over it
 const MAX_PARTS = 80;
 let clientW = W; // CSS width of the canvas, updated every frame: a 44 CSS px target is touchSize(W, clientW) units
+let foot = 0; // canvas units the page's controls strip covers at the bottom
+const baker = createBaker(); // stage, board and note gems at the current backing scale
 const LANE_SLACK = 40; // a tap this far outside the board still counts for the nearest lane
 
 const PLAYERS = characters.list({ role: 'player' });
@@ -50,7 +60,7 @@ function layoutButtons() {
   const t = touchSize(W, clientW);
   MUTE_BTN.h = Math.max(38, t);
   BACK_BTN.h = Math.max(38, t);
-  BACK_BTN.y = H - 12 - BACK_BTN.h;
+  BACK_BTN.y = H - Math.max(12, foot + 4) - BACK_BTN.h;
   const h = Math.max(56, t);
   const y = Math.min(420, H - 34 - h);
   RESULT_BTNS.forEach((b) => { b.h = h; b.y = y; });
@@ -62,177 +72,187 @@ export function createUi(dog = 0) {
 
 const inside = (r, p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 
-function panel(ctx, x, y, w, h, radius, fill, stroke) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
+// A dark glass plate, baked per size.
+function plate(ctx, x, y, w, h, { r = 20, stroke = 'rgba(255,255,255,0.35)', top = 'rgba(44,26,82,0.94)', bottom = 'rgba(16,8,38,0.94)', line = 2 } = {}) {
+  baker.draw(ctx, `plate:${w}:${h}:${r}:${stroke}:${top}:${line}`, x, y, w, h, (g) => drawPanel(g, 0, 0, w, h, { r, top, bottom, stroke, line, sheen: 'rgba(255,255,255,0.14)' }), 24);
 }
 
-function text(ctx, str, x, y, size, align = 'center', color = '#5b2a5b', maxWidth = W - 40) {
-  ctx.font = `bold ${size}px system-ui, sans-serif`;
-  ctx.textAlign = align;
-  ctx.fillStyle = color;
-  ctx.fillText(str, x, y, maxWidth);
+function text(ctx, str, x, y, size, align = 'center', color = '#ffffff', maxWidth = W - 40) {
+  fitLabel(ctx, str, x, y - size * 0.34, size, color, { align, maxWidth });
 }
 
-// Gradients and glows are painted once per size and colour into a canvas, then blitted (performance).
-const layers = new Map();
-function layer(key, w, h, paint) {
-  let c = layers.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    paint(c.getContext('2d'));
-    layers.set(key, c);
-  }
-  return c;
+// The concert of one song. Beams sway and breathe with the beat (never more than about twice a second)
+// and stay dim behind the lane board; under reduced motion they stand still.
+function background(ctx, index, time, pulse) {
+  const p = STAGES[index];
+  baker.draw(ctx, `stage:${index}`, 0, 0, W, H, (g) => paintStage(g, W, H, index));
+  const t = fx.reduced ? 0 : time;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  [[70, 0.35], [300, -0.2], [660, 0.2], [890, -0.35]].forEach(([x, lean], i) => {
+    ctx.save();
+    ctx.translate(x, 30);
+    ctx.rotate(lean + Math.sin(t * 0.5 + i * 1.7) * 0.12);
+    ctx.globalAlpha = 0.15 + (fx.reduced ? 0 : pulse * 0.08);
+    baker.draw(ctx, `beam:${index}:${i % 3}`, -70, 0, 140, 520, (g) => paintBeam(g, p.beams[i % 3]));
+    ctx.restore();
+  });
+  ctx.restore();
+  drawMotes(ctx, time, { h: 390, count: 18, color: p.neon, size: 1.6, speed: 12, reduced: fx.reduced });
 }
 
-function glowSprite(ctx, x, y, r, rgb, alpha) {
-  const pad = Math.ceil(r);
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(layer(`glow${pad}-${rgb}`, pad * 2, pad * 2, (g) => glow(g, pad, pad, pad, rgb, 1)), x - pad, y - pad);
-  ctx.globalAlpha = 1;
+function crowd(ctx, index, x0, x1, sway, seed, drop = 0) {
+  const p = STAGES[index];
+  drawPaws(ctx, x0, x1, 500 + drop, p, fx.reduced ? 0 : sway, seed);
+  baker.draw(ctx, `crowd:${index}:${x0}`, x0, 470 + drop, x1 - x0, 70, (g) => paintCrowd(g, 0, x1 - x0, 28, p, seed), 30);
 }
 
-function background(ctx, time) {
-  ctx.drawImage(layer('sky', W, H, (g) => {
-    g.fillStyle = stops(g.createLinearGradient(0, 0, 0, H), [[0, '#bfe9ff'], [0.65, '#f3dcff'], [1, '#ffe3f3']]);
-    g.fillRect(0, 0, W, H);
-  }), 0, 0);
-  for (let i = 0; i < 5; i++) {
-    const x = ((i * 230 + time * 12) % (W + 240)) - 120;
-    const y = 50 + ((i * 97) % 160);
-    ellipse(ctx, x, y, 70, 22, 'rgba(255,255,255,0.55)');
-    ellipse(ctx, x + 36, y - 14, 40, 20, 'rgba(255,255,255,0.55)');
-  }
+// The dog on its lit podium, paws resting on the top whatever its size.
+function dancer(ctx, index, kind, cx, cy, r, time, bounce, look) {
+  const top = cy + r * characters.get(kind).scale * 1.08;
+  const rx = Math.min(104, 40 + r * characters.get(kind).scale * 0.6);
+  baker.draw(ctx, `podium:${index}:${kind}:${cx}:${Math.round(top)}`, cx - 130, top - 30, 260, 110, (g) => paintPodium(g, 130, 30, rx, STAGES[index], Math.max(46, FLOOR_Y - top + 30)), 10);
+  baker.draw(ctx, 'halo', cx - 130, cy - 130, 260, 260, (g) => glow(g, 130, 130, 130, '255,225,250', 0.55));
+  characters.draw(ctx, kind, cx, cy - bounce, r, time, look);
 }
 
 const dogKind = (ui) => DOGS[ui.dog];
 
 function drawTitleBar(ctx, strings, heading, hint) {
-  const w = Math.min(660, W - reserve - 24); // stays left of the page buttons, narrower only on small screens
-  const cx = W / 2 + w / 2 + 12 <= W - reserve ? W / 2 : (W - reserve) / 2;
-  panel(ctx, cx - w / 2, 20, w, 112, 30, 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.title, cx, 66, 40, 'center', '#e0218a', w - 40);
-  text(ctx, heading, cx, 98, 24, 'center', '#5b2a5b', w - 40);
-  if (hint) text(ctx, hint, cx, 124, 16, 'center', '#6b4a6b', w - 40);
+  const half = Math.max(reserve, MUTE_BTN.x + MUTE_BTN.w + 12);
+  drawTitle(ctx, strings.title, W / 2, 40, 42, { maxWidth: W - half * 2, bottom: '#ffc4ec', rim: '#c5167a' });
+  fitLabel(ctx, heading, W / 2, 81, 22, '#ffffff', { maxWidth: W - 200, weight: 800, font: DISPLAY_FONT, outline: 'rgba(20,5,45,0.85)', outlineWidth: 5 });
+  if (hint) drawHint(ctx, hint, W / 2, 111, { size: 14 });
 }
 
 function drawDogPick(ctx, ui, strings, looks, time) {
+  background(ctx, ui.song, time, 0);
   drawTitleBar(ctx, strings, strings.pickDog, strings.pickHint);
+  crowd(ctx, ui.song, -10, W + 10, time * 1.2, 3); // behind the cards: their names stay clear
   DOG_CARDS.forEach((card, i) => {
-    const on = i === ui.dog;
-    if (on) glowSprite(ctx, card.x + card.w / 2, card.y + card.h / 2, 230, '255,120,190', 0.45);
-    panel(ctx, card.x, card.y, card.w, card.h, 28, stops(ctx.createLinearGradient(0, card.y, 0, card.y + card.h), [[0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,230,246,0.9)']]), on ? '#e0218a' : 'rgba(224,33,138,0.25)');
-    if (on) {
-      ctx.strokeStyle = '#e0218a';
-      ctx.lineWidth = 5;
-      ctx.stroke();
-    }
     const c = characters.get(card.id);
-    characters.draw(ctx, card.id, card.cx, card.cy, card.base, time + i, looks[card.id]);
-    text(ctx, c.name[lang], card.cx, card.y + card.h - 56, 30, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 30);
-    text(ctx, c.description[lang], card.cx, card.y + card.h - 26, 14, 'center', '#6b4a6b', card.w - 30);
+    drawPickCard(ctx, baker, card, { id: card.id, name: c.name[lang], description: c.description[lang], on: i === ui.dog, time, look: looks[card.id], reduced: fx.reduced });
   });
+}
+
+// A record sleeve showing the song's own night.
+function paintSleeve(g, w, h, i, on) {
+  const p = STAGES[i];
+  drawPanel(g, 0, 0, w, h, { r: 22, top: '#2e1b56', bottom: '#140a30', stroke: on ? '#ffd23f' : mix(p.neon, 0, 0.6), line: on ? 5 : 2, sheen: 'rgba(255,255,255,0.18)' });
+  g.save();
+  roundRect(g, 14, 14, w - 28, 66, 12);
+  g.clip();
+  g.fillStyle = vertical(g, 14, 80, [[0, p.sky[0]], [1, p.sky[2]]]);
+  g.fillRect(14, 14, w - 28, 66);
+  for (let k = 0; k < 16; k += 1) {
+    const bh = 10 + pseudo(k + i * 20) * (14 + i * 14);
+    g.fillStyle = p.near;
+    g.fillRect(14 + k * 15, 80 - bh, 13, bh);
+    g.fillStyle = k % 3 ? p.neon : p.alt;
+    g.fillRect(14 + k * 15, 80 - bh, 13, 3);
+  }
+  for (const [x, rgb] of [[50, p.beams[0]], [w - 60, p.beams[1]]]) glow(g, x, 20, 44, rgb, 0.8);
+  g.restore();
 }
 
 function drawSongs(ctx, ui, strings, looks, time) {
+  background(ctx, ui.song, time, 0);
   drawTitleBar(ctx, strings, strings.songsTitle, strings.songsHint);
+  crowd(ctx, ui.song, -10, W + 10, time * 1.2, 7);
   SONG_CARDS.forEach((card, i) => {
     const on = i === ui.song;
     const song = SONGS[i];
-    if (on) glowSprite(ctx, card.x + card.w / 2, card.y + card.h / 2, 200, '255,120,190', 0.4);
-    panel(ctx, card.x, card.y, card.w, card.h, 26, 'rgba(255,255,255,0.88)', on ? '#e0218a' : 'rgba(224,33,138,0.25)');
-    if (on) {
-      ctx.strokeStyle = '#e0218a';
-      ctx.lineWidth = 5;
-      ctx.stroke();
+    const p = STAGES[i];
+    const y = card.y - (on ? 6 : 0);
+    baker.draw(ctx, `sleeve:${i}:${on}`, card.x, y, card.w, card.h, (g) => paintSleeve(g, card.w, card.h, i, on), 24);
+    const cx = card.x + card.w / 2;
+    text(ctx, strings.songNames[i], cx, y + 111, 25, 'center', '#ffffff', card.w - 24);
+    text(ctx, strings.songLevels[i], cx, y + 144, 21, 'center', p.neon, card.w - 24);
+    text(ctx, `${song.notes.length} ${strings.notes} · ${song.bpm} BPM`, cx, y + 176, 17, 'center', '#d9cdf5', card.w - 24);
+    for (let k = 0; k <= i; k++) heart(ctx, cx + (k - i / 2) * 34, y + 204, 12, '#ff5fa8');
+    if (on) { // a pointer as well as the gold frame
+      ctx.beginPath();
+      ctx.moveTo(cx - 13, y - 14);
+      ctx.lineTo(cx + 13, y - 14);
+      ctx.lineTo(cx, y + 3);
+      ctx.closePath();
+      ctx.fillStyle = '#ffd23f';
+      ctx.fill();
     }
-    RAINBOW.forEach((c, k) => { ctx.fillStyle = c; ctx.fillRect(card.x + 40 + k * 26, card.y + 24, 22, 8 + i * 6); });
-    text(ctx, strings.songNames[i], card.x + card.w / 2, card.y + 100, 26, 'center', on ? '#e0218a' : '#5b2a5b', card.w - 24);
-    text(ctx, strings.songLevels[i], card.x + card.w / 2, card.y + 138, 22, 'center', '#5b2a5b', card.w - 24);
-    text(ctx, `${song.notes.length} ${strings.notes} · ${song.bpm} BPM`, card.x + card.w / 2, card.y + 176, 18, 'center', '#6b4a6b', card.w - 24);
-    for (let k = 0; k <= i; k++) heart(ctx, card.x + card.w / 2 + (k - i / 2) * 34, card.y + 204, 12, '#ff5fa8');
   });
-  characters.draw(ctx, dogKind(ui), 480, 480, dogRadius(dogKind(ui), SONG_CELL), time, looks[dogKind(ui)]);
-  panel(ctx, BACK_BTN.x, BACK_BTN.y, BACK_BTN.w, BACK_BTN.h, 19, 'rgba(255,255,255,0.9)', '#e0218a');
-  text(ctx, strings.backToPick, BACK_BTN.x + BACK_BTN.w / 2, BACK_BTN.y + BACK_BTN.h / 2 + 7, 20, 'center', '#e0218a', BACK_BTN.w - 16);
+  const kind = dogKind(ui);
+  dancer(ctx, ui.song, kind, 480, 462, dogRadius(kind, SONG_CELL), fx.reduced ? 0 : time, 0, looks[kind]);
+  plate(ctx, BACK_BTN.x, BACK_BTN.y, BACK_BTN.w, BACK_BTN.h, { r: 19, stroke: '#ff6fc4' });
+  text(ctx, strings.backToPick, BACK_BTN.x + BACK_BTN.w / 2, BACK_BTN.y + BACK_BTN.h / 2 + 7, 20, 'center', '#ffffff', BACK_BTN.w - 16);
 }
 
-// Lane board, hit line, receptors and key labels never change: one canvas per set of key labels.
-function board(strings) {
-  return layer(`board${strings.laneKeys.join('')}`, W, H, (g) => {
-    const x1 = LANE_X0 + LANES * LANE_W;
-    panel(g, LANE_X0 - 10, 10, LANES * LANE_W + 20, H - 20, 24, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.85)');
-    for (let l = 0; l < LANES; l++) {
-      g.fillStyle = stops(g.createLinearGradient(0, 0, 0, H), [[0, mix(LANE_COLORS[l], 0.8, 0.12)], [1, mix(LANE_COLORS[l], 0.5, 0.3)]]);
-      g.fillRect(LANE_X0 + l * LANE_W + 3, 14, LANE_W - 6, H - 28);
-    }
-    g.fillStyle = 'rgba(224,33,138,0.55)';
-    g.fillRect(LANE_X0, HIT_Y - 3, x1 - LANE_X0, 6);
-    for (let l = 0; l < LANES; l++) {
-      const cx = LANE_X0 + l * LANE_W + LANE_W / 2;
-      circle(g, cx, HIT_Y, 30, 'rgba(255,255,255,0.6)');
-      g.beginPath();
-      g.arc(cx, HIT_Y, 30, 0, Math.PI * 2);
-      g.strokeStyle = LANE_COLORS[l];
-      g.lineWidth = 4;
-      g.stroke();
-      text(g, strings.laneKeys[l], cx, HIT_Y + 56, 22, 'center', '#5b2a5b', 40);
-    }
+// Lane board, receptors and key letters never change: one sprite per song and set of key labels.
+function board(ctx, ui, strings) {
+  baker.draw(ctx, `board:${ui.song}:${strings.laneKeys.join('')}`, LANE_X0 - 40, 0, LANES * LANE_W + 80, H, (g) => {
+    paintBoard(g, { x0: 40, laneW: LANE_W, lanes: LANES, hitY: HIT_Y, h: H, colors: LANE_COLORS, keys: strings.laneKeys, p: STAGES[ui.song] });
   });
 }
 
-function noteSprite(lane, key) {
-  return layer(`note${lane}${key}`, 100, 100, (g) => {
-    glow(g, 50, 50, 44, '255,255,255', 0.5);
-    circle(g, 50, 50, 27, mix(LANE_COLORS[lane], -0.2));
-    circle(g, 50, 50, 23, stops(g.createRadialGradient(44, 42, 3, 50, 50, 24), [[0, mix(LANE_COLORS[lane], 0.6)], [1, LANE_COLORS[lane]]]));
-    text(g, key, 50, 57, 20, 'center', '#ffffff', 30);
-  });
+function note(ctx, lane, key, x, y) {
+  baker.draw(ctx, `note:${lane}:${key}`, x - NOTE_BOX.x, y - NOTE_BOX.y, NOTE_BOX.w, NOTE_BOX.h, (g) => paintNote(g, lane, LANE_COLORS[lane], key));
 }
 
 // A pop that settles with a little overshoot (easeOutBack); reduced motion keeps the size still.
 const pop = (age, span) => (fx.reduced ? 1 : 0.5 + 0.5 * easeOutBack(age / span));
 
-function drawLanes(ctx, ui, strings, now) {
+// Light thrown up a lane, and a soft flash, as cached sprites.
+function lightUp(ctx, lane, x, alpha) {
+  ctx.globalAlpha = alpha;
+  baker.draw(ctx, `lane-flare:${lane}`, x + 4, 190, LANE_W - 8, HIT_Y - 190, (g) => {
+    g.fillStyle = vertical(g, 0, HIT_Y - 190, [[0, 'rgba(255,255,255,0)'], [1, LANE_COLORS[lane]]]);
+    g.fillRect(0, 0, LANE_W - 8, HIT_Y - 190);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function flash(ctx, cx, alpha) {
+  ctx.globalAlpha = alpha;
+  baker.draw(ctx, 'flash', cx - 80, HIT_Y - 80, 160, 160, (g) => glow(g, 80, 80, 80, '255,255,255', 1));
+  ctx.globalAlpha = 1;
+}
+
+function drawLanes(ctx, ui, strings, now, pulse) {
   const mid = LANE_X0 + (LANES * LANE_W) / 2;
-  ctx.drawImage(board(strings), 0, 0);
-  const pulse = ui.screen === 'play' ? beatPulse(ui.time, SONGS[ui.song].bpm) : 0;
+  const bpm = SONGS[ui.song].bpm;
+  board(ctx, ui, strings);
+  if (!fx.reduced && ui.time >= 0) { // faint beat lines travelling with the music
+    const spacing = (60 / bpm) * SPEED;
+    ctx.fillStyle = 'rgba(255,255,255,0.11)';
+    for (let y = HIT_Y - spacing + ((ui.time * SPEED) % spacing); y > 14; y -= spacing) ctx.fillRect(LANE_X0, y, LANES * LANE_W, 2);
+  }
   for (let l = 0; l < LANES; l++) {
     const x = LANE_X0 + l * LANE_W;
     const cx = x + LANE_W / 2;
     const hit = (now - fx.laneAt[l]) / 0.25;
     const miss = (now - fx.missAt[l]) / 0.3;
-    if (!fx.reduced && hit >= 0 && hit < 1) { ctx.globalAlpha = 0.4 * (1 - hit); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, 14, LANE_W - 6, HIT_Y + 20); ctx.globalAlpha = 1; }
-    if (!fx.reduced && miss >= 0 && miss < 1) { ctx.globalAlpha = 0.3 * (1 - miss); ctx.fillStyle = JUDGE_COLORS.miss; ctx.fillRect(x + 3, 14, LANE_W - 6, H - 28); ctx.globalAlpha = 1; }
+    if (!fx.reduced && hit >= 0 && hit < 1) lightUp(ctx, l, x, 0.6 * (1 - hit));
+    if (!fx.reduced && miss >= 0 && miss < 1) { ctx.globalAlpha = 0.3 * (1 - miss); ctx.fillStyle = '#6b5b7b'; ctx.fillRect(x + 4, 14, LANE_W - 8, H - 28); ctx.globalAlpha = 1; }
     const age = now - ui.hold[l];
-    if (age >= 0 && age < 0.3) glowSprite(ctx, cx, HIT_Y, 90, '255,255,255', (fx.reduced ? 0.25 : 0.7) * (1 - age / 0.3));
+    if (age >= 0 && age < 0.3) {
+      flash(ctx, cx, (fx.reduced ? 0.25 : 0.7) * (1 - age / 0.3));
+      circle(ctx, cx, HIT_Y, 24, LANE_COLORS[l]);
+    }
     if (pulse > 0.01) { // the receptor ring breathes with the beat; reduced motion only softens its colour
       ctx.beginPath();
-      ctx.arc(cx, HIT_Y, fx.reduced ? 34 : 31 + 6 * pulse, 0, Math.PI * 2);
+      ctx.arc(cx, HIT_Y, fx.reduced ? 37 : 35 + 6 * pulse, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(255,255,255,${(fx.reduced ? 0.3 : 0.8) * pulse})`;
       ctx.lineWidth = 3;
       ctx.stroke();
     }
-  }
-  if (ui.run) {
-    for (const n of ui.run.notes) {
-      if (n.result !== null) continue;
-      const y = HIT_Y - (n.time - ui.time) * SPEED;
-      if (y < -40 || y > H + 40) continue;
-      ctx.drawImage(noteSprite(n.lane, strings.laneKeys[n.lane]), LANE_X0 + n.lane * LANE_W + LANE_W / 2 - 50, y - 50);
+    if (!fx.reduced && hit >= 0 && hit < 1) {
+      ctx.beginPath();
+      ctx.arc(cx, HIT_Y, 34 + easeOutCubic(hit) * 26, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255,255,255,${1 - hit})`;
+      ctx.lineWidth = 4 * (1 - hit) + 1;
+      ctx.stroke();
     }
   }
-  for (const p of fx.parts) { ctx.globalAlpha = Math.max(0, p.life / 0.6); circle(ctx, p.x, p.y, 3.5, p.color); }
+  for (const p of fx.parts) { ctx.globalAlpha = Math.max(0, p.life / 0.6); sparkle(ctx, p.x, p.y, 7, p.color); }
   ctx.globalAlpha = 1;
   // judgement word: pops in, floats up and fades
   const p = ui.popup;
@@ -244,8 +264,8 @@ function drawLanes(ctx, ui, strings, now) {
     ctx.translate(mid, y);
     ctx.scale(pop(age, 0.18), pop(age, 0.18));
     ctx.globalAlpha = 1 - k * k;
-    text(ctx, strings[p.kind], 0, 0, p.kind === 'perfect' ? 38 : 32, 'center', JUDGE_COLORS[p.kind], LANES * LANE_W - 20);
-    if (p.kind === 'perfect') sparkle(ctx, 105, -10, 10, '#ffd93d');
+    drawTitle(ctx, strings[p.kind], 0, 0, p.kind === 'perfect' ? 46 : 38, { ...JUDGE_LOOKS[p.kind], maxWidth: LANES * LANE_W - 20 });
+    if (p.kind === 'perfect') { sparkle(ctx, 118, -16, 13, '#ffd93d'); sparkle(ctx, -116, 12, 9, '#ffffff'); }
     ctx.restore();
     ctx.globalAlpha = 1;
   }
@@ -253,105 +273,134 @@ function drawLanes(ctx, ui, strings, now) {
   if (m && now - m.at < 1) {
     const age = now - m.at;
     ctx.save();
-    ctx.translate(mid, HIT_Y - 170);
+    ctx.translate(mid, HIT_Y - 180);
     ctx.scale(pop(age, 0.25), pop(age, 0.25));
     ctx.globalAlpha = Math.min(1, 2.5 * (1 - age));
-    text(ctx, `${strings.combo} ${m.n}`, 0, 0, 44, 'center', RAINBOW[m.n / 10 % RAINBOW.length], LANES * LANE_W - 10);
+    drawTitle(ctx, `${strings.combo} ${m.n}`, 0, 0, 54, { bottom: RAINBOW[m.n / 10 % RAINBOW.length], rim: '#5a1a8e', maxWidth: LANES * LANE_W - 10 });
     ctx.restore();
     ctx.globalAlpha = 1;
   }
+  // notes go last: lettering must never hide the next note
+  if (ui.run) {
+    for (const n of ui.run.notes) {
+      if (n.result !== null) continue;
+      const y = HIT_Y - (n.time - ui.time) * SPEED;
+      if (y < -40 || y > H + 40) continue;
+      note(ctx, n.lane, strings.laneKeys[n.lane], LANE_X0 + n.lane * LANE_W + LANE_W / 2, y);
+    }
+  }
 }
 
-function drawSidePanel(ctx, ui, strings, now) {
+function drawSidePanel(ctx, ui, strings) {
   const x = 700;
-  panel(ctx, x, 64, 240, 396, 28, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0.9)');
-  text(ctx, strings.songNames[ui.song], x + 120, 98, 20, 'center', '#e0218a', 210);
-  text(ctx, strings.score, x + 120, 126, 16, 'center', '#6b4a6b', 210);
-  text(ctx, String(ui.run.score), x + 120, 162, 34, 'center', '#5b2a5b', 210);
-  text(ctx, `${strings.combo} ${ui.run.combo}`, x + 120, 192, 24, 'center', '#e0218a', 210);
+  const neon = STAGES[ui.song].neon;
+  plate(ctx, x, 64, 240, 396, { r: 26, stroke: neon });
+  text(ctx, strings.songNames[ui.song], x + 120, 96, 20, 'center', neon, 210);
+  text(ctx, strings.score, x + 120, 124, 15, 'center', '#d9cdf5', 210);
+  fitLabel(ctx, String(ui.run.score), x + 120, 150, 40, '#ffffff', { maxWidth: 210, weight: 900, font: DISPLAY_FONT });
+  text(ctx, `${strings.combo} ${ui.run.combo}`, x + 120, 198, 23, 'center', '#ffd23f', 210);
   // rainbow meter
-  const mx = x + 30;
+  const mx = x + 98;
   const my = 214;
   const mh = 200;
   const mw = 44;
-  panel(ctx, mx, my, mw, mh, 18, 'rgba(255,255,255,0.8)', 'rgba(224,33,138,0.4)');
+  plate(ctx, mx, my, mw, mh, { r: 18, top: '#0a0620', bottom: '#181038' });
   const fill = meter(ui.run) * mh;
   if (fill > 0) {
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(mx, my, mw, mh, 18);
+    roundRect(ctx, mx + 4, my + 4, mw - 8, mh - 8, 14);
     ctx.clip();
-    RAINBOW.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(mx, my + mh - ((i + 1) * mh) / RAINBOW.length, mw, mh / RAINBOW.length + 1); });
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillRect(mx, my, mw, mh - fill);
+    RAINBOW.forEach((c, i) => {
+      const top = my + mh - ((i + 1) * mh) / RAINBOW.length;
+      const y = Math.max(top, my + mh - fill);
+      const h = top + mh / RAINBOW.length + 1 - y;
+      if (h > 0) { ctx.fillStyle = c; ctx.fillRect(mx, y, mw, h); }
+    });
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.fillRect(mx + 9, my + mh - fill, 6, fill);
     ctx.restore();
   }
   const ty = my + mh * (1 - PASS_RATIO);
-  ctx.fillStyle = '#e0218a';
-  ctx.fillRect(mx - 6, ty - 1.5, mw + 12, 3);
-  text(ctx, '70%', mx + mw + 12, ty + 6, 16, 'left', '#e0218a', 70);
-  text(ctx, strings.meter, mx + mw / 2, my + mh + 20, 15, 'center', '#6b4a6b', 90);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(mx - 8, ty - 1.5, mw + 16, 3);
+  text(ctx, '70%', mx + mw + 14, ty + 6, 16, 'left', '#ffffff', 60);
+  text(ctx, strings.meter, mx + mw / 2, my + mh + 24, 15, 'center', '#d9cdf5', 110);
 }
 
 function drawMuteButton(ctx, ui, strings) {
-  panel(ctx, MUTE_BTN.x, MUTE_BTN.y, MUTE_BTN.w, MUTE_BTN.h, 19, 'rgba(255,255,255,0.8)', 'rgba(224,33,138,0.4)');
-  text(ctx, ui.muted ? strings.soundOff : strings.soundOn, MUTE_BTN.x + MUTE_BTN.w / 2, MUTE_BTN.y + MUTE_BTN.h / 2 + 6, 17, 'center', '#5b2a5b', MUTE_BTN.w - 16);
+  const { x, y, w, h } = MUTE_BTN;
+  plate(ctx, x, y, w, h, { r: 19 });
+  text(ctx, ui.muted ? strings.soundOff : strings.soundOn, x + w / 2, y + h / 2 + 6, 16, 'center', '#ffffff', w - 16);
 }
 
 function drawPlay(ctx, ui, strings, looks, now) {
+  const bpm = SONGS[ui.song].bpm;
+  const pulse = ui.screen === 'play' ? beatPulse(ui.time, bpm) : 0;
+  const beat = Math.max(0, ui.time) * (bpm / 60);
+  background(ctx, ui.song, now, pulse);
+  baker.draw(ctx, `speakers:${ui.song}`, 0, 0, W, H, (g) => paintSpeakers(g, STAGES[ui.song], [[-14, FLOOR_Y, 62], [234, FLOOR_Y, 40], [670, FLOOR_Y, 40], [912, FLOOR_Y, 62]]));
+  const kind = dogKind(ui);
+  const bounce = ui.screen === 'paused' || fx.reduced ? 0 : Math.abs(Math.sin(Math.PI * beat)) * 16;
+  const r = dogRadius(kind, DANCER_CELL);
+  dancer(ctx, ui.song, kind, 140, 360, r, fx.reduced ? 0 : now * (ui.screen === 'paused' ? 0.2 : 1.4 + bpm / 120), bounce, looks[kind]);
+  for (let i = 0; i < ui.run.combo && i < 3; i++) heart(ctx, 90 + i * 50, 360 - r * characters.get(kind).scale * 1.25 - 20 - bounce * 0.5, 14, '#ff5fa8');
+  crowd(ctx, ui.song, -10, 270, beat, 11, 14);
+  crowd(ctx, ui.song, 690, W + 10, beat, 23, 14);
   ctx.save();
   const shake = fx.reduced ? { x: 0, y: 0 } : shakeOffset(fx.trauma, now, 7);
   ctx.translate(shake.x, shake.y);
-  drawLanes(ctx, ui, strings, now);
+  drawLanes(ctx, ui, strings, now, pulse);
   ctx.restore();
-  drawSidePanel(ctx, ui, strings, now);
-  const bpm = SONGS[ui.song].bpm;
-  const beat = Math.max(0, ui.time) * (bpm / 60);
-  const bounce = ui.screen === 'paused' ? 0 : Math.abs(Math.sin(Math.PI * beat)) * 16;
-  const kind = dogKind(ui);
-  const r = dogRadius(kind, DANCER_CELL);
-  glowSprite(ctx, 140, 380, 130, '255,255,255', 0.5);
-  characters.draw(ctx, kind, 140, 360 - bounce, r, now * (ui.screen === 'paused' ? 0.2 : 1.4 + bpm / 120), looks[kind]);
-  for (let i = 0; i < ui.run.combo && i < 3; i++) heart(ctx, 90 + i * 50, 360 - r * characters.get(kind).scale * 1.25 - 20 - bounce * 0.5, 14, '#ff5fa8');
+  drawSidePanel(ctx, ui, strings);
+  const mid = LANE_X0 + (LANES * LANE_W) / 2;
   if (ui.time < 0 && ui.screen === 'play') {
-    text(ctx, String(Math.ceil(-ui.time)), LANE_X0 + (LANES * LANE_W) / 2, 250, 120, 'center', '#e0218a', 150);
+    drawTitle(ctx, String(Math.ceil(-ui.time)), mid, 220, 130, { bottom: '#ffc4ec' });
   } else if (ui.time >= 0 && ui.time < 0.7 && ui.screen === 'play') {
-    text(ctx, strings.go, LANE_X0 + (LANES * LANE_W) / 2, 250, 80, 'center', '#e0218a', LANES * LANE_W);
+    drawTitle(ctx, strings.go, mid, 220, 90, { bottom: '#ffd23f', maxWidth: LANES * LANE_W });
   }
 }
 
 function drawPaused(ctx, strings) {
-  ctx.fillStyle = 'rgba(255,240,250,0.6)';
+  ctx.fillStyle = 'rgba(8,3,24,0.62)';
   ctx.fillRect(0, 0, W, H);
-  panel(ctx, W / 2 - 230, 190, 460, 150, 30, 'rgba(255,255,255,0.92)', '#e0218a');
-  text(ctx, strings.paused, W / 2, 248, 48, 'center', '#e0218a', 420);
-  text(ctx, strings.pausedHint, W / 2, 300, 22, 'center', '#5b2a5b', 420);
+  plate(ctx, W / 2 - 230, 186, 460, 156, { r: 30, stroke: '#ff6fc4', line: 3, top: '#3a2070', bottom: '#160a34' });
+  drawTitle(ctx, strings.paused, W / 2, 238, 50, { maxWidth: 420 });
+  text(ctx, strings.pausedHint, W / 2, 310, 21, 'center', '#ffffff', 420);
 }
 
 function drawResults(ctx, ui, strings, looks, now) {
   const r = ui.result;
   const bottom = RESULT_BTNS[0].y + RESULT_BTNS[0].h;
-  panel(ctx, 200, 40, 560, Math.max(460, bottom + 16 - 40), 34, 'rgba(255,255,255,0.88)', r.passed ? '#e0218a' : 'rgba(224,33,138,0.4)');
-  text(ctx, strings.songNames[ui.song], W / 2, 90, 26, 'center', '#6b4a6b', 500);
-  text(ctx, r.passed ? strings.passed : strings.failed, W / 2, 140, r.passed ? 38 : 26, 'center', '#e0218a', 520);
-  for (let i = 0; i < 3; i++) heart(ctx, W / 2 + (i - 1) * 54, 190, 22, i < r.stars ? '#ff5fa8' : 'rgba(150,120,150,0.3)');
-  text(ctx, `${strings.score}: ${r.score}`, W / 2, 250, 30, 'center', '#5b2a5b', 500);
-  text(ctx, `${strings.hits}: ${r.hits}/${r.total} (${Math.round(r.ratio * 100)}%)`, W / 2, 292, 24, 'center', '#5b2a5b', 500);
-  text(ctx, `${strings.bestCombo}: ${r.maxCombo}`, W / 2, 328, 24, 'center', '#5b2a5b', 500);
-  text(ctx, `${strings.perfect} ${ui.run.perfect} · ${strings.good} ${ui.run.good} · ${strings.miss} ${ui.run.miss}`, W / 2, 364, 20, 'center', '#6b4a6b', 520);
+  background(ctx, ui.song, now, 0);
+  baker.draw(ctx, `speakers-end:${ui.song}`, 0, 0, W, H, (g) => paintSpeakers(g, STAGES[ui.song], [[772, FLOOR_Y, 70], [868, FLOOR_Y, 80]]));
+  crowd(ctx, ui.song, -10, W + 10, r.passed ? now * 2 : 0, 31);
+  plate(ctx, 200, 30, 560, Math.max(474, bottom + 30 - 30), { r: 34, stroke: r.passed ? '#ffd23f' : 'rgba(255,255,255,0.4)', line: 3 });
+  text(ctx, strings.songNames[ui.song], W / 2, 76, 24, 'center', STAGES[ui.song].neon, 500);
+  drawTitle(ctx, r.passed ? strings.passed : strings.failed, W / 2, 122, r.passed ? 42 : 27, { maxWidth: 520, bottom: r.passed ? '#ffd23f' : '#ffc4ec' });
+  for (let i = 0; i < 3; i++) { // earned hearts are filled and bigger, the others only outlined shadows
+    const earned = i < r.stars;
+    if (earned) flashAt(ctx, W / 2 + (i - 1) * 60, 188);
+    heart(ctx, W / 2 + (i - 1) * 60, 190, earned ? 25 : 18, earned ? '#ff5fa8' : 'rgba(255,255,255,0.18)');
+  }
+  text(ctx, `${strings.score}: ${r.score}`, W / 2, 250, 32, 'center', '#ffd23f', 500);
+  text(ctx, `${strings.hits}: ${r.hits}/${r.total} (${Math.round(r.ratio * 100)}%)`, W / 2, 292, 23, 'center', '#ffffff', 500);
+  text(ctx, `${strings.bestCombo}: ${r.maxCombo}`, W / 2, 328, 23, 'center', '#ffffff', 500);
+  text(ctx, `${strings.perfect} ${ui.run.perfect} · ${strings.good} ${ui.run.good} · ${strings.miss} ${ui.run.miss}`, W / 2, 364, 19, 'center', '#d9cdf5', 520);
   const primary = r.passed && ui.song < SONGS.length - 1 ? strings.next : strings.retry;
   [strings.back, primary].forEach((label, i) => {
     const b = RESULT_BTNS[i];
-    panel(ctx, b.x, b.y, b.w, b.h, 28, i === 1 ? '#e0218a' : 'rgba(255,255,255,0.9)', '#e0218a');
-    text(ctx, label, b.x + b.w / 2, b.y + b.h / 2 + 8, 22, 'center', i === 1 ? '#ffffff' : '#e0218a', b.w - 20);
+    drawButton(ctx, b.x, b.y, b.w, b.h, label, { color: i === 1 ? '#e0218a' : '#5a2f9e', size: 22 });
   });
-  if (bottom + 16 <= 500) text(ctx, strings.resultsHint, W / 2, bottom + 16, 15, 'center', '#6b4a6b', 500);
+  if (bottom + 16 <= 500) text(ctx, strings.resultsHint, W / 2, bottom + 18, 14, 'center', '#d9cdf5', 500);
   const kind = dogKind(ui);
-  characters.draw(ctx, kind, 100, 360 - Math.abs(Math.sin(now * 4)) * (r.passed ? 18 : 0), dogRadius(kind, RESULT_CELL), now, looks[kind]);
+  dancer(ctx, ui.song, kind, 100, 360, dogRadius(kind, RESULT_CELL), fx.reduced ? 0 : now, r.passed && !fx.reduced ? Math.abs(Math.sin(now * 4)) * 18 : 0, looks[kind]);
+}
+
+function flashAt(ctx, x, y) {
+  baker.draw(ctx, 'star-glow', x - 40, y - 40, 80, 80, (g) => glow(g, 40, 40, 40, '255,200,120', 0.7));
 }
 
 export function render(ctx, ui, strings, looks, now) {
-  background(ctx, now);
   if (ui.screen === 'dog') drawDogPick(ctx, ui, strings, looks, now);
   else if (ui.screen === 'songs') drawSongs(ctx, ui, strings, looks, now);
   else if (ui.screen === 'results') drawResults(ctx, ui, strings, looks, now);
@@ -637,6 +686,9 @@ function start() {
       }
     }
     clientW = canvas.clientWidth || W;
+    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
+    fx.reduced = reducedMotion();
+    foot = measureReserveBottom(root, canvas);
     layoutButtons();
     reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
     render(ctx, ui, strings, looks, now);
