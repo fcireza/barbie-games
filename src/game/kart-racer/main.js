@@ -1,6 +1,7 @@
 // Kart Racer: input, HUD and select screen on the page's 2D canvas; the 3D view (three.js, rendered off screen
 // and copied onto it) lives in world.js and the rules in logic.js. Text comes from data-strings on #game.
-import { createGame, choose, startRace, step, isPaused, setPaused, feedbackEvents, formatTime, TRACK, LAPS, MODES } from './logic.js';
+import { createGame, choose, startRace, step, isPaused, setPaused, feedbackEvents, driftLevel, formatTime, TRACK, LAPS, MODES } from './logic.js';
+import { createAudio, soundsFor, readMuted, writeMuted } from './audio.js';
 import { racers } from './racers.js';
 import { createWorld } from './world.js';
 import { vehicles } from './vehicles.js';
@@ -43,6 +44,8 @@ const RACER_CARDS = [0, 1].map((i) => ({ x: 60 + i * 450, y: 100, w: 390, h: 150
 const VEHICLE_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 280, w: 270, h: 130 }));
 const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
 const START_BTN = { x: 570, y: 444, w: 330, h: 64 };
+const MUTE_BTN = { x: W / 2 - 22, y: 16, w: 44, h: 44 };
+const DRIFT_COLORS = ['#ffffff', '#35c2ff', '#ff9a1f'];
 const ITEM_BTN = { x: W / 2 - 40, y: H - 130, w: 80, h: 80 };
 const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
@@ -136,6 +139,7 @@ function drawHud(ctx, s, strings, touch) {
   if (r.karts.length > 1) text(ctx, `${strings.place} ${me.place}/${r.karts.length}`, 36, 76, 22, PINK, 'left', 150);
   text(ctx, formatTime(r.time), 304, 58, 28, INK, 'right', 130);
   drawMinimap(ctx, s);
+  if (me.drift) text(ctx, strings.drift, W / 2, H - 60, 30, DRIFT_COLORS[driftLevel(me)], 'center', 220);
   bar(ctx, 20, H - 56, 180, me.speed / (me.vehicle.stats.topSpeed * 1.5), me.boost > 0 ? '#ffb000' : '#ff4fa3');
   if (r.boxes.length) {
     const b = touch ? ITEM_BTN : { x: W - 120, y: H - 150, w: 96, h: 96 };
@@ -144,6 +148,11 @@ function drawHud(ctx, s, strings, touch) {
   }
   if (r.countdown > 0) text(ctx, Math.ceil(r.countdown) > 0 ? String(Math.ceil(r.countdown)) : strings.goNow, W / 2, H / 2, 120, '#fff', 'center', 300);
   else if (r.time < 0.8) text(ctx, strings.goNow, W / 2, H / 2, 110, '#ffe14a', 'center', 500);
+}
+
+function drawMute(ctx, muted) {
+  panel(ctx, MUTE_BTN, 'rgba(255,255,255,0.8)');
+  text(ctx, muted ? '🔇' : '🔊', MUTE_BTN.x + MUTE_BTN.w / 2, MUTE_BTN.y + 31, 24, INK, 'center', 36);
 }
 
 function overlay(ctx, title, lines, hint) {
@@ -176,6 +185,13 @@ async function start() {
   const lg = lang();
   let state = createGame({ seed: Math.floor(Math.random() * 2 ** 31), best: readBest(storage) });
   let world = null;
+  let muted = readMuted(storage);
+  const audio = createAudio(globalThis.AudioContext ?? globalThis.webkitAudioContext);
+  audio.setMuted(muted);
+  audio.resume(); // start() runs after the Play click, a user gesture
+  const toggleMute = () => { muted = !muted; audio.setMuted(muted); writeMuted(storage, muted); };
+  let lastBeep = null;
+  let lastStatus = 'select';
   const keys = new Set();
   const touches = new Map(); // pointerId -> -1 (steer left), 1 (steer right) or 0 (item button)
   let pausePressed = false;
@@ -219,11 +235,12 @@ async function start() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
-    if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'm', 'p', 'escape', 'enter', ' '].includes(k)) return;
+    if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'm', 'n', 'x', 'shift', 'p', 'escape', 'enter', ' '].includes(k)) return;
     e.preventDefault();
     if (e.repeat) return;
     const live = state.status === 'racing' || state.status === 'paused';
-    if (k === 'p' || k === 'escape') { if (live) pausePressed = true; }
+    if (k === 'n') toggleMute();
+    else if (k === 'p' || k === 'escape') { if (live) pausePressed = true; }
     else if (state.status === 'paused') pausePressed = true;
     else if (state.status === 'select') {
       if (k === 'arrowleft' || k === 'a') state = choose(state, { racerId: cycle(ids.racer, state.racerId, -1) });
@@ -243,6 +260,8 @@ async function start() {
 
   canvas.addEventListener('pointerdown', (e) => {
     const p = toCanvas(e);
+    audio.resume();
+    if (inside(MUTE_BTN, p)) { toggleMute(); return; }
     if (state.status === 'select') {
       const ri = RACER_CARDS.findIndex((b) => inside(b, p));
       const vi = VEHICLE_CARDS.findIndex((b) => inside(b, p));
@@ -271,6 +290,7 @@ async function start() {
       steer: (right ? 1 : 0) - (left ? 1 : 0),
       throttle: keys.has('arrowup') || keys.has('w') || input.touch() ? 1 : 0,
       brake: keys.has('arrowdown') || keys.has('s'),
+      drift: keys.has('shift') || keys.has('x'),
       item: itemPressed,
       pause: pausePressed,
     };
@@ -281,6 +301,20 @@ async function start() {
     if (state !== before && state.race) {
       const fx = feedbackEvents(before, state);
       if (fx.hit && !reduced()) trauma = addTrauma(trauma, 0.5);
+      for (const name of soundsFor(fx)) audio.play(name);
+    }
+    if (state.race) {
+      const me = state.race.karts[0];
+      const cd = Math.ceil(state.race.countdown);
+      if (state.status === 'racing' && state.race.countdown > 0 && cd !== lastBeep) { lastBeep = cd; audio.play('beep'); }
+      else if (state.status === 'racing' && state.race.countdown === 0 && lastBeep !== 0) { lastBeep = 0; audio.play('go'); audio.startMusic(); }
+      audio.engine(state.status === 'racing' ? Math.max(0, me.speed) / (me.vehicle.stats.topSpeed * 1.5) : 0, me.boost > 0);
+    }
+    if (state.status !== lastStatus) {
+      if (state.status === 'finished') { audio.play('finish'); audio.stopMusic(); audio.engine(0, false); }
+      else if (state.status === 'paused' || state.status === 'select') { audio.stopMusic(); audio.engine(0, false); lastBeep = null; }
+      else if (state.status === 'racing' && lastStatus === 'paused') audio.startMusic();
+      lastStatus = state.status;
     }
     trauma = decayTrauma(trauma, dt, 2);
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); }
@@ -295,6 +329,7 @@ async function start() {
       ctx.drawImage(world.canvas, sh.x, sh.y);
     }
     drawFrame(ctx, state, shownStrings(strings, input, HINT_KEYS), lg, input.touch());
+    drawMute(ctx, muted);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

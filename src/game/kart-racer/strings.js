@@ -4,7 +4,7 @@ export const es = {
   title: 'Karts de Ensueño',
   card: 'Juego original · carreras de karts en 3D · en el navegador',
   howTo: 'Elegí a Barbie o a Ken, elegí kart, moto o carroza y corré tres vueltas en 3D contra tres rivales. Pasá por las cajas para conseguir turbo, caparazones o cáscaras; o corré solo contra el reloj.',
-  controls: 'Controles: ←/→ o A/D doblan, ↑ o W aceleran, ↓ o S frenan, Espacio usa el ítem. P o Esc pausan.',
+  controls: 'Controles: ←/→ o A/D doblan, ↑ o W aceleran, ↓ o S frenan, Espacio usa el ítem, Shift o X derrapan (soltá para un mini-turbo), N silencia. P o Esc pausan.',
   controlsTouch: 'Controles: el kart acelera solo; tocá el lado izquierdo o derecho para doblar y tocá el botón de ítem para usarlo.',
   canvasLabel: 'Juego Karts de Ensueño',
   game: {
@@ -17,6 +17,7 @@ export const es = {
     pickHint: '← → piloto, ↑ ↓ vehículo, M modo, Enter para correr',
     pickHintTouch: 'Tocá piloto, vehículo y modo; tocá Correr',
     go: 'Correr',
+    drift: 'Derrape',
     noWebgl: 'Este navegador no puede mostrar 3D (WebGL).',
     ready: 'Listos…',
     goNow: '¡Ya!',
@@ -42,7 +43,7 @@ export const en = {
   title: 'Dream Karts',
   card: 'Original game · 3D kart racing · in the browser',
   howTo: 'Pick Barbie or Ken, pick a kart, bike or float and race three laps in 3D against three rivals. Drive through the boxes to get turbos, shells or banana peels; or race alone against the clock.',
-  controls: 'Controls: ←/→ or A/D steer, ↑ or W accelerate, ↓ or S brake, Space uses the item. P or Esc pauses.',
+  controls: 'Controls: ←/→ or A/D steer, ↑ or W accelerate, ↓ or S brake, Space uses the item, Shift or X drift (release for a mini-turbo), N mutes. P or Esc pauses.',
   controlsTouch: 'Controls: the kart accelerates by itself; touch the left or right side to steer and tap the item button to use it.',
   canvasLabel: 'Dream Karts game',
   game: {
@@ -55,6 +56,7 @@ export const en = {
     pickHint: '← → racer, ↑ ↓ vehicle, M mode, Enter to race',
     pickHintTouch: 'Tap racer, vehicle and mode; tap Race',
     go: 'Race',
+    drift: 'Drift',
     noWebgl: 'This browser cannot show 3D (WebGL).',
     ready: 'Ready…',
     goNow: 'Go!',
