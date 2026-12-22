@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TRACK, LAPS, createGame, choose, startRace, step, aiInput, isPaused, setPaused, feedbackEvents, project } from '../src/game/kart-racer/logic.js';
+import { TRACK, LAPS, createGame, choose, startRace, step, aiInput, isPaused, setPaused, feedbackEvents, driftLevel, project } from '../src/game/kart-racer/logic.js';
 import { es, en } from '../src/game/kart-racer/strings.js';
 import { hintFor } from '../src/game/input-mode.js';
 
@@ -197,7 +197,7 @@ test('feedbackEvents reports the player boost, hit, pickup and lap', () => {
   assert.equal(feedbackEvents(a, b).pickup, true);
   b.race.karts[0].spin = 1;
   assert.equal(feedbackEvents(a, b).hit, true);
-  assert.deepEqual(feedbackEvents(a, a), { pickup: false, hit: false, boost: false, lap: false });
+  assert.deepEqual(feedbackEvents(a, a), { pickup: false, hit: false, boost: false, lap: false, miniTurbo: false });
 });
 
 test('the strings have the same keys in Spanish and English and both touch hints exist', () => {
@@ -216,4 +216,105 @@ test('vendored three.js ships its MIT license and a relative import of its core'
   assert.match(lic, /Copyright/);
   const mod = await readFile(new URL('three.module.js', dir), 'utf8');
   assert.match(mod, /from\s*"\.\/three\.core\.js"/);
+});
+
+// ---- Drift + mini-turbo ----
+const fast = () => { // trial race at the green light, kart at 80% of its top speed
+  const s = run(start({ mode: 'trial' }), 3.1, () => ({}));
+  player(s).speed = player(s).vehicle.stats.topSpeed * 0.8;
+  return s;
+};
+const drifting = (charge) => { // a kart already mid-drift with `charge` seconds banked
+  const s = fast();
+  Object.assign(player(s), { drift: 1, driftCharge: charge });
+  return s;
+};
+const DRIFT = { throttle: 1, steer: 1, drift: true };
+
+test('drifting needs drift held, steering and speed; it remembers the direction and charges', () => {
+  const s = fast();
+  assert.equal(player(s).drift, 0);
+  assert.equal(player(s).driftCharge, 0);
+  assert.equal(player(step(s, { throttle: 1, steer: 1 }, 0.05)).drift, 0);
+  assert.equal(player(step(s, { throttle: 1, steer: 0, drift: true }, 0.05)).drift, 0);
+  const slow = structuredClone(s);
+  player(slow).speed = player(slow).vehicle.stats.topSpeed * 0.3;
+  assert.equal(player(step(slow, { ...DRIFT, throttle: 0 }, 0.05)).drift, 0);
+  const left = step(s, { ...DRIFT, steer: -1 }, 0.05);
+  assert.equal(player(left).drift, -1);
+  assert.ok(player(left).driftCharge > 0);
+  assert.equal(player(step(s, DRIFT, 0.05)).drift, 1);
+});
+
+test('a drift turns tighter than the same steering without drift', () => {
+  const s = fast();
+  const a = player(step(s, { throttle: 1, steer: 1 }, 0.05));
+  const b = player(step(s, DRIFT, 0.05));
+  assert.ok(player(s).heading - b.heading > player(s).heading - a.heading);
+});
+
+test('a short drift gives no boost', () => {
+  const s = step(drifting(0.5), { throttle: 1, steer: 1 }, 0.05);
+  assert.equal(player(s).drift, 0);
+  assert.equal(player(s).driftCharge, 0);
+  assert.equal(player(s).boost, 0);
+});
+
+test('a drift of a second or more releases a mini-turbo that lifts speed above top speed', () => {
+  let s = step(drifting(1.02), { throttle: 1, steer: 0 }, 0.05);
+  assert.ok(player(s).boost >= 0.8 && player(s).boost < 1.4);
+  assert.equal(player(s).driftCharge, 0);
+  s = run(s, 0.7, bot);
+  assert.ok(player(s).speed > player(s).vehicle.stats.topSpeed);
+});
+
+test('two seconds of drift give a longer boost than one second', () => {
+  const one = step(drifting(1.02), { throttle: 1, steer: 0 }, 0.05);
+  const two = step(drifting(2.02), { throttle: 1, steer: 0 }, 0.05);
+  assert.ok(player(two).boost > player(one).boost);
+});
+
+test('slowing under 40% of top speed ends the drift', () => {
+  const s = drifting(1.5);
+  player(s).speed = player(s).vehicle.stats.topSpeed * 0.2;
+  const n = step(s, { ...DRIFT, throttle: 0 }, 0.05);
+  assert.equal(player(n).drift, 0);
+  assert.equal(player(n).driftCharge, 0);
+});
+
+test('a spin-out during a drift gives no boost', () => {
+  const s = drifting(2.5);
+  player(s).spin = 1;
+  const n = step(s, { throttle: 1, steer: 0 }, 0.05);
+  assert.equal(player(n).boost, 0);
+  assert.equal(player(n).drift, 0);
+  assert.equal(player(n).driftCharge, 0);
+});
+
+test('leaving the track during a drift cancels it with no boost', () => {
+  const s = drifting(2.5);
+  const p = TRACK.points[player(s).index];
+  Object.assign(player(s), { x: p.x + p.nx * 14, z: p.z + p.nz * 14 });
+  const n = step(s, { throttle: 1, steer: 0 }, 0.05);
+  assert.equal(player(n).boost, 0);
+  assert.equal(player(n).drift, 0);
+});
+
+test('feedbackEvents flags a mini-turbo and driftLevel grades the charge', () => {
+  const a = drifting(1.2);
+  const b = step(a, { throttle: 1, steer: 0 }, 0.05);
+  assert.equal(feedbackEvents(a, b).miniTurbo, true);
+  assert.equal(feedbackEvents(a, a).miniTurbo, false);
+  assert.deepEqual([0, 0.99, 1, 1.99, 2, 3].map((driftCharge) => driftLevel({ driftCharge })), [0, 0, 1, 1, 2, 2]);
+});
+
+test('rivals never drift, and drift state stays plain and pure', () => {
+  const s = start();
+  assert.ok(s.race.karts.every((k) => k.drift === 0 && k.driftCharge === 0));
+  assert.ok(s.race.karts.slice(1).every((k) => !('drift' in aiInput(s, k))));
+  const d = drifting(1);
+  const copy = structuredClone(d);
+  const n1 = step(d, DRIFT, 0.05);
+  assert.deepEqual(d, copy);
+  assert.deepEqual(step(d, DRIFT, 0.05), n1);
 });

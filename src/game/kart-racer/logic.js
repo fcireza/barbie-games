@@ -12,6 +12,9 @@ const SPIN_TIME = 1.1;
 const ITEMS = ['turbo', 'shell', 'banana'];
 const RIVAL_VEHICLES = ['kart', 'bike', 'float'];
 const RIVAL_SKILL = [0.93, 0.88, 0.97];
+const DRIFT_START = 0.6; // fraction of top speed needed to start a drift
+const DRIFT_END = 0.4; // below this fraction the drift ends
+const DRIFT_TURN = 1.35;
 const GRID_START = 12; // track sample of the front row
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -97,7 +100,7 @@ function makeKart(id, racerId, vehicleId, slot, extra = {}) {
     id, racerId, name: racer.name, palette: racer.palette, vehicle: racer.vehicle,
     x: p.x + p.nx * lat, z: p.z + p.nz * lat, heading: Math.atan2(p.tx, p.tz),
     speed: 0, lap: 0, index, s: p.s, progress: p.s, place: 1,
-    boost: 0, spin: 0, invuln: 0, item: null, itemHold: 0, offTrack: false,
+    boost: 0, drift: 0, driftCharge: 0, spin: 0, invuln: 0, item: null, itemHold: 0, offTrack: false,
     finished: false, finishTime: null, skill: 1, lane: 0, ...extra,
   };
 }
@@ -142,7 +145,23 @@ function spinOut(k) {
   k.spin = SPIN_TIME;
   k.invuln = SPIN_TIME + 1.2;
   k.boost = 0;
+  k.drift = 0;
+  k.driftCharge = 0;
   return true;
+}
+
+// Drift: hold drift while steering fast to bank charge; releasing it pays out a mini-turbo.
+function updateDrift(k, c, dt) {
+  const top = k.vehicle.stats.topSpeed;
+  const ok = k.spin <= 0 && !k.offTrack && !k.finished;
+  if (k.drift !== 0 && (!c.drift || !ok || k.speed < top * DRIFT_END)) {
+    if (ok) k.boost = Math.max(k.boost, k.driftCharge >= 2 ? 1.4 : k.driftCharge >= 1 ? 0.8 : 0);
+    k.drift = 0;
+    k.driftCharge = 0;
+  } else if (k.drift === 0 && c.drift && ok && c.steer && k.speed >= top * DRIFT_START) {
+    k.drift = Math.sign(c.steer);
+  }
+  if (k.drift !== 0) k.driftCharge += dt;
 }
 
 function driveKart(k, c, dt) {
@@ -152,6 +171,7 @@ function driveKart(k, c, dt) {
   k.invuln = Math.max(0, k.invuln - dt);
   k.itemHold = k.item ? k.itemHold + dt : 0;
   k.offTrack = Math.abs(project(k.x, k.z).lateral) > TRACK.width / 2;
+  updateDrift(k, c, dt);
   const cap = v.topSpeed * k.skill * (k.boost > 0 ? 1.5 : 1) * (k.offTrack ? 0.5 : 1);
   if (k.spin > 0) {
     k.speed *= Math.max(0, 1 - 3 * dt);
@@ -162,7 +182,8 @@ function driveKart(k, c, dt) {
     else k.speed = Math.max(0, k.speed - 10 * dt);
     if (c.brake) k.speed -= v.accel * 2 * dt;
     k.speed = Math.max(-8, k.speed);
-    k.heading -= clamp(c.steer ?? 0, -1, 1) * (1.1 + v.grip * 0.14) * clamp(k.speed / 10, -1, 1) * dt; // steer +1 = right
+    const steer = k.drift ? k.drift * (0.6 + 0.4 * clamp(clamp(c.steer ?? 0, -1, 1) * k.drift, 0, 1)) * DRIFT_TURN : clamp(c.steer ?? 0, -1, 1);
+    k.heading -= steer * (1.1 + v.grip * 0.14) * clamp(k.speed / 10, -1, 1) * dt; // steer +1 = right
   }
   if (k.speed > cap) k.speed = Math.max(cap, k.speed - 50 * dt);
   k.x += Math.sin(k.heading) * k.speed * dt;
@@ -255,7 +276,7 @@ export function step(state, input = {}, dt = 0) {
   }
   updateWorld(s, dt);
   for (const k of r.karts) {
-    if (!k.finished && k.lap >= LAPS) { k.finished = true; k.finishTime = r.time; r.finishCount += 1; k.place = r.finishCount; }
+    if (!k.finished && k.lap >= LAPS) { k.finished = true; k.finishTime = r.time; k.drift = 0; k.driftCharge = 0; r.finishCount += 1; k.place = r.finishCount; }
   }
   const order = [...r.karts].sort((a, b) => (b.finished - a.finished) || (a.finished ? a.place - b.place : b.progress - a.progress));
   order.forEach((k, i) => { k.place = i + 1; });
@@ -273,8 +294,10 @@ export function step(state, input = {}, dt = 0) {
 export function feedbackEvents(before, after) {
   const a = before.race?.karts[0];
   const b = after.race?.karts[0];
-  if (!a || !b || before.status === 'select') return { pickup: false, hit: false, boost: false, lap: false };
-  return { pickup: !a.item && Boolean(b.item), hit: a.spin <= 0 && b.spin > 0, boost: a.boost <= 0 && b.boost > 0, lap: b.lap > a.lap };
+  if (!a || !b || before.status === 'select') return { pickup: false, hit: false, boost: false, lap: false, miniTurbo: false };
+  return { miniTurbo: a.driftCharge >= 1 && b.driftCharge === 0 && b.boost > a.boost, pickup: !a.item && Boolean(b.item), hit: a.spin <= 0 && b.spin > 0, boost: a.boost <= 0 && b.boost > 0, lap: b.lap > a.lap };
 }
+
+export const driftLevel = (kart) => (kart.driftCharge >= 2 ? 2 : kart.driftCharge >= 1 ? 1 : 0);
 
 export const formatTime = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
