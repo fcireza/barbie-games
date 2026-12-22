@@ -75,7 +75,7 @@ test('an emulator loads ahead of the click unless the visitor saves data or the 
 // A page with emulator players; `near` reports a player as close to the screen, `observed` lists the watched ones.
 function playerPage(count, connection) {
   const page = { observed: [], near: null, focused: 0 };
-  const el = (extra = {}) => Object.assign(new EventTarget(), { hidden: false, dataset: {}, setAttribute() {}, focus() {}, querySelector: () => null }, extra);
+  const el = (extra = {}) => Object.assign(new EventTarget(), { hidden: false, dataset: {}, setAttribute() {}, removeAttribute() {}, focus() {}, querySelector: () => null }, extra);
   page.players = Array.from({ length: count }, (_, i) => {
     const parts = { '.poster-play': el(), '.poster-status': el(), '.poster-slow': el(), '.poster-open': el() };
     const poster = el({ dataset: { loading: 'Loading' }, querySelector: (s) => parts[s] });

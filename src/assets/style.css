@@ -156,6 +156,7 @@ html.menu-open { overflow: hidden; }
   .game-poster[data-state='loading'] .poster-status::before { animation: poster-spin 0.9s linear infinite; }
   .player-poster { transition: opacity 0.3s ease; }
   .poster-progress span { width: 40%; animation: poster-slide 1.2s ease-in-out infinite alternate; }
+  .poster-progress[data-percent] span { animation: none; transition: width 0.2s linear; }
   .back a { transition: background-color 0.15s ease, transform 0.15s ease; }
   .back a:hover, .back a:focus-visible { transform: translateX(-3px); }
   .bar { transition: transform 0.18s, opacity 0.18s; }
@@ -281,6 +282,7 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 .player-poster[data-state='running'] { opacity: 0; pointer-events: none; }
 .poster-progress { display: none; width: 100%; height: 6px; border-radius: 999px; overflow: hidden; background: var(--tint); }
 .game-poster[data-state='loading'] .poster-progress { display: block; }
+.poster-status[data-percent]::after { content: ' ' attr(data-percent) '%'; }
 .poster-progress span { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--accent); }
 @keyframes poster-slide { from { transform: translateX(0); } to { transform: translateX(150%); } }
 .game-frame p.poster-slow, .player-poster p.poster-slow { max-width: none; margin: 0; color: var(--ink); font-size: 0.95rem; }

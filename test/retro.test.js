@@ -41,7 +41,7 @@ test('the console page reaches only our site and the Archive, and has no inline 
 });
 
 // Runs the console page without EmulatorJS; returns the page, what it asked for and what it told the page around it.
-async function run(search, { movie = async () => new Response('ROM'), touch = false } = {}) {
+async function run(search, { movie = async () => new Response('ROM'), touch = false, play = true } = {}) {
   const out = { sent: [], asked: [], script: null };
   const game = {};
   const win = Object.assign(new EventTarget(), {
@@ -50,7 +50,9 @@ async function run(search, { movie = async () => new Response('ROM'), touch = fa
     location: { search, origin: 'https://site.test' },
     fetch: (url) => { out.asked.push(url); return movie(url); },
     File,
-    parent: { postMessage: (data, origin) => out.sent.push([data, origin]) },
+    parent: { postMessage: (data, origin) => {
+      if (data === 'player:hello') { if (play) out.play(); } else if (data.progress === undefined) out.sent.push([data, origin]);
+    } },
     document: {
       baseURI: 'https://site.test/retro/',
       body: { dataset: { emulator: '../emulatorjs/1.0.0/loader.js' }, append: (el) => { out.script = el; } },
@@ -58,13 +60,15 @@ async function run(search, { movie = async () => new Response('ROM'), touch = fa
       querySelector: (s) => (s === '#game' ? game : s === '#game .ejs_error_text' && out.error ? {} : null),
     },
   });
-  await playRetro(win);
+  out.play = () => win.dispatchEvent(Object.assign(new Event('message'), { data: 'player:play', source: win.parent, origin: 'https://site.test' }));
+  const played = playRetro(win);
+  if (play) await played; else await new Promise((resolve) => setTimeout(resolve, 20));
   return Object.assign(out, { win });
 }
 
 test('the console page hands the cartridge to EmulatorJS and reports when the game starts', async () => {
   const { win, asked, script, sent } = await run('?game=barbie_groovy-games&lang=es');
-  assert.deepEqual(asked, ['https://site.test/emulatorjs/1.0.0/cores/mgba-wasm.data', cartridge('barbie_groovy-games').url]);
+  for (const url of ['https://site.test/emulatorjs/1.0.0/cores/mgba-wasm.data', 'https://site.test/emulatorjs/1.0.0/emulator.min.js', cartridge('barbie_groovy-games').url]) assert.equal(asked.filter((u) => u === url).length, 1, url);
   assert.equal(script.src, 'https://site.test/emulatorjs/1.0.0/loader.js');
   assert.equal(win.EJS_core, 'mgba');
   assert.equal(win.EJS_controlScheme, 'gba');
@@ -88,6 +92,15 @@ test('the console page reports a failure when the game is not listed, its cartri
 test('the frame adapts: all the room of a touch screen for the controls, the whole screen in fullscreen', () => {
   assert.match(css, /@media \(pointer: coarse\) \{\n  \.player\[data-own='retro'\][^@]*\.player\[data-own='retro'\] iframe[^{]*\{ aspect-ratio: auto; height: min\(/);
   assert.match(css, /\.player\[data-own\]:fullscreen iframe, \.player\[data-own\]\.is-fullscreen iframe \{ width: 100vw; height: 100dvh; aspect-ratio: auto; \}/);
+});
+
+test('the console page gets the game ready and starts the emulator only on Play', async () => {
+  const page = await run('?game=barbie-game-girl', { play: false });
+  assert.ok(page.asked.includes(cartridge('barbie-game-girl').url));
+  assert.equal(page.script, null);
+  page.play();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(page.script);
 });
 
 test('a touch screen gets the touch controls, and only a touch screen', async () => {

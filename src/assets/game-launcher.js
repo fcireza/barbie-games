@@ -1,6 +1,6 @@
 // Start screen of the games: Play imports the game module (data-game-module) and the poster goes away once the
 // first frame is drawn. Thin DOM wiring with no test harness (the rules are in launcher-state.js, the markup in site.test.js).
-import { PLAYER_FAILED, PLAYER_READY } from './player-messages.js';
+import { PLAYER_FAILED, PLAYER_HELLO, PLAYER_PLAY, PLAYER_READY } from './player-messages.js';
 import { GIVE_UP_MS, SLOW_MS, nextState, shouldPreload } from './launcher-state.js';
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -9,8 +9,8 @@ const FADE_MS = 300;
 
 // A catalog player (figure.player): start() sets the iframe src from data-src, the poster stays over it until the iframe
 // fires load, then fades out; Stop clears the src and brings the poster back. Cross-origin failures cannot be detected,
-// so there is no error path, only the slow-load hint after SLOW_MS. Returns { start(byUser), halt(), active() }; only the user's own start moves
-// the focus. `players` are all the players of the page: one runs at a time.
+// so there is no error path, only the slow-load hint after SLOW_MS. Returns { start(byUser), prepare(), halt(), active() }; only the user's
+// own start moves the focus. `players` are all the players of the page: one runs at a time.
 function initPlayer(figure, win, players) {
   const poster = figure.querySelector(':scope > .player-poster');
   const iframe = figure.querySelector(':scope > iframe[data-src]');
@@ -20,6 +20,7 @@ function initPlayer(figure, win, players) {
   const status = poster.querySelector('.poster-status');
   const slow = poster.querySelector('.poster-slow');
   const open = poster.querySelector('.poster-open');
+  const bar = poster.querySelector('.poster-progress');
   let state = 'idle';
   let slowTimer = 0;
   let giveUpTimer = 0;
@@ -40,6 +41,17 @@ function initPlayer(figure, win, players) {
       slow.hidden = true;
       open.hidden = true;
     }
+    showProgress();
+  };
+
+  // How much of the game has arrived. The percent is drawn from an attribute, so a screen reader is not told every step.
+  const showProgress = () => {
+    const known = state === 'loading' && progress > 0;
+    for (const el of [status, bar]) {
+      if (known) el?.setAttribute('data-percent', progress);
+      else el?.removeAttribute('data-percent');
+    }
+    if (bar) bar.firstElementChild.style.width = known ? `${progress}%` : '';
   };
 
   const start = (byUser) => {
@@ -51,13 +63,14 @@ function initPlayer(figure, win, players) {
     win.clearTimeout(fadeTimer);
     send('play');
     poster.hidden = false;
-    ownPlayer = Boolean(fallback);
-    iframe.src = iframe.dataset.src;
+    if (!frame) load();
+    else if (frame === 'greeted') tellPlay();
     slowTimer = win.setTimeout(() => {
       slow.hidden = false;
       open.hidden = false;
     }, SLOW_MS);
-    if (ownPlayer) giveUpTimer = win.setTimeout(useFallback, GIVE_UP_MS);
+    if (frame === 'failed') useFallback();
+    else if (ownPlayer) giveUpTimer = win.setTimeout(useFallback, GIVE_UP_MS);
   };
   play.addEventListener('click', () => start(true));
 
@@ -68,10 +81,19 @@ function initPlayer(figure, win, players) {
     fadeTimer = win.setTimeout(() => { poster.hidden = true; }, calm ? 0 : FADE_MS);
     if (takeFocus) iframe.focus();
   };
-  // Our own players (data-fallback) load long before their game, so they say when it is ready. If it cannot play, the
-  // Archive's player takes its place.
+  // Our own players (data-fallback) load long before their game: they greet, get it ready, start it when told to and say
+  // when it runs. If it cannot play, the Archive's player takes its place.
   const { fallback } = iframe.dataset;
   let ownPlayer = false;
+  let frame = ''; // the page in the iframe: '' none, 'loading', and for our own players 'greeted' or 'failed'
+  let progress = 0;
+  const load = () => {
+    ownPlayer = Boolean(fallback);
+    frame = 'loading';
+    progress = 0;
+    iframe.src = iframe.dataset.src;
+  };
+  const tellPlay = () => iframe.contentWindow.postMessage(PLAYER_PLAY, win.location.origin);
   const useFallback = () => {
     ownPlayer = false;
     iframe.src = fallback;
@@ -79,11 +101,18 @@ function initPlayer(figure, win, players) {
   iframe.addEventListener('load', () => { if (!ownPlayer) ready(); });
   if (fallback) {
     win.addEventListener('message', (event) => {
-      if (!ownPlayer || state !== 'loading' || event.source !== iframe.contentWindow || event.origin !== win.location.origin) return;
+      if (!ownPlayer || state === 'running' || event.source !== iframe.contentWindow || event.origin !== win.location.origin) return;
       if (event.data === PLAYER_READY) ready();
-      else if (event.data === PLAYER_FAILED) {
+      else if (event.data === PLAYER_HELLO) {
+        frame = 'greeted';
+        if (state === 'loading') tellPlay();
+      } else if (event.data === PLAYER_FAILED) {
+        frame = 'failed';
         win.clearTimeout(giveUpTimer);
-        useFallback();
+        if (state === 'loading') useFallback();
+      } else if (Number.isFinite(event.data?.progress)) {
+        progress = event.data.progress;
+        showProgress();
       }
     });
   }
@@ -91,6 +120,8 @@ function initPlayer(figure, win, players) {
   const halt = () => {
     win.clearTimeout(fadeTimer);
     iframe.removeAttribute('src');
+    frame = '';
+    progress = 0;
     send('stop');
     poster.hidden = false;
   };
@@ -98,18 +129,23 @@ function initPlayer(figure, win, players) {
     halt();
     play.focus();
   });
-  const player = { start, halt, active: () => state !== 'idle' };
+  // Gets the game ready without showing or starting anything. The Archive's player cannot: loading it is starting it.
+  const prepare = () => {
+    if (!fallback) start(false);
+    else if (!frame && !started) load();
+  };
+  const player = { start, prepare, halt, active: () => state !== 'idle' };
   return player;
 }
 
-// The Archive's page takes seconds to load and then asks for a click of its own, so the first player of a page starts
-// loading when it comes near the screen: the visitor finds it ready and clicks once.
+// Almost all the wait is the Archive sending the game, or its own page, so the first player of a page gets ready when it
+// comes near the screen, while the visitor reads.
 function preloadPlayer(figure, player, win) {
   if (!player || typeof win.IntersectionObserver !== 'function' || !shouldPreload(win.navigator.connection)) return;
   const observer = new win.IntersectionObserver((entries) => {
     if (!entries.some((entry) => entry.isIntersecting)) return;
     observer.disconnect();
-    player.start(false);
+    player.prepare();
   }, { rootMargin: '50% 0px' });
   observer.observe(figure);
 }
@@ -119,8 +155,7 @@ export function initGameLauncher(doc) {
   [...doc.querySelectorAll('figure.player')].forEach((figure, i) => {
     const player = initPlayer(figure, doc.defaultView, players);
     if (player) players.push(player);
-    // A game in our own player starts at once, with sound: it waits for Play.
-    if (i === 0 && !figure.querySelector(':scope > iframe[data-src]')?.dataset.fallback) preloadPlayer(figure, player, doc.defaultView);
+    if (i === 0) preloadPlayer(figure, player, doc.defaultView);
   });
   const frame = doc.getElementById('game');
   const poster = frame?.querySelector('.game-poster');

@@ -2,10 +2,10 @@
 // around it (game-launcher.js) when the game starts or cannot play. EmulatorJS reads its options from window.EJS_*.
 import { cartridge } from '../catalog/retro.js';
 import { download } from './download.js';
-import { PLAYER_FAILED, PLAYER_READY } from './player-messages.js';
+import { PLAYER_FAILED, PLAYER_READY, connect } from './player-messages.js';
 
 export async function playRetro(win) {
-  const tell = (message) => win.parent.postMessage(message, win.location.origin);
+  const { tell, play } = connect(win);
   const params = new URLSearchParams(win.location.search);
   const game = cartridge(params.get('game'));
   if (!game) return tell(PLAYER_FAILED);
@@ -15,9 +15,10 @@ export async function playRetro(win) {
   // The page around it focuses this frame after Play; the emulator only hears the keyboard on its own element.
   win.addEventListener('focus', () => win.EJS_emulator?.elements?.parent?.focus());
   try {
-    // The engine and the cartridge travel together; the emulator then finds the engine in the browser cache.
-    win.fetch(`${data}cores/${game.core}-wasm.data`).catch(() => {});
-    const rom = await download(game.url, win.fetch.bind(win));
+    // The emulator and the cartridge travel together; the emulator then finds its files in the browser cache.
+    for (const file of [`cores/${game.core}-wasm.data`, 'emulator.min.js', 'emulator.min.css', 'compression/extract7z.js']) win.fetch(data + file).catch(() => {});
+    const rom = await download(game.url, win, (progress) => tell({ progress }));
+    await play;
     // An error only shows as a text inside the emulator.
     const errors = new win.MutationObserver(() => {
       if (!doc.querySelector('#game .ejs_error_text')) return;
