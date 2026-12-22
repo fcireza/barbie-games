@@ -14,6 +14,8 @@ Slug `kart-racer`, tenth original game.
 - S8: Overdrive pass budget (up to 16 build-play-improve passes); local commits only, no push/PR; CC0-only external assets (credit in the repo); Chrome headless, /tmp scratch, dev deps and subagents granted.
 - S9: "quiero tener una version similar a mario kart funcional": drifting with a mini-turbo, sound, several tracks, smarter rivals with fair item odds, a results/podium screen, richer 3D look, touch/gamepad input.
 
+- S10: "mejoralo visualmente y usa las mascotas propias": the drivers are the repo's own pets Barbie, Lula and Milo (three racers, replacing Lumi/Tao and the two-character rule of S1/S4), drawn in 3D as sprites with the existing canvas character renderer and each pet's saved wardrobe look; the game looks visibly better (sky, scenery, start arch, lighting).
+
 ## Tasks
 - [x] T1 (S2,S4,S5) vehicle + racer factories with tests. Commit: 45afa02
 - [x] T2 (S6) pure race logic: track, physics, laps, AI, items, time trial, with tests. Commit: 5bd88bc
@@ -29,6 +31,10 @@ Slug `kart-racer`, tenth original game.
 - [x] T12 (S9) touch buttons + gamepad (unit-tested; not run on a real device). Commit: c49f36e
 - [ ] T13 playtest passes with Chrome CDP, fixes, final verify
 
+- [ ] T14 (S10) pets as racers: racers.js from the shared characters, rivals, select/results art, driver sprites in world.js
+- [ ] T15 (S10) scenery polish module (sky dome, clouds, hills, start arch, banners)
+- [ ] T16 (S10) integrate, browser check, verify
+
 ## Log
 - L1: usando la skill game* prepara una rama con un juego estilo mario kart con dos personaje solamente, aplica un factory para los vehiculos, y otro para los personajes
 - L2: three.js 3D real; Barbie y Ken; 3 tipos y cada personaje elige; alcance: "Las tres opciones"
@@ -37,3 +43,5 @@ Slug `kart-racer`, tenth original game.
 - L5: answers: local commits only; Overdrive (16 passes); CC0/public-domain assets allowed; Chrome headless+server, /tmp, pnpm dev deps, subagents granted.
 - L6: Decision: the 3D drivers are modelled in code, so they are original characters (Lumi, Tao) instead of Barbie and Ken; one data change in racers.js to revisit.
 - L7: Final independent verification passed (all S met). Open gaps: real finish + podium in a browser, touch/gamepad device test, audio by ear.
+- L8: mejoralo visualmente y usa las mascotas propias
+- L9: answers: las tres (Barbie, Lula y Milo); su dibujo real como sprite (look del Vestidor de Patitas).
