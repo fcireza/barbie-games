@@ -108,7 +108,7 @@ function leaves(g, cx, by, w, h, color) {
 const PAINT = {
   'sala:plant': (g, r) => {
     const cx = r.x + r.w / 2;
-    leaves(g, cx, r.y + r.h * 0.62, r.w, r.h * 1.1, '#4caf6a');
+    leaves(g, cx, r.y + r.h * 0.62, r.w, r.h * 0.62, '#4caf6a'); // leaves top out at the rect's top edge
     poly(g, [[cx - r.w * 0.3, r.y + r.h * 0.6], [cx + r.w * 0.3, r.y + r.h * 0.6], [cx + r.w * 0.22, r.y + r.h], [cx - r.w * 0.22, r.y + r.h]], '#e07a5f', '#b2552f');
   },
   'sala:picture': (g, r) => {

@@ -58,7 +58,7 @@ pet; publish style-chests first). Commits stay local until the user asks for a p
 - [x] T33 (S8-S10) First playable slice: canvas game with Sala and Cocina, the pet through `rig.js`, needs HUD, feed and pet interactions, the offline summary, registration as the 9th game. Commit: e3d099c, de4f451
 - [ ] T34 (loop) game-loop passes (Arcade, up to 8): play, find the weakest part, change, replay; journal below. Commit: -
 - [x] T36 (loop pass 1) Behaviour state machine so the pet lives: `behavior.js`, rig poses, floor rectangle. Commit: 91cf8a2
-- [ ] T37 (loop pass 2) Hearts shop that decorates the house: `shop.js`, optional `owned` in the save, shop panel, props per room. Commit: -
+- [x] T37 (loop pass 2) Hearts shop that decorates the house: `shop.js`, optional `owned` in the save, shop panel, props per room. Commit: cd9b45e + plant preview fix
 - [x] T35 Bano and Dormitorio rooms (the clean need was unrecoverable), gendered Spanish for Milo, a cancel on the adoption pick, 4-room bar layout. Commit: 0b70a79
 
 ## Log
@@ -89,3 +89,9 @@ pet; publish style-chests first). Commits stay local until the user asks for a p
 - Replay (real Chrome, page clock forced to 14:00 because at night she sleeps by schedule): Sala, she moved and changed facing between frames; hungry Cocina, she walks to the bowl and waits beside it (tail against the bowl: the body is kept clear of the object by design, and a try to move her closer broke 5 layout tests, so it was reverted); a tap on empty floor makes her trot there; no console errors.
 - Simulation: 66% of time idle or resting (calm), about 4.8 direction flips a minute, 5-6 s to the bowl from far.
 - Budget used: 1 of 8. Next: P2 hearts shop.
+
+### Pass 2 (kept): hearts shop (P2)
+- Change: `shop.js` (12 decor items, 3 per room, prices 6/12/24 after the economy simulation: all 12 in 11-18 days, never more than 3 days without a purchase), optional `owned` in the save (VERSION stays 1; the exact v0.13.0 save shape loads; adopting another pet keeps the house but not the hearts), bag button + panel (keys S, arrows, Enter, Esc; touch targets >= ts), props drawn in each room, hint with the next goal, green dot when something is affordable. 720 tests (+21).
+- Replay (real Chrome, clock at 14:00): the panel opens, two purchases took hearts 20 -> 2, props appeared in the Sala, the save held `owned`, no console errors. Defect found and fixed: the plant preview overflowed its card by half its height (leaves painted above the rect); all 12 cards re-checked visually in the four rooms.
+- Not verified: a real phone, the panel at 320 px wide (covered by the layout sweep tests only).
+- Budget used: 2 of 8. Next: P3 sound.
