@@ -1,6 +1,6 @@
 // Cloud Glide: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
 import { sparkle, heart } from '../dog.js';
-import { fitCanvas, createBaker, fitLabel, roundRect, drawTitle, drawHint, drawPickCard, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, roundRect, drawTitle, drawHint, drawPickCard, DISPLAY_FONT } from '../art.js';
 import { drawConfetti } from '../scenes.js';
 import { drawWorld, drawPillars, drawStar, drawHalo, drawTrail, drawDizzy, drawHurt, drawPlaque, paintStar } from './sky.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
@@ -12,7 +12,7 @@ import {
 } from './logic.js';
 import { bindPause } from '../pause.js';
 import { easeOutCubic, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from '../feel.js';
-import { measureReserve } from '../safe-area.js';
+import { createGameRuntime } from '../runtime.js';
 import { createInputMode } from '../input-mode.js';
 
 const MAX_DT = 0.05;
@@ -267,10 +267,9 @@ function start() {
   };
   const age = (list, life, dt) => list.map((p) => ({ ...p, age: p.age + dt })).filter((p) => p.age < life);
 
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = Math.min(MAX_DT, (now - last) / 1000);
-    last = now;
+  let clock = 0; // animation time: it waits while the loop sleeps, so nothing jumps on resume
+  const update = (dt, now) => {
+    clock += dt;
     const held = pointerDown || RISE_KEYS.some((k) => keys.has(k));
     const before = state;
     state = step(state, { rise: isRising({ held, sinceDown: (now - downAt) / 1000 }), pause: pausePressed }, hitStop.update(dt));
@@ -282,17 +281,20 @@ function start() {
     fx.sparks = age(fx.sparks, SPARK_SECONDS, dt);
     fx.shake = shakeOffset(trauma, now / 1000, SHAKE_PX);
     fx.flash = easeOutCubic(flashLeft / FLASH_SECONDS);
-    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
-    reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); } // P/Esc/tap, game over, restart
     if (state.best > savedBest) {
       savedBest = state.best;
       writeBest(storage, savedBest);
     }
-    render(ctx, state, shownStrings(strings, input, HINT_KEYS), chosen, now / 1000, looks, fx);
-    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  const draw = (now, view) => {
+    baker.setScale(view.scale);
+    reserve = view.reserveRight;
+    render(ctx, state, shownStrings(strings, input, HINT_KEYS), chosen, clock, looks, fx);
+  };
+  // Pausing lets the last popup, spark, shake and flash finish; then the picture is still.
+  const idle = () => isPaused(state) && !fx.popups.length && !fx.sparks.length && trauma === 0 && flashLeft === 0;
+  createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle, maxDt: MAX_DT }).start();
 }
 
 if (typeof document !== 'undefined') start();

@@ -5,8 +5,8 @@ import { pickLayout } from '../characters/pick.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
-import { measureReserve, measureReserveBottom } from '../safe-area.js';
-import { fitCanvas, createBaker, fitLabel, drawTitle, drawPickCard, drawPanel, drawButton, drawHint, drawMotes, roundRect, DISPLAY_FONT } from '../art.js';
+import { createGameRuntime } from '../runtime.js';
+import { createBaker, fitLabel, drawTitle, drawPickCard, drawPanel, drawButton, drawHint, drawMotes, roundRect, DISPLAY_FONT } from '../art.js';
 import { paintAtelier, paintEasel, paintPot, paintBowlBack, paintBowlFront, drawLiquid, drawDrop, drawStroke, splat } from './atelier.js';
 import { createInputMode, hintFor } from '../input-mode.js';
 import {
@@ -440,8 +440,8 @@ function start() {
     g.hover = g.screen === 'play' && !isPaused() && e.pointerType !== 'touch' ? hitAt(e) : onWon && e.pointerType !== 'touch' ? 'change' : null;
     canvas.style.cursor = g.hover ? 'pointer' : '';
   });
-  canvas.addEventListener('pointerleave', () => { g.hover = null; canvas.style.cursor = ''; });
-  window.addEventListener('blur', () => { g.hover = null; g.pressed = {}; }); // nothing stays lit or squashed when focus leaves
+  canvas.addEventListener('pointerleave', () => { g.hover = null; canvas.style.cursor = ''; runtime.wake(); });
+  window.addEventListener('blur', () => { g.hover = null; g.pressed = {}; runtime.wake(); }); // nothing stays lit or squashed when focus leaves
   canvas.addEventListener('pointerdown', (e) => {
     if (isPaused()) {
       resume();
@@ -461,13 +461,10 @@ function start() {
     else pickDog();
   });
 
-  let last = performance.now();
   let clock = 0; // game time: stands still while paused so the animations freeze
-  const frame = (now) => {
-    const dt = isPaused() ? 0 : Math.min(MAX_DT, (now - last) / 1000);
-    last = now;
+  const update = (elapsed) => {
+    const dt = isPaused() ? 0 : elapsed;
     clock += dt;
-    const time = clock;
     g.flash = Math.max(0, g.flash - dt * 0.8);
     for (const k of Object.keys(g.pressed)) g.pressed[k] = Math.max(0, g.pressed[k] - dt);
     if (g.drop) {
@@ -499,9 +496,12 @@ function start() {
     v.color = blendHex(v.from, v.to, v.t);
     v.level = approach(v.level, mixed ? 26 + POTS.reduce((n, p) => n + g.s.bowl[p], 0) * 9 : 0, dt, g.stir > 0 ? 3 : 10); // a mix drains as it swirls
     touch = mode.touch();
-    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
-    foot = measureReserveBottom(root, canvas);
-    reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
+  };
+  const draw = (now, view) => {
+    const time = clock;
+    baker.setScale(view.scale);
+    foot = view.reserveBottom;
+    reserve = view.reserveRight;
     if (g.screen === 'select') drawSelect(ctx, strings, chosen, time, looks, g.reduced);
     else if (g.screen === 'play') drawWorkshop(ctx, g, strings, time);
     else drawWon(ctx, g, strings, time);
@@ -509,9 +509,10 @@ function start() {
       drawPauseOverlay(ctx, W, H, strings.paused);
       fitLabel(ctx, say(strings, 'resume'), W / 2, H / 2 + H / 10, 22, '#ffffff', { maxWidth: W - 60 });
     }
-    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  // Every effect runs on the game clock, so a paused workshop is a still picture.
+  const runtime = createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle: isPaused, maxDt: MAX_DT });
+  runtime.start();
 }
 
 if (typeof document !== 'undefined') start();

@@ -5,9 +5,9 @@ import { pickLayout } from '../characters/pick.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { easeInOutQuad, easeOutBack, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
-import { measureReserve } from '../safe-area.js';
+import { createGameRuntime } from '../runtime.js';
 import { createInputMode } from '../input-mode.js';
-import { fitCanvas, createBaker, fitLabel, drawHint, drawTitle, drawPanel, drawPickCard, drawMotes, vertical, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawHint, drawTitle, drawPanel, drawPickCard, drawMotes, vertical, DISPLAY_FONT } from '../art.js';
 import { paintCave, paintBack } from './cave.js';
 import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst, hitCard } from './logic.js';
 
@@ -353,7 +353,6 @@ function start() {
   let anims = state.cards.map(() => 0);
   let showCursor = false;
   let reduced = reducedMotion();
-  let reserve = 0;
   let streak = 0;
   let trauma = anims; // per card: mismatch shake
   let pop = anims; // per card: match pop and ring, 1 -> 0
@@ -469,12 +468,9 @@ function start() {
     }
   });
 
-  let last = performance.now();
   let clock = 0; // animation time: stands still while paused
-  const frame = (now) => {
+  const update = (dt) => {
     reduced = reducedMotion();
-    const dt = Math.min(MAX_DT, (now - last) / 1000);
-    last = now;
     if (!isPaused()) clock += dt;
     if (screen === 'game' && !isPaused()) {
       state = tick(state, dt);
@@ -488,18 +484,19 @@ function start() {
       pop = pop.map((v) => Math.max(0, v - dt * 2.5));
     }
     if (!isPaused()) stepFx(fx, dt);
+  };
+  const draw = (now, view) => {
     const cardFx = screen === 'game' ? state.cards.map((_, i) => ({
       reduced,
       dx: shakeOffset(trauma[i], clock, 7).x,
       scale: pop[i] > 0 ? 1 + 0.12 * Math.sin(Math.PI * (1 - pop[i])) : 1,
       ring: pop[i],
     })) : null;
-    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
-    reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
-    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, reserve, cardFx, fx: screen === 'game' ? fx : null, reduced }, shownStrings(strings, input, HINT_KEYS), clock);
-    requestAnimationFrame(frame);
+    baker.setScale(view.scale);
+    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, reserve: view.reserveRight, cardFx, fx: screen === 'game' ? fx : null, reduced }, shownStrings(strings, input, HINT_KEYS), clock);
   };
-  requestAnimationFrame(frame);
+  // Every effect runs on the game clock, so a paused board is a still picture.
+  createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle: isPaused, maxDt: MAX_DT }).start();
 }
 
 if (typeof document !== 'undefined') start();

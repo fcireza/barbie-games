@@ -5,12 +5,12 @@ import { createGame, step, selectCharacter, nextLevel, isPaused, setPaused, feed
 import { easeOutCubic, easeOutBack, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from './feel.js';
 import { bindPause } from './pause.js';
 import { drawDog, mix, ellipse, stops, sparkle } from './dog.js';
-import { fitCanvas, createBaker, fitLabel, drawTitle, drawHint, drawPickCard } from './art.js';
+import { createBaker, fitLabel, drawTitle, drawHint, drawPickCard } from './art.js';
 import { GEM_HEX, drawWorld, drawHalo, drawGem, drawThunderhead, drawJewelBar, drawScreen } from './scenes.js';
 import { getStorage, loadLooks } from './look.js';
 import { characters } from './characters/index.js';
 import { pickLayout } from './characters/pick.js';
-import { measureReserve } from './safe-area.js';
+import { createGameRuntime } from './runtime.js';
 import { createInputMode } from './input-mode.js';
 
 export { drawDog };
@@ -295,10 +295,9 @@ function start() {
     }
   };
 
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = Math.min(MAX_DT, (now - last) / 1000);
-    last = now;
+  let clock = 0; // animation time: it waits while the loop sleeps, so nothing jumps on resume
+  const update = (dt, now) => {
+    clock += dt;
     const input = {
       left: keys.has('arrowleft') || keys.has('a') || pointerSide < 0,
       right: keys.has('arrowright') || keys.has('d') || pointerSide > 0,
@@ -316,12 +315,15 @@ function start() {
     fx.hurt = hurtLeft / HURT_SECONDS;
     fx.squash = easeOutCubic(squashLeft / SQUASH_SECONDS) * (fx.reduced ? 0.04 : 0.14) * (hurtLeft > 0 ? 1.5 : 1);
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); } // P/Esc/tap, game over, restart
-    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
-    reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
-    render(ctx, state, shownStrings(strings, inputMode, HINT_KEYS), chosen, now / 1000, fx);
-    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  const draw = (now, view) => {
+    baker.setScale(view.scale);
+    reserve = view.reserveRight;
+    render(ctx, state, shownStrings(strings, inputMode, HINT_KEYS), chosen, clock, fx);
+  };
+  // Pausing lets the last popup, shake and flash finish; then the picture is still.
+  const idle = () => isPaused(state) && !fx.popups.length && trauma === 0 && squashLeft === 0 && hurtLeft === 0;
+  createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle, maxDt: MAX_DT }).start();
 }
 
 if (typeof document !== 'undefined') start();

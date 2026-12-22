@@ -7,8 +7,8 @@ import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt } from './logic.js';
 import { bindPause } from '../pause.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
-import { measureReserve, measureReserveBottom } from '../safe-area.js';
-import { fitCanvas, createBaker, fitLabel, drawTitle, drawPickCard, drawPanel, drawButton, drawHint, drawMotes, roundRect, vertical, pseudo, DISPLAY_FONT } from '../art.js';
+import { createGameRuntime } from '../runtime.js';
+import { createBaker, fitLabel, drawTitle, drawPickCard, drawPanel, drawButton, drawHint, drawMotes, roundRect, vertical, pseudo, DISPLAY_FONT } from '../art.js';
 import { STAGES, NOTE_BOX, paintStage, paintSpeakers, paintBeam, paintCrowd, drawPaws, paintPodium, paintBoard, paintNote } from './stage.js';
 import { createInputMode } from '../input-mode.js';
 
@@ -19,6 +19,8 @@ const LANE_W = 90;
 const HIT_Y = 450;
 const SPEED = 280; // px per second of song time
 const COUNTDOWN = 3;
+const MAX_DT = 0.1;
+const EFFECT_SECONDS = 1; // the longest judgement effect: they keep fading after a pause
 const RESULT_DELAY = 0.8;
 const LANE_COLORS = ['#ff5fa8', '#ffb03b', '#38c995', '#4aa8ff'];
 const RAINBOW = ['#ff4d6d', '#ff9f43', '#ffd93d', '#4cd48b', '#4aa8ff', '#7b6cf6', '#c26cf0'];
@@ -34,7 +36,7 @@ const FLOOR_Y = 505; // where the podium and speakers stand
 const fx = { reduced: false, trauma: 0, parts: [], laneAt: [-9, -9, -9, -9], missAt: [-9, -9, -9, -9], milestone: null };
 let reserve = 0; // canvas units kept free at the top right: the page's pause and fullscreen buttons float over it
 const MAX_PARTS = 80;
-let clientW = W; // CSS width of the canvas, updated every frame: a 44 CSS px target is touchSize(W, clientW) units
+let clientW = W; // CSS width of the canvas, from the runtime: a 44 CSS px target is touchSize(W, clientW) units
 let foot = 0; // canvas units the page's controls strip covers at the bottom
 const baker = createBaker(); // stage, board and note gems at the current backing scale
 const LANE_SLACK = 40; // a tap this far outside the board still counts for the nearest lane
@@ -659,10 +661,9 @@ function start() {
     }
   });
 
-  let last = performance.now();
-  const frame = (nowMs) => {
-    const dt = Math.min(0.1, (nowMs - last) / 1000);
-    last = nowMs;
+  let pausedFor = 0; // seconds on the pause screen
+  const update = (dt, nowMs) => {
+    pausedFor = ui.screen === 'paused' ? pausedFor + dt : 0;
     const now = nowMs / 1000;
     if (ui.screen === 'play') {
       if (audio) { if (audio.ctx.state === 'running') ui.time = audio.ctx.currentTime - audio.t0; } else ui.time += dt;
@@ -685,16 +686,18 @@ function start() {
         }
       }
     }
-    clientW = canvas.clientWidth || W;
-    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
-    fx.reduced = reducedMotion();
-    foot = measureReserveBottom(root, canvas);
-    layoutButtons();
-    reserve = measureReserve(root, canvas); // two rect reads per frame: stays right on resize, rotation and fullscreen
-    render(ctx, ui, strings, looks, now);
-    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  const draw = (nowMs, view) => {
+    clientW = view.clientWidth || W;
+    baker.setScale(view.scale);
+    fx.reduced = reducedMotion();
+    foot = view.reserveBottom;
+    layoutButtons();
+    reserve = view.reserveRight;
+    render(ctx, ui, strings, looks, nowMs / 1000);
+  };
+  const idle = () => ui.screen === 'paused' && pausedFor >= EFFECT_SECONDS;
+  createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle, maxDt: MAX_DT }).start();
 }
 
 if (typeof document !== 'undefined') start();
