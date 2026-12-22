@@ -60,6 +60,7 @@ pet; publish style-chests first). Commits stay local until the user asks for a p
 - [x] T36 (loop pass 1) Behaviour state machine so the pet lives: `behavior.js`, rig poses, floor rectangle. Commit: 91cf8a2
 - [x] T37 (loop pass 2) Hearts shop that decorates the house: `shop.js`, optional `owned` in the save, shop panel, props per room. Commit: cd9b45e + plant preview fix
 - [x] T38 (loop pass 3) Synthesized sound with a mute, like Style Chests: `sound.js`, hooks in main.js. Commit: fbe596b
+- [ ] T39 (loop pass 4) Daily gift with a streak (hearts), once per local day: `gift.js`, optional `giftDay` in the save, a visible gift on arrival. No cross-game write (the Style Chests ticket idea is dropped: it would write another game's save). Commit: -
 - [x] T35 Bano and Dormitorio rooms (the clean need was unrecoverable), gendered Spanish for Milo, a cancel on the adoption pick, 4-room bar layout. Commit: 0b70a79
 
 ## Log
