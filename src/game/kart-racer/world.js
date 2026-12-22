@@ -172,7 +172,7 @@ function buildKart(T, k, isPlayer) {
   add(new T.CylinderGeometry(0.5, 0.55, 1, 10), pal.main, 0, seat + 0.6, 0);
   add(new T.SphereGeometry(0.45, 12, 10), pal.skin, 0, seat + 1.45, 0);
   add(new T.SphereGeometry(0.5, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), pal.hair, 0, seat + 1.55, -0.08);
-  if (k.racerId === 'barbie') add(new T.SphereGeometry(0.3, 8, 8), pal.hair, 0, seat + 1.3, -0.7); // ponytail
+  if (k.racerId === 'lumi') add(new T.SphereGeometry(0.3, 8, 8), pal.hair, 0, seat + 1.3, -0.7); // ponytail
   if (isPlayer) {
     const arrow = add(new T.ConeGeometry(0.55, 1.1, 4), 0xffffff, 0, seat + 3.4, 0, [Math.PI, 0, 0]);
     arrow.userData.marker = true;

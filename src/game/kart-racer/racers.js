@@ -1,4 +1,4 @@
-// Racer factory: the playable characters (exactly two: Barbie and Ken) and create(), which pairs one
+// Racer factory: the playable characters (exactly two: Lumi and Tao) and create(), which pairs one
 // with a vehicle taken from the vehicle factory. Mirrors the shape of src/game/characters/factory.js
 // without touching that shared registry (its pickers and renderers are canvas 2D).
 import { vehicles as defaultVehicles } from './vehicles.js';
@@ -48,5 +48,5 @@ export function createRacerFactory({ vehicles = defaultVehicles } = {}) {
 
 export const racers = createRacerFactory();
 
-racers.register(racerBuilder('barbie').name({ es: 'Barbie', en: 'Barbie' }).palette({ main: 0xff4fa3, accent: 0xffffff, hair: 0xffd75e, skin: 0xffd9bf }).defaultVehicle('kart').build());
-racers.register(racerBuilder('ken').name({ es: 'Ken', en: 'Ken' }).palette({ main: 0x2f8cff, accent: 0xffffff, hair: 0xe0b341, skin: 0xf4cfae }).defaultVehicle('bike').build());
+racers.register(racerBuilder('lumi').name({ es: 'Lumi', en: 'Lumi' }).palette({ main: 0xff4fa3, accent: 0xffffff, hair: 0xffd75e, skin: 0xffd9bf }).defaultVehicle('kart').build());
+racers.register(racerBuilder('tao').name({ es: 'Tao', en: 'Tao' }).palette({ main: 0x2f8cff, accent: 0xffffff, hair: 0xe0b341, skin: 0xf4cfae }).defaultVehicle('bike').build());

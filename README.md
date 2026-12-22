@@ -75,7 +75,7 @@ characters, art or music. `pnpm build` copies every `.js` under `src/game/` (sub
 
 ## Original games
 
-Nine original games star Barbie, Lula, Milo and Ken. Eight are drawn with canvas code (960x540, no images, no network); Dream Karts renders 3D with a vendored copy of three.js (`src/game/vendor/three/`). Each has a
+Nine original games star Barbie, Lula and Milo (Dream Karts has its own two drivers, Lumi and Tao). Eight are drawn with canvas code (960x540, no images, no network); Dream Karts renders 3D with a vendored copy of three.js (`src/game/vendor/three/`). Each has a
 Spanish page and an English page under `en/`.
 
 | Game | Page |
@@ -93,12 +93,12 @@ Spanish page and an English page under `en/`.
 
 ### Dream Karts (`src/game/kart-racer/`)
 
-A three-lap kart race against three rivals (or a solo time trial) with exactly two characters, Barbie and Ken, and
+A three-lap kart race against three rivals (or a solo time trial) with exactly two original drivers, Lumi and Tao, and
 three vehicle types. Two small factories keep what is chosen apart from how it is built:
 
 - `vehicles.js`: `createVehicleFactory()` registers vehicles made with `vehicleBuilder(id)` (kart, bike, float, each
   with `topSpeed`, `accel`, `grip` and `weight`); `create(id)` returns a fresh instance, so a boost never edits the type.
-- `racers.js`: `createRacerFactory({ vehicles })` registers racers made with `racerBuilder(id)` (Barbie and Ken);
+- `racers.js`: `createRacerFactory({ vehicles })` registers racers made with `racerBuilder(id)` (Lumi and Tao);
   `create(racerId, vehicleId)` pairs a racer with a vehicle from the vehicle factory. It mirrors, and deliberately does
   not extend, the shared canvas-2D character factory above.
 - `logic.js` holds the pure rules (track, physics, laps, rival AI, items, time trial; seeded, no DOM). `world.js` builds

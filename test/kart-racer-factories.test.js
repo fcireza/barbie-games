@@ -34,23 +34,23 @@ test('the vehicle builder validates its stats', () => {
   assert.throws(() => base().build(), /stats/);
 });
 
-test('there are exactly two racers, Barbie and Ken', () => {
-  assert.deepEqual(racers.list().map((r) => r.id), ['barbie', 'ken']);
-  assert.equal(racers.get('barbie').name.en, 'Barbie');
-  assert.equal(racers.get('ken').name.es, 'Ken');
+test('there are exactly two racers, Lumi and Tao', () => {
+  assert.deepEqual(racers.list().map((r) => r.id), ['lumi', 'tao']);
+  assert.equal(racers.get('lumi').name.en, 'Lumi');
+  assert.equal(racers.get('tao').name.es, 'Tao');
 });
 
 test('the racer factory builds a racer driving a chosen vehicle', () => {
-  const r = racers.create('ken', 'bike');
-  assert.equal(r.id, 'ken');
+  const r = racers.create('tao', 'bike');
+  assert.equal(r.id, 'tao');
   assert.equal(r.vehicle.type, 'bike');
-  assert.equal(racers.create('barbie').vehicle.type, racers.get('barbie').defaultVehicle);
-  assert.throws(() => racers.create('ken', 'tank'), /unknown vehicle "tank"/);
+  assert.equal(racers.create('lumi').vehicle.type, racers.get('lumi').defaultVehicle);
+  assert.throws(() => racers.create('tao', 'tank'), /unknown vehicle "tank"/);
 });
 
 test('the racer factory rejects unknown, duplicate and hand-made racers, and caps nothing it was not given', () => {
   const f = createRacerFactory({ vehicles });
-  assert.throws(() => f.create('barbie'), /unknown racer "barbie"/);
+  assert.throws(() => f.create('lumi'), /unknown racer "lumi"/);
   assert.throws(() => f.register({ id: 'x' }), /racerBuilder/);
   const r = racerBuilder('bob').name({ es: 'Bob', en: 'Bob' }).palette({ main: 0x111111, accent: 0x222222, hair: 0x333333 }).defaultVehicle('kart').build();
   f.register(r);

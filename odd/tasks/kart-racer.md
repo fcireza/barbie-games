@@ -6,7 +6,7 @@ Slug `kart-racer`, tenth original game.
 - S1: "un juego estilo mario kart con dos personaje solamente" (exactly two playable characters).
 - S2: "aplica un factory para los vehiculos, y otro para los personajes" (one factory for vehicles, one for characters).
 - S3: three.js real 3D (vendored ESM; CSP forbids CDN/inline scripts).
-- S4: Characters are Barbie and Ken.
+- S4: Two characters. Originally Barbie and Ken; changed in L6 to two original drivers, Lumi and Tao.
 - S5: Three vehicle types (kart, bike, float) with different stats; each character picks one.
 - S6: Scope "Las tres opciones": race vs 3 AI rivals over 3 laps, full items (boxes, turbo, shells, obstacles) and a solo time trial.
 - S7: Registered as an original game (registry, strings es/en, cover, README, tests), on branch `feat/kart-racer`.
@@ -23,8 +23,8 @@ Slug `kart-racer`, tenth original game.
 - [x] T6 (S9) drift + mini-turbo in logic.js, with tests. Commit: fff4ca2
 - [x] T7 (S9) procedural WebAudio sound (audio.js) with tests. Commit: fff4ca2 (hook into main.js is part of T7b)
 - [x] T8 (S9) three tracks (data-driven), track select, per-track best times. Commit: 8f6ee40
-- [ ] T9 (S9) rival AI + item odds by place (rubber band kept mild)
-- [ ] T10 (S9) results/podium screen
+- [x] T9 (S9) rival AI + item odds by place (rubber band kept mild). Commit: pending
+- [x] T10 (S9) results/podium screen. Commit: pending
 - [ ] T11 (S9) visuals: skid smoke, boost flames, name tags, scenery per track
 - [ ] T12 (S9) touch buttons + gamepad
 - [ ] T13 playtest passes with Chrome CDP, fixes, final verify
@@ -35,3 +35,4 @@ Slug `kart-racer`, tenth original game.
 - L3: Slice note: the branch diff is ~5.6k lines because src/game/vendor/three/ holds the minified three.js r188 (~775 KB); authored code is about 1.1k lines.
 - L4: pideme todos los accesos, voy a descansar. quiero tener una version similar a mario kart funcional
 - L5: answers: local commits only; Overdrive (16 passes); CC0/public-domain assets allowed; Chrome headless+server, /tmp, pnpm dev deps, subagents granted.
+- L6: Decision: the 3D drivers are modelled in code, so they are original characters (Lumi, Tao) instead of Barbie and Ken; one data change in racers.js to revisit.

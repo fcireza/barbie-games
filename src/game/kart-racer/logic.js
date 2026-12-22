@@ -11,8 +11,17 @@ export const MAX_DT = 0.05;
 const BOX_RESPAWN = 6;
 const SPIN_TIME = 1.1;
 const ITEMS = ['turbo', 'shell', 'banana'];
+const HOLD_BEFORE_USE = 0.8; // seconds a rival keeps an item before it may use it
+const SHELL_RANGE = 120; // a rival fires a shell when a kart is this far ahead (progress units) or closer
+const BANANA_RANGE = 40; // and drops a banana when a kart is this close behind
+const AVOID_RANGE = 14; // a rival looks this far ahead for an armed banana
+const AVOID_SHIFT = 6; // lateral distance from the banana to aim for
+const AVOID_LOOK = 8; // look-ahead distance while dodging
+const TURBO_HEADING = 0.15; // heading error under which a rival is "on a straight"
+const RUBBER_SPAN = 600;
+const RUBBER_MAX = 0.04;
 const RIVAL_VEHICLES = ['kart', 'bike', 'float'];
-const RIVAL_SKILL = [0.93, 0.88, 0.97];
+const RIVAL_SKILL = [0.93, 0.8, 1]; // kart, bike, float: effective top speeds end up within ~7% of each other
 const DRIFT_START = 0.6; // fraction of top speed needed to start a drift
 const DRIFT_END = 0.4; // below this fraction the drift ends
 const DRIFT_TURN = 1.35;
@@ -50,6 +59,27 @@ function random(state) {
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// ---- Item odds by place: the leader gets banana/turbo, the last kart shell/turbo, in between a blend ----
+export function itemWeights(place, total) {
+  const t = total > 1 ? clamp((place - 1) / (total - 1), 0, 1) : 0;
+  const shell = 10 + 40 * t;
+  const banana = 50 - 40 * t;
+  return { turbo: 100 - shell - banana, shell, banana };
+}
+
+// Mild rubber band: a rival far behind the player gains up to 4% speed, far ahead loses up to 4%.
+export const rubberBand = (delta) => 1 + clamp(delta / RUBBER_SPAN, -1, 1) * RUBBER_MAX; // linear up to RUBBER_SPAN units, then capped
+
+function pickItem(s, place) {
+  const w = itemWeights(place, s.race.karts.length);
+  let roll = random(s) * 100;
+  for (const item of ITEMS) {
+    roll -= w[item];
+    if (roll < 0) return item;
+  }
+  return ITEMS.at(-1);
 }
 
 // ---- Game state machine: select -> racing <-> paused -> finished ----
@@ -108,14 +138,33 @@ export function aiInput(state, kart) {
   const track = activeTrack(state);
   const n = track.points.length;
   const look = Math.max(1, Math.round((15 + 3 * Math.floor(Math.max(0, kart.speed) / 7)) / (track.length / n))); // 15 units plus 3 per 7 of speed
-  const t = track.points[(kart.index + look) % n];
-  const tx = t.x + t.nx * kart.lane;
-  const tz = t.z + t.nz * kart.lane;
+  // Steer around an armed banana just ahead inside the path, towards the side of the road with more room.
+  const fx = Math.sin(kart.heading);
+  const fz = Math.cos(kart.heading);
+  const limit = track.width / 2 - 2;
+  let lane = kart.lane;
+  const banana = state.race.obstacles
+    .filter((o) => o.armed <= 0 && (o.x - kart.x) * fx + (o.z - kart.z) * fz > 0 && (o.x - kart.x) * fx + (o.z - kart.z) * fz <= AVOID_RANGE && Math.abs((o.x - kart.x) * fz - (o.z - kart.z) * fx) < 4)
+    .sort((a, b) => Math.hypot(a.x - kart.x, a.z - kart.z) - Math.hypot(b.x - kart.x, b.z - kart.z))[0];
+  if (banana) {
+    const lat = project(banana.x, banana.z, track).lateral;
+    lane = clamp(lat + (lat >= 0 ? -AVOID_SHIFT : AVOID_SHIFT), -limit, limit);
+  }
+  const t = track.points[(kart.index + (banana ? Math.max(1, Math.round(AVOID_LOOK / (track.length / n))) : look)) % n]; // aim closer while dodging, to turn in time
+  const tx = t.x + t.nx * lane;
+  const tz = t.z + t.nz * lane;
   const diff = wrap(Math.atan2(tx - kart.x, tz - kart.z) - kart.heading);
+  const others = state.race.karts.filter((o) => o !== kart);
+  const ahead = (max) => others.some((o) => o.progress > kart.progress && o.progress - kart.progress <= max);
+  const behind = (max) => others.some((o) => o.progress < kart.progress && kart.progress - o.progress <= max);
+  const ready = kart.itemHold >= HOLD_BEFORE_USE;
+  const fire = kart.item === 'shell' ? ahead(SHELL_RANGE)
+    : kart.item === 'banana' ? behind(BANANA_RANGE)
+      : kart.item === 'turbo' ? kart.boost <= 0 && Math.abs(diff) < TURBO_HEADING : false;
   return {
     steer: clamp(-diff * 2.2, -1, 1),
     throttle: Math.abs(diff) > 1 && kart.speed > 14 ? 0.3 : 1,
-    item: Boolean(kart.item) && kart.itemHold > 1.2 && random({ seed: state.seed + kart.index }) < 0.08,
+    item: ready && fire,
   };
 }
 
@@ -143,7 +192,7 @@ function updateDrift(k, c, dt) {
   if (k.drift !== 0) k.driftCharge += dt;
 }
 
-function driveKart(k, c, dt, TRACK) {
+function driveKart(k, c, dt, TRACK, skill = k.skill) {
   const N = TRACK.points.length;
   const v = k.vehicle.stats;
   k.spin = Math.max(0, k.spin - dt);
@@ -152,7 +201,7 @@ function driveKart(k, c, dt, TRACK) {
   k.itemHold = k.item ? k.itemHold + dt : 0;
   k.offTrack = Math.abs(project(k.x, k.z, TRACK).lateral) > TRACK.width / 2;
   updateDrift(k, c, dt);
-  const cap = v.topSpeed * k.skill * (k.boost > 0 ? 1.5 : 1) * (k.offTrack ? 0.5 : 1);
+  const cap = v.topSpeed * skill * (k.boost > 0 ? 1.5 : 1) * (k.offTrack ? 0.5 : 1);
   if (k.spin > 0) {
     k.speed *= Math.max(0, 1 - 3 * dt);
     k.heading += 9 * dt;
@@ -201,8 +250,8 @@ function updateWorld(s, dt) {
   for (const box of boxes) {
     box.timer = Math.max(0, box.timer - dt);
     if (box.timer > 0) continue;
-    const taker = karts.find((k) => !k.item && !k.finished && Math.hypot(k.x - box.x, k.z - box.z) < 3);
-    if (taker) { taker.item = ITEMS[Math.floor(random(s) * ITEMS.length)]; box.timer = BOX_RESPAWN; }
+    const taker = karts.length > 1 && karts.find((k) => !k.item && !k.finished && Math.hypot(k.x - box.x, k.z - box.z) < 3);
+    if (taker) { taker.item = pickItem(s, taker.place); box.timer = BOX_RESPAWN; }
   }
   for (const o of obstacles) o.armed = Math.max(0, o.armed - dt);
   s.race.obstacles = obstacles.filter((o) => {
@@ -252,7 +301,7 @@ export function step(state, input = {}, dt = 0) {
   for (const k of r.karts) {
     if (k.finished) { k.speed *= Math.max(0, 1 - 2 * dt); k.x += Math.sin(k.heading) * k.speed * dt; k.z += Math.cos(k.heading) * k.speed * dt; continue; }
     const c = k.player ? input : aiInput(s, k);
-    driveKart(k, c, dt, track);
+    driveKart(k, c, dt, track, k.player ? k.skill : k.skill * rubberBand(r.karts[0].progress - k.progress));
     if (c.item && k.item && k.spin <= 0) useItem(s, k);
   }
   updateWorld(s, dt);

@@ -112,7 +112,7 @@ function drawSelect(ctx, s, strings, lg) {
     const b = RACER_CARDS[i];
     const on = r.id === s.racerId;
     panel(ctx, b, 'rgba(255,255,255,0.9)', on ? PINK : null);
-    drawRacerIcon(ctx, r.palette, b.x + 90, b.y + 46, 30, r.id === 'barbie');
+    drawRacerIcon(ctx, r.palette, b.x + 90, b.y + 46, 30, r.id === 'lumi');
     text(ctx, r.name[lg], b.x + 160, b.y + 58, 36, INK, 'left', 210);
     text(ctx, strings.racer, b.x + 160, b.y + 88, 20, '#7a5a6e', 'left', 210);
   });
@@ -188,6 +188,74 @@ function drawMute(ctx, muted) {
   text(ctx, muted ? '🔇' : '🔊', MUTE_BTN.x + MUTE_BTN.w / 2, MUTE_BTN.y + 31, 24, INK, 'center', 36);
 }
 
+// The karts ordered by place, as plain rows for the results table; a time only exists for karts that finished.
+export function standings(race) {
+  return [...race.karts].sort((a, b) => a.place - b.place).map((k) => ({
+    place: k.place, id: k.id, racerId: k.racerId, vehicleType: k.vehicle.type, player: Boolean(k.player), finished: k.finished, time: k.finished ? k.finishTime : null,
+  }));
+}
+
+// previousBest is the best time of this mode and track before the race began (null: none yet). As in logic.js, a race
+// only records a first place.
+export function resultFlags(state, previousBest) {
+  const { place, time } = state.race.result;
+  const eligible = state.mode === 'trial' || place === 1;
+  return { newRecord: eligible && (previousBest === null || time < previousBest), mode: state.mode, place };
+}
+
+const PODIUM = [{ place: 2, x: 650, h: 70, fill: '#c9d3e0' }, { place: 1, x: 750, h: 110, fill: '#ffd75e' }, { place: 3, x: 850, h: 50, fill: '#e0a070' }];
+
+function drawBadge(ctx, strings, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.06);
+  panel(ctx, { x: -130, y: -26, w: 260, h: 52 }, '#ffe14a', PINK);
+  text(ctx, `★ ${strings.newRecord} ★`, 0, 9, 26, INK, 'center', 240);
+  ctx.restore();
+}
+
+function drawResults(ctx, s, strings, lg, bestAtStart) {
+  const r = s.race;
+  const flags = resultFlags(s, bestAtStart);
+  ctx.fillStyle = 'rgba(30,15,30,0.78)';
+  ctx.fillRect(0, 0, W, H);
+  text(ctx, strings.finished, W / 2, 56, 40, '#fff');
+  if (s.mode === 'race') {
+    const rows = standings(r);
+    text(ctx, strings.standingsTitle, 60, 100, 22, '#ffb6dc', 'left', 300);
+    rows.forEach((row, i) => {
+      const b = { x: 40, y: 114 + i * 68, w: 540, h: 58 };
+      const racer = racers.get(row.racerId);
+      panel(ctx, b, row.player ? '#ffe9f4' : 'rgba(255,255,255,0.8)', row.player ? PINK : null);
+      text(ctx, String(row.place), b.x + 30, b.y + 40, 32, row.player ? PINK : INK, 'center', 40);
+      drawRacerIcon(ctx, racer.palette, b.x + 84, b.y + 24, 15, row.racerId === 'lumi');
+      text(ctx, racer.name[lg], b.x + 112, b.y + 26, 22, INK, 'left', 170);
+      text(ctx, vehicles.get(row.vehicleType).name[lg], b.x + 112, b.y + 48, 16, '#7a5a6e', 'left', 170);
+      text(ctx, row.finished ? formatTime(row.time) : '—', b.x + b.w - 20, b.y + 38, 28, INK, 'right', 200);
+    });
+    text(ctx, strings.podiumTitle, 750, 100, 22, '#ffb6dc', 'center', 300);
+    const base = 400;
+    const top3 = Object.fromEntries(rows.slice(0, 3).map((row) => [row.place, row]));
+    for (const blk of PODIUM) {
+      ctx.fillStyle = blk.fill;
+      ctx.fillRect(blk.x - 44, base - blk.h, 88, blk.h);
+      text(ctx, String(blk.place), blk.x, base - 12, 30, INK, 'center', 60);
+      const row = top3[blk.place];
+      if (row) drawRacerIcon(ctx, racers.get(row.racerId).palette, blk.x, base - blk.h - 40, 24, row.racerId === 'lumi');
+    }
+    if (flags.newRecord) drawBadge(ctx, strings, 750, 450);
+    else if (bestAtStart !== null) text(ctx, `${strings.best}: ${formatTime(s.best.race[r.trackId])}`, 750, 460, 22, '#ffe9f4');
+  } else {
+    const best = s.best.trial[r.trackId];
+    panel(ctx, { x: 250, y: 110, w: 460, h: 250 }, 'rgba(255,255,255,0.9)', flags.newRecord ? '#ffe14a' : null);
+    text(ctx, strings.time, W / 2, 170, 24, '#7a5a6e');
+    text(ctx, formatTime(r.result.time), W / 2, 240, 64, PINK);
+    text(ctx, `${strings.best}: ${formatTime(best)}`, W / 2, 300, 30);
+    if (flags.newRecord) drawBadge(ctx, strings, W / 2, 346);
+  }
+  text(ctx, strings.againHint, W / 2, 510, 22, '#fff');
+}
+
 function overlay(ctx, title, lines, hint) {
   ctx.fillStyle = 'rgba(30,15,30,0.55)';
   ctx.fillRect(0, 0, W, H);
@@ -196,15 +264,11 @@ function overlay(ctx, title, lines, hint) {
   text(ctx, hint, W / 2, 400, 22, '#fff');
 }
 
-function drawFrame(ctx, s, strings, lg, touch) {
+function drawFrame(ctx, s, strings, lg, touch, bestAtStart = null) {
   if (s.status === 'select') return drawSelect(ctx, s, strings, lg);
-  drawHud(ctx, s, strings, touch);
+  if (s.status !== 'finished') drawHud(ctx, s, strings, touch); // the results screen replaces the HUD
   if (s.status === 'paused') overlay(ctx, strings.paused, [strings.pausedHint], strings.resumeHint);
-  else if (s.status === 'finished') {
-    const { place, time } = s.race.result;
-    const lines = s.race.karts.length > 1 ? [`${strings.resultPlace} ${place}/${s.race.karts.length}`] : [];
-    overlay(ctx, strings.finished, [...lines, `${strings.time}: ${formatTime(time)}`, `${strings.best}: ${formatTime(s.best[s.mode][s.race.trackId])}`], strings.againHint);
-  }
+  else if (s.status === 'finished') drawResults(ctx, s, strings, lg, bestAtStart);
 }
 
 async function start() {
@@ -237,6 +301,8 @@ async function start() {
     resume: () => { state = setPaused(state, false); binding.sync(); },
   });
   let reported = false;
+  let bestAtStart = null; // best time of this mode and track when the race began, so the new-record mark can compare
+  let bestCaptured = false;
 
   try {
     const T = await import('../vendor/three/three.module.js'); // loaded on Play: it is the heaviest part of the game
@@ -330,6 +396,8 @@ async function start() {
       item: itemPressed,
       pause: pausePressed,
     };
+    if (state.status === 'select') bestCaptured = false;
+    else if (!bestCaptured && state.race) { bestAtStart = state.best[state.mode][state.race.trackId]; bestCaptured = true; }
     const before = state;
     state = step(state, drive, dt);
     pausePressed = false;
@@ -366,7 +434,7 @@ async function start() {
       const sh = shakeOffset(trauma, now / 1000, 8);
       ctx.drawImage(world.canvas, sh.x, sh.y);
     }
-    drawFrame(ctx, state, shownStrings(strings, input, HINT_KEYS), lg, input.touch());
+    drawFrame(ctx, state, shownStrings(strings, input, HINT_KEYS), lg, input.touch(), bestAtStart);
     drawMute(ctx, muted);
     requestAnimationFrame(frame);
   };
