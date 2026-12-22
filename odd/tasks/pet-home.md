@@ -59,6 +59,7 @@ pet; publish style-chests first). Commits stay local until the user asks for a p
 - [ ] T34 (loop) game-loop passes (Arcade, up to 8): play, find the weakest part, change, replay; journal below. Commit: -
 - [x] T36 (loop pass 1) Behaviour state machine so the pet lives: `behavior.js`, rig poses, floor rectangle. Commit: 91cf8a2
 - [x] T37 (loop pass 2) Hearts shop that decorates the house: `shop.js`, optional `owned` in the save, shop panel, props per room. Commit: cd9b45e + plant preview fix
+- [ ] T38 (loop pass 3) Synthesized sound with a mute, like Style Chests: `sound.js`, hooks in main.js. Commit: -
 - [x] T35 Bano and Dormitorio rooms (the clean need was unrecoverable), gendered Spanish for Milo, a cancel on the adoption pick, 4-room bar layout. Commit: 0b70a79
 
 ## Log
