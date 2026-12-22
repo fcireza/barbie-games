@@ -207,3 +207,13 @@ test('the strings have the same keys in Spanish and English and both touch hints
     if (`${key}Touch` in es.game) assert.notEqual(hintFor(es.game, key, true), hintFor(es.game, key, false));
   }
 });
+
+test('vendored three.js ships its MIT license and a relative import of its core', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const dir = new URL('../src/game/vendor/three/', import.meta.url);
+  const lic = await readFile(new URL('LICENSE', dir), 'utf8');
+  assert.match(lic, /MIT License/);
+  assert.match(lic, /Copyright/);
+  const mod = await readFile(new URL('three.module.js', dir), 'utf8');
+  assert.match(mod, /from\s*"\.\/three\.core\.js"/);
+});
