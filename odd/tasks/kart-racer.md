@@ -23,8 +23,8 @@ Slug `kart-racer`, tenth original game.
 - [x] T6 (S9) drift + mini-turbo in logic.js, with tests. Commit: fff4ca2
 - [x] T7 (S9) procedural WebAudio sound (audio.js) with tests. Commit: fff4ca2 (hook into main.js is part of T7b)
 - [x] T8 (S9) three tracks (data-driven), track select, per-track best times. Commit: 8f6ee40
-- [x] T9 (S9) rival AI + item odds by place (rubber band kept mild). Commit: pending
-- [x] T10 (S9) results/podium screen. Commit: pending
+- [x] T9 (S9) rival AI + item odds by place (rubber band kept mild). Commit: ea75a7d
+- [x] T10 (S9) results/podium screen. Commit: ea75a7d
 - [ ] T11 (S9) visuals: skid smoke, boost flames, name tags, scenery per track
 - [ ] T12 (S9) touch buttons + gamepad
 - [ ] T13 playtest passes with Chrome CDP, fixes, final verify
