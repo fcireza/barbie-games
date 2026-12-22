@@ -10,7 +10,7 @@ Tests: `node --test`; build: `node scripts/build.js`.
 - **S2 Shared runtime.** `src/game/runtime.js` owns the frame loop, dt, canvas fit, safe-area measuring and sleeping. The ten games
   use it: none calls `requestAnimationFrame` for its loop or measures layout per frame. A paused game stops redrawing.
   Rules, looks, saves, pause, keyboard, touch and gamepad behaviour stay the same.
-- **S3 Covers.** Each original game has `src/assets/covers/<slug>.webp` (336x210, cards) and `<slug>-poster.webp`
+- **S3 Covers.** Each original game has `src/assets/covers/<slug>.webp` (672x420, cards) and `<slug>-poster.webp`
   (1280x720, start screen), both from real gameplay. The PNG covers go away.
 - **S4 Build.** Minified, content-hashed bundles; the start of a page needs no import waterfall; a game still loads only on Play and
   three.js only for the kart game. CSP unchanged. The source keeps running unbundled in `node --test`.
@@ -20,16 +20,22 @@ Tests: `node --test`; build: `node scripts/build.js`.
 
 ## Tasks
 
-- [x] T1 (S2) runtime and tests. Route: inline.
-- [ ] T2 (S2) Rainbow Paws, Cloud Glide, Color Workshop, Rainbow Beat, Crystal Memory. Route: delegated (parallel units).
-- [ ] T3 (S2) Paw Valley, Paw Wardrobe, Style Chests, Pet Home, Kart Racer. Route: delegated (parallel units).
-- [ ] T4 (S3) covers at two sizes. Route: delegated (parallel units).
-- [ ] T5 (S4) bundled build. Route: delegated (parallel units).
-- [ ] T6 (S5,S6) home and game page. Route: delegated (parallel units).
-- [ ] T7 unify: README, full suite, browser sweep, before and after frame cost. Route: inline.
+- [x] T1 (S2) runtime and tests. Route: inline. Commit: a1244c7
+- [x] T2 (S2) Rainbow Paws, Cloud Glide, Color Workshop, Rainbow Beat, Crystal Memory. Route: delegated (parallel units). Commit: d97c100
+- [x] T3 (S2) Paw Valley, Paw Wardrobe, Style Chests, Pet Home, Kart Racer. Route: delegated (parallel units). Commit: a248f61
+- [x] T4 (S3) covers at two sizes. Route: delegated (parallel units). Commit: 44825ae, c8e17fb (cards at 672x420)
+- [x] T5 (S4) bundled build. Route: delegated (parallel units). Commit: c89df54
+- [x] T6 (S5,S6) home and game page. Route: delegated (parallel units). Commit: c8e17fb, 3e92a0a
+- [x] T7 unify: README, full suite, browser sweep, before and after frame cost. Route: inline. Commit: c8e17fb, this commit
 
 ## Log
 
 - L1 (2026-12-22): "aplica un juicio al sitio, que mejorarias en la arquitectura? para su fluidez, performance y design"
 - L2 (2026-12-22): "hazlo, en varios agentes, cada uno se encarga de algo y lo unifica"
 - The parent owns git, README.md, `test/site.test.js` conflicts and this file. Workers share the tree with disjoint surfaces.
+- Evidence: `node --test` 885 pass; 320 pages built; ten games swept in Chrome with no page errors or missing files. Paused: 60 fps
+  before, 0 now (1 in Pet Home and Style Chests). Active play: 60 fps and about the same main-thread time before and after.
+- Independent verification (Risk: item 5, new build dependency and deploy output): no blockers. Accepted: the kart game stays awake
+  in pause while a gamepad is connected, because pads have no button events. Open: the Paw Wardrobe options panel sits below the fold at 1280x900.
+- Not checked: Safari, Firefox, real phones, a physical gamepad, the GitHub Actions run.
+- Native assessment of main..c8e17fb: medium, `under_budget`, no review due.
