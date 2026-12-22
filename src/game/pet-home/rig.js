@@ -2,7 +2,7 @@
 // character factory (src/game/characters, src/game/dog.js: not edited) with transforms; the day the user sends photos of
 // Barbie, Lula and Milo it is replaced by a layered photo-cutout rig that keeps THIS interface and nothing else changes.
 //
-//   drawPet(ctx, { dog, look, pose, t, stage, mood, reduced, facing, gaze }, x, y, r)
+//   drawPet(ctx, { dog, look, pose, t, stage, mood, reduced, facing, gaze, dpx }, x, y, r)
 //       (x, y) is the point on the FLOOR under the pet (between its paws); r is the base radius of a full-size dog (the view's
 //       pet.r). dog: a look.js dog id (unknown -> barbie). look: a look.js look (unknown parts and values are ignored, missing
 //       ones take the dog's default). pose: one of POSES; when omitted it comes from the mood (poseFor). t: seconds, only used for
@@ -12,6 +12,7 @@
 //       drops are drawn after the mirror, so they stay where they were. gaze: -1..1, the head turn toward the finger (behavior.js
 //       lookX). The factory paints the whole dog into one sprite and cannot move the head alone, so the gaze shifts and leans the WHOLE
 //       sprite a hair (about 0.03 r and 0.03 rad about the paws): the head moves most, the paws stay. (`look` is the clothes.)
+//       dpx: backing pixels per canvas unit (art.js fitCanvas, default 1): sprites are baked that much larger so they stay sharp.
 //   POSES, STAGE_SCALE, stageScale(stage)
 //   poseFor({ mood, asleep, action }, t, { calm }) -> pose. PURE. Sleep wins; then the action animation ('feed' -> eat,
 //       'play' -> play, 'pet' -> happy, 'wash' -> wash); then the mood (tristona -> sad; feliz hops for 1 s every 9 s unless calm).
@@ -21,7 +22,7 @@
 //       water-drop shimmer drawn around the pet: the head shake is `rot`; under reduced motion the drops are still. dx, dy are in radii (dy > 0
 //       is down), the transform is anchored at the paws, so squash and breathing never lift the pet off the floor.
 //   createRig({ makeCanvas }) -> { drawPet, prewarm(opts) }: a rig with its own sprite cache (tests inject the canvas maker).
-//       prewarm({ dog, look, stage, r }) bakes at most ONE missing sprite per call and answers whether another is still missing:
+//       prewarm({ dog, look, stage, r, dpx }) bakes at most ONE missing sprite per call and answers whether another is still missing:
 //       call it once per frame after entering the game so the first sleep or blink does not hitch.
 //
 // How: the dog (with the look) is painted ONCE per (dog, look, size, eyes) into a small canvas (the factory makes gradients, so
@@ -115,8 +116,11 @@ const lookKey = (look) => `${look.bow}/${look.wings}/${look.collar}/${look.acces
 export function createRig({ makeCanvas = () => document.createElement('canvas') } = {}) {
   const sprites = new Map(); // least recently used goes first
 
-  function bake(dog, look, rr, eyes) {
-    const key = `${dog}:${lookKey(look)}:${rr}:${eyes}`;
+  const keyOf = (dog, look, rr, eyes, dpx) => `${dog}:${lookKey(look)}:${rr}:${eyes}${dpx === 1 ? '' : `:${dpx}`}`;
+  const dpxOf = (opts) => (opts?.dpx > 0 ? opts.dpx : 1);
+
+  function bake(dog, look, rr, eyes, dpx) {
+    const key = keyOf(dog, look, rr, eyes, dpx);
     let c = sprites.get(key);
     if (c) {
       sprites.delete(key);
@@ -125,9 +129,10 @@ export function createRig({ makeCanvas = () => document.createElement('canvas') 
     }
     const size = Math.ceil(rr * 2.9);
     c = makeCanvas();
-    c.width = size;
-    c.height = size;
+    c.width = Math.ceil(size * dpx);
+    c.height = Math.ceil(size * dpx);
     const g = c.getContext('2d');
+    if (dpx !== 1) g.scale(dpx, dpx);
     const cx = size / 2;
     const cy = size / 2 + rr * 0.05;
     characters.drawFitted(g, dog, cx, cy, rr, 0, look);
@@ -161,8 +166,9 @@ export function createRig({ makeCanvas = () => document.createElement('canvas') 
   function prewarm(opts = {}) {
     const { dog, look } = normal(opts);
     const rr = bakeRadius((Number.isFinite(opts.r) ? opts.r : 0) * stageScale(opts.stage));
-    const missing = ['open', 'closed'].filter((e) => !sprites.has(`${dog}:${lookKey(look)}:${rr}:${e}`));
-    if (missing.length) bake(dog, look, rr, missing[0]);
+    const dpx = dpxOf(opts);
+    const missing = ['open', 'closed'].filter((e) => !sprites.has(keyOf(dog, look, rr, e, dpx)));
+    if (missing.length) bake(dog, look, rr, missing[0], dpx);
     return missing.length > 1;
   }
 
@@ -175,15 +181,16 @@ export function createRig({ makeCanvas = () => document.createElement('canvas') 
     const tf = poseTransform(pose, t, { reduced: opts?.reduced === true, facing, gaze: opts?.gaze });
     const scaled = r * stageScale(opts?.stage);
     const rr = bakeRadius(scaled);
-    const sprite = bake(dog, look, rr, tf.eyes);
+    const dpx = dpxOf(opts);
+    const sprite = bake(dog, look, rr, tf.eyes, dpx);
     const k = scaled / rr; // the sprite is baked at a rounded radius; this evens out the difference
-    const size = sprite.width;
+    const size = Math.ceil(rr * 2.9); // logical: the canvas is dpx times this
     const feet = size / 2 + rr * 0.05 + rr * 1.13; // from the sprite's top to the paws
     ctx.save();
     ctx.translate(x + tf.dx * scaled, y + tf.dy * scaled);
     ctx.rotate(tf.rot);
     ctx.scale(facing * tf.sx * k, tf.sy * k); // facing -1 mirrors around the paws (the axis through x)
-    ctx.drawImage(sprite, -size / 2, -feet);
+    ctx.drawImage(sprite, -size / 2, -feet, size, size);
     ctx.restore();
     if (tf.zs) drawZs(ctx, x, y, scaled, t, opts?.reduced === true);
     if (tf.drops) drawDrops(ctx, x, y, scaled, t, opts?.reduced === true);

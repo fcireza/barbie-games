@@ -1,14 +1,18 @@
 // Casa de Patitas: drawing and input. Rules live in logic.js, layout/timing in view.js, the pet's art in rig.js (the art slot);
 // strings come from data-strings on #game (Spanish phrases that change with the dog's gender are picked by strings.js `localize`).
 // The hearts shop (shop.js) decorates the rooms: owned props are painted right after the room sprite (flat fills, no gradients) and the
-// shop panel is a modal over the stage. Static art (the four rooms, the tub and the bed) is baked once into canvases, lazily and ONE per frame, and the pet is a baked
-// sprite: the frame loop creates no gradients. REAL TIME: the pet's clock is Date.now(). `tick` advances the rules once per second (never
+// shop panel is a modal over the stage. Static art (rooms.js: the four rooms, the objects, the tub and the bed; the panels and buttons) is
+// baked at the backing scale, lazily (rooms ONE per frame), and the pet is a baked sprite: the frame loop creates no gradients. REAL TIME: the pet's clock is Date.now(). `tick` advances the rules once per second (never
 // per frame) and the pause overlay only freezes animation and input: the clock keeps running (a paused page does not silently
 // age the pet beyond real time, and does not stop it either). SOUND (sound.js: synthesized cues, the mute in its own key): this file only
 // calls `sound.play(cue)` at the existing success and refusal points and `sound.unlock()` on every key and pointer gesture; M and the
 // speaker button toggle the mute. THE DAILY GIFT (gift.js, pure): once per local day a gift button shows next to the hearts (and G
 // opens it); it is never claimed by itself: the player taps it, and `openGift` is the one place that calls `claimGift`. Nothing here is exported: the page imports the module.
 import { heart, sparkle } from '../dog.js';
+import { createBaker, fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawPickCard, drawHint, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
+import {
+  FLOOR_Y, paintRoom, paintNightLights, paintBowl, paintBall, paintBallShine, paintSponge, paintShelf, paintLamp, paintPiece,
+} from './rooms.js';
 import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, DOGS } from '../look.js';
@@ -39,21 +43,11 @@ const FONT = 'system-ui, sans-serif';
 const TIER_COLOR = { ok: '#3bb273', pronto: '#f2c230', warn: '#f28b30' };
 const WATER = '#3aa8e8';
 const HINT_KEY = { sala: 'hintSala', cocina: 'hintCocina', bano: 'hintBano', dormitorio: 'hintDormitorio' };
-const WALL_Y = 330; // where the wall ends and the floor starts in both rooms
+const NEED_COLOR = { food: '#d9662b', play: '#8a45c8', sleep: '#3f55b8', clean: '#1f8fae', love: '#d6246f' }; // the icon badges
 const TAP_SLOP = 24; // a touch that moves less than this (canvas units) is a tap, not a drag
 const NEAR_SPOT = 0.05; // floor widths: she counts as 'at' the bowl inside this
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 
-function roundRect(ctx, x, y, w, h, r) {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
-}
 function text(ctx, str, x, y, size, color, align = 'center', maxWidth) {
   ctx.font = `bold ${size}px ${FONT}`;
   ctx.textAlign = align;
@@ -68,390 +62,94 @@ function textBox(ctx, str, r, color, max = 18) {
   const y0 = r.y + r.h / 2 - (f.lines.length * lh) / 2 + lh / 2;
   f.lines.forEach((line, i) => text(ctx, line, r.x + r.w / 2, y0 + i * lh, f.size, color, 'center', r.w - 8));
 }
-function plate(ctx, r, alpha = 0.8, radius = 14) {
-  roundRect(ctx, r.x, r.y, r.w, r.h, Math.min(radius, r.h / 2));
-  ctx.fillStyle = `rgba(255,255,255,${alpha})`;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(224,33,138,0.35)';
-  ctx.stroke();
+// ---- Baked art: painted once per backing scale, then blitted (art.js createBaker). Keys hold sizes and states only. ----
+const baker = createBaker();
+let artScale = 1;
+// A rounded card with depth, a gold rim and a soft shadow, behind everything that carries text.
+function plate(ctx, r, alpha = 0.94, radius = 14) {
+  const rad = Math.min(radius, r.h / 2);
+  baker.draw(ctx, `plate:${Math.round(r.w)}x${Math.round(r.h)}:${alpha}:${radius}`, r.x, r.y, r.w, r.h, (g) => {
+    drawPanel(g, 0, 0, r.w, r.h, { r: rad, top: `rgba(255,252,248,${alpha})`, bottom: `rgba(252,230,240,${alpha})`, stroke: '#c9822f', line: 2 });
+  }, 24);
 }
-
-// ---- Cached sprites: the four rooms and the tub and bed pieces, painted once (gradients live only here) ----
-const sprites = new Map();
-const PIECE_CAP = 16; // pieces are baked per pet size: a resized window must not grow the cache without limit
-function sprite(key, w, h, paint) {
-  let c = sprites.get(key);
-  if (c) return c;
-  c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  paint(c.getContext('2d'), w, h);
-  sprites.set(key, c);
-  const pieces = [...sprites.keys()].filter((k) => k.startsWith('piece:'));
-  if (pieces.length > PIECE_CAP) sprites.delete(pieces[0]);
-  return c;
-}
-function windowFrame(g, x, y, w, h, sky) {
-  const grad = g.createLinearGradient(0, y, 0, y + h);
-  grad.addColorStop(0, sky[0]);
-  grad.addColorStop(1, sky[1]);
-  roundRect(g, x, y, w, h, 10);
-  g.fillStyle = grad;
-  g.fill();
-  g.lineWidth = 8;
-  g.strokeStyle = '#ffffff';
-  g.stroke();
-  g.fillStyle = '#ffffff';
-  g.fillRect(x + w / 2 - 3, y, 6, h);
-  g.fillRect(x, y + h / 2 - 3, w, 6);
-}
-function line(g, x0, y0, x1, y1) {
-  g.beginPath();
-  g.moveTo(x0, y0);
-  g.lineTo(x1, y1);
-  g.stroke();
-}
-function paintBano(g) {
-  const wall = g.createLinearGradient(0, 0, 0, WALL_Y);
-  wall.addColorStop(0, '#dff6ff');
-  wall.addColorStop(1, '#b6e4f7');
-  g.fillStyle = wall;
-  g.fillRect(0, 0, W, WALL_Y);
-  g.strokeStyle = 'rgba(255,255,255,0.9)'; // wall tiles
-  g.lineWidth = 3;
-  for (let x = 0; x <= W; x += 48) line(g, x, 0, x, WALL_Y - 8);
-  for (let y = 0; y <= WALL_Y - 8; y += 48) line(g, 0, y, W, y);
-  const floor = g.createLinearGradient(0, WALL_Y, 0, H);
-  floor.addColorStop(0, '#9adcf0');
-  floor.addColorStop(1, '#6cbbd8');
-  g.fillStyle = floor;
-  g.fillRect(0, WALL_Y, W, H - WALL_Y);
-  for (let row = 0; row < 7; row += 1) for (let col = 0; col < 16; col += 1) {
-    if ((row + col) % 2) { g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(col * 60, WALL_Y + row * 30, 60, 30); }
-  }
-  g.fillStyle = 'rgba(255,255,255,0.8)';
-  g.fillRect(0, WALL_Y - 8, W, 8);
-  windowFrame(g, 690, 60, 170, 150, ['#bfe7ff', '#fff3d1']);
-  g.strokeStyle = '#c4527f'; // a towel rail with two towels
-  g.lineWidth = 6;
-  line(g, 330, 110, 560, 110);
-  for (const [x, color] of [[360, '#ffb3d1'], [450, '#ffe28a']]) {
-    roundRect(g, x, 110, 70, 100, 8);
-    g.fillStyle = color;
+// A button with a lip. `kind`: cream, on (selected), alarm (armed or muted), gift.
+const BUTTON = {
+  cream: { top: '#ffffff', bottom: '#fbdcec', lip: '#b8588c', stroke: '#c4337a' },
+  on: { top: '#e8388f', bottom: '#b50f6c', lip: '#6e0a44', stroke: '#ffd566' },
+  alarm: { top: '#fff0ee', bottom: '#ffd0ca', lip: '#a63a30', stroke: '#b3261e' },
+  gift: { top: '#fff8c8', bottom: '#ffdc6a', lip: '#b98a1c', stroke: '#c4337a' },
+};
+function candy(ctx, r, kind, radius = 18) {
+  const c = BUTTON[kind];
+  baker.draw(ctx, `candy:${Math.round(r.w)}x${Math.round(r.h)}:${kind}`, r.x, r.y, r.w, r.h, (g) => {
+    const k = Math.min(radius, r.h / 2);
+    roundRect(g, 0, 3, r.w, r.h - 1, k);
+    g.fillStyle = c.lip;
     g.fill();
-    g.lineWidth = 3;
-    g.strokeStyle = 'rgba(0,0,0,0.12)';
-    g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.6)';
-    g.fillRect(x, 170, 70, 10);
-  }
-  g.beginPath();
-  g.ellipse(560, 462, 250, 44, 0, 0, Math.PI * 2); // a bath mat
-  g.fillStyle = 'rgba(255,170,210,0.55)';
-  g.fill();
+    drawPanel(g, 0, 0, r.w, r.h - 2, { r: k, top: c.top, bottom: c.bottom, stroke: c.stroke, line: 2.5, shadow: false, sheen: 'rgba(255,255,255,0.55)' });
+  }, 6);
 }
-function paintDormitorio(g) {
-  const wall = g.createLinearGradient(0, 0, 0, WALL_Y);
-  wall.addColorStop(0, '#e2d9ff');
-  wall.addColorStop(1, '#c6b6f6');
-  g.fillStyle = wall;
-  g.fillRect(0, 0, W, WALL_Y);
-  for (let row = 0; row < 5; row += 1) for (let col = 0; col < 10; col += 1) {
-    sparkle(g, 50 + col * 96 + (row % 2) * 48, 40 + row * 62, 6, 'rgba(255,255,255,0.55)'); // star wallpaper
-  }
-  const floor = g.createLinearGradient(0, WALL_Y, 0, H);
-  floor.addColorStop(0, '#d9b48a');
-  floor.addColorStop(1, '#b58a60');
-  g.fillStyle = floor;
-  g.fillRect(0, WALL_Y, W, H - WALL_Y);
-  g.strokeStyle = 'rgba(120,70,30,0.22)';
-  g.lineWidth = 2;
-  for (let y = WALL_Y + 34; y < H; y += 34) line(g, 0, y, W, y);
-  g.fillStyle = 'rgba(255,255,255,0.75)';
-  g.fillRect(0, WALL_Y - 8, W, 8);
-  windowFrame(g, 690, 50, 170, 170, ['#0f1450', '#4a3a9c']); // the moon window
-  g.save();
-  g.beginPath();
-  g.rect(696, 56, 158, 158);
-  g.clip();
-  g.fillStyle = '#fff3b0';
-  g.beginPath();
-  g.arc(735, 110, 30, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#2a2379';
-  g.beginPath();
-  g.arc(750, 100, 28, 0, Math.PI * 2);
-  g.fill();
-  for (const [x, y, k] of [[800, 90, 7], [820, 150, 5], [760, 175, 6], [715, 190, 4], [830, 75, 4]]) sparkle(g, x, y, k, '#ffffff');
-  g.restore();
-  g.fillStyle = '#ff9ec8'; // curtains
-  roundRect(g, 664, 40, 34, 200, 14);
-  g.fill();
-  roundRect(g, 852, 40, 34, 200, 14);
-  g.fill();
-  g.strokeStyle = '#e0218a'; // a picture
-  g.lineWidth = 6;
-  g.strokeRect(400, 80, 120, 90);
-  heart(g, 460, 125, 26, '#e0218a');
-  g.beginPath();
-  g.ellipse(400, 465, 230, 46, 0, 0, Math.PI * 2); // a round rug
-  g.fillStyle = 'rgba(255,255,255,0.35)';
-  g.fill();
-}
-function roomSprite(room) {
-  return sprite(`room:${room}`, W, H, (g) => {
-    if (room === 'bano') { paintBano(g); return; }
-    if (room === 'dormitorio') { paintDormitorio(g); return; }
-    const kitchen = room === 'cocina';
-    const wall = g.createLinearGradient(0, 0, 0, WALL_Y);
-    wall.addColorStop(0, kitchen ? '#fff4c9' : '#ffe1f0');
-    wall.addColorStop(1, kitchen ? '#ffe3a0' : '#f1d6ff');
-    g.fillStyle = wall;
-    g.fillRect(0, 0, W, WALL_Y);
-    const floor = g.createLinearGradient(0, WALL_Y, 0, H);
-    floor.addColorStop(0, kitchen ? '#f6f1ff' : '#eab98a');
-    floor.addColorStop(1, kitchen ? '#d9ceee' : '#c98f5c');
-    g.fillStyle = floor;
-    g.fillRect(0, WALL_Y, W, H - WALL_Y);
-    g.fillStyle = 'rgba(255,255,255,0.75)';
-    g.fillRect(0, WALL_Y - 8, W, 8); // baseboard
-    if (kitchen) {
-      for (let row = 0; row < 7; row += 1) for (let col = 0; col < 16; col += 1) {
-        if ((row + col) % 2) { g.fillStyle = 'rgba(160,130,210,0.22)'; g.fillRect(col * 60, WALL_Y + row * 30, 60, 30); }
-      }
-      g.strokeStyle = 'rgba(200,150,60,0.25)';
-      g.lineWidth = 2;
-      for (let x = 0; x <= W; x += 40) { g.beginPath(); g.moveTo(x, 190); g.lineTo(x, WALL_Y - 8); g.stroke(); }
-      for (let y = 190; y <= WALL_Y - 8; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      g.fillStyle = '#ffb3d1';
-      g.fillRect(340, 40, 560, 90); // cabinets
-      g.strokeStyle = '#c4527f';
-      g.lineWidth = 3;
-      for (let x = 340; x < 900; x += 112) { g.strokeRect(x, 40, 112, 90); g.fillStyle = '#ffffff'; g.fillRect(x + 50, 100, 12, 6); }
-      windowFrame(g, 600, 150, 150, 110, ['#bfe7ff', '#eaf7ff']);
-    } else {
-      windowFrame(g, 690, 70, 170, 150, ['#bfe7ff', '#f7e6ff']);
-      g.strokeStyle = '#e0218a';
-      g.lineWidth = 6;
-      g.strokeRect(520, 80, 100, 80); // a picture
-      g.fillStyle = '#ffd23f';
-      sparkle(g, 570, 120, 22, '#ffd23f');
-      g.strokeStyle = 'rgba(140,80,40,0.22)';
-      g.lineWidth = 2;
-      for (let y = WALL_Y + 34; y < H; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      g.beginPath();
-      g.ellipse(560, 450, 270, 52, 0, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(255,150,205,0.55)';
-      g.fill();
-    }
-  });
+function roomArt(ctx, room) {
+  baker.draw(ctx, `room:${room}`, 0, 0, W, H, (g) => paintRoom(g, room, W, H));
 }
 
-// ---- Objects and need icons (flat fills, canvas primitives, no emoji) ----
-function drawBowl(ctx, r, kibble) {
-  const cx = r.x + r.w / 2;
-  const base = r.y + r.h - 6;
-  const w = r.w * 0.8;
-  const rimY = base - r.h * 0.34;
-  ctx.beginPath();
-  ctx.moveTo(cx - w / 2, rimY);
-  ctx.quadraticCurveTo(cx - w * 0.42, base, cx - w * 0.25, base);
-  ctx.lineTo(cx + w * 0.25, base);
-  ctx.quadraticCurveTo(cx + w * 0.42, base, cx + w / 2, rimY);
-  ctx.closePath();
-  ctx.fillStyle = '#ff7eb6';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#b2276f';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(cx, rimY, w / 2, r.h * 0.09, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffd0e6';
-  ctx.fill();
-  ctx.stroke();
-  for (let i = 0; i < kibble; i += 1) {
-    ctx.beginPath();
-    ctx.arc(cx + (((i * 37) % 11) - 5) * (w / 24), rimY - 1 - (i % 3) * 3, 4, 0, Math.PI * 2);
-    ctx.fillStyle = '#c98a4b';
-    ctx.fill();
-  }
-  heart(ctx, cx, base - r.h * 0.12, r.h * 0.1, '#ffffff');
-}
-function drawBall(ctx, cx, cy, rad, spin) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(spin);
-  ctx.beginPath();
-  ctx.arc(0, 0, rad, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffd23f';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#d99a00';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, rad * 0.62, -0.9, 0.9);
-  ctx.strokeStyle = '#ff6f91';
-  ctx.lineWidth = rad * 0.22;
-  ctx.stroke();
-  ctx.restore();
-}
 // The tub and the bed are two pieces each, baked per pet size: the BACK is drawn before the pet and the FRONT after it, so the pet
 // stands in the water and lies under the blanket. Every piece is anchored the same way: its floor line is `ch - 0.1 rr` from the top.
 const PIECES = ['tubBack', 'tubFront', 'bedBack', 'bedFront'];
 const pieceRadius = (r) => Math.max(8, Math.round(r / 4) * 4);
-const pieceKey = (kind, r) => `piece:${kind}:${pieceRadius(r)}`;
-function paintPiece(kind, g, cw, ch, rr) {
-  const cx = cw / 2;
-  const y0 = ch - 0.1 * rr;
-  g.lineJoin = 'round';
-  if (kind.startsWith('tub')) {
-    const hw = 1.0 * rr;
-    const rim = y0 - 0.62 * rr;
-    if (kind === 'tubBack') {
-      g.fillStyle = '#e7f6ff';
-      g.fillRect(cx - hw, rim, 2 * hw, y0 - rim - 0.1 * rr);
-      g.beginPath();
-      g.ellipse(cx, rim, hw, 0.17 * rr, 0, 0, Math.PI * 2);
-      g.fillStyle = '#ffffff';
-      g.fill();
-      g.beginPath();
-      g.ellipse(cx, rim + 0.02 * rr, hw * 0.9, 0.12 * rr, 0, 0, Math.PI * 2);
-      g.fillStyle = '#8fd6ff';
-      g.fill();
-      return;
-    }
-    const body = g.createLinearGradient(0, rim, 0, y0);
-    body.addColorStop(0, '#ffffff');
-    body.addColorStop(1, '#bfe3f7');
-    g.beginPath();
-    g.moveTo(cx - hw, rim);
-    g.lineTo(cx - hw * 0.94, y0 - 0.22 * rr);
-    g.quadraticCurveTo(cx - hw * 0.9, y0, cx - hw * 0.6, y0);
-    g.lineTo(cx + hw * 0.6, y0);
-    g.quadraticCurveTo(cx + hw * 0.9, y0, cx + hw * 0.94, y0 - 0.22 * rr);
-    g.lineTo(cx + hw, rim);
-    g.closePath();
-    g.fillStyle = body;
-    g.fill();
-    g.lineWidth = Math.max(2, rr * 0.03);
-    g.strokeStyle = '#7fb9dc';
-    g.stroke();
-    g.fillStyle = '#ffffff';
-    for (let i = 0; i < 9; i += 1) { g.beginPath(); g.arc(cx - hw * 0.9 + i * hw * 0.225, rim + 0.01 * rr, rr * (0.07 + 0.02 * (i % 3)), 0, Math.PI * 2); g.fill(); } // foam
-    g.fillStyle = '#ffd23f';
-    for (const side of [-1, 1]) { g.beginPath(); g.arc(cx + side * hw * 0.72, y0 + 0.03 * rr, rr * 0.07, 0, Math.PI * 2); g.fill(); }
-    return;
-  }
-  const hw = 1.1 * rr;
-  const mat = y0 - 0.42 * rr;
-  if (kind === 'bedBack') {
-    const head = g.createLinearGradient(0, mat - rr, 0, mat);
-    head.addColorStop(0, '#ff9ec8');
-    head.addColorStop(1, '#f06aa8');
-    roundRect(g, cx - hw, mat - 1.0 * rr, 2 * hw, 1.05 * rr, 0.2 * rr);
-    g.fillStyle = head;
-    g.fill();
-    g.lineWidth = Math.max(2, rr * 0.03);
-    g.strokeStyle = '#b2276f';
-    g.stroke();
-    g.fillStyle = '#c4527f'; // the frame and its legs
-    g.fillRect(cx - hw, mat + 0.22 * rr, 2 * hw, y0 - mat - 0.22 * rr);
-    g.fillStyle = '#fff7fb';
-    roundRect(g, cx - hw - 0.05 * rr, mat - 0.02 * rr, 2 * hw + 0.1 * rr, 0.3 * rr, 0.12 * rr);
-    g.fill();
-    g.strokeStyle = '#d9b4d0';
-    g.stroke();
-    return;
-  }
-  const blanket = g.createLinearGradient(0, mat - 0.3 * rr, 0, mat + 0.32 * rr);
-  blanket.addColorStop(0, '#b79bff');
-  blanket.addColorStop(1, '#8e72e6');
-  roundRect(g, cx - hw - 0.04 * rr, mat - 0.3 * rr, 2 * hw + 0.08 * rr, 0.66 * rr, 0.14 * rr);
-  g.fillStyle = blanket;
-  g.fill();
-  g.lineWidth = Math.max(2, rr * 0.03);
-  g.strokeStyle = '#6b52c4';
-  g.stroke();
-  for (let i = 0; i < 4; i += 1) sparkle(g, cx - hw * 0.7 + i * hw * 0.47, mat + 0.08 * rr, rr * 0.08, '#ffe28a');
-}
-function pieceSprite(kind, r) {
-  const rr = pieceRadius(r);
-  return sprite(pieceKey(kind, r), Math.ceil(rr * 2.4), Math.ceil(rr * 1.7), (g, cw, ch) => paintPiece(kind, g, cw, ch, rr));
-}
 function drawPiece(ctx, kind, r, x, floorY) {
   const rr = pieceRadius(r);
-  const c = pieceSprite(kind, r);
+  const cw = Math.ceil(rr * 2.6);
+  const ch = Math.ceil(rr * 1.7);
   const k = r / rr;
-  ctx.drawImage(c, x - (c.width / 2) * k, floorY - (c.height - 0.1 * rr) * k, c.width * k, c.height * k);
+  ctx.save();
+  ctx.translate(x, floorY);
+  ctx.scale(k, k);
+  baker.draw(ctx, `piece:${kind}:${rr}`, -cw / 2, -(ch - 0.1 * rr), cw, ch, (g) => paintPiece(kind, g, cw, ch, rr));
+  ctx.restore();
 }
-// One missing sprite per call (rooms first, then the pieces of the current pet size); true while another is still missing.
-function warmSprites(r) {
-  const jobs = [...ROOMS.map((room) => [`room:${room}`, () => roomSprite(room)]), ...PIECES.map((kind) => [pieceKey(kind, r), () => pieceSprite(kind, r)])];
-  const missing = jobs.filter(([key]) => !sprites.has(key));
-  if (missing.length) missing[0][1]();
-  return missing.length > 1;
+// One sprite per call, drawn off the canvas so it is only baked (rooms first, then the pieces of the current pet size).
+const warmed = new Set();
+function warmSprites(ctx, r) {
+  const jobs = [...ROOMS.map((room) => [`room:${room}`, () => roomArt(ctx, room)]), ...PIECES.map((kind) => [`piece:${kind}:${pieceRadius(r)}`, () => drawPiece(ctx, kind, r, 0, 0)])];
+  const missing = jobs.find(([key]) => !warmed.has(key));
+  if (!missing) return;
+  warmed.add(missing[0]);
+  ctx.save();
+  ctx.translate(-4000, -4000);
+  missing[1]();
+  ctx.restore();
 }
 
+// ---- Objects and need icons ----
+function drawBowl(ctx, r, kibble) {
+  const n = Math.max(0, Math.min(8, kibble));
+  baker.draw(ctx, `bowl:${Math.round(r.w)}:${n}`, r.x, r.y, r.w, r.h, (g) => paintBowl(g, r.w, n), 8);
+}
+function drawBall(ctx, cx, cy, rad, spin) {
+  const k = Math.round(rad);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.save();
+  ctx.rotate(spin);
+  baker.draw(ctx, `ball:${k}`, -rad, -rad, rad * 2, rad * 2, (g) => paintBall(g, rad), 2);
+  ctx.restore();
+  baker.draw(ctx, `ball-shine:${k}`, -rad, -rad, rad * 2, rad * 2, (g) => paintBallShine(g, rad), 3);
+  ctx.restore();
+}
 function drawSponge(ctx, cx, cy, s, foam) {
-  roundRect(ctx, cx - s * 0.8, cy - s * 0.5, s * 1.6, s, s * 0.22);
-  ctx.fillStyle = '#ffd23f';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#d99a00';
-  ctx.stroke();
-  ctx.fillStyle = '#e8b400';
-  for (const [dx, dy] of [[-0.45, -0.15], [0.1, 0.12], [0.5, -0.1], [-0.15, 0.22]]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy + dy * s, s * 0.08, 0, Math.PI * 2); ctx.fill(); }
-  if (foam) {
-    ctx.fillStyle = '#ffffff';
-    for (const [dx, dy, k] of [[-0.4, -0.55, 0.2], [0, -0.7, 0.26], [0.42, -0.55, 0.2]]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy + dy * s, s * k, 0, Math.PI * 2); ctx.fill(); }
-  }
+  baker.draw(ctx, `sponge:${Math.round(s)}:${foam}`, cx - s, cy - s, s * 2, s * 1.7, (g) => paintSponge(g, s, s, s, foam), 6);
 }
 // The shelf of the Baño: a plank with a soap bar and the sponge (an empty plank while the sponge is in the player's hand).
 function drawShelf(ctx, r, withSponge) {
   const y = r.y + r.h - 26;
-  ctx.fillStyle = '#c98f5c';
-  ctx.fillRect(r.x + 4, y, r.w - 8, 12);
-  ctx.fillStyle = '#a8703f';
-  ctx.fillRect(r.x + 14, y + 12, 10, 14);
-  ctx.fillRect(r.x + r.w - 24, y + 12, 10, 14);
-  roundRect(ctx, r.x + r.w - 40, y - 18, 30, 18, 6);
-  ctx.fillStyle = '#ff9ec8';
-  ctx.fill();
+  baker.draw(ctx, `shelf:${Math.round(r.w)}x${Math.round(r.h)}`, r.x, r.y, r.w, r.h, (g) => paintShelf(g, r.w, r.h), 8);
   if (withSponge) drawSponge(ctx, r.x + r.w * 0.38, y - r.h * 0.17, r.h * 0.28, false);
-  else { ctx.setLineDash([6, 5]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(90,42,106,0.45)'; roundRect(ctx, r.x + r.w * 0.38 - r.h * 0.22, y - r.h * 0.17 - r.h * 0.14, r.h * 0.44, r.h * 0.28, 8); ctx.stroke(); ctx.setLineDash([]); }
+  else { ctx.setLineDash([6, 5]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; roundRect(ctx, r.x + r.w * 0.38 - r.h * 0.22, y - r.h * 0.17 - r.h * 0.14, r.h * 0.44, r.h * 0.28, 8); ctx.stroke(); ctx.setLineDash([]); }
 }
-// The bedside table and lamp of the Dormitorio; the lamp glows (a flat translucent circle, no gradient) unless she sleeps.
+// The bedside table and lamp of the Dormitorio; it glows unless she sleeps.
 function drawLamp(ctx, r, on) {
-  const cx = r.x + r.w / 2;
-  const top = r.y + r.h * 0.6;
-  roundRect(ctx, r.x + r.w * 0.12, top, r.w * 0.76, r.h * 0.4, 8);
-  ctx.fillStyle = '#ff9ec8';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#b2276f';
-  ctx.stroke();
-  ctx.fillStyle = '#b2276f';
-  ctx.fillRect(cx - 3, top - r.h * 0.2, 6, r.h * 0.2);
-  ctx.beginPath();
-  ctx.moveTo(cx - r.w * 0.2, top - r.h * 0.2);
-  ctx.lineTo(cx - r.w * 0.11, top - r.h * 0.5);
-  ctx.lineTo(cx + r.w * 0.11, top - r.h * 0.5);
-  ctx.lineTo(cx + r.w * 0.2, top - r.h * 0.2);
-  ctx.closePath();
-  ctx.fillStyle = on ? '#ffe28a' : '#d8c47a';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#d99a00';
-  ctx.stroke();
-  if (on) {
-    ctx.globalAlpha = 0.22;
-    ctx.beginPath();
-    ctx.arc(cx, top - r.h * 0.35, r.h * 0.55, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff3b0';
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
+  baker.draw(ctx, `lamp:${Math.round(r.w)}:${on}`, r.x, r.y, r.w, r.h, (g) => paintLamp(g, r.w, on), 34);
 }
 // Room button icons: a house, a bowl, soap bubbles, a bed.
 function roomIcon(ctx, room, cx, cy, s, color) {
@@ -606,6 +304,12 @@ function start() {
   let strings = rawStrings;
   const inputMode = createInputMode(document);
   const ctx = canvas.getContext('2d');
+  // The backing store follows the CSS size and the screen; drawing stays in logical 960 x 540.
+  const fit = () => {
+    const scale = fitCanvas(canvas, ctx);
+    if (scale !== artScale) { artScale = scale; baker.setScale(scale); warmed.clear(); return true; }
+    return false;
+  };
   const storage = getStorage();
   const save = createSave(storage);
   // The sound: the graph is made on the first gesture (sound.unlock), the mute lives in its own key, nothing plays paused or hidden.
@@ -1081,7 +785,7 @@ function start() {
   const callToFloor = (p) => {
     const l = ui.l;
     if (!l || !beh || state.asleep || ui.anim || ui.errand || ui.shopOpen || isPaused()) return;
-    if (p.y < WALL_Y || p.x < l.stage.x || p.x > l.stage.x + l.stage.w) return;
+    if (p.y < FLOOR_Y || p.x < l.stage.x || p.x > l.stage.x + l.stage.w) return;
     beh = callTo(beh, toFloor(ui.f, p), fillCtx());
   };
 
@@ -1253,7 +957,7 @@ function start() {
       ctx.fillStyle = 'rgba(60,20,90,0.2)';
       ctx.fill();
     }
-    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced, facing: beh?.facing, gaze: beh?.lookX }, ui.petX, feet, l.pet.r);
+    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced, facing: beh?.facing, gaze: beh?.lookX, dpx: artScale }, ui.petX, feet, l.pet.r);
     if (bath) drawPiece(ctx, 'tubFront', l.pet.r, l.pet.home, l.pet.feetY);
     if (bed && ui.lift > 0.2 * l.pet.r) drawPiece(ctx, 'bedFront', l.pet.r, l.pet.home, l.pet.feetY);
     const ring = scrubProgress > 0 ? scrubProgress : petProgress;
@@ -1281,20 +985,56 @@ function start() {
     drawSponge(ctx, ui.sponge.x + wob, ui.sponge.y + (scrubbing && !reduced ? Math.cos(ui.clock * 23) * 3 : 0), size, scrubbing);
   };
 
+  // One need: a coloured badge with its icon, the name, and a glossy meter with quarter marks.
+  const drawNeed = (row) => {
+    const value = state.needs[row.need];
+    const tier = needTier(value);
+    const color = TIER_COLOR[tier];
+    const ic = row.icon;
+    ctx.beginPath();
+    ctx.arc(ic.x + ic.w / 2, ic.y + ic.h / 2, ic.w / 2 + 2, 0, Math.PI * 2);
+    ctx.fillStyle = NEED_COLOR[row.need];
+    ctx.fill();
+    needIcon(ctx, row.need, { x: ic.x + ic.w * 0.17, y: ic.y + ic.h * 0.17, w: ic.w * 0.66, h: ic.h * 0.66 }, '#ffffff');
+    text(ctx, strings.needs[row.need], row.label.x + 2, row.y + row.h / 2, 14, INK, 'left', row.label.w - 2);
+    const b = row.bar;
+    roundRect(ctx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, (b.h + 4) / 2);
+    ctx.fillStyle = '#4a2a63';
+    ctx.fill();
+    ctx.globalAlpha = tier === 'warn' ? warnPulse(ui.clock, reduced) : 1;
+    const fw = Math.max(b.h, b.w * barFill(shown.needs[row.need]));
+    roundRect(ctx, b.x, b.y, fw, b.h, b.h / 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    roundRect(ctx, b.x + 3, b.y + 2, Math.max(1, fw - 6), b.h * 0.3, b.h * 0.15);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    for (const k of [0.25, 0.5, 0.75]) ctx.fillRect(b.x + b.w * k - 1, b.y + 2, 2, b.h - 4);
+    ctx.lineWidth = tier === 'warn' ? 3 : 1.5;
+    roundRect(ctx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, (b.h + 4) / 2);
+    ctx.strokeStyle = tier === 'warn' ? '#e0700a' : '#c9973a';
+    ctx.stroke();
+    if (tier !== 'ok') { // a shape as well as a colour: a dot when she will need it soon, a '!' when she needs it now
+      const mx = b.x + b.w - b.h * 0.9;
+      ctx.beginPath();
+      ctx.arc(mx, b.y + b.h / 2, b.h * (tier === 'warn' ? 0.85 : 0.45), 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      if (tier === 'warn') text(ctx, '!', mx, b.y + b.h / 2 + 1, Math.max(10, b.h), '#8a3f00');
+    }
+  };
+
   const drawHud = (l) => {
     for (const r of l.rooms) {
       const on = ui.room === r.room;
-      roundRect(ctx, r.x, r.y, r.w, r.h, Math.min(18, r.h / 2));
-      ctx.fillStyle = on ? PINK : 'rgba(255,255,255,0.92)';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = on ? '#a8135f' : PINK;
-      ctx.stroke();
+      candy(ctx, r, on ? 'on' : 'cream');
       const fg = on ? '#ffffff' : INK;
       if (l.labels) { // icon square on the left, the name beside it
-        roomIcon(ctx, r.room, r.x + r.h / 2, r.y + r.h / 2, r.h * 0.26, fg);
-        text(ctx, strings.rooms[r.room], r.x + r.h - 2 + (r.w - r.h + 2) / 2 - 4, r.y + r.h / 2, 16, fg, 'center', r.w - r.h - 6);
-      } else roomIcon(ctx, r.room, r.x + r.w / 2, r.y + r.h / 2, r.h * 0.3, fg);
+        roomIcon(ctx, r.room, r.x + r.h / 2, r.y + r.h / 2 - 1, r.h * 0.26, fg);
+        fitLabel(ctx, strings.rooms[r.room], r.x + r.h - 2 + (r.w - r.h + 2) / 2 - 4, r.y + r.h / 2, 16, fg, { maxWidth: r.w - r.h - 6, weight: 800, font: DISPLAY_FONT });
+      } else roomIcon(ctx, r.room, r.x + r.w / 2, r.y + r.h / 2 - 1, r.h * 0.3, fg);
       const tier = roomTier(r.room, state.needs);
       if (tier !== 'ok' && !state.asleep) { // the attention dot of the need that lives in this room
         ctx.beginPath();
@@ -1307,30 +1047,15 @@ function start() {
       }
     }
     const sb = l.shop; // the shop: a bag beside the hearts; a green dot when she could already buy something
-    roundRect(ctx, sb.x, sb.y, sb.w, sb.h, Math.min(18, sb.h / 2));
-    ctx.fillStyle = ui.shopOpen ? PINK : 'rgba(255,255,255,0.92)';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = ui.shopOpen ? '#a8135f' : PINK;
-    ctx.stroke();
+    candy(ctx, sb, ui.shopOpen ? 'on' : 'cream');
     bagIcon(ctx, sb.x + sb.w / 2, sb.y + sb.h / 2 - sb.h * 0.04, sb.h * 0.26, ui.shopOpen ? '#ffffff' : INK);
     const sp = l.sound; // the speaker: the mute button, struck through while muted
-    roundRect(ctx, sp.x, sp.y, sp.w, sp.h, Math.min(18, sp.h / 2));
-    ctx.fillStyle = sound.muted ? '#ffe3e0' : 'rgba(255,255,255,0.92)';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = sound.muted ? '#b3261e' : PINK;
-    ctx.stroke();
+    candy(ctx, sp, sound.muted ? 'alarm' : 'cream');
     drawSpeaker(ctx, sp, sound.muted);
     if (l.gift) { // the daily gift: a present with a bounce (still under reduced motion) and a ring so it is noticed
       const g = l.gift;
       const bounce = reduced ? 0 : -Math.abs(Math.sin(ui.clock * 4.2)) * Math.min(7, g.h * 0.16);
-      roundRect(ctx, g.x, g.y, g.w, g.h, Math.min(18, g.h / 2));
-      ctx.fillStyle = '#fff3b0';
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = PINK;
-      ctx.stroke();
+      candy(ctx, g, 'gift');
       giftIcon(ctx, g.x + g.w / 2, g.y + g.h / 2 + g.h * 0.06 + bounce, g.h * 0.27);
     }
     const goal = nextGoal(state);
@@ -1344,11 +1069,13 @@ function start() {
       ctx.stroke();
     }
     const h = l.hearts;
-    plate(ctx, h, 0.92, 22);
+    plate(ctx, h, 0.96, 22);
     const sc = 1 + 0.2 * shown.pulse;
-    heart(ctx, h.x + 26, h.y + h.h / 2, 13 * sc, PINK);
+    heart(ctx, h.x + 26, h.y + h.h / 2 + 1, 14 * sc, '#8c1c56');
+    heart(ctx, h.x + 26, h.y + h.h / 2, 12 * sc, PINK);
+    sparkle(ctx, h.x + 22, h.y + h.h / 2 - 5, 4, '#ffffff');
     text(ctx, `${Math.round(shown.hearts)}`, h.x + 50, h.y + h.h / 2, 22, INK, 'left', h.w - 62);
-    plate(ctx, l.panel, 0.86, 16);
+    plate(ctx, l.panel, 0.94, 16);
     for (const row of l.rows) {
       if (state.asleep && row.need === 'sleep') { // her sleep bar rises in real time: say so
         roundRect(ctx, row.x - 4, row.y + 1, row.w + 8, row.h - 2, 8);
@@ -1356,32 +1083,7 @@ function start() {
         ctx.strokeStyle = WATER;
         ctx.stroke();
       }
-      const value = state.needs[row.need];
-      const tier = needTier(value);
-      const color = TIER_COLOR[tier];
-      needIcon(ctx, row.need, row.icon, INK);
-      text(ctx, strings.needs[row.need], row.label.x, row.y + row.h / 2, 14, INK, 'left', row.label.w);
-      const b = row.bar;
-      roundRect(ctx, b.x, b.y, b.w, b.h, b.h / 2);
-      ctx.fillStyle = 'rgba(120,90,160,0.18)';
-      ctx.fill();
-      ctx.globalAlpha = tier === 'warn' ? warnPulse(ui.clock, reduced) : 1;
-      roundRect(ctx, b.x, b.y, Math.max(b.h, b.w * barFill(shown.needs[row.need])), b.h, b.h / 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = tier === 'warn' ? 3 : 1.5;
-      roundRect(ctx, b.x, b.y, b.w, b.h, b.h / 2);
-      ctx.strokeStyle = tier === 'warn' ? '#b85a00' : 'rgba(120,90,160,0.55)';
-      ctx.stroke();
-      if (tier !== 'ok') { // a shape as well as a colour: a dot when she will need it soon, a '!' when she needs it now
-        const mx = b.x + b.w - b.h * 0.9;
-        ctx.beginPath();
-        ctx.arc(mx, b.y + b.h / 2, b.h * (tier === 'warn' ? 0.85 : 0.45), 0, Math.PI * 2);
-        ctx.fillStyle = tier === 'warn' ? '#ffffff' : INK;
-        ctx.fill();
-        if (tier === 'warn') text(ctx, '!', mx, b.y + b.h / 2 + 1, Math.max(10, b.h), '#b85a00');
-      }
+      drawNeed(row);
     }
     const hint = soonHint(state.needs, strings, state.asleep);
     const roomHint = inputMode.hint(strings, HINT_KEY[ui.room] ?? 'hintSala');
@@ -1392,24 +1094,20 @@ function start() {
     // after a claim, 'Regalo de mañana: racha K+1' takes one turn in three of the idle line (never under reduced motion: that line stays still)
     const giftLine = ui.giftReady ? inputMode.hint(strings.gift, 'hint') : !reduced && ui.giftStreak > 0 && Math.floor(ui.clock / 4) % 3 === 2 ? fill(strings.gift.next, { k: ui.giftNext }) : null;
     const hintText = state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? (ui.giftReady ? giftLine : null) ?? goalText ?? giftLine ?? roomHint;
-    textBox(ctx, hintText, l.hint, hint?.tier === 'warn' ? '#b85a00' : INK, 15);
+    plate(ctx, l.hint, 0.95, 12);
+    textBox(ctx, hintText, l.hint, hint?.tier === 'warn' ? '#8a3f00' : INK, 15);
     const st = fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] });
-    plate(ctx, l.status, 0.8, 14);
-    text(ctx, st, l.status.x + l.status.w / 2, l.status.y + l.status.h / 2, 18, INK, 'center', l.status.w - 12);
+    plate(ctx, l.status, 0.92, 14);
+    fitLabel(ctx, st, l.status.x + l.status.w / 2, l.status.y + l.status.h / 2 + 1, 18, INK, { maxWidth: l.status.w - 12, weight: 800, font: DISPLAY_FONT });
     const rs = l.reset;
-    roundRect(ctx, rs.x, rs.y, rs.w, rs.h, Math.min(16, rs.h / 2));
-    ctx.fillStyle = ui.armedReset ? '#ffe3e0' : 'rgba(255,255,255,0.9)';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = ui.armedReset ? '#b3261e' : PINK;
-    ctx.stroke();
-    textBox(ctx, ui.armedReset ? strings.resetConfirm : strings.reset, rs, ui.armedReset ? '#b3261e' : INK, 16);
-    if (ui.toast) { plate(ctx, l.toast, 0.92, 14); textBox(ctx, ui.toast.text, l.toast, '#7a2a6a', 18); }
+    candy(ctx, rs, ui.armedReset ? 'alarm' : 'cream', 16);
+    textBox(ctx, ui.armedReset ? strings.resetConfirm : strings.reset, rs, ui.armedReset ? '#8c1c14' : INK, 16);
+    if (ui.toast) { plate(ctx, l.toast, 0.97, 14); textBox(ctx, ui.toast.text, l.toast, '#7a2a6a', 18); }
     if (ui.giftBubble) { // '+4, racha 3' under the status plate, over the wall
       const bw = Math.min(320, l.stage.w - 20);
       const b = { x: l.stage.x + (l.stage.w - bw) / 2, y: l.status.y + l.status.h + 10, w: bw, h: 44 };
-      plate(ctx, b, 0.95, 22);
-      textBox(ctx, ui.giftBubble.text, b, PINK, 24);
+      plate(ctx, b, 0.97, 22);
+      textBox(ctx, ui.giftBubble.text, b, '#b80f70', 24);
     }
   };
 
@@ -1419,19 +1117,34 @@ function start() {
     const sh = strings.shop;
     const items = roomItems();
     const controls = shopControlsOf(sl);
-    plate(ctx, sl.panel, 0.96, 18);
+    const pn = sl.panel;
+    baker.draw(ctx, `shop:${Math.round(pn.w)}x${Math.round(pn.h)}`, pn.x, pn.y, pn.w, pn.h, (g) => {
+      drawPanel(g, 0, 0, pn.w, pn.h, { r: 20, top: '#c98a5a', bottom: '#8a5230', stroke: '#ffd566', line: 4, sheen: 'rgba(255,235,200,0.6)' });
+      roundRect(g, 7, 7, pn.w - 14, pn.h - 14, 14);
+      g.fillStyle = vertical(g, 0, pn.h, [[0, '#fff6fb'], [1, '#f6d9ee']]);
+      g.fill();
+    }, 24);
     if (sl.title) textBox(ctx, fill(sh.title, { room: strings.rooms[ui.room] }), sl.title, INK, 22);
     sl.items.forEach((c, i) => {
       const it = items[i];
       const isOwned = ownedIds(state).includes(it.id);
       const ok = canBuy(state, it.id).ok;
+      roundRect(ctx, c.x, c.y + 3, c.w, c.h, 14);
+      ctx.fillStyle = 'rgba(90,30,70,0.25)';
+      ctx.fill();
       roundRect(ctx, c.x, c.y, c.w, c.h, 14);
-      ctx.fillStyle = isOwned ? '#e3f7ea' : ok ? '#ffffff' : 'rgba(240,232,250,0.9)';
+      ctx.fillStyle = isOwned ? '#e3f7ea' : ok ? '#ffffff' : '#ece2f4';
       ctx.fill();
       ctx.lineWidth = ok ? 4 : 2;
-      ctx.strokeStyle = isOwned ? '#3bb273' : ok ? PINK : 'rgba(120,90,160,0.45)';
+      ctx.strokeStyle = isOwned ? '#2f9c63' : ok ? PINK : 'rgba(120,90,160,0.55)';
       ctx.stroke();
       const a = c.art;
+      // the display niche behind the preview
+      roundRect(ctx, a.x + 2, a.y + 2, a.w - 4, a.h - 4, 10);
+      ctx.fillStyle = isOwned ? '#c9ecd8' : '#f7e3c8';
+      ctx.fill();
+      ctx.fillStyle = 'rgba(150,90,50,0.55)';
+      ctx.fillRect(a.x + 8, a.y + a.h - 8, a.w - 16, 4);
       const size = Math.min(a.w, a.h);
       const box = it.kind === 'flat' ? { x: a.x + a.w * 0.05, y: a.y + (a.h - size * 0.5) / 2, w: a.w * 0.9, h: size * 0.5 } : { x: a.x + (a.w - size * 0.9) / 2, y: a.y + (a.h - size * 0.9) / 2, w: size * 0.9, h: size * 0.9 };
       ctx.globalAlpha = isOwned || ok ? 1 : 0.6;
@@ -1442,19 +1155,19 @@ function start() {
       const cy = st.y + st.h / 2;
       if (isOwned) {
         ctx.lineWidth = 3;
-        ctx.strokeStyle = '#1f8f4e';
+        ctx.strokeStyle = '#176c3b';
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(st.x + st.w / 2 - 38, cy);
         ctx.lineTo(st.x + st.w / 2 - 31, cy + 6);
         ctx.lineTo(st.x + st.w / 2 - 20, cy - 6);
         ctx.stroke();
-        text(ctx, sh.owned, st.x + st.w / 2 + 12, cy, 15, '#1f8f4e', 'center', st.w / 2 - 6);
+        text(ctx, sh.owned, st.x + st.w / 2 + 12, cy, 15, '#176c3b', 'center', st.w / 2 - 6);
       } else {
         heart(ctx, st.x + 16, cy, 10, PINK);
         text(ctx, `${it.price}`, st.x + 30, cy, 16, INK, 'left', 36);
         const lack = missingFor(state, it.id);
-        text(ctx, ok ? sh.buy : fill(sh.poor, { n: lack }), st.x + st.w - 6, cy, 13, ok ? '#1f8f4e' : '#b85a00', 'right', st.w - 72);
+        text(ctx, ok ? sh.buy : fill(sh.poor, { n: lack }), st.x + st.w - 6, cy, 13, ok ? '#176c3b' : '#8a3f00', 'right', st.w - 72);
       }
       if (ui.showFocus && controls[ui.shopFocus]?.id === c.id) {
         roundRect(ctx, c.x - 3, c.y - 3, c.w + 6, c.h + 6, 17);
@@ -1466,12 +1179,7 @@ function start() {
       }
     });
     const cl = sl.close;
-    roundRect(ctx, cl.x, cl.y, cl.w, cl.h, Math.min(16, cl.h / 2));
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = PINK;
-    ctx.stroke();
+    candy(ctx, cl, 'cream', 16);
     ctx.lineCap = 'round';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 4;
@@ -1505,7 +1213,8 @@ function start() {
 
   const drawGame = () => {
     const l = currentLayout();
-    ctx.drawImage(roomSprite(ui.room), 0, 0);
+    roomArt(ctx, ui.room);
+    if (ui.room !== 'bano') drawMotes(ctx, ui.clock, { count: 14, color: ui.room === 'dormitorio' ? '#ffe9a8' : '#fff6dc', size: 1.8, speed: 5, reduced });
     for (const it of decorOf(state, ui.room)) drawItem(ctx, it.id, ui.decor[it.id]); // what she bought, behind her and the objects
     const o = l.object;
     if (o.id === 'bowl') drawBowl(ctx, o, Math.ceil(state.needs.food / 14));
@@ -1528,37 +1237,39 @@ function start() {
     drawFx();
     drawHandSponge(l);
     const dark = roomDark(ui.room, ui.hour, state.asleep, reduced);
-    if (dark > 0) { ctx.fillStyle = `rgba(15,10,70,${dark})`; ctx.fillRect(0, 0, W, H); }
+    if (dark > 0) {
+      ctx.fillStyle = `rgba(15,10,70,${dark})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = Math.min(1, dark / 0.45); // what still shines in the dark
+      baker.draw(ctx, `lights:${ui.room}`, 0, 0, W, H, (g) => paintNightLights(g, W, H, ui.room));
+      ctx.globalAlpha = 1;
+    }
     drawHud(l);
     if (ui.shopOpen) drawShop(l);
   };
 
   const drawPick = () => {
     const ps = currentPick();
-    ctx.fillStyle = '#f6e6ff';
-    ctx.fillRect(0, 0, W, H);
-    const cx = (W - ui.reserve) / 2;
-    text(ctx, strings.title, cx, 54, 40, PINK, 'center', W - ui.reserve - 24);
-    text(ctx, strings.pickTitle, cx, 100, 22, INK);
-    ps.cards.forEach((c, i) => {
-      const on = ui.chosen === i;
-      plate(ctx, c, on ? 0.95 : 0.6, 18);
-      if (on) { roundRect(ctx, c.x - 5, c.y - 5, c.w + 10, c.h + 10, 22); ctx.strokeStyle = PINK; ctx.lineWidth = 5; ctx.stroke(); }
-      const r = on ? c.r : c.r * 0.85;
-      drawPet(ctx, { dog: c.id, look: looks[c.id], pose: 'idle', t: ui.clock + i, stage: 'adulta', reduced }, c.cx, c.y + c.h * 0.4 + r * 1.1, r);
-      const def = characters.get(c.id);
-      text(ctx, def.name[lang], c.cx, c.y + c.h - 48, 28, on ? PINK : INK, 'center', c.w - 20);
-      text(ctx, def.description[lang], c.cx, c.y + c.h - 22, 14, INK, 'center', c.w - 20);
+    baker.draw(ctx, 'pick-room', 0, 0, W, H, (g) => {
+      paintRoom(g, 'sala', W, H);
+      g.fillStyle = 'rgba(52,14,66,0.55)';
+      g.fillRect(0, 0, W, H);
     });
-    textBox(ctx, inputMode.hint(strings, 'pickHint'), ps.hint, INK, 18);
+    drawMotes(ctx, ui.clock, { count: 20, color: '#ffd9ee', size: 2, reduced });
+    const cx = (W - ui.reserve) / 2;
+    drawTitle(ctx, strings.title, cx, 52, 46, { maxWidth: W - ui.reserve - 40 });
+    drawHint(ctx, strings.pickTitle, W / 2, 100, { size: 18 });
+    ps.cards.forEach((c, i) => {
+      const def = characters.get(c.id);
+      drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: ui.chosen === i, time: ui.clock, look: looks[c.id], reduced });
+    });
+    const hh = Math.min(ps.hint.h, 48); // a slim pill, centred in its row
+    const hint = { x: ps.hint.x, y: ps.hint.y + (ps.hint.h - hh) / 2, w: ps.hint.w, h: hh };
+    plate(ctx, hint, 0.95, 24);
+    textBox(ctx, inputMode.hint(strings, 'pickHint'), hint, INK, 18);
     if (ps.cancel) { // only when a pet already lives here: back to her without changing anything
       const b = ps.cancel;
-      roundRect(ctx, b.x, b.y, b.w, b.h, Math.min(16, b.h / 2));
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = PINK;
-      ctx.stroke();
+      candy(ctx, b, 'cream', 16);
       text(ctx, strings.back, b.x + b.w / 2, b.y + b.h / 2, 20, INK, 'center', b.w - 16);
     }
   };
@@ -1575,6 +1286,7 @@ function start() {
   let last = performance.now();
   const frameLoop = (now) => {
     reduced = reducedMotion();
+    if (fit()) warming = true;
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
     ui.ts = controlUnits(canvas.clientWidth);
@@ -1588,8 +1300,8 @@ function start() {
       const l = currentLayout();
       const key = `${state.dog}|${looks[state.dog]?.bow}|${stage(state)}|${Math.round(l.pet.r)}`;
       if (key !== warmKey) { warmKey = key; warming = true; }
-      if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r }); // one sprite per frame
-      else warmSprites(l.pet.r); // then the rooms and the tub and bed pieces, one per frame
+      if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r, dpx: artScale }); // one sprite per frame
+      else warmSprites(ctx, l.pet.r); // then the rooms and the tub and bed pieces, one per frame
       const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}. ${soundLabel()}${ui.giftReady ? `. ${strings.gift.open}` : ''}`;
       if (label !== statusKey) { statusKey = label; canvas.setAttribute('aria-label', label); }
     }
