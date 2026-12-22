@@ -303,6 +303,12 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
   .for-keys { display: none; }
   .for-touch { display: inline; }
 }
+/* A console game on a touch screen takes the whole width and height left, so the touch controls sit under the picture on an
+   upright phone and beside it on a sideways one, not on it. */
+@media (pointer: coarse) {
+  .player[data-own='retro'], .player[data-own='retro'] iframe, .player[data-own='retro'] .player-poster { width: 100%; }
+  .player[data-own='retro'] iframe, .player[data-own='retro'] .player-poster { aspect-ratio: auto; height: min(calc(var(--game-room) - 44px), 150vw); }
+}
 /* S5: the fullscreen toggle sits in the top-right corner of the game area (the frame or the figure of the player). */
 .fs-toggle { grid-row: 1; grid-column: 3; margin-right: 0.5rem; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--accent); cursor: pointer; }
 .fs-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface); }
@@ -314,7 +320,7 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
 /* T23: wide AND tall screens keep the buttons and the strip as an overlay on the game, as before. Mobile-first: the column is the base. */
 @media (min-width: 901px) and (min-height: 521px) {
   /* S6: the first paint already has the height app.js will measure above an original game (header, back link, title row). */
-  :root:has(.game-frame) { --game-top: 163px; }
+  :root:has(.game-frame, .player) { --game-top: 163px; }
   .back:has(+ .play) { margin-top: 0; }
   .play h1 { margin: 0; font-size: 1.6rem; line-height: 44px; }
   .play .title-row { margin-bottom: 0.4rem; }
@@ -322,6 +328,8 @@ footer { margin-top: 2rem; font-size: 0.85rem; opacity: 0.75; }
   .instructions h2 { grid-column: 1 / -1; }
   /* The title and the text keep the edges of the frame when the height makes it narrower than the page. */
   .back:has(+ .play), .play .title-row, .instructions { width: min(100%, calc(var(--game-room) * 16 / 9)); margin-inline: auto; }
+  .play-catalog .title-row, .about-game { width: min(100%, calc(var(--game-room) * 4 / 3)); margin-inline: auto; }
+  .back:has(+ .play-catalog) { width: min(100%, calc(var(--game-room) * 4 / 3)); }
   .game-frame { display: block; width: min(100%, calc(var(--game-room) * 16 / 9)); aspect-ratio: 16 / 9; }
   .game-frame canvas { height: 100%; aspect-ratio: auto; }
   .game-poster { grid-area: auto; }
@@ -351,6 +359,8 @@ html.fs-lock { overflow: hidden; }
 .game-frame:fullscreen canvas, .game-frame.is-fullscreen canvas { grid-area: auto; width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; }
 .player:fullscreen iframe, .player.is-fullscreen iframe { grid-area: auto; width: min(100vw, calc(100dvh * 4 / 3)); height: auto; aspect-ratio: 4 / 3; margin: 0; border-radius: 0; }
 .player:fullscreen .player-poster, .player.is-fullscreen .player-poster { grid-area: auto; inset: 0; width: min(100vw, calc(100dvh * 4 / 3)); height: min(100dvh, calc(100vw * 3 / 4)); aspect-ratio: auto; border-radius: 0; }
+/* Our own players keep the proportions of each game by themselves, so they get the whole screen. */
+.player[data-own]:fullscreen iframe, .player[data-own].is-fullscreen iframe { width: 100vw; height: 100dvh; aspect-ratio: auto; }
 .player:fullscreen figcaption, .player.is-fullscreen figcaption { display: none; }
 
 /* Paw Wardrobe controls */

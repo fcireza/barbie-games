@@ -108,7 +108,7 @@ export const flashPage = () => ({
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="${FLASH_CSP}">
 <title>Flash player</title>
-<link rel="stylesheet" href="../flash.css">
+<link rel="stylesheet" href="../own-player.css">
 <link rel="preload" href="../ruffle/ruffle.wasm" as="fetch" type="application/wasm" crossorigin>
 <script src="../ruffle/ruffle.js"></script>
 </head>

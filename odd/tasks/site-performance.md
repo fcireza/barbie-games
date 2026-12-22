@@ -52,3 +52,9 @@ Tests: `node --test`; build: `node scripts/build.js`.
 - Independent verification of the Flash player: no blockers; script access, links and other hosts held against a crafted movie. Fixed its two
   minor findings: a movie that never answers now goes to the Archive's player after 90 s, and one player runs at a time.
   Not checked: Safari, Firefox, phones, data saving and slow networks in a browser, whole games.
+- L6 (2026-12-22): "los emuladores de MYME tiene una demora aun" and "tambien que el juego y su contenedor se adapte a la pantallas".
+  Cause: each MAME engine of the Archive is 4.4 to 4.8 MB. 24 Game Boy, GBA, Genesis and Game Gear items now run on our own EmulatorJS (1 MB
+  engines): Game Girl starts in 2.2 s (24 s before) and 0.4 s on a second visit. All 26 candidates were tried; two damaged copies stay with
+  the Archive. GBA cartridges (4 to 8 MB) took 6 to 35 s, the Archive's speed. PlayStation (77 to 437 MB discs), MS-DOS, C64, Atari and
+  MC-10 keep the Archive's player. Catalog games now sit under the title, fit large windows whole, and give touch screens room for controls.
+  Checked at seven sizes with no sideways overflow. Pending: independent verification (Risk: items 2 and 5: 'unsafe-eval' in the console page).

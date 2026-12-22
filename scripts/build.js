@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { renderSite } from '../src/site.js';
 import { flashPage } from '../src/catalog/flash.js';
+import { SYSTEMS, retroPage } from '../src/catalog/retro.js';
 import { validateGame } from '../src/schema.js';
 import { GAMES } from '../src/game/registry.js';
 import { rewriteAssets } from './rewrite-assets.js';
@@ -17,7 +18,8 @@ const PAGE_BUNDLES = {
   'theme-init.js': 'src/assets/theme-init.js',
   'style.css': 'src/assets/style.css',
   'flash.js': 'src/assets/flash.js',
-  'flash.css': 'src/assets/flash.css',
+  'retro.js': 'src/assets/retro.js',
+  'own-player.css': 'src/assets/own-player.css',
 };
 const GAME_BUNDLES = Object.fromEntries(['game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`)].map((name) => [name, `src/${name}`]));
 const IMAGES = ['favicon.svg', 'logo-mark.svg']; // copied with their own names, like the covers
@@ -49,6 +51,30 @@ async function bundle(entries, dist, options) {
     for (const output of preload) for (const dep of metafile.outputs[output].imports) if (!dep.external) preload.add(dep.path);
     return [name, { file: sitePath(entry), preload: [...preload].map(sitePath) }];
   }));
+}
+
+// EmulatorJS and the engines we use, in a folder with their version. Its loader asks for one minified script and stylesheet
+// that the package does not carry, so they are made here from its sources: the same files its own build joins.
+async function buildEmulatorJs(dist) {
+  const from = new URL('node_modules/@emulatorjs/', root);
+  const data = new URL('emulatorjs/data/', from);
+  const { version } = JSON.parse(await readFile(new URL('emulatorjs/package.json', from), 'utf8'));
+  const folder = `emulatorjs/${version}/`;
+  const to = new URL(folder, dist);
+  for (const sub of ['compression/', 'cores/reports/', 'localization/']) await mkdir(new URL(sub, to), { recursive: true });
+  const sources = ['emulator', 'nipplejs', 'shaders', 'storage', 'gamepad', 'GameManager', 'socket.io.min', 'compression'];
+  const code = (await Promise.all(sources.map((name) => readFile(new URL(`src/${name}.js`, data), 'utf8')))).join('\n;\n');
+  await writeFile(new URL('emulator.min.js', to), (await esbuild.transform(code, { minify: true, target: TARGET })).code);
+  const css = await readFile(new URL('emulator.css', data), 'utf8');
+  await writeFile(new URL('emulator.min.css', to), (await esbuild.transform(css, { loader: 'css', minify: true, target: TARGET })).code);
+  for (const file of ['loader.js', 'version.json', 'compression/extract7z.js', 'localization/es-ES.json', 'localization/en-US.json']) await copyFile(new URL(file, data), new URL(file, to));
+  await copyFile(new URL('emulatorjs/LICENSE', from), new URL('LICENSE', to));
+  for (const core of new Set(Object.values(SYSTEMS).map((system) => system.core))) {
+    const engine = new URL(`core-${core}/`, from);
+    for (const file of [`${core}-wasm.data`, `${core}-legacy-wasm.data`]) await copyFile(new URL(file, engine), new URL(`cores/${file}`, to));
+    await copyFile(new URL(`reports/${core}.json`, engine), new URL(`cores/reports/${core}.json`, to));
+  }
+  return folder;
 }
 
 // Builds the site into `dist` (a directory URL), replacing what was there, and returns the number of pages.
@@ -91,7 +117,9 @@ export async function build(dist) {
   // The build of the engine that every browser we support picks; the page asks for it together with the movie.
   bundles.set('ruffle/ruffle.wasm', { file: `ruffle/${version}/${ruffleFiles.find((name) => /^ruffle_web_bg\..*\.wasm$/.test(name))}`, preload: [] });
 
-  const pages = [...renderSite(games), flashPage()];
+  bundles.set('emulatorjs/loader.js', { file: `${await buildEmulatorJs(dist)}loader.js`, preload: [] });
+
+  const pages = [...renderSite(games), flashPage(), retroPage()];
   const files = new Set([...copies.keys(), ...pages.map(({ path }) => path)]);
   for (const { path, html } of pages) {
     const file = new URL(path, dist);

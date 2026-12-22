@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { FLASH, FLASH_CSP, flashPage, flashSource, swfUrl } from '../src/catalog/flash.js';
-import { download, playFlash } from '../src/assets/flash.js';
+import { download } from '../src/assets/download.js';
+import { playFlash } from '../src/assets/flash.js';
 import { initGameLauncher } from '../src/assets/game-launcher.js';
 import { createCatalog } from '../src/catalog/facade.js';
 
@@ -67,14 +68,14 @@ test('the Flash page plays the movie with no access to the page and reports when
   assert.equal(config.allowScriptAccess, false);
   assert.equal(config.allowNetworking, 'internal');
   assert.equal(config.openUrlMode, 'deny');
-  assert.deepEqual(sent, [['flash:ready', 'https://site.test']]);
+  assert.deepEqual(sent, [['player:ready', 'https://site.test']]);
 });
 
 test('the Flash page reports a failure when the game, Ruffle or the movie is missing', async () => {
   const [id] = Object.keys(FLASH);
   for (const [search, options] of [['?game=nope', {}], [`?game=${id}`, { ruffle: false }], [`?game=${id}`, { fails: true }],
     [`?game=${id}`, { movie: async () => new Response('', { status: 503 }) }], [`?game=${id}`, { movie: async () => { throw new TypeError('network'); } }]]) {
-    assert.deepEqual((await run(search, options)).sent, [['flash:failed', 'https://site.test']], search);
+    assert.deepEqual((await run(search, options)).sent, [['player:failed', 'https://site.test']], search);
   }
 });
 
@@ -115,17 +116,17 @@ test('a Flash game waits for Play and keeps the poster until the movie is ready,
   assert.equal(iframe.src, 'flash/?game=a');
   iframe.dispatchEvent(new Event('load'));
   assert.equal(poster.dataset.state, 'loading');
-  say('flash:ready', { source: {} });
-  say('flash:ready', { origin: 'https://evil.test' });
+  say('player:ready', { source: {} });
+  say('player:ready', { origin: 'https://evil.test' });
   assert.equal(poster.dataset.state, 'loading');
-  say('flash:ready');
+  say('player:ready');
   assert.equal(poster.dataset.state, 'running');
 });
 
 test('a Flash game that fails goes to the Archive player', () => {
   const { poster, iframe, say, play } = flashPlayer();
   play();
-  say('flash:failed');
+  say('player:failed');
   assert.equal(iframe.src, 'https://archive.org/embed/a');
   iframe.dispatchEvent(new Event('load'));
   assert.equal(poster.dataset.state, 'running');
@@ -140,7 +141,7 @@ test('a Flash game that never answers goes to the Archive player, but one that i
   assert.equal(stuck.iframe.src, 'https://archive.org/embed/a');
   const running = flashPlayer();
   running.play();
-  running.say('flash:ready');
+  running.say('player:ready');
   running.wait(90000);
   assert.equal(running.iframe.src, 'flash/?game=a');
 });

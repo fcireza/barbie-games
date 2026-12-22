@@ -1,0 +1,3 @@
+/* The pages inside a player frame (src/catalog/flash.js and retro.js): the game fills the frame and keeps its proportions. */
+html, body { height: 100%; margin: 0; overflow: hidden; background: #000; }
+ruffle-player, #game { display: block; width: 100%; height: 100%; }

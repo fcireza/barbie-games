@@ -1,6 +1,6 @@
 // Start screen of the games: Play imports the game module (data-game-module) and the poster goes away once the
 // first frame is drawn. Thin DOM wiring with no test harness (the rules are in launcher-state.js, the markup in site.test.js).
-import { FLASH_FAILED, FLASH_READY } from './flash-messages.js';
+import { PLAYER_FAILED, PLAYER_READY } from './player-messages.js';
 import { GIVE_UP_MS, SLOW_MS, nextState, shouldPreload } from './launcher-state.js';
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -68,7 +68,7 @@ function initPlayer(figure, win, players) {
     fadeTimer = win.setTimeout(() => { poster.hidden = true; }, calm ? 0 : FADE_MS);
     if (takeFocus) iframe.focus();
   };
-  // Our Flash page (data-fallback) loads long before its movie, so it says when it is ready. If it cannot play, the
+  // Our own players (data-fallback) load long before their game, so they say when it is ready. If it cannot play, the
   // Archive's player takes its place.
   const { fallback } = iframe.dataset;
   let ownPlayer = false;
@@ -80,8 +80,8 @@ function initPlayer(figure, win, players) {
   if (fallback) {
     win.addEventListener('message', (event) => {
       if (!ownPlayer || state !== 'loading' || event.source !== iframe.contentWindow || event.origin !== win.location.origin) return;
-      if (event.data === FLASH_READY) ready();
-      else if (event.data === FLASH_FAILED) {
+      if (event.data === PLAYER_READY) ready();
+      else if (event.data === PLAYER_FAILED) {
         win.clearTimeout(giveUpTimer);
         useFallback();
       }
@@ -119,7 +119,7 @@ export function initGameLauncher(doc) {
   [...doc.querySelectorAll('figure.player')].forEach((figure, i) => {
     const player = initPlayer(figure, doc.defaultView, players);
     if (player) players.push(player);
-    // A Flash game in our own player starts at once, with sound: it waits for Play.
+    // A game in our own player starts at once, with sound: it waits for Play.
     if (i === 0 && !figure.querySelector(':scope > iframe[data-src]')?.dataset.fallback) preloadPlayer(figure, player, doc.defaultView);
   });
   const frame = doc.getElementById('game');

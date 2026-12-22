@@ -78,8 +78,8 @@ if (home) {
 render();
 
 // S6: the CSS sizes the game from the height left under --game-top; measure it. On large screens (the query of the overlay
-// layout in style.css) an original game sits right under its title, so --game-top is its place on the page and the whole
-// frame fits with no scroll. Emulators and small screens use the height of the pinned header instead.
+// layout in style.css) a game sits right under its title, so --game-top is its place on the page and the whole frame fits
+// with no scroll. Small screens use the height of the pinned header instead.
 const wide = window.matchMedia('(min-width: 901px) and (min-height: 521px)');
 const game = document.querySelector('.game-frame, .player iframe');
 if (game) {
@@ -87,12 +87,12 @@ if (game) {
   const measure = () => {
     // Fullscreen (real or simulated) moves the game to the top of the screen; the page offset is unchanged.
     if (document.querySelector('.is-fullscreen') || document.fullscreenElement || document.webkitFullscreenElement) return;
-    // An emulator is far below its description, and on a small screen the title and hint take most of the height, so the
-    // game's own offset says nothing there about the room it has once scrolled into view.
+    // On a small screen the title and hint take most of the height, so the game's own offset says nothing there about the
+    // room it has once scrolled into view.
     // The header stays pinned, so the room is the viewport under the header (its full size: it shrinks while the page scrolls).
     const bar = document.querySelector('.site-header');
     if (bar && !bar.classList.contains('scrolled')) fullHeader = bar.offsetHeight;
-    const top = wide.matches && game.matches('.game-frame')
+    const top = wide.matches
       ? game.getBoundingClientRect().top + window.scrollY
       : (fullHeader || (bar ? bar.offsetHeight : 0)) + 8;
     document.documentElement.style.setProperty('--game-top', `${Math.round(top)}px`);

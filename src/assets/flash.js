@@ -2,32 +2,17 @@
 // (game-launcher.js) when the movie is ready or cannot play. A movie is code from someone else, so it gets no access to
 // the page, opens no links and reaches only the addresses of the page's CSP.
 import { swfUrl } from '../catalog/flash.js';
-import { FLASH_FAILED, FLASH_READY } from './flash-messages.js';
-
-const TRIES = 3;
-
-// Reads a whole movie. The Archive often cuts a transfer half way and its CORS address ignores ranges, so a cut movie
-// starts again.
-export async function download(url, fetch) {
-  for (let left = TRIES - 1; ; left -= 1) {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return new Uint8Array(await response.arrayBuffer());
-    } catch (error) {
-      if (left === 0) throw error;
-    }
-  }
-}
+import { download } from './download.js';
+import { PLAYER_FAILED, PLAYER_READY } from './player-messages.js';
 
 export async function playFlash(win) {
   const tell = (message) => win.parent.postMessage(message, win.location.origin);
   const url = swfUrl(new URLSearchParams(win.location.search).get('game'));
   const ruffle = win.RufflePlayer?.newest?.();
-  if (!url || !ruffle) return tell(FLASH_FAILED);
+  if (!url || !ruffle) return tell(PLAYER_FAILED);
   try {
     const player = ruffle.createPlayer();
-    player.addEventListener('loadeddata', () => tell(FLASH_READY), { once: true });
+    player.addEventListener('loadeddata', () => tell(PLAYER_READY), { once: true });
     win.addEventListener('focus', () => player.focus());
     win.document.body.append(player);
     // `base`: the other movies and data of a game sit next to its main movie, not next to this page.
@@ -36,7 +21,7 @@ export async function playFlash(win) {
       warnOnUnsupportedContent: false, allowScriptAccess: false, allowNetworking: 'internal', openUrlMode: 'deny',
     });
   } catch {
-    tell(FLASH_FAILED);
+    tell(PLAYER_FAILED);
   }
 }
 

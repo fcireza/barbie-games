@@ -214,7 +214,7 @@ test('game pages link archived copies and sources, and every link is relative or
       assert.ok(!/^([a-z]+:|\/)/i.test(url), `${path}: unexpected link ${url}`);
       const target = new URL(url, `https://site.test/${path}`).pathname.slice(1);
       const file = target === '' || target.endsWith('/') ? `${target}index.html` : target;
-      if (file === 'flash/index.html') continue; // added by the build (test/flash.test.js)
+      if (file === 'flash/index.html' || file === 'retro/index.html') continue; // added by the build (test/flash.test.js, test/retro.test.js)
       assert.ok(pages.has(file) || assets.has(file), `${path}: broken link ${url}`);
     }
   }
@@ -528,7 +528,7 @@ test('the stylesheet sizes .cover with the same width and height as the cover ma
   assert.match(rule, new RegExp(`height: ${COVER.height}px`));
 });
 
-test('an original game comes right after its title row, with the instructions below; a catalog player stays after its details (S6)', () => {
+test('an original game comes right after its title row, with the instructions below, and a catalog player too, with its details below (S6)', () => {
   let checked = 0;
   for (const [path, html] of site()) {
     const play = /(^|\/)play\/(.+\/)?index\.html$/.test(path);
@@ -547,8 +547,8 @@ test('an original game comes right after its title row, with the instructions be
       assert.equal(how[1], path.startsWith('en/') ? 'How to play' : 'Cómo se juega', path);
       order = [...head, at('class="rotate-hint"'), frame, how.index];
     } else {
-      assert.match(html, /<figure class="player">\s*<div class="game-poster player-poster" data-state="idle"[^>]*>[^]*?<\/div>\s*<\/div>\s*<iframe /, path);
-      order = [...head, at('<dl class="details">'), at('<h2>', at('<dl class="details">')), at('class="rotate-hint"'), at('<figure class="player">')];
+      assert.match(html, /<figure class="player"[^>]*>\s*<div class="game-poster player-poster" data-state="idle"[^>]*>[^]*?<\/div>\s*<\/div>\s*<iframe /, path);
+      order = [...head, at('class="rotate-hint"'), at('<figure class="player"'), at('<dl class="details">'), at('<h2>', at('<dl class="details">'))];
     }
     assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), `${path}: ${order}`);
   }
@@ -614,7 +614,7 @@ test('every game page has the rotate hint before the game, in its language, and 
   let games = 0;
   for (const [path, html] of site()) {
     const lang = path.startsWith('en/') ? 'en' : 'es';
-    const game = html.indexOf('class="game-frame"') >= 0 ? html.indexOf('class="game-frame"') : html.indexOf('<figure class="player">');
+    const game = html.indexOf('class="game-frame"') >= 0 ? html.indexOf('class="game-frame"') : html.indexOf('<figure class="player"');
     if (game < 0) {
       assert.ok(!html.includes('rotate-hint'), path);
       continue;
@@ -706,7 +706,7 @@ test('every original game frame has the fullscreen toggle and the controls overl
 test('every catalog player figure has the fullscreen toggle and no controls overlay (S5, S6)', () => {
   let checked = 0;
   for (const [path, html] of site()) {
-    for (const figure of html.matchAll(/<figure class="player">([^]*?)<\/figure>/g)) {
+    for (const figure of html.matchAll(/<figure class="player"[^>]*>([^]*?)<\/figure>/g)) {
       checked++;
       const lang = path.startsWith('en/') ? 'en' : 'es';
       assert.match(figure[1], /<\/div>\s*<\/div>\s*<iframe [^>]*><\/iframe>\s*<button type="button" class="player-stop" hidden>[^]*?<\/button>\s*<button type="button" class="fs-toggle"/, path);
@@ -720,7 +720,7 @@ test('every catalog player figure has the fullscreen toggle and no controls over
 
 test('the toggle and the controls overlay exist only on game pages', () => {
   for (const [path, html] of site()) {
-    if (html.includes('class="game-frame"') || html.includes('<figure class="player">')) continue;
+    if (html.includes('class="game-frame"') || html.includes('<figure class="player"')) continue;
     assert.doesNotMatch(html, /fs-toggle|game-controls|fs-hint|pause-toggle/, path);
   }
 });
@@ -763,7 +763,7 @@ test('every catalog player has a poster with the cover, title and Jugar, a data-
   let checked = 0;
   for (const [path, html] of site()) {
     const lang = path.startsWith('en/') ? 'en' : 'es';
-    for (const [i, figure] of [...html.matchAll(/<figure class="player">([^]*?)<\/figure>/g)].entries()) {
+    for (const [i, figure] of [...html.matchAll(/<figure class="player"[^>]*>([^]*?)<\/figure>/g)].entries()) {
       checked++;
       const f = figure[1];
       const iframe = f.match(/<iframe [^>]*>/)[0];

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from '../scripts/build.js';
+import { SYSTEMS } from '../src/catalog/retro.js';
 import { GAMES } from '../src/game/registry.js';
 
 const HASHED = /-[A-Z0-9]{8}\.(js|css)$/;
@@ -48,16 +49,17 @@ test('every local reference of every page exists in the build', async () => {
   }
 });
 
-// Ruffle is published as it comes, in a folder with its version.
-const RUFFLE = /(^|\/)ruffle\/\d+\.\d+\.\d+[^/]*\/ruffle\.js$/;
+// Ruffle and EmulatorJS are published in folders with their version: their own scripts look for files by name.
+const VERSIONED = /(^|\/)(ruffle|emulatorjs)\/\d+\.\d+\.\d+[^/]*\//;
+const PLAYERS = ['flash/index.html', 'retro/index.html'];
 
 test('every script and stylesheet reference is hashed or versioned, and only those are published', () => {
-  for (const page of pages) for (const ref of localRefs(page.html)) if (/\.(js|css)$/.test(ref) && !RUFFLE.test(ref)) assert.match(ref, HASHED, page.path);
-  for (const file of files) if (/\.(js|css)$/.test(file) && !RUFFLE.test(file)) assert.match(file, HASHED);
+  for (const page of pages) for (const ref of localRefs(page.html)) if (/\.(js|css)$/.test(ref) && !VERSIONED.test(ref)) assert.match(ref, HASHED, page.path);
+  for (const file of files) if (/\.(js|css)$/.test(file) && !VERSIONED.test(file)) assert.match(file, HASHED);
 });
 
 test('the imports between bundles and the images of the stylesheet exist', async () => {
-  for (const file of files.filter((f) => /\.(js|css)$/.test(f) && !RUFFLE.test(f))) {
+  for (const file of files.filter((f) => /\.(js|css)$/.test(f) && !VERSIONED.test(f))) {
     const source = await script(file);
     const refs = file.endsWith('.css')
       ? [...source.matchAll(/url\("?([^")]+)"?\)/g)]
@@ -67,7 +69,7 @@ test('the imports between bundles and the images of the stylesheet exist', async
 });
 
 test('the theme script stays classic, in the head and before the stylesheet', async () => {
-  for (const { path, html } of pages.filter((p) => p.path !== 'flash/index.html')) assert.match(html, /<head>[^]*<script src="[^"]*theme-init-\w+\.js"><\/script>[^]*<link rel="stylesheet"[^]*<\/head>/, path);
+  for (const { path, html } of pages.filter((p) => !PLAYERS.includes(p.path))) assert.match(html, /<head>[^]*<script src="[^"]*theme-init-\w+\.js"><\/script>[^]*<link rel="stylesheet"[^]*<\/head>/, path);
   assert.doesNotMatch(await script(files.find((f) => f.startsWith('theme-init-'))), /\b(import|export)\b/);
 });
 
@@ -78,8 +80,15 @@ test('Ruffle is published with its wasm files and licences, and only the Flash p
   assert.deepEqual(pages.filter((p) => p.html.includes('ruffle.js')).map((p) => p.path), ['flash/index.html']);
 });
 
+test('EmulatorJS is published whole: its loader, script, styles, engines and licence', () => {
+  const folder = files.find((f) => /^emulatorjs\/[^/]+\/loader\.js$/.test(f)).replace('loader.js', '');
+  const needed = ['emulator.min.js', 'emulator.min.css', 'compression/extract7z.js', 'localization/es-ES.json', 'localization/en-US.json', 'LICENSE'];
+  for (const { core } of Object.values(SYSTEMS)) needed.push(`cores/${core}-wasm.data`, `cores/${core}-legacy-wasm.data`, `cores/reports/${core}.json`);
+  for (const file of needed) assert.ok(files.includes(folder + file), file);
+});
+
 test('a page downloads no game by itself: its files are only named in data attributes', () => {
-  for (const { path, html } of pages.filter((p) => p.path !== 'flash/index.html')) {
+  for (const { path, html } of pages.filter((p) => !PLAYERS.includes(p.path))) {
     assert.doesNotMatch(html, /rel="(modulepreload|preload|prefetch)"/, path);
     for (const ref of values(html, 'src')) assert.doesNotMatch(ref, /game\/|chunks\//, path);
   }

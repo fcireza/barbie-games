@@ -1,0 +1,87 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { RETRO, RETRO_CSP, SYSTEMS, cartridge, retroPage, retroSource } from '../src/catalog/retro.js';
+import { playRetro } from '../src/assets/retro.js';
+import { createCatalog } from '../src/catalog/facade.js';
+
+const games = JSON.parse(await readFile(new URL('../data/games.json', import.meta.url), 'utf8'));
+const css = await readFile(new URL('../src/assets/style.css', import.meta.url), 'utf8');
+
+test('every listed cartridge belongs to a playable console item of its system and stays on the Archive', () => {
+  const ARCHIVE = { gb: ['gbcolor'], gba: ['gba'], segaMD: ['genesis', 'megadriv'], segaGG: ['gamegear'] };
+  const emulators = new Map(games.flatMap((g) => g.play).map((p) => [p.identifier, p.emulator]));
+  for (const [id, [system]] of Object.entries(RETRO)) {
+    assert.ok(ARCHIVE[system].includes(emulators.get(id)), `${id}: ${emulators.get(id)} as ${system}`);
+    const game = cartridge(id);
+    assert.equal(game.core, SYSTEMS[system].core);
+    assert.ok(new URL(game.url).href.startsWith(`https://cors.archive.org/cors/${id}/`), id);
+  }
+});
+
+test('only listed items have a cartridge, whatever the page address says', () => {
+  for (const id of [null, '', 'unknown', '../x', 'constructor', '__proto__']) assert.equal(cartridge(id), null, String(id));
+});
+
+test('a listed game plays in our console page, in the language of the page, with the Archive as fallback', () => {
+  const pages = new Map(createCatalog(games).files().map((f) => [f.path, f.html]));
+  const figure = (path) => pages.get(path).match(/<figure class="player"[^>]*>[^]*?<iframe [^>]*>/)[0];
+  for (const [prefix, up, lang] of [['', '../../', 'es'], ['en/', '../../../', 'en']]) {
+    const html = figure(`${prefix}games/barbie-game-girl/index.html`);
+    assert.match(html, /^<figure class="player" data-own="retro">/);
+    assert.ok(html.includes(` data-src="${up}${retroSource('barbie-game-girl', lang).replace('&', '&amp;')}" data-fallback="https://archive.org/embed/barbie-game-girl"`), html);
+  }
+  assert.doesNotMatch(figure('games/barbie-race-and-ride/index.html'), /data-own|data-fallback/);
+});
+
+test('the console page reaches only our site and the Archive, and has no inline script', () => {
+  assert.match(RETRO_CSP, /connect-src 'self' blob: https:\/\/cors\.archive\.org(;|$)/);
+  assert.ok(retroPage().html.includes(`content="${RETRO_CSP}"`));
+  assert.doesNotMatch(retroPage().html, /<script(?![^>]* src=)/);
+});
+
+// Runs the console page without EmulatorJS; returns the page, what it asked for and what it told the page around it.
+async function run(search, { movie = async () => new Response('ROM') } = {}) {
+  const out = { sent: [], asked: [], script: null };
+  const win = {
+    location: { search, origin: 'https://site.test' },
+    fetch: (url) => { out.asked.push(url); return movie(url); },
+    File,
+    parent: { postMessage: (data, origin) => out.sent.push([data, origin]) },
+    document: {
+      baseURI: 'https://site.test/retro/',
+      body: { dataset: { emulator: '../emulatorjs/1.0.0/loader.js' }, append: (el) => { out.script = el; } },
+      createElement: () => new EventTarget(),
+    },
+  };
+  await playRetro(win);
+  return { win, ...out };
+}
+
+test('the console page hands the cartridge to EmulatorJS and reports when the game starts', async () => {
+  const { win, asked, script, sent } = await run('?game=barbie_groovy-games&lang=es');
+  assert.deepEqual(asked, ['https://site.test/emulatorjs/1.0.0/cores/mgba-wasm.data', cartridge('barbie_groovy-games').url]);
+  assert.equal(script.src, 'https://site.test/emulatorjs/1.0.0/loader.js');
+  assert.equal(win.EJS_core, 'mgba');
+  assert.equal(win.EJS_controlScheme, 'gba');
+  assert.equal(win.EJS_gameUrl.name, 'barbie_groovy-games.gba');
+  assert.equal(await win.EJS_gameUrl.text(), 'ROM');
+  assert.equal(win.EJS_language, 'es-ES');
+  assert.deepEqual(sent, []);
+  win.EJS_onGameStart();
+  assert.deepEqual(sent, [['player:ready', 'https://site.test']]);
+});
+
+test('the console page reports a failure when the game is not listed, its cartridge does not arrive or the emulator is missing', async () => {
+  const failed = [['player:failed', 'https://site.test']];
+  assert.deepEqual((await run('?game=nope')).sent, failed);
+  assert.deepEqual((await run('?game=barbie-game-girl', { movie: async () => new Response('', { status: 503 }) })).sent, failed);
+  const { script, sent } = await run('?game=barbie-game-girl');
+  script.dispatchEvent(new Event('error'));
+  assert.deepEqual(sent, failed);
+});
+
+test('the frame adapts: all the room of a touch screen for the controls, the whole screen in fullscreen', () => {
+  assert.match(css, /@media \(pointer: coarse\) \{\n  \.player\[data-own='retro'\][^@]*\.player\[data-own='retro'\] iframe[^{]*\{ aspect-ratio: auto; height: min\(/);
+  assert.match(css, /\.player\[data-own\]:fullscreen iframe, \.player\[data-own\]\.is-fullscreen iframe \{ width: 100vw; height: 100dvh; aspect-ratio: auto; \}/);
+});

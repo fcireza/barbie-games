@@ -198,6 +198,14 @@ Ruffle to `ruffle/<version>/`. The catalog page shows it in a frame, and goes to
 arrive. Movies get no script access, no links and no other hosts. To add a game, list its Archive item and main movie, then try
 it: games made of several files may not work.
 
+### Console games in our own EmulatorJS
+
+The Game Boy, Game Boy Advance, Genesis and Game Gear games listed in `src/catalog/retro.js` run in our copy of
+[EmulatorJS](https://emulatorjs.org) (GPL-3.0) with two libretro engines: mGBA (MPL-2.0) and Genesis Plus GX (free for non-commercial
+use only). Each engine is about 1 MB; the Archive's are over 4 MB. The page, `retro/index.html`, works like the Flash one: its own
+CSP, the cartridge from the Internet Archive, and the Archive's player as fallback. It adds touch controls on phones. The build
+makes EmulatorJS's minified files from the package's sources. PlayStation, MS-DOS, Commodore 64, Atari and MC-10 keep the Archive's player.
+
 ### Catalog (`src/catalog/`)
 
 - `entries.js`: `createEntryFactory()` with `register(kind, create)` and `create(kind, data)`. Each entry has

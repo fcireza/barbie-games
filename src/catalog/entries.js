@@ -7,6 +7,7 @@
 import { normalize } from '../assets/filters.js'; // the same rule the home page applies to what you type
 import { ORIGINAL_COVER, POSTER, card, favButton, homeRoot } from './card.js';
 import { flashSource, swfUrl } from './flash.js';
+import { cartridge, retroSource } from './retro.js';
 import { escapeHtml, fill, fullscreenControls, page, pauseControl, stopControl } from './shell.js';
 import { CARD_LINES, GAME_STRINGS } from './strings.js';
 
@@ -31,12 +32,20 @@ function links(items, label) {
   return items.map((item) => `<li><a href="${escapeHtml(item.url)}" rel="noopener">${escapeHtml(label(item))}</a></li>`).join('\n');
 }
 
+// Our own player for an Archive item, { kind, src, note }, or null when the Archive's player runs it.
+function ownPlayer(id, t) {
+  if (swfUrl(id)) return { kind: 'flash', src: flashSource(id), note: t.flashEmulator };
+  if (cartridge(id)) return { kind: 'retro', src: retroSource(id, t.lang), note: t.retroEmulator };
+  return null;
+}
+
 function gamePage(game, t, prefix) {
   // prefix is '' for Spanish and 'en/' for English; the page lives at <prefix>games/<id>/.
   const up = prefix ? '../../../' : '../../';
   const switchHref = prefix ? `${up}games/${game.id}/` : `${up}en/games/${game.id}/`;
   const players = game.play
-    .map((p, i) => `<figure class="player">
+    .map((p, i) => [p, i, ownPlayer(p.identifier, t)])
+    .map(([p, i, own]) => `<figure class="player"${own ? ` data-own="${own.kind}"` : ''}>
 <div class="game-poster player-poster" data-state="idle" data-loading="${escapeHtml(t.loadingEmulator)}">
 <img class="poster-art" src="https://archive.org/services/img/${escapeHtml(p.identifier)}" alt=""${i > 0 ? ' loading="lazy"' : ''}>
 <div class="poster-body">
@@ -48,10 +57,10 @@ function gamePage(game, t, prefix) {
 <a class="poster-open" href="${escapeHtml(p.url)}" rel="noopener" hidden>${t.open}</a>
 </div>
 </div>
-<iframe ${swfUrl(p.identifier) ? `data-src="${up}${escapeHtml(flashSource(p.identifier))}" data-fallback="${escapeHtml(p.embedUrl)}"` : `data-src="${escapeHtml(p.embedUrl)}"`} title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+<iframe ${own ? `data-src="${up}${escapeHtml(own.src)}" data-fallback="${escapeHtml(p.embedUrl)}"` : `data-src="${escapeHtml(p.embedUrl)}"`} title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
 ${stopControl(t)}
 ${fullscreenControls(t)}
-<figcaption>${escapeHtml(swfUrl(p.identifier) ? t.flashEmulator : fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
+<figcaption>${escapeHtml(own ? own.note : fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
 </figure>`)
     .join('\n');
   const hint = players ? `<p class="rotate-hint">${t.rotateHint}</p>\n` : '';
@@ -59,16 +68,18 @@ ${fullscreenControls(t)}
     ? `<h2>${t.archived}</h2><ul>${links(game.archived, (a) => `archive.org/details/${a.identifier}`)}</ul>`
     : '';
   const body = `<p class="back"><a href="../../">&larr; ${t.back}</a></p>
-<main>
+<main class="play play-catalog">
 <div class="title-row">
 <h1>${escapeHtml(game.title)}</h1>
 ${favButton(t, game.id)}
 </div>
+${hint}${players}
+<section class="about-game">
 ${details(game, t)}
 ${archived}
 <h2>${t.sources}</h2>
 <ul>${links(game.sources, (s) => SOURCE_LABELS[s.name] ?? s.name)}</ul>
-${hint}${players}
+</section>
 </main>`;
   const facts = [game.year, game.platforms.join(', ')].filter(Boolean).join(', ');
   const description = fill(t.catalogDescription, { title: game.title, facts: facts && ` (${facts})` });
