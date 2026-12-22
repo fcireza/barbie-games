@@ -25,8 +25,8 @@ Slug `kart-racer`, tenth original game.
 - [x] T8 (S9) three tracks (data-driven), track select, per-track best times. Commit: 8f6ee40
 - [x] T9 (S9) rival AI + item odds by place (rubber band kept mild). Commit: ea75a7d
 - [x] T10 (S9) results/podium screen. Commit: ea75a7d
-- [x] T11 (S9) visuals: skid smoke, sparks, boost flame, place tags, shadows. Commit: pending
-- [x] T12 (S9) touch buttons + gamepad (unit-tested; not run on a real device). Commit: pending
+- [x] T11 (S9) visuals: skid smoke, sparks, boost flame, place tags, shadows. Commit: c49f36e
+- [x] T12 (S9) touch buttons + gamepad (unit-tested; not run on a real device). Commit: c49f36e
 - [ ] T13 playtest passes with Chrome CDP, fixes, final verify
 
 ## Log
