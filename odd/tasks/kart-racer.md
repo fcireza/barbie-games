@@ -14,8 +14,8 @@ Slug `kart-racer`, tenth original game.
 ## Tasks
 - [x] T1 (S2,S4,S5) vehicle + racer factories with tests. Commit: 45afa02
 - [x] T2 (S6) pure race logic: track, physics, laps, AI, items, time trial, with tests. Commit: 5bd88bc
-- [x] T3 (S3) vendor three.js and render/play slice (main.js, world.js, strings). Commit: pending
-- [ ] T4 (S7) register game, cover, README, site tests
+- [x] T3 (S3) vendor three.js and render/play slice (main.js, world.js, strings). Commit: eb11b28
+- [x] T4 (S7) register game, cover, README, site tests (cover is a placeholder until T5). Commit: pending
 - [ ] T5 verify build + tests + real browser launch
 
 ## Log

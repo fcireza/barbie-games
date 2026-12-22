@@ -7,6 +7,7 @@ import * as pawValley from '../game/paw-valley/strings.js';
 import * as pawWardrobe from '../game/paw-wardrobe/strings.js';
 import * as styleChests from '../game/style-chests/strings.js';
 import * as petHome from '../game/pet-home/strings.js';
+import * as kartRacer from '../game/kart-racer/strings.js';
 
 // Page text of each original game, by slug (the order of GAMES decides the home list).
 export const GAME_STRINGS = {
@@ -18,6 +19,7 @@ export const GAME_STRINGS = {
   'paw-wardrobe': pawWardrobe,
   'style-chests': styleChests,
   'pet-home': petHome,
+  'kart-racer': kartRacer,
 };
 
 export const STRINGS = {
