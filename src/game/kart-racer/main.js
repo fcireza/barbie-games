@@ -6,7 +6,8 @@ import { createAudio, soundsFor, readMuted, writeMuted } from './audio.js';
 import { racers } from './racers.js';
 import { createWorld } from './world.js';
 import { vehicles } from './vehicles.js';
-import { getStorage } from '../look.js';
+import { characters } from '../characters/index.js';
+import { getStorage, loadLooks } from '../look.js';
 import { bindPause } from '../pause.js';
 import { addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createInputMode } from '../input-mode.js';
@@ -47,8 +48,8 @@ export function writeBest(storage, best) {
   }
 }
 
-// Select screen hit boxes: two racer cards, the vehicle cards, the track cards, the mode toggle and the start button.
-const RACER_CARDS = [0, 1].map((i) => ({ x: 60 + i * 450, y: 74, w: 390, h: 106 }));
+// Select screen hit boxes: three racer cards, the vehicle cards, the track cards, the mode toggle and the start button.
+const RACER_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 74, w: 270, h: 106 }));
 const VEHICLE_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 192, w: 270, h: 108 }));
 const TRACK_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 312, w: 270, h: 96 }));
 const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
@@ -79,15 +80,8 @@ const bar = (ctx, x, y, w, frac, fill) => {
   ctx.fillRect(x, y, w * Math.min(1, frac), 8);
 };
 
-function drawRacerIcon(ctx, pal, x, y, r, ponytail) {
-  ctx.fillStyle = hex(pal.main);
-  ctx.beginPath(); ctx.roundRect(x - r * 0.8, y + r * 0.5, r * 1.6, r * 1.1, r * 0.3); ctx.fill();
-  if (ponytail) { ctx.fillStyle = hex(pal.hair); ctx.beginPath(); ctx.arc(x - r * 0.85, y + r * 0.35, r * 0.4, 0, 7); ctx.fill(); }
-  ctx.fillStyle = hex(pal.skin);
-  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-  ctx.fillStyle = hex(pal.hair);
-  ctx.beginPath(); ctx.arc(x, y - r * 0.15, r * 1.05, Math.PI, 0); ctx.fill();
-}
+// A pet drawn with the shared canvas renderer in its saved wardrobe look.
+const drawPet = (ctx, id, looks, x, y, r, time = 0) => characters.drawFitted(ctx, id, x, y, r, time, looks[id]);
 
 // A loop drawn small into a box, fitted to its bounds.
 function drawOutline(ctx, track, box, color) {
@@ -103,7 +97,7 @@ function drawOutline(ctx, track, box, color) {
   ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.stroke();
 }
 
-function drawSelect(ctx, s, strings, lg) {
+function drawSelect(ctx, s, strings, lg, looks, time) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#ffd0e6'); g.addColorStop(1, '#bfe3ff');
   ctx.fillStyle = g;
@@ -113,9 +107,9 @@ function drawSelect(ctx, s, strings, lg) {
     const b = RACER_CARDS[i];
     const on = r.id === s.racerId;
     panel(ctx, b, 'rgba(255,255,255,0.9)', on ? PINK : null);
-    drawRacerIcon(ctx, r.palette, b.x + 90, b.y + 46, 30, r.id === 'lumi');
-    text(ctx, r.name[lg], b.x + 160, b.y + 58, 36, INK, 'left', 210);
-    text(ctx, strings.racer, b.x + 160, b.y + 88, 20, '#7a5a6e', 'left', 210);
+    drawPet(ctx, r.characterId, looks, b.x + 56, b.y + 56, 38, time);
+    text(ctx, r.name[lg], b.x + 112, b.y + 58, 32, INK, 'left', 148);
+    text(ctx, strings.racer, b.x + 112, b.y + 88, 18, '#7a5a6e', 'left', 148);
   });
   vehicles.list().forEach((v, i) => {
     const b = VEHICLE_CARDS[i];
@@ -222,7 +216,7 @@ function drawBadge(ctx, strings, x, y) {
   ctx.restore();
 }
 
-function drawResults(ctx, s, strings, lg, bestAtStart) {
+function drawResults(ctx, s, strings, lg, bestAtStart, looks) {
   const r = s.race;
   const flags = resultFlags(s, bestAtStart);
   ctx.fillStyle = 'rgba(30,15,30,0.78)';
@@ -236,7 +230,7 @@ function drawResults(ctx, s, strings, lg, bestAtStart) {
       const racer = racers.get(row.racerId);
       panel(ctx, b, row.player ? '#ffe9f4' : 'rgba(255,255,255,0.8)', row.player ? PINK : null);
       text(ctx, String(row.place), b.x + 30, b.y + 40, 32, row.player ? PINK : INK, 'center', 40);
-      drawRacerIcon(ctx, racer.palette, b.x + 84, b.y + 24, 15, row.racerId === 'lumi');
+      drawPet(ctx, racer.characterId, looks, b.x + 84, b.y + 29, 22);
       text(ctx, racer.name[lg], b.x + 112, b.y + 26, 22, INK, 'left', 170);
       text(ctx, vehicles.get(row.vehicleType).name[lg], b.x + 112, b.y + 48, 16, '#7a5a6e', 'left', 170);
       text(ctx, row.finished ? formatTime(row.time) : '—', b.x + b.w - 20, b.y + 38, 28, INK, 'right', 200);
@@ -249,7 +243,7 @@ function drawResults(ctx, s, strings, lg, bestAtStart) {
       ctx.fillRect(blk.x - 44, base - blk.h, 88, blk.h);
       text(ctx, String(blk.place), blk.x, base - 12, 30, INK, 'center', 60);
       const row = top3[blk.place];
-      if (row) drawRacerIcon(ctx, racers.get(row.racerId).palette, blk.x, base - blk.h - 40, 24, row.racerId === 'lumi');
+      if (row) drawPet(ctx, racers.get(row.racerId).characterId, looks, blk.x, base - blk.h - 40, 40);
     }
     if (flags.newRecord) drawBadge(ctx, strings, 750, 450);
     else if (bestAtStart !== null) text(ctx, `${strings.best}: ${formatTime(s.best.race[r.trackId])}`, 750, 460, 22, '#ffe9f4');
@@ -272,11 +266,11 @@ function overlay(ctx, title, lines, hint) {
   text(ctx, hint, W / 2, 400, 22, '#fff');
 }
 
-function drawFrame(ctx, s, strings, lg, touch, bestAtStart = null) {
-  if (s.status === 'select') return drawSelect(ctx, s, strings, lg);
+function drawFrame(ctx, s, strings, lg, touch, bestAtStart, looks, time) {
+  if (s.status === 'select') return drawSelect(ctx, s, strings, lg, looks, time);
   if (s.status !== 'finished') drawHud(ctx, s, strings, touch); // the results screen replaces the HUD
   if (s.status === 'paused') overlay(ctx, strings.paused, [strings.pausedHint], strings.resumeHint);
-  else if (s.status === 'finished') drawResults(ctx, s, strings, lg, bestAtStart);
+  else if (s.status === 'finished') drawResults(ctx, s, strings, lg, bestAtStart, looks);
 }
 
 async function start() {
@@ -287,6 +281,7 @@ async function start() {
   const ctx = canvas.getContext('2d');
   const input = createInputMode(document);
   const storage = getStorage();
+  const looks = loadLooks(storage);
   const lg = lang();
   let state = createGame({ seed: Math.floor(Math.random() * 2 ** 31), best: readBest(storage) });
   let world = null;
@@ -318,7 +313,7 @@ async function start() {
     const off = document.createElement('canvas');
     off.width = W;
     off.height = H;
-    world = createWorld(T, off);
+    world = createWorld(T, off, { looks });
     world.canvas = off;
   } catch {
     ctx.fillStyle = '#ffd0e6';
@@ -450,7 +445,7 @@ async function start() {
       const sh = shakeOffset(trauma, now / 1000, 8);
       ctx.drawImage(world.canvas, sh.x, sh.y);
     }
-    drawFrame(ctx, state, shownStrings(strings, input, HINT_KEYS), lg, input.touch(), bestAtStart);
+    drawFrame(ctx, state, shownStrings(strings, input, HINT_KEYS), lg, input.touch(), bestAtStart, looks, now / 1000);
     drawMute(ctx, muted);
     requestAnimationFrame(frame);
   };

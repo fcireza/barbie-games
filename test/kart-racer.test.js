@@ -28,21 +28,22 @@ test('the track is a closed loop with a start line and a finite width', () => {
 test('the select screen picks a racer, a vehicle and a mode, and rejects unknown ones', () => {
   let g = createGame({ seed: 1 });
   assert.equal(g.status, 'select');
-  g = choose(g, { racerId: 'tao', vehicleId: 'float', mode: 'trial' });
-  assert.deepEqual([g.racerId, g.vehicleId, g.mode], ['tao', 'float', 'trial']);
+  g = choose(g, { racerId: 'milo', vehicleId: 'float', mode: 'trial' });
+  assert.deepEqual([g.racerId, g.vehicleId, g.mode], ['milo', 'float', 'trial']);
   assert.throws(() => choose(g, { racerId: 'skipper' }), /unknown racer/);
   assert.throws(() => choose(g, { mode: 'battle' }), /unknown mode/);
 });
 
-test('a race has the player and three rivals, who are the other character on the three vehicle types', () => {
-  const s = start({ racerId: 'lumi', vehicleId: 'float' });
+test('a race has the player and three rivals: the two other pets over the three vehicle types, one pet twice', () => {
+  const s = start({ racerId: 'barbie', vehicleId: 'float' });
   assert.equal(s.status, 'racing');
   assert.equal(s.race.karts.length, 4);
-  assert.equal(player(s).racerId, 'lumi');
+  assert.equal(player(s).racerId, 'barbie');
   assert.equal(player(s).vehicle.type, 'float');
   const rivals = s.race.karts.slice(1);
-  assert.ok(rivals.every((k) => k.racerId === 'tao'));
-  assert.deepEqual(rivals.map((k) => k.vehicle.type).sort(), ['bike', 'float', 'kart']);
+  assert.deepEqual(rivals.map((k) => k.racerId), ['lula', 'milo', 'lula']);
+  assert.deepEqual(rivals.map((k) => k.vehicle.type), ['kart', 'bike', 'float']);
+  assert.deepEqual(start({ racerId: 'milo' }).race.karts.slice(1).map((k) => k.racerId), ['barbie', 'lula', 'barbie']);
 });
 
 test('the countdown holds every kart on the grid, then the race starts', () => {

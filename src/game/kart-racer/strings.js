@@ -3,7 +3,7 @@
 export const es = {
   title: 'Karts de Ensueño',
   card: 'Juego original · carreras de karts en 3D · en el navegador',
-  howTo: 'Elegí a Lumi o a Tao, elegí kart, moto o carroza, elegí una de tres pistas y corré tres vueltas en 3D contra tres rivales. Pasá por las cajas para conseguir turbo, caparazones o cáscaras; o corré solo contra el reloj.',
+  howTo: 'Elegí a Barbie, Lula o Milo, elegí kart, moto o carroza, elegí una de tres pistas y corré tres vueltas en 3D contra tres rivales. Pasá por las cajas para conseguir turbo, caparazones o cáscaras; o corré solo contra el reloj.',
   controls: 'Controles: ←/→ o A/D doblan, ↑ o W aceleran, ↓ o S frenan, Espacio usa el ítem, Shift o X derrapan (soltá para un mini-turbo), N silencia. P o Esc pausan.',
   controlsTouch: 'Controles: el kart acelera solo; tocá el lado izquierdo o derecho para doblar, mantené Derrape para derrapar (soltá para un mini-turbo), Freno para frenar y tocá el botón de ítem para usarlo.',
   canvasLabel: 'Juego Karts de Ensueño',
@@ -48,7 +48,7 @@ export const es = {
 export const en = {
   title: 'Dream Karts',
   card: 'Original game · 3D kart racing · in the browser',
-  howTo: 'Pick Lumi or Tao, pick a kart, bike or float, choose one of three tracks and race three laps in 3D against three rivals. Drive through the boxes to get turbos, shells or banana peels; or race alone against the clock.',
+  howTo: 'Pick Barbie, Lula or Milo, pick a kart, bike or float, choose one of three tracks and race three laps in 3D against three rivals. Drive through the boxes to get turbos, shells or banana peels; or race alone against the clock.',
   controls: 'Controls: ←/→ or A/D steer, ↑ or W accelerate, ↓ or S brake, Space uses the item, Shift or X drift (release for a mini-turbo), N mutes. P or Esc pauses.',
   controlsTouch: 'Controls: the kart accelerates by itself; touch the left or right side to steer, hold Drift to drift (release for a mini-turbo), hold Brake to brake and tap the item button to use it.',
   canvasLabel: 'Dream Karts game',
@@ -82,9 +82,6 @@ export const en = {
     resumeHintTouch: 'Tap to continue',
     finished: 'You crossed the line!',
     resultPlace: 'You finished in place',
-    newRecord: '¡Nuevo récord!',
-    standingsTitle: 'Posiciones',
-    podiumTitle: 'Podio',
     newRecord: 'New record!',
     standingsTitle: 'Standings',
     podiumTitle: 'Podium',

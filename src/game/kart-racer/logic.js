@@ -103,7 +103,7 @@ function makeKart(track, id, racerId, vehicleId, slot, extra = {}) {
   const index = indexAt(track, GRID_START - GRID_ROW * row); // just past the start line, so the first crossing ends lap 1 (no free lap)
   const p = track.points[index];
   return {
-    id, racerId, name: racer.name, palette: racer.palette, vehicle: racer.vehicle,
+    id, racerId, characterId: racer.characterId, name: racer.name, palette: racer.palette, vehicle: racer.vehicle,
     x: p.x + p.nx * lat, z: p.z + p.nz * lat, heading: Math.atan2(p.tx, p.tz),
     speed: 0, lap: 0, index, s: p.s, progress: p.s, place: 1,
     boost: 0, drift: 0, driftCharge: 0, spin: 0, invuln: 0, item: null, itemHold: 0, offTrack: false,
@@ -116,8 +116,8 @@ export function startRace(state) {
   const track = trackById(state.trackId).track;
   const karts = [makeKart(track, 'player', state.racerId, state.vehicleId, trial ? 0 : 2, { player: true })];
   if (!trial) {
-    const rival = racers.list().find((r) => r.id !== state.racerId).id; // only two characters exist: rivals are the other one
-    [0, 1, 3].forEach((slot, i) => karts.push(makeKart(track, `rival${i + 1}`, rival, RIVAL_VEHICLES[i], slot, { skill: RIVAL_SKILL[i], lane: (i - 1) * 3 })));
+    const others = racers.list().filter((r) => r.id !== state.racerId); // the two pets the player did not pick: a, b, a over kart, bike, float
+    [0, 1, 3].forEach((slot, i) => karts.push(makeKart(track, `rival${i + 1}`, others[i % others.length].id, RIVAL_VEHICLES[i], slot, { skill: RIVAL_SKILL[i], lane: (i - 1) * 3 })));
   }
   const boxes = [];
   if (!trial) for (const frac of [0.12, 0.35, 0.58, 0.8]) for (const lat of [-5, 0, 5]) {

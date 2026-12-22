@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createVehicleFactory, vehicleBuilder, vehicles } from '../src/game/kart-racer/vehicles.js';
+import { characters } from '../src/game/characters/index.js';
 import { createRacerFactory, racerBuilder, racers } from '../src/game/kart-racer/racers.js';
 
 test('the vehicle factory ships three vehicle types with distinct stats', () => {
@@ -34,26 +35,33 @@ test('the vehicle builder validates its stats', () => {
   assert.throws(() => base().build(), /stats/);
 });
 
-test('there are exactly two racers, Lumi and Tao', () => {
-  assert.deepEqual(racers.list().map((r) => r.id), ['lumi', 'tao']);
-  assert.equal(racers.get('lumi').name.en, 'Lumi');
-  assert.equal(racers.get('tao').name.es, 'Tao');
+test('the three racers are the shared pets Barbie, Lula and Milo, named and coloured from them', () => {
+  const pets = characters.list({ role: 'player' }).map((c) => c.id);
+  assert.deepEqual(pets, ['barbie', 'lula', 'milo']);
+  assert.deepEqual(racers.list().map((r) => r.id), pets);
+  for (const r of racers.list()) {
+    assert.equal(r.characterId, r.id);
+    assert.deepEqual(r.name, characters.get(r.id).name);
+    assert.ok(Object.values(r.palette).every(Number.isInteger));
+  }
+  assert.deepEqual(racers.list().map((r) => r.defaultVehicle), ['kart', 'float', 'bike']);
 });
 
 test('the racer factory builds a racer driving a chosen vehicle', () => {
-  const r = racers.create('tao', 'bike');
-  assert.equal(r.id, 'tao');
+  const r = racers.create('milo', 'bike');
+  assert.equal(r.id, 'milo');
   assert.equal(r.vehicle.type, 'bike');
-  assert.equal(racers.create('lumi').vehicle.type, racers.get('lumi').defaultVehicle);
-  assert.throws(() => racers.create('tao', 'tank'), /unknown vehicle "tank"/);
+  assert.equal(racers.create('barbie').vehicle.type, racers.get('barbie').defaultVehicle);
+  assert.throws(() => racers.create('milo', 'tank'), /unknown vehicle "tank"/);
 });
 
 test('the racer factory rejects unknown, duplicate and hand-made racers, and caps nothing it was not given', () => {
   const f = createRacerFactory({ vehicles });
-  assert.throws(() => f.create('lumi'), /unknown racer "lumi"/);
+  assert.throws(() => f.create('barbie'), /unknown racer "barbie"/);
   assert.throws(() => f.register({ id: 'x' }), /racerBuilder/);
-  const r = racerBuilder('bob').name({ es: 'Bob', en: 'Bob' }).palette({ main: 0x111111, accent: 0x222222, hair: 0x333333 }).defaultVehicle('kart').build();
+  const r = racerBuilder('bob').name({ es: 'Bob', en: 'Bob' }).palette({ main: 0x111111, accent: 0x222222, hair: 0x333333 }).characterId('bob').defaultVehicle('kart').build();
   f.register(r);
   assert.throws(() => f.register(r), /duplicate racer "bob"/);
   assert.throws(() => racerBuilder('z').build(), /name/);
+  assert.throws(() => racerBuilder('z').name({ es: 'Z', en: 'Z' }).palette({ main: 1 }).defaultVehicle('kart').build(), /characterId/);
 });

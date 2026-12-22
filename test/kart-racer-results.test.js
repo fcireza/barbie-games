@@ -16,7 +16,7 @@ const finish = (state, { place = 1, time = 70 } = {}) => {
 };
 
 test('standings lists the four karts by place with time only for finished ones', () => {
-  const s = raceOf({ racerId: 'lumi', vehicleId: 'kart' });
+  const s = raceOf({ racerId: 'barbie', vehicleId: 'kart' });
   const karts = s.race.karts.map((k, i) => ({ ...k, place: [3, 1, 4, 2][i], finished: i < 2, finishTime: i < 2 ? 60 + i : null }));
   const rows = standings({ ...s.race, karts });
   assert.deepEqual(rows.map((r) => r.place), [1, 2, 3, 4]);
@@ -25,7 +25,7 @@ test('standings lists the four karts by place with time only for finished ones',
   assert.deepEqual(rows.map((r) => r.finished), [true, false, true, false]);
   assert.deepEqual(rows.map((r) => r.player), [false, false, true, false]);
   assert.deepEqual(Object.keys(rows[0]), ['place', 'id', 'racerId', 'vehicleType', 'player', 'finished', 'time']);
-  assert.equal(rows[2].racerId, 'lumi');
+  assert.equal(rows[2].racerId, 'barbie');
   assert.equal(rows[2].vehicleType, 'kart');
 });
 

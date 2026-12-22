@@ -75,7 +75,7 @@ characters, art or music. `pnpm build` copies every `.js` under `src/game/` (sub
 
 ## Original games
 
-Nine original games star Barbie, Lula and Milo (Dream Karts has its own two drivers, Lumi and Tao). Eight are drawn with canvas code (960x540, no images, no network); Dream Karts renders 3D with a vendored copy of three.js (`src/game/vendor/three/`). Each has a
+Nine original games star Barbie, Lula and Milo (in Dream Karts they are the three racers, drawn in 3D as sprites with their wardrobe look). Eight are drawn with canvas code (960x540, no images, no network); Dream Karts renders 3D with a vendored copy of three.js (`src/game/vendor/three/`). Each has a
 Spanish page and an English page under `en/`.
 
 | Game | Page |
@@ -93,17 +93,19 @@ Spanish page and an English page under `en/`.
 
 ### Dream Karts (`src/game/kart-racer/`)
 
-A three-lap kart race against three rivals (or a solo time trial) with exactly two original drivers, Lumi and Tao, and
+A three-lap kart race against three rivals (or a solo time trial) driven by the three pets Barbie, Lula and Milo, and
 three vehicle types. Two small factories keep what is chosen apart from how it is built:
 
 - `vehicles.js`: `createVehicleFactory()` registers vehicles made with `vehicleBuilder(id)` (kart, bike, float, each
   with `topSpeed`, `accel`, `grip` and `weight`); `create(id)` returns a fresh instance, so a boost never edits the type.
-- `racers.js`: `createRacerFactory({ vehicles })` registers racers made with `racerBuilder(id)` (Lumi and Tao);
+- `racers.js`: `createRacerFactory({ vehicles })` registers racers made with `racerBuilder(id)` (the shared pets Barbie, Lula and Milo, each with a `characterId`);
   `create(racerId, vehicleId)` pairs a racer with a vehicle from the vehicle factory. It mirrors, and deliberately does
   not extend, the shared canvas-2D character factory above.
 - `logic.js` holds the pure rules (track, physics, laps, rival AI, items, time trial; seeded, no DOM). `world.js` builds
-  the three.js scene from that state and `main.js` adds the select screen, HUD and input. The rivals are the character
-  you did not pick, one per vehicle type.
+  the three.js scene from that state and `main.js` adds the select screen, HUD and input. The rivals are the two pets
+  you did not pick, spread over the three vehicle types (one pet appears twice).
+- `drivers.js`: `driverCanvas(doc, characterId, look, size)` draws a pet with the shared canvas renderer and `driverKey`
+  keys the cached texture; `world.js` shows it as a sprite on each vehicle.
 
 The CSP allows only same-origin scripts, so three.js is vendored (minified) in `src/game/vendor/three/` and imported
 on Play.

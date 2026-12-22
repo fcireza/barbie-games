@@ -1,21 +1,24 @@
-// Racer factory: the playable characters (exactly two: Lumi and Tao) and create(), which pairs one
+// Racer factory: the playable characters (the three shared pets Barbie, Lula and Milo) and create(), which pairs one
 // with a vehicle taken from the vehicle factory. Mirrors the shape of src/game/characters/factory.js
 // without touching that shared registry (its pickers and renderers are canvas 2D).
 import { vehicles as defaultVehicles } from './vehicles.js';
+import { characters } from '../characters/index.js';
 
-const FIELDS = ['id', 'name', 'palette', 'defaultVehicle'];
+const FIELDS = ['id', 'characterId', 'name', 'palette', 'defaultVehicle'];
 
 export function racerBuilder(id) {
   const spec = { id };
   const api = {
+    characterId(characterId) { spec.characterId = characterId; return api; },
     name(name) { spec.name = name; return api; },
     palette(palette) { spec.palette = palette; return api; },
     defaultVehicle(vehicleId) { spec.defaultVehicle = vehicleId; return api; },
     build() {
       if (!spec.name?.es || !spec.name?.en) throw new Error(`racer "${id}": name needs es and en`);
+      if (!spec.characterId) throw new Error(`racer "${id}": characterId is required`);
       if (!spec.palette) throw new Error(`racer "${id}": palette is required`);
       if (!spec.defaultVehicle) throw new Error(`racer "${id}": defaultVehicle is required`);
-      return Object.freeze({ id, name: Object.freeze({ ...spec.name }), palette: Object.freeze({ ...spec.palette }), defaultVehicle: spec.defaultVehicle });
+      return Object.freeze({ id, characterId: spec.characterId, name: Object.freeze({ ...spec.name }), palette: Object.freeze({ ...spec.palette }), defaultVehicle: spec.defaultVehicle });
     },
   };
   return api;
@@ -41,12 +44,18 @@ export function createRacerFactory({ vehicles = defaultVehicles } = {}) {
     list: () => [...byId.values()],
     create(id, vehicleId) {
       const racer = get(id);
-      return { id: racer.id, name: racer.name, palette: racer.palette, vehicle: vehicles.create(vehicleId ?? racer.defaultVehicle) };
+      return { id: racer.id, characterId: racer.characterId, name: racer.name, palette: racer.palette, vehicle: vehicles.create(vehicleId ?? racer.defaultVehicle) };
     },
   };
 }
 
 export const racers = createRacerFactory();
 
-racers.register(racerBuilder('lumi').name({ es: 'Lumi', en: 'Lumi' }).palette({ main: 0xff4fa3, accent: 0xffffff, hair: 0xffd75e, skin: 0xffd9bf }).defaultVehicle('kart').build());
-racers.register(racerBuilder('tao').name({ es: 'Tao', en: 'Tao' }).palette({ main: 0x2f8cff, accent: 0xffffff, hair: 0xe0b341, skin: 0xf4cfae }).defaultVehicle('bike').build());
+// A kart colour scheme from a character's CSS-hex palette: the bow colours the kart, the highlight is the trim.
+const rgb = (css) => parseInt(css.slice(1), 16);
+const DEFAULT_VEHICLES = { barbie: 'kart', lula: 'float', milo: 'bike' };
+for (const { id, name, palette } of characters.list({ role: 'player' })) {
+  racers.register(racerBuilder(id).characterId(id).name(name)
+    .palette({ main: rgb(palette.bow), accent: rgb(palette.hi), hair: rgb(palette.ear), skin: rgb(palette.fur) })
+    .defaultVehicle(DEFAULT_VEHICLES[id]).build());
+}

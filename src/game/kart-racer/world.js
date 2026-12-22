@@ -4,6 +4,8 @@
 import { trackById } from './tracks.js';
 import { driftLevel } from './logic.js';
 import { createParticles, driftSparkColor } from './effects.js';
+import { driverCanvas, driverKey } from './drivers.js';
+import { buildScenery } from './scenery.js';
 
 const hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -142,7 +144,10 @@ const disposeTree = (obj) => obj.traverse((o) => {
   for (const m of [].concat(o.material ?? [])) { m.map?.dispose(); m.dispose(); }
 });
 
-function buildKart(T, k, isPlayer) {
+const DRIVER_HEIGHT = 2.6; // world units, so the pet reads clearly from the chase camera
+const DRIVER_PX = 256;
+
+function buildKart(T, k, isPlayer, driverTexture) {
   const g = new T.Group();
   const add = (geo, color, x, y, z, rot) => {
     const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color }));
@@ -170,13 +175,13 @@ function buildKart(T, k, isPlayer) {
     for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) wheel(x, 0.45, z, 0.45, 0.4);
     seat = 1.15;
   }
-  const pal = k.palette;
-  add(new T.CylinderGeometry(0.5, 0.55, 1, 10), pal.main, 0, seat + 0.6, 0);
-  add(new T.SphereGeometry(0.45, 12, 10), pal.skin, 0, seat + 1.45, 0);
-  add(new T.SphereGeometry(0.5, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), pal.hair, 0, seat + 1.55, -0.08);
-  if (k.racerId === 'lumi') add(new T.SphereGeometry(0.3, 8, 8), pal.hair, 0, seat + 1.3, -0.7); // ponytail
+  // The driver is the pet's canvas art as a camera-facing sprite sitting on the seat.
+  const driver = new T.Sprite(new T.SpriteMaterial({ map: driverTexture, transparent: true }));
+  driver.scale.set(DRIVER_HEIGHT, DRIVER_HEIGHT, 1);
+  driver.position.set(0, seat + DRIVER_HEIGHT / 2 - 0.2, 0);
+  g.add(driver);
   if (isPlayer) {
-    const arrow = add(new T.ConeGeometry(0.55, 1.1, 4), 0xffffff, 0, seat + 3.4, 0, [Math.PI, 0, 0]);
+    const arrow = add(new T.ConeGeometry(0.55, 1.1, 4), 0xffffff, 0, seat + 4.2, 0, [Math.PI, 0, 0]);
     arrow.userData.marker = true;
   }
   return g;
@@ -226,7 +231,8 @@ function pointCloud(T, max, size, additive) {
   return { pts, sync };
 }
 
-export function createWorld(T, canvas) {
+// `looks` maps a pet id to its wardrobe look (none: each pet's default look).
+export function createWorld(T, canvas, { looks = {} } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setSize(canvas.width, canvas.height, false);
   const scene = new T.Scene();
@@ -235,7 +241,18 @@ export function createWorld(T, canvas) {
   const sun = new T.DirectionalLight(0xffffff, 1.6);
   sun.position.set(60, 100, 30);
   scene.add(hemi, sun);
+  const driverTextures = new Map(); // driverKey -> one CanvasTexture per pet and look
+  const driverTexture = (id) => {
+    const key = driverKey(id, looks[id]);
+    if (!driverTextures.has(key)) {
+      const tex = new T.CanvasTexture(driverCanvas(document, id, looks[id], DRIVER_PX));
+      tex.colorSpace = T.SRGBColorSpace;
+      driverTextures.set(key, tex);
+    }
+    return driverTextures.get(key);
+  };
   let trackMeshes = null;
+  let scenery = null; // sky dome, hills, clouds, start arch, pennants and stands (scenery.js), rebuilt per track
   let shownTrack = null;
   // Swap the track group, the sky, the fog and the light to the race's track (the old meshes are disposed).
   const showTrack = (id) => {
@@ -244,6 +261,8 @@ export function createWorld(T, canvas) {
     if (trackMeshes) { scene.remove(trackMeshes); disposeTree(trackMeshes); }
     trackMeshes = buildTrack(T, def);
     scene.add(trackMeshes);
+    scenery?.dispose();
+    scenery = buildScenery(T, scene, def.track, { ...def.look, kind: def.scenery }, { doc: canvas.ownerDocument ?? document, reduced: Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) });
     scene.background = new T.Color(def.look.sky);
     scene.fog.color.set(def.look.fog);
     scene.fog.near = night ? 40 : 90;
@@ -384,7 +403,7 @@ export function createWorld(T, canvas) {
         state.karts.clear();
         fx.clear();
         r.karts.forEach((k) => {
-          const m = buildKart(T, k, k.player);
+          const m = buildKart(T, k, k.player, driverTexture(k.characterId));
           fx.set(k.id, addKartFx(m, k.vehicle.model.shape === 'bike' ? 1.55 : k.vehicle.model.shape === 'float' ? 1.15 : 1.3));
           state.karts.set(k.id, m);
           state.group.add(m);
@@ -396,7 +415,7 @@ export function createWorld(T, canvas) {
         const m = state.karts.get(k.id);
         m.position.set(k.x, 0, k.z);
         m.rotation.y = k.heading;
-        m.children.forEach((c) => { if (c.userData.marker) c.position.y = 4.4 + Math.sin(time * 4) * 0.25; });
+        m.children.forEach((c) => { if (c.userData.marker) c.position.y = 5.2 + Math.sin(time * 4) * 0.25; });
         m.visible = !(k.invuln > 0 && !k.spin && Math.floor(time * 12) % 2 === 0 && !reduced) || k.player;
         kartEffects(k, fx.get(k.id), time, step, reduced);
       }
@@ -432,6 +451,7 @@ export function createWorld(T, canvas) {
       state.fov += (targetFov - state.fov) * Math.min(1, 6 * dt);
       camera.fov = state.fov;
       camera.updateProjectionMatrix();
+      scenery?.update(time, camera);
       renderer.render(scene, camera);
     },
   };

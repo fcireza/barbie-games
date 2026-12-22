@@ -31,9 +31,9 @@ Slug `kart-racer`, tenth original game.
 - [x] T12 (S9) touch buttons + gamepad (unit-tested; not run on a real device). Commit: c49f36e
 - [ ] T13 playtest passes with Chrome CDP, fixes, final verify
 
-- [ ] T14 (S10) pets as racers: racers.js from the shared characters, rivals, select/results art, driver sprites in world.js
-- [ ] T15 (S10) scenery polish module (sky dome, clouds, hills, start arch, banners)
-- [ ] T16 (S10) integrate, browser check, verify
+- [x] T14 (S10) pets as racers: racers.js from the shared characters, rivals, select/results art, driver sprites in world.js
+- [x] T15 (S10) scenery polish module (sky dome, clouds, hills, start arch, banners)
+- [x] T16 (S10) integrate, browser check (Chrome: select with three pets, meadow/beach/night racing, 0 page errors). Commit: pending
 
 ## Log
 - L1: usando la skill game* prepara una rama con un juego estilo mario kart con dos personaje solamente, aplica un factory para los vehiculos, y otro para los personajes
