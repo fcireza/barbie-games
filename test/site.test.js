@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeHtml, renderSite } from '../src/site.js';
+import { LEAD, createCatalog } from '../src/catalog/facade.js';
+import { filterCards } from '../src/assets/filters.js';
 import { GAMES } from '../src/game/registry.js';
 import { es as cloudEs, en as cloudEn } from '../src/game/cloud-glide/strings.js';
 
@@ -59,41 +61,120 @@ test('the index lists only playable games with filter data', () => {
   assert.doesNotMatch(html, /Rainbow Adventure/);
   assert.match(html, /<li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia" data-title="barbie fairytopia mermaidia" data-platforms="Web \(Flash\)" data-decade="2000">/);
   assert.match(html, /<option value="1990">Década de 1990<\/option>/);
-  assert.match(html, /<p id="count" aria-live="polite" data-template="\{shown\} de \{total\} juegos"><\/p>/);
+  assert.match(html, /<p id="count" aria-live="polite" data-template="\{shown\} de \{total\} juegos" data-all="12 juegos para jugar en el navegador\.">12 juegos para jugar en el navegador\.<\/p>/);
   assert.match(html, /<a href="en\/" hreflang="en" lang="en">ENG<\/a>/);
   assert.doesNotMatch(html, /id="playable"/);
 });
 
-test('the home page has no big title before the featured section, only the summary line', () => {
+test('the home page has no big title before the games, only the count line, written in the page so nothing moves when the script runs', () => {
   for (const path of ['index.html', 'en/index.html']) {
     const html = site().get(path);
     assert.doesNotMatch(html, /<h1>/, path);
-    assert.match(html, /<div class="intro">\s*<p>\d+ /, path);
+    assert.match(html, /<div class="intro">\s*<p id="count"[^>]*>\d+ /, path);
   }
 });
 
-const GROUP_TITLES = { es: ['Propios', 'Juegos de Barbie'], en: ['Originals', 'Barbie games'] };
-const kindOf = (card) => card.match(/data-kind="([^"]+)"/)[1];
+const GROUP_TITLES = { es: ['Propios', 'Fairytopia', 'Juegos de Barbie'], en: ['Originals', 'Fairytopia', 'Barbie games'] };
+const ORIGINAL_SLUGS = ['rainbow-paws', ...GAMES];
+// The home order: the lead, the other originals in registry order, the Fairytopia picks, then the rest of the catalog.
+const HOME_IDS = [...[LEAD, ...ORIGINAL_SLUGS.filter((s) => s !== LEAD)].map((s) => `original:${s}`), 'barbie-fairytopia-mermaidia', 'barbie-race-and-ride'];
+const groupsOf = (html) => [...html.matchAll(/<section class="game-group" data-group="([^"]+)">\s*<h2>([^<]+)<\/h2>\s*<ul class="([^"]+)">([\s\S]*?)<\/ul>\s*<\/section>/g)]
+  .map(([, id, title, cls, body]) => ({ id, title, cls, cards: body.match(/<li\b[\s\S]*?<\/li>/g) }));
+const idOf = (card) => card.match(/data-id="([^"]+)"/)[1];
 
-test('the home page splits Destacado and the main list into originals then catalog groups, each with its title', () => {
+test('the home page has three groups, originals, Fairytopia and catalog, each with its title, and every game exists exactly once (S5)', () => {
   for (const [path, lang] of [['index.html', 'es'], ['en/index.html', 'en']]) {
     const html = site().get(path);
-    const [own, catalog] = GROUP_TITLES[lang];
-    const featured = html.match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
-    const groups = [...featured.matchAll(/<div class="game-group" data-group="(original|catalog)">\s*<h3>([^<]+)<\/h3>\s*<ul>([\s\S]*?)<\/ul>\s*<\/div>/g)];
-    assert.deepEqual(groups.map((g) => [g[1], g[2]]), [['original', own], ['catalog', catalog]], `${path}: featured groups`);
-    assert.ok(groups[0][3].match(/<li\b/g).length > 0 && [...groups[0][3].matchAll(/data-kind="([^"]+)"/g)].every((m) => m[1] === 'original'));
-    assert.ok([...groups[1][3].matchAll(/data-kind="([^"]+)"/g)].every((m) => m[1] === 'catalog'));
-    const rest = html.slice(html.indexOf('</section>', html.indexOf('<section class="featured">')));
-    const lists = [...rest.matchAll(/<section class="game-group" data-group="(original|catalog)">\s*<h2>([^<]+)<\/h2>\s*<ul class="games">([\s\S]*?)<\/ul>\s*<\/section>/g)];
-    assert.deepEqual(lists.map((g) => [g[1], g[2]]), [['original', own], ['catalog', catalog]], `${path}: list groups`);
-    assert.equal([...html.matchAll(new RegExp(`<h[23]>${own}</h[23]>`, 'g'))].length, 2, `${path}: title "${own}" twice`);
-    assert.equal([...html.matchAll(new RegExp(`<h[23]>${catalog}</h[23]>`, 'g'))].length, 2, `${path}: title "${catalog}" twice`);
-    const cards = listOf(html);
-    assert.deepEqual(cards.map(kindOf), [...cards.map(kindOf)].sort((a, b) => (a === b ? 0 : a === 'original' ? -1 : 1)), 'originals first');
-    const ids = cards.map((c) => c.match(/data-id="([^"]+)"/)[1]);
-    assert.equal(new Set(ids).size, ids.length, 'every card exactly once');
-    assert.equal(ids.length, 12);
+    const groups = groupsOf(html);
+    assert.deepEqual(groups.map((g) => g.id), ['original', 'fairytopia', 'catalog'], path);
+    assert.deepEqual(groups.map((g) => g.title), GROUP_TITLES[lang], path);
+    assert.ok(groups[0].cards.every((c) => c.includes('data-kind="original"')), path);
+    assert.ok([...groups[1].cards, ...groups[2].cards].every((c) => c.includes('data-kind="catalog"')), path);
+    assert.deepEqual(groups[1].cards.map(idOf), ['barbie-fairytopia-mermaidia'], path);
+    assert.deepEqual(groups.map((g) => g.cls), ['games showcase', 'games', 'games'], `${path}: only the originals get the large covers`);
+    assert.deepEqual([...html.matchAll(/<li class="game[^"]*" data-kind="[^"]+" data-id="([^"]+)"/g)].map((m) => m[1]), HOME_IDS, `${path}: no game is repeated`);
+  }
+});
+
+test('the lead is one large card, first on the page: eager poster with its size, one line of text and a call to play (S5, S3)', () => {
+  for (const [path, root, call] of [['index.html', '', 'Jugar'], ['en/index.html', '../', 'Play']]) {
+    const html = site().get(path);
+    assert.equal(html.split('class="game game-lead"').length - 1, 1, path);
+    const [lead, ...others] = groupsOf(html)[0].cards;
+    assert.equal(idOf(lead), `original:${LEAD}`, path);
+    assert.ok(lead.includes(`<img src="${root}covers/${LEAD}-poster.webp" alt="" fetchpriority="high" width="1280" height="720">`), path);
+    assert.match(lead, /<span class="title">[^<]+<\/span>\s*<span class="meta">[^<]+<\/span>/, path);
+    assert.ok(lead.includes(`<span class="lead-play">${call}</span></span></a>`), `${path}: the call sits inside the card's one link`);
+    assert.equal(lead.match(/<a /g).length, 1, path);
+    assert.equal(others.length, ORIGINAL_SLUGS.length - 1, path);
+    for (const card of others) {
+      assert.ok(card.includes(`<img src="${root}covers/${idOf(card).slice('original:'.length)}.webp" alt="" loading="lazy" width="672" height="420">`), `${path} ${idOf(card)}`);
+      assert.doesNotMatch(card, /lead-play|fetchpriority/, path);
+    }
+    assert.equal(html.split('fetchpriority').length - 1, 1, `${path}: one high-priority image`);
+  }
+});
+
+test('the lead is one constant: any original can take its place and the rest keep their order', () => {
+  for (const lead of ['rainbow-paws', 'kart-racer']) {
+    const ids = groupsOf(createCatalog([playable], { lead }).home('es'))[0].cards.map(idOf);
+    assert.deepEqual(ids, [lead, ...ORIGINAL_SLUGS.filter((s) => s !== lead)].map((s) => `original:${s}`));
+  }
+  assert.throws(() => createCatalog([playable], { lead: 'nope' }), /unknown lead "nope"/);
+});
+
+// The cards of a rendered page as app.js reads them from the DOM.
+const unhtml = (raw) => raw.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const cardData = (html) => groupsOf(html).flatMap((g) => g.cards).map((li) => {
+  const at = (name) => unhtml(li.match(new RegExp(` data-${name}="([^"]*)"`))[1]);
+  return { id: at('id'), kind: at('kind'), title: at('title'), platforms: at('platforms').split('|'), decade: at('decade'), name: unhtml(li.match(/<span class="title">([^<]+)</)[1]) };
+});
+
+test('a search for its title finds every original game exactly once, and no filter shows a game twice (S5)', () => {
+  for (const path of ['index.html', 'en/index.html']) {
+    const cards = cardData(site().get(path));
+    const favorites = new Set(['original:kart-racer', `original:${LEAD}`, 'barbie-fairytopia-mermaidia']);
+    const found = (filter) => {
+      const { visible, shown } = filterCards(cards, { favorites, ...filter });
+      const ids = cards.filter((_, i) => visible[i]).map((c) => c.id);
+      assert.equal(new Set(ids).size, ids.length, `${path} ${JSON.stringify(filter)}: a game shows twice`);
+      assert.equal(shown, ids.length, `${path}: the count is the number of games`);
+      return ids;
+    };
+    for (const card of cards.filter((c) => c.kind === 'original')) assert.equal(found({ q: card.name }).filter((id) => id === card.id).length, 1, `${path}: ${card.name}`);
+    assert.equal(found({}).length, 12);
+    assert.deepEqual(found({ cat: 'original' }), HOME_IDS.slice(0, 10));
+    assert.deepEqual(found({ cat: 'catalog' }), HOME_IDS.slice(10));
+    assert.deepEqual(found({ q: 'fairytopia' }), ['barbie-fairytopia-mermaidia']);
+    assert.deepEqual(found({ platform: 'PlayStation', decade: '1990' }), ['barbie-race-and-ride']);
+    assert.deepEqual(found({ fav: true }), HOME_IDS.filter((id) => favorites.has(id)));
+  }
+});
+
+test('the line under a title is short and does not repeat "original" or "in the browser" (S5)', () => {
+  for (const path of ['index.html', 'en/index.html']) {
+    for (const card of groupsOf(site().get(path))[0].cards) {
+      const line = unhtml(card.match(/<span class="meta">([^<]+)</)[1]);
+      assert.ok(line.length <= 34, `${path}: "${line}"`);
+      assert.doesNotMatch(line, /original|navegador|browser|·/i, path);
+    }
+  }
+});
+
+test('every page has a description in its language and absolute alternates for both languages', () => {
+  const base = 'https://fcireza.github.io/barbie-games/';
+  const seen = { es: new Set(), en: new Set() };
+  for (const [path, html] of site()) {
+    const head = html.match(/<head>([\s\S]*?)<\/head>/)[1];
+    const lang = path.startsWith('en/') ? 'en' : 'es';
+    const description = head.match(/<meta name="description" content="([^"]+)">/)?.[1];
+    assert.ok(description, path);
+    assert.ok(description.length <= 200, `${path}: ${description.length} characters`);
+    assert.match(description, lang === 'es' ? /en el navegador/ : /in the browser/, path);
+    assert.ok(!seen[lang].has(description), `${path}: its own description`);
+    seen[lang].add(description);
+    const page = path.replace(/^en\//, '').replace(/index\.html$/, '');
+    assert.deepEqual([...head.matchAll(/<link rel="alternate" hreflang="(\w+)" href="([^"]+)">/g)].map((m) => [m[1], m[2]]), [['es', `${base}${page}`], ['en', `${base}en/${page}`]], path);
   }
 });
 
@@ -106,15 +187,6 @@ test('the English index mirrors the Spanish one with its own paths', () => {
   assert.match(html, /src="\.\.\/app\.js"/);
   assert.match(html, /href="games\/barbie-race-and-ride\/"/);
   assert.match(html, /<a href="\.\.\/" hreflang="es" lang="es">ESP<\/a>/);
-});
-
-test('the index features playable Fairytopia games before the list', () => {
-  const html = site().get('index.html');
-  const featured = html.match(/<section class="featured">([\s\S]*?)<\/section>/)?.[1];
-  assert.ok(featured, 'featured section missing');
-  assert.ok(html.indexOf('<section class="featured">') < html.indexOf('<ul class="games">'));
-  assert.match(featured, /<h2>Destacados<\/h2>/);
-  assert.deepEqual([...featured.matchAll(/href="games\/([^/]+)\/"/g)].map((m) => m[1]), ['barbie-fairytopia-mermaidia']);
 });
 
 test('game pages embed the Internet Archive emulator in each language', () => {
@@ -135,7 +207,7 @@ test('game pages embed the Internet Archive emulator in each language', () => {
 
 test('game pages link archived copies and sources, and every link is relative or https', () => {
   const pages = site();
-  const assets = new Set(['style.css', 'favicon.svg', 'app.js', 'favorites.js', 'theme-init.js', 'game/main.js', 'covers/rainbow-paws.png', ...GAMES.flatMap((slug) => [`game/${slug}/main.js`, `covers/${slug}.png`])]);
+  const assets = new Set(['style.css', 'favicon.svg', 'app.js', 'favorites.js', 'theme-init.js', 'game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`), ...ORIGINAL_SLUGS.flatMap((slug) => [`covers/${slug}.webp`, `covers/${slug}-poster.webp`])]);
   for (const [path, html] of pages) {
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (url.startsWith('https://')) continue;
@@ -207,15 +279,6 @@ test('Cloud Glide strings no longer carry per-dog names', () => {
   for (const { game } of [cloudEs, cloudEn]) assert.deepEqual(['barbie', 'lula'].filter((k) => k in game), []);
 });
 
-test('both home pages link to the game first in the featured section', () => {
-  for (const [path, label] of [['index.html', 'Jugá Patitas del Arcoíris'], ['en/index.html', 'Play Rainbow Paws']]) {
-    const featured = site().get(path).match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
-    assert.match(featured, new RegExp(`<a href="play/">[^]*?<span class="title">${label}</span>`));
-    assert.match(featured, path === 'index.html' ? /Barbie, Lula y Milo/ : /Barbie, Lula and Milo/);
-    assert.ok(featured.indexOf('href="play/"') < featured.indexOf('href="games/'));
-  }
-});
-
 const unescape = (raw) => raw.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const TITLES = {
   'cloud-glide': ['Vuelo entre Nubes', 'Cloud Glide'],
@@ -262,12 +325,12 @@ test('the page canvas label and strings come from the game strings module', () =
   assert.ok(site().get('play/cloud-glide/index.html').includes(`data-strings="${escapeHtml(JSON.stringify(cloudEs.game))}"`));
 });
 
-test('both home pages list the original games in registry order after Rainbow Paws', () => {
+test('both home pages name every original game with its title and one line of text', () => {
   for (const path of ['index.html', 'en/index.html']) {
-    const featured = site().get(path).match(/<section class="featured">([\s\S]*?)<\/section>/)[1];
-    assert.deepEqual([...featured.matchAll(/href="play\/([^"]*)"/g)].map((m) => m[1]), ['', ...GAMES.map((s) => `${s}/`)]);
+    const html = site().get(path);
     const i = path.startsWith('en') ? 1 : 0;
-    for (const slug of GAMES) assert.match(featured, new RegExp(`<a href="play/${slug}/"><span class="cover">[^]*?<span class="title">${TITLES[slug][i]}</span>\\s*<span class="meta">[^<]+</span></span></a>`));
+    for (const slug of GAMES) assert.match(html, new RegExp(`<a href="play/${slug}/"><span class="cover"><img [^>]*></span><span class="text"><span class="title">${TITLES[slug][i]}</span>\\s*<span class="meta">[^<]+</span>`));
+    assert.match(html, new RegExp(`<a href="play/"><span class="cover"><img [^>]*></span><span class="text"><span class="title">${['Patitas del Arcoíris', 'Rainbow Paws'][i]}</span>`));
   }
 });
 
@@ -277,8 +340,7 @@ const CATEGORIES = {
   es: [['all', 'Todos'], ['original', 'Juegos originales'], ['catalog', 'Catálogo del Internet Archive']],
   en: [['all', 'All'], ['original', 'Original games'], ['catalog', 'Internet Archive catalog']],
 };
-const listOf = (html) => [...html.matchAll(/<ul class="games">([\s\S]*?)<\/ul>/g)].flatMap((m) => m[1].match(/<li\b[\s\S]*?<\/li>/g));
-const featuredOf = (html) => html.match(/<section class="featured">([\s\S]*?)<\/section>/)[1].match(/<li\b[\s\S]*?<\/li>/g);
+const listOf = (html) => groupsOf(html).flatMap((g) => g.cards);
 const multi = { ...racer, id: 'barbie-two-players', title: 'Barbie Two Players', play: [{ ...racer.play[0], identifier: 'first_item' }, { ...racer.play[0], identifier: 'second_item' }] };
 const siteWithMulti = () => new Map(renderSite([archivedOnly, racer, playable, multi]).map((f) => [f.path, f.html]));
 
@@ -401,25 +463,13 @@ test('every page loads the client script as an external module and has no inline
   }
 });
 
-test('the home list holds every original game and every playable catalog game once, in order', () => {
-  for (const [path, lang] of [['index.html', 'es'], ['en/index.html', 'en']]) {
-    const cards = listOf(site().get(path));
-    const ids = cards.map((c) => c.match(/data-id="([^"]+)"/)[1]);
-    assert.deepEqual(ids, ['original:rainbow-paws', ...GAMES.map((s) => `original:${s}`), 'barbie-race-and-ride', 'barbie-fairytopia-mermaidia']);
-    assert.equal(new Set(ids).size, ids.length);
-    assert.equal(cards.filter((c) => c.includes('data-kind="original"')).length, 10);
-    assert.equal(cards.filter((c) => c.includes('data-kind="catalog"')).length, 2);
-    assert.ok(site().get(path).includes(lang === 'es' ? 'data-template="{shown} de {total} juegos"' : 'data-template="{shown} of {total} games"'));
-  }
-});
-
-test('each list card has cover, title, meta, a favorite button outside the link, data-kind and data-id', () => {
+test('each card has cover, title, meta, a favorite button outside the link, data-kind and data-id', () => {
   for (const [path, label] of [['index.html', ['Agregar a favoritos', 'Quitar de favoritos']], ['en/index.html', ['Add to favorites', 'Remove from favorites']]]) {
     for (const card of listOf(site().get(path))) {
       const link = card.match(/<a href="[^"]+">[\s\S]*?<\/a>/)[0];
       const id = card.match(/data-id="([^"]+)"/)[1];
-      assert.match(card, /^<li class="game" data-kind="(original|catalog)" data-id="[^"]+"/);
-      assert.match(link, /<span class="cover"><img src="[^"]+" alt="" loading="lazy" width="\d+" height="\d+"><\/span>/);
+      assert.match(card, /^<li class="game( game-lead)?" data-kind="(original|catalog)" data-id="[^"]+"/);
+      assert.match(link, /<span class="cover"><img src="[^"]+" alt="" (loading="lazy"|fetchpriority="high") width="\d+" height="\d+"><\/span>/);
       assert.match(link, /<span class="title">[^<]+<\/span>/);
       assert.match(link, /<span class="meta">[^<]*<\/span>/);
       assert.doesNotMatch(link, /<button/);
@@ -433,19 +483,9 @@ test('catalog covers use the first playable Internet Archive item; original cove
   const card = (id) => listOf(html).find((c) => c.includes(`data-id="${id}"`));
   assert.match(card('barbie-two-players'), /<img src="https:\/\/archive\.org\/services\/img\/first_item" alt="" loading="lazy"/);
   assert.match(card('barbie-race-and-ride'), /src="https:\/\/archive\.org\/services\/img\/psx_barbierr"/);
-  assert.match(card('original:rainbow-paws'), /<img src="covers\/rainbow-paws\.png" alt=""/);
-  assert.match(card('original:cloud-glide'), /<img src="covers\/cloud-glide\.png" alt=""/);
-  assert.match(siteWithMulti().get('en/index.html'), /<img src="\.\.\/covers\/paw-valley\.png"/);
-});
-
-test('the featured section reuses the very same card as the list', () => {
-  for (const path of ['index.html', 'en/index.html']) {
-    const html = site().get(path);
-    const list = listOf(html);
-    const featured = featuredOf(html);
-    assert.deepEqual(featured.map((c) => c.match(/data-id="([^"]+)"/)[1]), ['original:rainbow-paws', ...GAMES.map((s) => `original:${s}`), 'barbie-fairytopia-mermaidia']);
-    for (const card of featured) assert.ok(list.includes(card), 'featured card differs from the list card');
-  }
+  assert.match(card('original:rainbow-paws'), /<img src="covers\/rainbow-paws\.webp" alt=""/);
+  assert.match(card('original:cloud-glide'), /<img src="covers\/cloud-glide\.webp" alt=""/);
+  assert.match(siteWithMulti().get('en/index.html'), /<img src="\.\.\/covers\/paw-valley\.webp"/);
 });
 
 test('the home page keeps the empty-state text and the count outside the panel', () => {
@@ -467,13 +507,14 @@ test('game and play pages have a favorite button with the game id outside any li
   for (const slug of GAMES) assert.ok(site().get(`en/play/${slug}/index.html`).includes(button(`original:${slug}`, 'Add to favorites', 'Remove from favorites')), slug);
 });
 
-// A cover is a small thumbnail (2x the 112x70 card size). The bound keeps eight of them light for the home page.
-const COVER_MAX_BYTES = 60_000;
-test('each original game has its own cover image in src/assets/covers, small enough for a thumbnail', async () => {
+// The card cover is 672x420 and the poster 1280x720 (src/catalog/card.js); the bounds keep the home page light.
+test('each original game has a card cover and a poster in src/assets/covers, small enough for the page', async () => {
   const { stat } = await import('node:fs/promises');
-  for (const slug of ['rainbow-paws', ...GAMES]) {
-    const { size } = await stat(new URL(`../src/assets/covers/${slug}.png`, import.meta.url));
-    assert.ok(size > 0 && size < COVER_MAX_BYTES, `${slug}.png is ${size} bytes`);
+  for (const slug of ORIGINAL_SLUGS) {
+    for (const [file, max] of [[`${slug}.webp`, 60_000], [`${slug}-poster.webp`, 250_000]]) {
+      const { size } = await stat(new URL(`../src/assets/covers/${file}`, import.meta.url));
+      assert.ok(size > 0 && size < max, `${file} is ${size} bytes`);
+    }
   }
 });
 
@@ -486,28 +527,29 @@ test('the stylesheet sizes .cover with the same width and height as the cover ma
   assert.match(rule, new RegExp(`height: ${COVER.height}px`));
 });
 
-test('every game page orders back link, title row, description/details, rotate hint, game (S4)', () => {
-  const pages = site();
+test('an original game comes right after its title row, with the instructions below; a catalog player stays after its details (S6)', () => {
   let checked = 0;
-  for (const [path, html] of pages) {
+  for (const [path, html] of site()) {
     const play = /(^|\/)play\/(.+\/)?index\.html$/.test(path);
     const catalog = /(^|\/)games\/[^/]+\/index\.html$/.test(path) && html.includes('<iframe');
     if (!play && !catalog) continue;
     checked++;
-    const at = (needle) => html.indexOf(needle);
-    const game = play ? at('<div class="game-frame"') : at('<figure class="player">');
+    const at = (needle, from) => html.indexOf(needle, from);
+    const head = [at('<p class="back">'), at('<div class="title-row">'), at('</h1>'), at('class="fav"')];
+    let order;
     if (play) {
+      const frame = at('<div class="game-frame"');
       assert.match(html, /<div class="game-frame" id="game"[^>]*>\s*<div class="game-poster" data-state="idle"[^>]*>[^]*?<\/div>\s*<\/div>\s*<canvas id="game-canvas" width="960" height="540"/, path);
-      const text = html.slice(at('</div>', at('<div class="title-row">')), game);
-      assert.equal((text.match(/<p>/g) ?? []).length, 2, `${path}: description and controls paragraphs before the game`);
+      assert.match(html, /<\/h1>\s*<button [^>]*class="fav"[^>]*><\/button>\s*<\/div>\s*<p class="rotate-hint">[^<]+<\/p>\s*<div class="game-frame"/, `${path}: only the phone hint between the title and the game`);
+      const how = html.match(/<div class="fs-hint">[^<]+<\/div>\s*<\/div>\s*<section class="instructions">\s*<h2>(Cómo se juega|How to play)<\/h2>\s*<p>[^]+?<\/p>\s*<p>[^]+?<\/p>\s*<\/section>\s*<\/main>/);
+      assert.ok(how, `${path}: the instructions right after the frame`);
+      assert.equal(how[1], path.startsWith('en/') ? 'How to play' : 'Cómo se juega', path);
+      order = [...head, at('class="rotate-hint"'), frame, how.index];
     } else {
       assert.match(html, /<figure class="player">\s*<div class="game-poster player-poster" data-state="idle"[^>]*>[^]*?<\/div>\s*<\/div>\s*<iframe /, path);
-      assert.ok(at('<dl class="details">') < game, path);
-      assert.ok(at('<h2>', at('<dl class="details">')) < game, `${path}: sources before the players`);
+      order = [...head, at('<dl class="details">'), at('<h2>', at('<dl class="details">')), at('class="rotate-hint"'), at('<figure class="player">')];
     }
-    const order = [at('<p class="back">'), at('<div class="title-row">'), at('</h1>'), at('class="fav"'), play ? at('<p>', at('</h1>')) : at('<dl class="details">'), at('class="rotate-hint"'), game];
     assert.ok(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])), `${path}: ${order}`);
-    assert.equal(at('<p class="rotate-hint">') + html.slice(at('<p class="rotate-hint">')).indexOf('</p>') + 4 <= game, true, path);
   }
   assert.ok(checked >= 2 * (GAMES.length + 3), 'original games and catalog players in both languages');
 });
@@ -590,11 +632,13 @@ test('style.css is mobile-first: no max-width media query, the hint shows only o
   assert.ok(!css.includes('@media (max-width'));
   assert.match(css, /@media \(min-width: 901px\) and \(min-height: 521px\) \{[^]*?\.pause-toggle \{ position: absolute/); // the overlay is the large-screen override (T23)
   assert.match(css, /\.rotate-hint \{[^}]*\}\s*@media \(min-width: 640px\), \(orientation: landscape\) \{\s*\.rotate-hint \{ display: none; \}/);
-  assert.match(css, /\.games, \.featured ul \{[^}]*minmax\(min\(300px, 100%\), 1fr\)/);
+  assert.match(css, /\n\.games \{[^}]*minmax\(min\(300px, 100%\), 1fr\)/);
   assert.doesNotMatch(css, /max\(640px/);
 });
 
 // --- S8 page-level touch wording ---
+// The two paragraphs below an original game: what to do, then the controls.
+const instructionsOf = (html) => [...html.match(/<section class="instructions">([^]*?)<\/section>/)[1].matchAll(/<p>([^]*?)<\/p>/g)].map((m) => m[1]);
 const KEY_WORDS = /\b(Enter|Esc|Space|Espacio|P|E|M|A\/D|W|WASD|D F J K|1|2|3|keys?|teclas?|arrows?|flechas?)\b|[↑←→↓]/i;
 test('every original game page has the key and the touch wording of the controls, in the paragraph and in the strip, and the touch one names no keys (S8)', () => {
   let checked = 0;
@@ -603,8 +647,8 @@ test('every original game page has the key and the touch wording of the controls
     checked++;
     const lang = path.startsWith('en/') ? 'en' : 'es';
     const variants = (h) => h.match(/^<span class="for-keys">([^]*?)<\/span><span class="for-touch">([^]*?)<\/span>$/);
-    const above = [...html.slice(0, html.indexOf('<div class="game-frame"')).matchAll(/<p>([^]*?)<\/p>/g)].map((m) => m[1]);
-    const paragraph = variants(above[1]);
+    const how = instructionsOf(html);
+    const paragraph = variants(how[1]);
     const strip = variants(html.match(/<p class="game-controls">([^]*?)<\/p>/)[1]);
     assert.ok(paragraph && strip, `${path}: both variants in the paragraph and in the strip`);
     assert.deepEqual(strip.slice(1), paragraph.slice(1), `${path}: the strip carries the same two variants`);
@@ -638,9 +682,9 @@ test('every original game frame has the fullscreen toggle and the controls overl
     assert.match(frame, /<\/div>\s*<canvas [^>]*><\/canvas>\s*<p class="game-controls">/, `${path}: overlay right after the canvas`);
     const overlay = frame.match(/<p class="game-controls">([^]*?)<\/p>/)[1];
     const plain = (h) => h.replace(/<[^>]+>/g, '');
-    const above = [...html.slice(0, html.indexOf('<div class="game-frame"')).matchAll(/<p>([^]*?)<\/p>/g)].map((m) => m[1]);
-    assert.equal(above.length, 2, path);
-    assert.equal(overlay, above[1], `${path}: same controls text as the paragraph above the game`);
+    const how = instructionsOf(html);
+    assert.equal(how.length, 2, path);
+    assert.equal(overlay, how[1], `${path}: same controls text as the paragraph below the game`);
     assert.match(plain(overlay), lang === 'en' ? /^Controls: / : /^Controles: /, path);
     assert.equal(frame.split(toggle(lang)).length - 1, 1, `${path}: one toggle`);
     const pause = frame.match(/<button type="button" class="pause-toggle"[^>]*>([^]*?)<\/button>/);
@@ -697,7 +741,7 @@ test('every original game page starts with a poster: cover, title, Play button a
       const poster = html.match(/<div class="game-poster" data-state="idle"([^>]*)>([^]*?)<canvas /);
       assert.ok(poster, `${path}: poster before the canvas`);
       for (const [k, v] of [['loading', T[lang].loading], ['load-error', T[lang].loadError], ['play', T[lang].play], ['retry', T[lang].retry]]) assert.ok(poster[1].includes(` data-${k}="${v}"`), `${path}: data-${k}`);
-      assert.ok(poster[2].includes(`<img class="poster-art" src="${root}covers/${slug}.png" alt="">`), `${path}: same-origin cover`);
+      assert.ok(poster[2].includes(`<img class="poster-art" src="${root}covers/${slug}-poster.webp" alt="" width="1280" height="720">`), `${path}: same-origin poster with its size`);
       const title = poster[2].match(/<p class="poster-title">([^<]+)<\/p>/)?.[1];
       assert.ok(title && html.includes(`<h1>${title}</h1>`), `${path}: poster title is the game title`);
       assert.ok(poster[2].includes(`<button type="button" class="poster-play">${T[lang].play}</button>`), `${path}: Play button`);

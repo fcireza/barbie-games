@@ -1,16 +1,16 @@
 // Entry factory: each kind of catalog entry knows its home-page card and its pages.
-// An entry is { group, card(t), pages(t, prefix) } plus, optionally, facets { platforms, decade }
-// (the home filters) and, for the featured section, an optional featuredCard(t). `group` says where the
-// home page shows it: 'featured' (card in the featured section) or 'list' (card in the main game list).
+// An entry is { group, card(t, { lead }), pages(t, prefix) } plus, optionally, facets { platforms, decade } (the home
+// filters) and slug (originals: what the lead is chosen by). `group` is the home group that shows it, 'original',
+// 'fairytopia' or 'catalog'; the home page renders each entry once, in that group.
 // A new kind is registered with register(kind, create) and added to the sources given to createCatalog(),
 // so the home page and the files include it without editing the factory or the facade logic.
 import { normalize } from '../assets/filters.js'; // the same rule the home page applies to what you type
-import { card, favButton, homeRoot } from './card.js';
+import { ORIGINAL_COVER, POSTER, card, favButton, homeRoot } from './card.js';
 import { escapeHtml, fill, fullscreenControls, page, pauseControl, stopControl } from './shell.js';
-import { GAME_STRINGS } from './strings.js';
+import { CARD_LINES, GAME_STRINGS } from './strings.js';
 
-// The user's star franchise, shown above the full list (S7).
-const FEATURED = /fairytopia/i;
+// The user's star franchise: its own group, above the rest of the catalog (S7).
+const FAIRYTOPIA = /fairytopia/i;
 
 const SOURCE_LABELS = { wikipedia: 'Wikipedia', wikidata: 'Wikidata', 'internet-archive': 'Internet Archive' };
 
@@ -69,17 +69,18 @@ ${archived}
 <ul>${links(game.sources, (s) => SOURCE_LABELS[s.name] ?? s.name)}</ul>
 ${hint}${players}
 </main>`;
-  return page({ t, title: `${game.title} — ${t.siteTitle}`, root: up, switchHref, body });
+  const facts = [game.year, game.platforms.join(', ')].filter(Boolean).join(', ');
+  const description = fill(t.catalogDescription, { title: game.title, facts: facts && ` (${facts})` });
+  return page({ t, title: `${game.title} — ${t.siteTitle}`, description, path: `games/${game.id}/`, root: up, switchHref, body });
 }
-
 
 const coverUrl = (game) => `https://archive.org/services/img/${game.play[0].identifier}`;
 
 // A playable item of data/games.json. Its cover is the Internet Archive thumbnail of its first playable item.
 function catalogGame(game) {
-  const entry = {
+  return {
     kind: 'catalog',
-    group: 'list',
+    group: FAIRYTOPIA.test(game.title) ? 'fairytopia' : 'catalog',
     facets: { platforms: game.platforms, decade: decade(game.year) },
     card: (t) =>
       card(t, {
@@ -93,13 +94,11 @@ function catalogGame(game) {
       }),
     pages: (t, prefix) => [{ path: `${prefix}games/${game.id}/index.html`, html: gamePage(game, t, prefix) }],
   };
-  if (FEATURED.test(game.title)) entry.featuredCard = entry.card;
-  return entry;
 }
 
 // The original browser games (src/game/): one page per language, the game module is imported by game-launcher.js after the Jugar click (data-game-module; the CSP forbids inline scripts).
 // `dir` is the folder under the site root ('play/' or 'play/<slug>/').
-function playPage(t, prefix, { dir, script, slug, id, title, howTo, controls, controlsTouch, canvasLabel, game }) {
+function playPage(t, prefix, { dir, script, slug, id, title, line, howTo, controls, controlsTouch, canvasLabel, game }) {
   const controlsHtml = controlsTouch ? `<span class="for-keys">${controls}</span><span class="for-touch">${controlsTouch}</span>` : controls;
   const depth = dir.split('/').length - 1;
   const root = '../'.repeat(depth + (prefix ? 1 : 0));
@@ -110,12 +109,10 @@ function playPage(t, prefix, { dir, script, slug, id, title, howTo, controls, co
 <h1>${escapeHtml(title)}</h1>
 ${favButton(t, id)}
 </div>
-<p>${howTo}</p>
-<p>${controlsHtml}</p>
 <p class="rotate-hint">${t.rotateHint}</p>
 <div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}" data-game-module="${root}${script}">
 <div class="game-poster" data-state="idle" data-loading="${escapeHtml(t.loading)}" data-load-error="${escapeHtml(t.loadError)}" data-play="${escapeHtml(t.play)}" data-retry="${escapeHtml(t.retry)}">
-<img class="poster-art" src="${root}covers/${slug}.png" alt="">
+<img class="poster-art" src="${root}covers/${slug}-poster.webp" alt="" width="${POSTER.width}" height="${POSTER.height}">
 <div class="poster-body">
 <p class="poster-title">${escapeHtml(title)}</p>
 <button type="button" class="poster-play">${escapeHtml(t.play)}</button>
@@ -127,39 +124,42 @@ ${favButton(t, id)}
 ${pauseControl(t)}
 ${fullscreenControls(t)}
 </div>
+<section class="instructions">
+<h2>${escapeHtml(t.howToPlay)}</h2>
+<p>${howTo}</p>
+<p>${controlsHtml}</p>
+</section>
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: `${title} — ${t.siteTitle}`, root, switchHref, body });
+  return page({ t, title: `${title} — ${t.siteTitle}`, description: fill(t.playDescription, { title, line }), path: dir, root, switchHref, body });
 }
 
-// An original browser game at `dir`, listed in the home list and featured. `slug` makes its favorite id
-// (original:<slug>) and its cover (covers/<slug>.png). `strings(t)` resolves its texts for a language:
-// { cardTitle, cardMeta, title, howTo, controls, controlsTouch (optional), canvasLabel, game }.
+// An original browser game at `dir`. `slug` makes its favorite id (original:<slug>), its cover (covers/<slug>.webp) and its
+// poster (covers/<slug>-poster.webp). `strings(t)` resolves its texts for a language:
+// { title, line, howTo, controls, controlsTouch (optional), canvasLabel, game }; `line` is the one line under the card title.
 function playEntry({ slug, dir, script, strings }) {
   const id = `original:${slug}`;
-  const entry = {
+  return {
     kind: 'original',
-    group: 'list',
+    group: 'original',
+    slug,
     facets: { platforms: [], decade: '' },
-    card: (t) => {
-      const { cardTitle, cardMeta } = strings(t);
+    card: (t, { lead = false } = {}) => {
+      const { title, line } = strings(t);
       return card(t, {
         kind: 'original',
         id,
         href: dir,
-        title: cardTitle,
-        meta: cardMeta,
-        cover: `${homeRoot(t)}covers/${slug}.png`,
-        filter: ` data-title="${escapeHtml(normalize(cardTitle))}" data-platforms="" data-decade=""`,
+        title,
+        meta: line,
+        cover: `${homeRoot(t)}covers/${slug}${lead ? '-poster' : ''}.webp`,
+        size: lead ? POSTER : ORIGINAL_COVER,
+        lead,
+        filter: ` data-title="${escapeHtml(normalize(title))}" data-platforms="" data-decade=""`,
       });
     },
-    pages: (t, prefix) => {
-      const { cardTitle, cardMeta, ...text } = strings(t);
-      return [{ path: `${prefix}${dir}index.html`, html: playPage(t, prefix, { dir, script, slug, id, ...text }) }];
-    },
+    pages: (t, prefix) => [{ path: `${prefix}${dir}index.html`, html: playPage(t, prefix, { dir, script, slug, id, ...strings(t) }) }],
   };
-  entry.featuredCard = entry.card;
-  return entry;
 }
 
 // Rainbow Paws at play/; its strings are the site strings.
@@ -168,7 +168,7 @@ const rainbowPaws = () =>
     slug: 'rainbow-paws',
     dir: 'play/',
     script: 'game/main.js',
-    strings: (t) => ({ cardTitle: t.playCard, cardMeta: t.playCardMeta, title: t.playTitle, howTo: t.howTo, controls: t.controls, controlsTouch: t.controlsTouch, canvasLabel: t.canvasLabel, game: t.game }),
+    strings: (t) => ({ title: t.playTitle, line: CARD_LINES['rainbow-paws'][t.lang], howTo: t.howTo, controls: t.controls, controlsTouch: t.controlsTouch, canvasLabel: t.canvasLabel, game: t.game }),
   });
 
 // A registry game at play/<slug>/; its strings are GAME_STRINGS[slug].
@@ -177,10 +177,7 @@ const originalGame = ({ slug }) =>
     slug,
     dir: `play/${slug}/`,
     script: `game/${slug}/main.js`,
-    strings: (t) => {
-      const { card, ...rest } = GAME_STRINGS[slug][t.lang];
-      return { cardTitle: rest.title, cardMeta: card, ...rest };
-    },
+    strings: (t) => ({ ...GAME_STRINGS[slug][t.lang], line: CARD_LINES[slug][t.lang] }),
   });
 
 export function createEntryFactory() {

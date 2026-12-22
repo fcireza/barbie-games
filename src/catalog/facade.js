@@ -1,5 +1,5 @@
 // The only entry point of the catalog: hides the entry factory, the registry, the strings,
-// the featured selection and the page shell.
+// the home order and the page shell.
 import { GAMES } from '../game/registry.js';
 import { createEntryFactory } from './entries.js';
 import { escapeHtml, fill, page } from './shell.js';
@@ -10,43 +10,42 @@ const LANGS = [
   ['en/', () => ({ ...STRINGS.en, other: STRINGS.es })],
 ];
 
-function homePage(entries, t, prefix) {
-  const listed = entries.filter((e) => e.group === 'list');
-  const platforms = [...new Set(listed.flatMap((e) => e.facets?.platforms ?? []))].sort((a, b) => a.localeCompare(b));
-  const decades = [...new Set(listed.map((e) => e.facets?.decade).filter(Boolean))].sort();
-  // Home groups (S9): original games first, then the catalog games; an entry of another kind stays with the originals.
-  const GROUPS = [['original', t.groupOriginal], ['catalog', t.groupCatalog]];
-  const inGroup = (e, id) => (e.kind === 'catalog') === (id === 'catalog');
-  const featuredCards = (id) => entries.filter((e) => inGroup(e, id)).flatMap((e) => (e.group === 'featured' ? [e.card(t)] : e.featuredCard ? [e.featuredCard(t)] : []));
-  const listCards = (id) => listed.filter((e) => inGroup(e, id)).map((e) => e.card(t));
-  const featured = GROUPS.map(([id, title]) => [id, title, featuredCards(id)]).filter(([, , cards]) => cards.length > 0)
-    .map(([id, title, cards]) => `<div class="game-group" data-group="${id}">
-<h3>${escapeHtml(title)}</h3>
-<ul>
+// The original game that opens the home page with its poster. Change it here: any slug of src/game/registry.js or 'rainbow-paws'.
+export const LEAD = 'pet-home';
+
+// The home groups in order (S5): [group of the entry, its title, the class of its list]. A `showcase` list draws large covers.
+const GROUPS = [
+  ['original', (t) => t.groupOriginal, 'games showcase'],
+  ['fairytopia', (t) => t.groupFairytopia, 'games'],
+  ['catalog', (t) => t.groupCatalog, 'games'],
+];
+
+function homePage(entries, t, prefix, lead) {
+  const platforms = [...new Set(entries.flatMap((e) => e.facets?.platforms ?? []))].sort((a, b) => a.localeCompare(b));
+  const decades = [...new Set(entries.map((e) => e.facets?.decade).filter(Boolean))].sort();
+  const isLead = (e) => e.slug === lead;
+  // Every entry is rendered once, in its group; the lead goes first in its own.
+  const groups = GROUPS.map(([id, title, list]) => {
+    const own = entries.filter((e) => e.group === id);
+    const cards = [...own.filter(isLead).map((e) => e.card(t, { lead: true })), ...own.filter((e) => !isLead(e)).map((e) => e.card(t))];
+    return cards.length === 0 ? '' : `<section class="game-group" data-group="${id}">
+<h2>${escapeHtml(title(t))}</h2>
+<ul class="${list}">
 ${cards.join('\n')}
 </ul>
-</div>`).join('\n');
-  const lists = GROUPS.map(([id, title]) => [id, title, listCards(id)]).filter(([, , cards]) => cards.length > 0)
-    .map(([id, title, cards]) => `<section class="game-group" data-group="${id}">
-<h2>${escapeHtml(title)}</h2>
-<ul class="games">
-${cards.join('\n')}
-</ul>
-</section>`).join('\n');
+</section>`;
+  }).filter(Boolean).join('\n');
+  // The count line carries its unfiltered text in the page, so nothing moves when app.js runs.
+  const all = escapeHtml(fill(t.summary, { n: entries.length }));
   const body = `<div class="intro">
-<p>${fill(t.summary, { n: listed.length })}</p>
+<p id="count" aria-live="polite" data-template="${escapeHtml(t.count)}" data-all="${all}">${all}</p>
 </div>
 <main>
-<section class="featured">
-<h2>${t.featured}</h2>
-${featured}
-</section>
-<p id="count" aria-live="polite" data-template="${escapeHtml(t.count)}"></p>
 <p id="empty" hidden>${escapeHtml(t.favEmpty)}</p>
-${lists}
+${groups}
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: t.siteTitle, root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, facets: { platforms, decades } });
+  return page({ t, title: t.siteTitle, description: fill(t.homeDescription, { n: entries.length }), path: '', root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, facets: { platforms, decades } });
 }
 
 // The sources of the site today: Rainbow Paws, each registry game, then the playable catalog games (S8).
@@ -57,23 +56,26 @@ export const defaultSources = (games) => [
 ];
 
 // options.sources replaces the default list of { kind, data }; options.factory is the entry factory that builds them
-// (register a new kind on it, then list it in the sources).
-export function createCatalog(games, { sources = defaultSources(games), factory = createEntryFactory() } = {}) {
+// (register a new kind on it, then list it in the sources); options.lead is the slug of the lead game.
+export function createCatalog(games, { sources = defaultSources(games), factory = createEntryFactory(), lead = LEAD } = {}) {
   const entries = sources.map(({ kind, data }) => factory.create(kind, data));
+  const lost = entries.find((e) => !GROUPS.some(([id]) => id === e.group));
+  if (lost) throw new Error(`unknown home group "${lost.group}"`);
+  if (entries.some((e) => e.slug) && !entries.some((e) => e.slug === lead)) throw new Error(`unknown lead "${lead}"`);
   return {
     // Spanish at the root, English under en/: [{ path, html }].
     files() {
       const files = [];
       for (const [prefix, makeT] of LANGS) {
         const t = makeT();
-        files.push({ path: `${prefix}index.html`, html: homePage(entries, t, prefix) });
+        files.push({ path: `${prefix}index.html`, html: homePage(entries, t, prefix, lead) });
         for (const entry of entries) files.push(...entry.pages(t, prefix));
       }
       return files;
     },
     home(lang) {
       const [prefix, makeT] = lang === 'en' ? LANGS[1] : LANGS[0];
-      return homePage(entries, makeT(), prefix);
+      return homePage(entries, makeT(), prefix, lead);
     },
   };
 }

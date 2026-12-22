@@ -33,8 +33,8 @@ overlay or Escape). On the home page the menu holds the filters, which apply as 
 Original games, Internet Archive catalog), platform, decade and a **Favorites only** switch that combines with the
 rest. On every page it also holds the theme (three icon buttons at the bottom). Its header holds the **ESP | ENG** language switcher, left of the close button. The header with the search stays pinned at the top while the page scrolls; scrolling down leaves only the search (the title and the burger slide away), scrolling up or returning to the top brings them back, and an open menu keeps the full header. On phones the title, the burger and the search shrink as soon as the page is scrolled and return to full size at the top. The search filters as you
 type on the home page; from any other page it opens the home page with `?q=…`, and the home page also reads
-`?cat=`, `?platform=`, `?decade=` and `?fav=1`. The home page groups the games, both in the featured section and in the list: originals ("Propios" / "Originals") first, then catalog games ("Juegos de Barbie" / "Barbie games"); a group hides when none of its cards matches. Each game appears once in the list as
-the same card: a mini cover (the Internet Archive thumbnail of its playable item, or a gameplay shot of an original game
+`?cat=`, `?platform=`, `?decade=` and `?fav=1`. The home page groups the games: originals ("Propios" / "Originals") first, with one large lead game (`LEAD` in `src/catalog/facade.js`) and large covers, then the Fairytopia games, then the rest of the catalog ("Juegos de Barbie" / "Barbie games"); a group hides when none of its cards matches, and a filtered result shows every match as a compact card. Each game appears once, as
+the same card: a cover (the Internet Archive thumbnail of its playable item, or a gameplay shot of an original game
 from `src/assets/covers/`), its title, a meta line and a heart. The site's CSP allows images from `https://archive.org`
 for those thumbnails.
 
@@ -131,7 +131,13 @@ the device pixel ratio (at most 2x) and leaves the context in logical units, so 
 `createBaker` paints gradient-heavy sprites once per scale; titles, panels, buttons, hints, pick cards and scene pieces give
 the games one level of finish. Each game keeps its own world in a sibling module (`scenes.js`, `sky.js`, `atelier.js`,
 `stage.js`, `cave.js`, `map-art.js`, `boutique.js`, `boutique-art.js`, `rooms.js`). The covers in `src/assets/covers/` are
-336x210 palette PNG gameplay crops (under 60 kB each).
+WebP gameplay captures: `<slug>.webp` (672x420, under 60 kB) for the cards and `<slug>-poster.webp` (1280x720) for the lead
+and the start screen.
+
+Shared runtime (`src/game/runtime.js`, tested in `test/runtime.test.js`): `createGameRuntime` owns the frame loop, the clamped
+step, the canvas size and the strips under the page controls, and measures the page only when its size changes. A game passes
+`update`, `render` and `idle()`; while `idle()` is true (paused and nothing moving) the loop sleeps until the player does
+something. Call `wake()` after any other change, and use `idleInterval` when real time matters during pause (Pet Home, Style Chests).
 
 Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in
 `test/<slug>.test.js`. `src/game/registry.js` lists the nine slugs; `src/site.js` builds both pages of each from its

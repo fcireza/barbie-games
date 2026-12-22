@@ -32,38 +32,39 @@ test('a new kind added to the sources renders on the home page and produces its 
     card: () => `<li class="note">${data.text}</li>`,
     pages: (t, prefix) => [{ path: `${prefix}note-${data.text}.html`, html: data.text }],
   }));
-  const sources = [...defaultSources([game]), { kind: 'note', data: { text: 'hi', group: 'featured' } }, { kind: 'note', data: { text: 'yo', group: 'list' } }];
+  const sources = [...defaultSources([game]), { kind: 'note', data: { text: 'hi', group: 'fairytopia' } }, { kind: 'note', data: { text: 'yo', group: 'catalog' } }];
   const catalog = createCatalog([game], { factory, sources });
   const files = new Map(catalog.files().map((f) => [f.path, f.html]));
   assert.equal(files.get('note-hi.html'), 'hi');
   assert.equal(files.get('en/note-yo.html'), 'yo');
-  const featured = (html) => html.match(/<section class="featured">[\s\S]*?<\/section>/)[0];
-  const list = (html) => html.match(/<ul class="games">[\s\S]*?<\/ul>/)[0];
+  const group = (html, id) => html.match(new RegExp(`<section class="game-group" data-group="${id}">[\\s\\S]*?</section>`))[0];
   const home = catalog.home('es');
-  assert.match(featured(home), /<li class="note">hi<\/li>/);
-  assert.doesNotMatch(featured(home), /<li class="note">yo<\/li>/);
-  assert.match(list(home), /<li class="note">yo<\/li>/);
+  assert.match(group(home, 'fairytopia'), /<li class="note">hi<\/li>/);
+  assert.match(group(home, 'catalog'), /<li class="note">yo<\/li>/);
+  assert.equal(home.split('<li class="note">').length - 1, 2, 'each entry renders once');
   assert.equal(home, files.get('index.html'));
   assert.throws(() => createCatalog([], { factory, sources: [{ kind: 'nope' }] }), /unknown entry kind "nope"/);
+  assert.throws(() => createCatalog([], { factory, sources: [...defaultSources([]), { kind: 'note', data: { text: 'x', group: 'nowhere' } }] }), /unknown home group "nowhere"/, 'no entry is dropped in silence');
 });
 
-test('the featured section picks catalog games by their own data, not by position', () => {
+test('the Fairytopia group picks catalog games by their own data, not by position, and takes them out of the catalog group', () => {
   const star = { ...game, id: 'fairytopia-x', title: 'Barbie Fairytopia' };
   const home = createCatalog([{ ...game, play: [] }, game, star]).home('es');
-  const featured = home.match(/<section class="featured">[\s\S]*?<\/section>/)[0];
-  assert.match(featured, /games\/fairytopia-x\//);
-  assert.doesNotMatch(featured, /games\/barbie-race-and-ride\//);
-  assert.match(home, /<ul class="games">[\s\S]*games\/barbie-race-and-ride\/[\s\S]*games\/fairytopia-x\//);
+  const group = (id) => home.match(new RegExp(`<section class="game-group" data-group="${id}">[\\s\\S]*?</section>`))[0];
+  assert.match(group('fairytopia'), /games\/fairytopia-x\//);
+  assert.doesNotMatch(group('fairytopia'), /games\/barbie-race-and-ride\//);
+  assert.match(group('catalog'), /games\/barbie-race-and-ride\//);
+  assert.doesNotMatch(group('catalog'), /games\/fairytopia-x\//);
+  assert.doesNotMatch(createCatalog([game]).home('es'), /data-group="fairytopia"/, 'an empty group is not rendered');
 });
 
-test('a catalog-game entry has a list card and a page per language', () => {
+test('a catalog-game entry has one card and a page per language', () => {
   const entry = createEntryFactory().create('catalog-game', game);
   const card = entry.card(tFor('es'));
   assert.match(card, /^<li class="game" data-kind="catalog" data-id="barbie-race-and-ride" data-title="barbie race ride usa" data-platforms="PlayStation" data-decade="1990">\n<a href="games\/barbie-race-and-ride\/">/);
   assert.match(card, /Barbie: Race &amp; Ride &lt;USA&gt;/);
-  assert.equal(entry.featuredCard, undefined, 'only featured titles have a featured card');
-  const star = createEntryFactory().create('catalog-game', { ...game, title: 'Barbie Fairytopia' });
-  assert.match(star.featuredCard(tFor('es')), /^<li class="game" data-kind="catalog" data-id="barbie-race-and-ride"/);
+  assert.equal(entry.group, 'catalog');
+  assert.equal(createEntryFactory().create('catalog-game', { ...game, title: 'Barbie Fairytopia' }).group, 'fairytopia');
   for (const [lang, prefix, year] of [['es', '', 'Año'], ['en', 'en/', 'Year']]) {
     const pages = entry.pages(tFor(lang), prefix);
     assert.deepEqual(pages.map((p) => p.path), [`${prefix}games/barbie-race-and-ride/index.html`]);
@@ -76,8 +77,8 @@ test('an original-game entry renders Rainbow Paws at play/ and a registry game a
   const factory = createEntryFactory();
   const paws = factory.create('rainbow-paws');
   const [slugEntry] = [factory.create('original-game', { slug: GAMES[0] })];
-  assert.match(paws.card(tFor('es')), /<li class="game" data-kind="original" data-id="original:rainbow-paws"[^>]*>\n<a href="play\/"><span class="cover"><img src="covers\/rainbow-paws\.png"[^]*<span class="title">Jugá Patitas del Arcoíris<\/span>/);
-  assert.match(paws.card(tFor('en')), /<img src="\.\.\/covers\/rainbow-paws\.png"[^]*<span class="title">Play Rainbow Paws<\/span>/);
+  assert.match(paws.card(tFor('es')), /<li class="game" data-kind="original" data-id="original:rainbow-paws"[^>]*>\n<a href="play\/"><span class="cover"><img src="covers\/rainbow-paws\.webp"[^]*<span class="title">Patitas del Arcoíris<\/span>/);
+  assert.match(paws.card(tFor('en')), /<img src="\.\.\/covers\/rainbow-paws\.webp"[^]*<span class="title">Rainbow Paws<\/span>/);
   assert.match(slugEntry.card(tFor('en')), new RegExp(`<a href="play/${GAMES[0]}/">[^]*<span class="title">Cloud Glide</span>`));
   const [es] = paws.pages(tFor('es'), '');
   assert.equal(es.path, 'play/index.html');

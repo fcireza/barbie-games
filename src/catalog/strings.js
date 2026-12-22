@@ -22,11 +22,27 @@ export const GAME_STRINGS = {
   'kart-racer': kartRacer,
 };
 
+// The line under the title of each original game's card: what you do in it, in a few words (one line on a wide card).
+export const CARD_LINES = {
+  'rainbow-paws': { es: 'Atrapá los colores del arcoíris', en: 'Catch the colors of the rainbow' },
+  'cloud-glide': { es: 'Volá entre nubes de tormenta', en: 'Fly between the storm clouds' },
+  'color-workshop': { es: 'Mezclá pinturas y armá un puente', en: 'Mix paints to build a bridge' },
+  'rainbow-beat': { es: 'Tocá las notas al ritmo', en: 'Hit the notes on the beat' },
+  'crystal-memory': { es: 'Encontrá los pares de gemas', en: 'Find the matching gems' },
+  'paw-valley': { es: 'Devolvele el color al valle', en: 'Bring color back to the valley' },
+  'paw-wardrobe': { es: 'Vestí a Barbie, Lula y Milo', en: 'Dress up Barbie, Lula and Milo' },
+  'style-chests': { es: 'Abrí cofres y armá tu look', en: 'Open chests and build your look' },
+  'pet-home': { es: 'Una mascota para cuidar cada día', en: 'A pup to look after every day' },
+  'kart-racer': { es: 'Carreras de karts en 3D', en: '3D kart races' },
+};
+
 export const STRINGS = {
   es: {
-    lang: 'es', langEs: 'ESP', langEn: 'ENG', language: 'Idioma', filters: 'Filtros', groupOriginal: 'Propios', groupCatalog: 'Juegos de Barbie', siteTitle: 'Patitas Pixel',
+    lang: 'es', langEs: 'ESP', langEn: 'ENG', language: 'Idioma', filters: 'Filtros', groupOriginal: 'Propios', groupFairytopia: 'Fairytopia', groupCatalog: 'Juegos de Barbie', siteTitle: 'Patitas Pixel',
     summary: '{n} juegos para jugar en el navegador.',
-    featured: 'Destacados',
+    homeDescription: '{n} juegos para jugar en el navegador: originales con Barbie, Lula y Milo, y clásicos de Barbie en el Internet Archive.',
+    playDescription: '{title}. {line}. Un juego original de Patitas Pixel para jugar en el navegador.',
+    catalogDescription: 'Jugá a {title}{facts} en el navegador, con el emulador de Internet Archive.',
     decade: 'Década de {d}', count: '{shown} de {total} juegos',
     back: 'Volver',
     pause: 'Pausa', resume: 'Reanudar',
@@ -47,8 +63,7 @@ export const STRINGS = {
     favEmpty: 'Todavía no tenés favoritos: tocá el corazón de un juego.',
     emulator: 'Corre en el emulador de Internet Archive ({e}).', open: 'Abrir en archive.org',
     footer: 'Los juegos corren en Internet Archive; este sitio no aloja archivos de juegos. Barbie es una marca de Mattel.',
-    playCard: 'Jugá Patitas del Arcoíris', playCardMeta: 'Juego original · Barbie, Lula y Milo · en el navegador',
-    playTitle: 'Patitas del Arcoíris', playBack: 'Volver',
+    playTitle: 'Patitas del Arcoíris', playBack: 'Volver', howToPlay: 'Cómo se juega',
     howTo: 'Volá a izquierda y derecha para atrapar los cristales de los 7 colores del arcoíris y esquivá las nubes de tormenta. Juntá un cristal de cada color para pasar de nivel; tenés 3 corazones y 5 niveles.',
     controls: 'Controles: flechas ← → o A/D, o mantené apretado el lado izquierdo/derecho de la pantalla. P o Esc pausan.',
     controlsTouch: 'Controles: mantené apretado el lado izquierdo o derecho de la pantalla para moverte. Usá el botón de pausa para frenar.',
@@ -64,9 +79,11 @@ export const STRINGS = {
     },
   },
   en: {
-    lang: 'en', langEs: 'ESP', langEn: 'ENG', language: 'Language', filters: 'Filters', groupOriginal: 'Originals', groupCatalog: 'Barbie games', siteTitle: 'Patitas Pixel',
+    lang: 'en', langEs: 'ESP', langEn: 'ENG', language: 'Language', filters: 'Filters', groupOriginal: 'Originals', groupFairytopia: 'Fairytopia', groupCatalog: 'Barbie games', siteTitle: 'Patitas Pixel',
     summary: '{n} games playable in the browser.',
-    featured: 'Featured',
+    homeDescription: '{n} games to play in the browser: originals with Barbie, Lula and Milo, and Barbie classics on the Internet Archive.',
+    playDescription: '{title}. {line}. An original Patitas Pixel game to play in the browser.',
+    catalogDescription: 'Play {title}{facts} in the browser, with the Internet Archive emulator.',
     decade: '{d}s', count: '{shown} of {total} games',
     back: 'Back',
     pause: 'Pause', resume: 'Resume',
@@ -87,8 +104,7 @@ export const STRINGS = {
     favEmpty: "No favorites yet: tap a game's heart.",
     emulator: 'Runs in the Internet Archive emulator ({e}).', open: 'Open on archive.org',
     footer: 'Games run on the Internet Archive; this site hosts no game files. Barbie is a trademark of Mattel.',
-    playCard: 'Play Rainbow Paws', playCardMeta: 'Original game · Barbie, Lula and Milo · in the browser',
-    playTitle: 'Rainbow Paws', playBack: 'Back',
+    playTitle: 'Rainbow Paws', playBack: 'Back', howToPlay: 'How to play',
     howTo: 'Fly left and right to catch crystals in the 7 colors of the rainbow and dodge the storm clouds. Collect one crystal of every color to finish a level; you have 3 hearts and 5 levels.',
     controls: 'Controls: ← → arrows or A/D, or hold the left/right side of the screen. P or Esc pauses.',
     controlsTouch: 'Controls: hold the left or right side of the screen to move. Use the pause button to stop.',

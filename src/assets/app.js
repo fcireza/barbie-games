@@ -6,7 +6,7 @@ import { DELTA, isScrolled, nextState } from './header-scroll.js';
 import { initFullscreen } from './fullscreen.js';
 import { initPauseButton } from './pause-button.js';
 import { initGameLauncher } from './game-launcher.js';
-import { isVisible, readParams, showFavoritesEmpty, showFeatured } from './filters.js';
+import { filterCards, isFiltering, readParams, showFavoritesEmpty } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,26 +19,23 @@ try {
 const favorites = createFavorites(storage);
 
 const home = $('count');
-const cards = [...document.querySelectorAll('.games .game')];
+// Every game has one card in the page, in one of the groups; the filter reads what the build wrote on each.
+const items = home ? [...document.querySelectorAll('.games .game')] : [];
+const cards = items.map(({ dataset: d }) => ({ id: d.id, kind: d.kind, title: d.title, platforms: d.platforms.split('|'), decade: d.decade }));
+const showcase = document.querySelector('.showcase');
 
 function apply() {
   const filter = { q: $('q').value, cat: $('cat').value, platform: $('platform').value, decade: $('decade').value, fav: $('fav').checked, favorites };
-  let shown = 0;
-  let favoriteCards = 0;
-  for (const li of cards) {
-    if (favorites.has(li.dataset.id)) favoriteCards++;
-    const visible = isVisible(
-      { id: li.dataset.id, kind: li.dataset.kind, title: li.dataset.title, platforms: li.dataset.platforms.split('|'), decade: li.dataset.decade },
-      filter,
-    );
-    li.hidden = !visible;
-    if (visible) shown++;
-  }
-  // A group (featured or list) hides when none of its cards is visible.
+  const filtering = isFiltering(filter);
+  const { visible, shown, favoriteCount } = filterCards(cards, filter);
+  items.forEach((li, i) => { li.hidden = !visible[i]; });
+  // A group hides when none of its cards is visible.
   for (const group of document.querySelectorAll('.game-group')) group.hidden = !group.querySelector('.game:not([hidden])');
-  document.querySelector('.featured').hidden = !showFeatured(filter);
-  $('empty').hidden = !showFavoritesEmpty(filter, favoriteCards);
-  $('count').textContent = $('count').dataset.template.replace('{shown}', shown).replace('{total}', cards.length);
+  // Results are a plain list: the lead and the large covers go back to compact cards.
+  showcase?.classList.toggle('showcase', !filtering);
+  $('empty').hidden = !showFavoritesEmpty(filter, favoriteCount);
+  const { template, all } = $('count').dataset;
+  $('count').textContent = filtering ? template.replace('{shown}', shown).replace('{total}', cards.length) : all;
 }
 
 function render() {
@@ -80,18 +77,25 @@ if (home) {
 }
 render();
 
-// S6: the CSS sizes the game from the viewport height left under the pinned header (--game-top is the header's height); measure it.
+// S6: the CSS sizes the game from the height left under --game-top; measure it. On large screens (the query of the overlay
+// layout in style.css) an original game sits right under its title, so --game-top is its place on the page and the whole
+// frame fits with no scroll. Emulators and small screens use the height of the pinned header instead.
+const wide = window.matchMedia('(min-width: 901px) and (min-height: 521px)');
 const game = document.querySelector('.game-frame, .player iframe');
 if (game) {
   let fullHeader = 0;
   const measure = () => {
     // Fullscreen (real or simulated) moves the game to the top of the screen; the page offset is unchanged.
     if (document.querySelector('.is-fullscreen') || document.fullscreenElement || document.webkitFullscreenElement) return;
-    // The game is far below the description, so its own offset says nothing about the room it has once scrolled into view.
+    // An emulator is far below its description, and on a small screen the title and hint take most of the height, so the
+    // game's own offset says nothing there about the room it has once scrolled into view.
     // The header stays pinned, so the room is the viewport under the header (its full size: it shrinks while the page scrolls).
     const bar = document.querySelector('.site-header');
     if (bar && !bar.classList.contains('scrolled')) fullHeader = bar.offsetHeight;
-    document.documentElement.style.setProperty('--game-top', `${Math.round((fullHeader || (bar ? bar.offsetHeight : 0)) + 8)}px`);
+    const top = wide.matches && game.matches('.game-frame')
+      ? game.getBoundingClientRect().top + window.scrollY
+      : (fullHeader || (bar ? bar.offsetHeight : 0)) + 8;
+    document.documentElement.style.setProperty('--game-top', `${Math.round(top)}px`);
   };
   measure();
   window.addEventListener('resize', measure);

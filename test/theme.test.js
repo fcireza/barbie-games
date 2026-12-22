@@ -215,9 +215,18 @@ test('from 641px wide the header is one grid row: title left, search centered an
   assert.doesNotMatch(css.replace(m[0], ''), /grid-template-columns:\s*1fr minmax\(0, 36rem\)/);
 });
 
-test('each home group has a title style and the featured groups list their cards in the same grid', () => {
-  assert.match(css, /\.featured h3 \{[^}]*color:\s*var\(--accent\)/);
+test('each home group has a title style and the Fairytopia group its tinted panel', () => {
   assert.match(css, /\.game-group h2 \{[^}]*color:\s*var\(--accent\)/);
+  assert.match(css, /\.game-group\[data-group='fairytopia'\] \{[^}]*background:\s*var\(--tint\)/);
+});
+
+test('the large covers exist only under .showcase, so a filtered list falls back to the compact cards (S5)', () => {
+  for (const line of css.split('\n').filter((l) => /game-lead|lead-play/.test(l) && l.includes('{'))) {
+    assert.ok(line.includes('.showcase') || /^\.lead-play \{ display: none; \}$/.test(line), line);
+  }
+  assert.match(rule('.showcase .cover'), /width:\s*100%[^}]*aspect-ratio:\s*16 \/ 10/);
+  assert.match(rule('.showcase .lead-play'), /min-height:\s*44px[^}]*background:\s*var\(--accent\);\s*color:\s*var\(--on-accent\)/);
+  assert.match(rule('.game a:focus-visible'), /outline:\s*3px solid var\(--ink\)/);
 });
 
 test('the header is sticky below the overlay, opaque and ruled', () => {

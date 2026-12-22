@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATEGORIES, isVisible, normalize, readParams, showFavoritesEmpty, showFeatured } from '../src/assets/filters.js';
+import { CATEGORIES, filterCards, isFiltering, isVisible, normalize, readParams, showFavoritesEmpty } from '../src/assets/filters.js';
 
 const card = (over = {}) => ({ id: 'original:rainbow-paws', kind: 'original', title: normalize('Patitas del Arcoíris'), platforms: [], decade: '', ...over });
 const none = new Set();
@@ -55,15 +55,25 @@ test('platform and decade must match the card, together with the text and catego
   assert.equal(isVisible(c, { q: 'arcoiris', platform: 'Mac', decade: '2000', cat: 'catalog', favorites: none }), true);
 });
 
-test('the featured section shows only while no filter is active', () => {
-  assert.equal(showFeatured({ q: '', cat: 'all', platform: '', decade: '', fav: false }), true);
-  assert.equal(showFeatured({}), true);
-  assert.equal(showFeatured({ q: '!!' }), true, 'punctuation alone is not a search');
-  assert.equal(showFeatured({ q: 'barbie' }), false);
-  assert.equal(showFeatured({ cat: 'original' }), false);
-  assert.equal(showFeatured({ platform: 'Mac' }), false);
-  assert.equal(showFeatured({ decade: '2000' }), false);
-  assert.equal(showFeatured({ fav: true }), false);
+test('isFiltering is true as soon as one filter is active (the home then drops the large covers)', () => {
+  assert.equal(isFiltering({ q: '', cat: 'all', platform: '', decade: '', fav: false }), false);
+  assert.equal(isFiltering({}), false);
+  assert.equal(isFiltering({ q: '!!' }), false, 'punctuation alone is not a search');
+  assert.equal(isFiltering({ q: 'barbie' }), true);
+  assert.equal(isFiltering({ cat: 'original' }), true);
+  assert.equal(isFiltering({ platform: 'Mac' }), true);
+  assert.equal(isFiltering({ decade: '2000' }), true);
+  assert.equal(isFiltering({ fav: true }), true);
+});
+
+test('filterCards says which cards show, how many, and how many favorites exist whatever the filter', () => {
+  const cards = [card(), card({ id: 'original:pet-home', title: 'casa de patitas' }), card({ id: 'barbie-race', kind: 'catalog', title: 'barbie race', platforms: ['Mac'], decade: '2000' })];
+  const favorites = new Set(['barbie-race']);
+  assert.deepEqual(filterCards(cards, { favorites }), { visible: [true, true, true], shown: 3, favoriteCount: 1 });
+  assert.deepEqual(filterCards(cards, { q: 'patitas', favorites }), { visible: [true, true, false], shown: 2, favoriteCount: 1 });
+  assert.deepEqual(filterCards(cards, { fav: true, favorites }), { visible: [false, false, true], shown: 1, favoriteCount: 1 });
+  assert.deepEqual(filterCards(cards, { platform: 'Mac', decade: '2000', favorites: none }), { visible: [false, false, true], shown: 1, favoriteCount: 0 });
+  assert.deepEqual(filterCards([], { favorites }), { visible: [], shown: 0, favoriteCount: 0 });
 });
 
 test('the favorites empty state shows only with favorites-only on and no favorite cards', () => {

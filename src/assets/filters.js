@@ -1,5 +1,5 @@
-// Home-page filter rules, pure (no DOM): text normalization, which cards are visible, when the featured section
-// and the favorites empty state show, and the ?q=&cat=&platform=&decade=&fav=1 hand-off from other pages.
+// Home-page filter rules, pure (no DOM): text normalization, which cards are visible and how many, when a
+// filter is active and the favorites empty state shows, and the ?q=&cat=&platform=&decade=&fav=1 hand-off from other pages.
 // Favorites-only (`fav`) is a switch apart from the category: it combines with q, cat, platform and decade.
 // Works in Node and in the browser; app.js only wires the DOM to it.
 export const CATEGORIES = ['all', 'original', 'catalog'];
@@ -19,9 +19,16 @@ export function isVisible(card, { q = '', cat = 'all', platform = '', decade = '
   return !decade || card.decade === decade;
 }
 
-// The featured section shows only while no filter is active.
-export const showFeatured = ({ q = '', cat = 'all', platform = '', decade = '', fav = false }) =>
-  !(normalize(q) || cat !== 'all' || platform || decade || fav);
+// Is any filter active? While none is, the home page shows the originals with large covers; a filtered list is all compact cards.
+export const isFiltering = ({ q = '', cat = 'all', platform = '', decade = '', fav = false }) =>
+  Boolean(normalize(q) || cat !== 'all' || platform || decade || fav);
+
+// The filter applied to the cards of the page, where every game has one card: { visible: one boolean per card, in order,
+// shown: how many are visible, favoriteCount: how many are favorites whatever the rest of the filter }.
+export function filterCards(cards, filter) {
+  const visible = cards.map((card) => isVisible(card, filter));
+  return { visible, shown: visible.filter(Boolean).length, favoriteCount: cards.filter((card) => filter.favorites.has(card.id)).length };
+}
 
 // The favorites empty state shows with favorites-only on when no card is a favorite.
 export const showFavoritesEmpty = ({ fav }, favoriteCount) => fav === true && favoriteCount === 0;
