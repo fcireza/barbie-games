@@ -26,9 +26,9 @@ for (const asset of ['style.css', 'favicon.svg', 'logo-mark.svg', 'app.js', 'ful
 await mkdir(new URL('covers/', dist), { recursive: true });
 for (const cover of await readdir(new URL('src/assets/covers/', root))) await copyFile(new URL(`src/assets/covers/${cover}`, root), new URL(`covers/${cover}`, dist));
 await mkdir(new URL('game/', dist), { recursive: true });
-// Every .js under src/game/, keeping the game subfolders.
+// Every .js under src/game/, keeping the game subfolders, plus the LICENSE of vendored code (MIT asks for its notice).
 for (const file of await readdir(new URL('src/game/', root), { recursive: true })) {
-  if (!file.endsWith('.js')) continue;
+  if (!file.endsWith('.js') && file.split('/').at(-1) !== 'LICENSE') continue;
   await mkdir(new URL('./', new URL(`game/${file}`, dist)), { recursive: true });
   await copyFile(new URL(`src/game/${file}`, root), new URL(`game/${file}`, dist));
 }

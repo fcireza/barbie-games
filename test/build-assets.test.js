@@ -13,3 +13,8 @@ test('build.js copies every client script that an asset imports', async () => {
     }
   }
 });
+
+test('build.js copies the LICENSE of vendored code under src/game/ so dist/ keeps its notice', async () => {
+  const build = await readFile(new URL('../scripts/build.js', import.meta.url), 'utf8');
+  assert.ok(build.includes("'LICENSE'"), 'scripts/build.js must copy LICENSE files found under src/game/');
+});
