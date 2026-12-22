@@ -192,7 +192,7 @@ test('the English index mirrors the Spanish one with its own paths', () => {
 test('game pages embed the Internet Archive emulator in each language', () => {
   const es = site().get('games/barbie-race-and-ride/index.html');
   assert.match(es, /<iframe data-src="https:\/\/archive\.org\/embed\/psx_barbierr"/);
-  assert.match(es, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org/);
+  assert.match(es, /Content-Security-Policy" content="default-src 'self'; frame-src 'self' https:\/\/archive\.org/);
   assert.match(es, /<h1>Barbie: Race &amp; Ride &lt;USA&gt;<\/h1>/);
   assert.match(es, /<dt>Año<\/dt><dd>1999<\/dd>/);
   assert.match(es, /<a href="\.\.\/\.\.\/">&larr; Volver<\/a>/);
@@ -214,6 +214,7 @@ test('game pages link archived copies and sources, and every link is relative or
       assert.ok(!/^([a-z]+:|\/)/i.test(url), `${path}: unexpected link ${url}`);
       const target = new URL(url, `https://site.test/${path}`).pathname.slice(1);
       const file = target === '' || target.endsWith('/') ? `${target}index.html` : target;
+      if (file === 'flash/index.html') continue; // added by the build (test/flash.test.js)
       assert.ok(pages.has(file) || assets.has(file), `${path}: broken link ${url}`);
     }
   }
@@ -304,7 +305,7 @@ test('every original game has a Spanish and an English page with the shared shel
       assert.ok(html, `${path} missing`);
       const root = prefix ? '../../../' : '../../';
       assert.match(html, new RegExp(`<html lang="${lang}">`));
-      assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org"/);
+      assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src 'self' https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org"/);
       assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script src="${root}theme-init.js">`, `<script type="module" src="${root}app.js">`]);
       assert.match(html, new RegExp(`<div class="game-frame" id="game" data-strings="[^"]*" data-game-module="${root}game/${slug}/main.js">`));
       assert.match(html, /<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="[^"]+"><\/canvas>/);
@@ -335,7 +336,7 @@ test('both home pages name every original game with its title and one line of te
 });
 
 // --- Header, unified card, favorites and covers ---
-const CSP_VALUE = "default-src 'self'; frame-src https://archive.org; img-src 'self' https://archive.org";
+const CSP_VALUE = "default-src 'self'; frame-src 'self' https://archive.org; img-src 'self' https://archive.org";
 const CATEGORIES = {
   es: [['all', 'Todos'], ['original', 'Juegos originales'], ['catalog', 'Catálogo del Internet Archive']],
   en: [['all', 'All'], ['original', 'Original games'], ['catalog', 'Internet Archive catalog']],
@@ -344,7 +345,7 @@ const listOf = (html) => groupsOf(html).flatMap((g) => g.cards);
 const multi = { ...racer, id: 'barbie-two-players', title: 'Barbie Two Players', play: [{ ...racer.play[0], identifier: 'first_item' }, { ...racer.play[0], identifier: 'second_item' }] };
 const siteWithMulti = () => new Map(renderSite([archivedOnly, racer, playable, multi]).map((f) => [f.path, f.html]));
 
-test('the CSP is exactly the Internet Archive frame plus archive.org images, on every page', () => {
+test('the CSP is exactly our own and the Internet Archive frames plus archive.org images, on every page', () => {
   for (const [path, html] of site()) {
     assert.ok(html.includes(`<meta http-equiv="Content-Security-Policy" content="${CSP_VALUE}">`), path);
   }
@@ -766,7 +767,7 @@ test('every catalog player has a poster with the cover, title and Jugar, a data-
       checked++;
       const f = figure[1];
       const iframe = f.match(/<iframe [^>]*>/)[0];
-      assert.match(iframe, / data-src="https:\/\/archive\.org\/embed\/[^"]+"/, path);
+      assert.match(iframe, / data-(src|fallback)="https:\/\/archive\.org\/embed\/[^"]+"/, path);
       assert.doesNotMatch(iframe, /\ssrc=/, `${path}: the page itself loads no emulator; the launcher does`);
       assert.match(iframe, / title="[^"]+" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen/, path);
       const id = iframe.match(/embed\/([^"]+)"/)[1];

@@ -4,6 +4,7 @@ import { relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { renderSite } from '../src/site.js';
+import { flashPage } from '../src/catalog/flash.js';
 import { validateGame } from '../src/schema.js';
 import { GAMES } from '../src/game/registry.js';
 import { rewriteAssets } from './rewrite-assets.js';
@@ -15,6 +16,8 @@ const PAGE_BUNDLES = {
   'app.js': 'src/assets/app.js',
   'theme-init.js': 'src/assets/theme-init.js',
   'style.css': 'src/assets/style.css',
+  'flash.js': 'src/assets/flash.js',
+  'flash.css': 'src/assets/flash.css',
 };
 const GAME_BUNDLES = Object.fromEntries(['game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`)].map((name) => [name, `src/${name}`]));
 const IMAGES = ['favicon.svg', 'logo-mark.svg']; // copied with their own names, like the covers
@@ -75,7 +78,20 @@ export async function build(dist) {
     await copyFile(new URL(source, root), new URL(path, dist));
   }
 
-  const pages = renderSite(games);
+  // Ruffle, the Flash emulator, as its package ships it (the wasm files already have hashed names; no source map). The folder
+  // carries the version, so an old cached script never asks for the files of a new one.
+  const ruffle = new URL('node_modules/@ruffle-rs/ruffle/', root);
+  const { version } = JSON.parse(await readFile(new URL('package.json', ruffle), 'utf8'));
+  await mkdir(new URL(`ruffle/${version}/`, dist), { recursive: true });
+  const ruffleFiles = await readdir(ruffle);
+  for (const file of ruffleFiles.filter((name) => /\.(js|wasm)$|^LICENSE/.test(name))) {
+    await copyFile(new URL(file, ruffle), new URL(`ruffle/${version}/${file}`, dist));
+  }
+  bundles.set('ruffle/ruffle.js', { file: `ruffle/${version}/ruffle.js`, preload: [] });
+  // The build of the engine that every browser we support picks; the page asks for it together with the movie.
+  bundles.set('ruffle/ruffle.wasm', { file: `ruffle/${version}/${ruffleFiles.find((name) => /^ruffle_web_bg\..*\.wasm$/.test(name))}`, preload: [] });
+
+  const pages = [...renderSite(games), flashPage()];
   const files = new Set([...copies.keys(), ...pages.map(({ path }) => path)]);
   for (const { path, html } of pages) {
     const file = new URL(path, dist);

@@ -39,3 +39,10 @@ Tests: `node --test`; build: `node scripts/build.js`.
   in pause while a gamepad is connected, because pads have no button events. Open: the Paw Wardrobe options panel sits below the fold at 1280x900.
 - Not checked: Safari, Firefox, real phones, a physical gamepad, the GitHub Actions run.
 - Native assessment of main..c8e17fb: medium, `under_budget`, no review due.
+- L3 (2026-12-22): "puedes mejorar la carga y petformance de los jiegos emulados?" Done: 0a1883f, the first emulator loads before the click.
+- L4 (2026-12-22): "no podemos bajar una ves soña el emulador y cachearlo en el localhost?", then "si" to a pilot of about five Flash
+  games on our own Ruffle. Measured: the Archive serves 14.6 MB of Ruffle uncompressed at about 160 KB/s; GitHub Pages gzips wasm (5 MB).
+  Pilot: Mermaidia, Chef Princess, Mermaid Dressup, Swan Lake Dress Up, Camping Princess start in 3 to 12 s locally. Rejected: Cakery
+  Bakery (several files, stuck), Mash Up (its item lacks a file), Autumn Shopping and Groom and Glam (4 to 8 MB movies the Archive cuts).
+  The CORS address ignores ranges and the download address has no CORS header, so a cut movie can only start again.
+  Pending: independent verification (Risk: items 2 and 5) and the user's decision before more games.

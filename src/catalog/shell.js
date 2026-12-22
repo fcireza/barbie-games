@@ -1,7 +1,7 @@
 // The page shell shared by every page: CSP, header (title, burger, search) and menu panel (language switcher and close in its header, filters, theme), favorites notice, stylesheet
 // and scripts. Only Internet Archive embeds may load in frames and only its covers may load as images.
 
-export const CSP = "default-src 'self'; frame-src https://archive.org; img-src 'self' https://archive.org";
+export const CSP = "default-src 'self'; frame-src 'self' https://archive.org; img-src 'self' https://archive.org";
 
 // Where the site is published. The language alternates in the head need absolute URLs; every other link is relative.
 export const SITE_URL = 'https://fcireza.github.io/barbie-games/';

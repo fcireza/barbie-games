@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { FLASH, FLASH_CSP, flashPage, flashSource, swfUrl } from '../src/catalog/flash.js';
+import { download, playFlash } from '../src/assets/flash.js';
+import { initGameLauncher } from '../src/assets/game-launcher.js';
+import { createCatalog } from '../src/catalog/facade.js';
+
+const games = JSON.parse(await readFile(new URL('../data/games.json', import.meta.url), 'utf8'));
+const SWF = 'https://cors.archive.org/cors/';
+
+test('every listed movie belongs to a playable Flash item of the catalog and stays on the Archive', () => {
+  const flash = new Set(games.flatMap((g) => g.play).filter((p) => p.emulator === 'ruffle-swf').map((p) => p.identifier));
+  for (const id of Object.keys(FLASH)) {
+    assert.ok(flash.has(id), id);
+    assert.ok(new URL(swfUrl(id)).href.startsWith(`${SWF}${id}/`), id);
+  }
+});
+
+test('only listed items have a movie, whatever the page address says', () => {
+  for (const id of [null, '', 'unknown', '../x', 'constructor', '__proto__']) assert.equal(swfUrl(id), null, String(id));
+});
+
+test('a listed game plays in our Flash page and falls back to the Archive; the others go straight to the Archive', () => {
+  const pages = new Map(createCatalog(games).files().map((f) => [f.path, f.html]));
+  const [id] = Object.keys(FLASH);
+  const game = games.find((g) => g.play.some((p) => p.identifier === id));
+  const frame = (path) => pages.get(path).match(/<iframe [^>]*>/)[0];
+  assert.ok(frame(`games/${game.id}/index.html`).includes(` data-src="../../${flashSource(id)}" data-fallback="https://archive.org/embed/${id}"`));
+  assert.ok(frame(`en/games/${game.id}/index.html`).includes(` data-src="../../../${flashSource(id)}"`));
+  assert.doesNotMatch(frame('games/barbie-1991/index.html'), /data-fallback/);
+});
+
+test('only the Flash page may compile WebAssembly and read from the Archive, and it runs no other code', () => {
+  assert.match(FLASH_CSP, /script-src 'self' 'wasm-unsafe-eval'(;|$)/);
+  assert.match(FLASH_CSP, /connect-src 'self' https:\/\/cors\.archive\.org(;|$)/);
+  assert.ok(flashPage().html.includes(`content="${FLASH_CSP}"`));
+  assert.doesNotMatch(flashPage().html, /<script(?![^>]* src=)/);
+});
+
+// Runs the Flash page with a fake Ruffle; returns what it loaded and what it told the page around it.
+async function run(search, { ruffle = true, fails = false, movie = async () => new Response('FWS') } = {}) {
+  const out = { sent: [], config: null };
+  const movieFails = !(await movie().then((r) => r.ok, () => false));
+  const player = Object.assign(new EventTarget(), {
+    focus() {},
+    ruffle: () => ({ load: async (config) => { out.config = config; if (fails) throw new Error('no'); if (!movieFails) player.dispatchEvent(new Event('loadeddata')); } }),
+  });
+  const win = Object.assign(new EventTarget(), {
+    location: { search, origin: 'https://site.test' },
+    fetch: movie,
+    document: { body: { append() {} } },
+    parent: { postMessage: (data, origin) => out.sent.push([data, origin]) },
+    RufflePlayer: ruffle ? { newest: () => ({ createPlayer: () => player }) } : undefined,
+  });
+  await playFlash(win);
+  await new Promise(setImmediate);
+  return out;
+}
+
+test('the Flash page plays the movie with no access to the page and reports when it is ready', async () => {
+  const [id] = Object.keys(FLASH);
+  const { config, sent } = await run(`?game=${id}`);
+  assert.equal(new TextDecoder().decode(config.data), 'FWS');
+  assert.equal(config.swfFileName, FLASH[id]);
+  assert.equal(config.base, `${SWF}${id}/`, 'the other files of a game are next to its movie');
+  assert.equal(config.allowScriptAccess, false);
+  assert.equal(config.allowNetworking, 'internal');
+  assert.equal(config.openUrlMode, 'deny');
+  assert.deepEqual(sent, [['flash:ready', 'https://site.test']]);
+});
+
+test('the Flash page reports a failure when the game, Ruffle or the movie is missing', async () => {
+  const [id] = Object.keys(FLASH);
+  for (const [search, options] of [['?game=nope', {}], [`?game=${id}`, { ruffle: false }], [`?game=${id}`, { fails: true }],
+    [`?game=${id}`, { movie: async () => new Response('', { status: 503 }) }], [`?game=${id}`, { movie: async () => { throw new TypeError('network'); } }]]) {
+    assert.deepEqual((await run(search, options)).sent, [['flash:failed', 'https://site.test']], search);
+  }
+});
+
+test('a movie cut half way is asked for again, three times at most', async () => {
+  const cut = () => new Response(new ReadableStream({ pull: (c) => c.error(new TypeError('cut')) }));
+  for (const [cuts, asked] of [[0, 1], [2, 3], [9, 3]]) {
+    let n = 0;
+    const movie = download('x', async () => (n++ < cuts ? cut() : new Response('FWS')));
+    if (cuts < 3) assert.equal(new TextDecoder().decode(await movie), 'FWS');
+    else await assert.rejects(movie);
+    assert.equal(n, asked);
+  }
+});
+
+// One Flash player on a page; say() is a message from a frame.
+function flashPlayer() {
+  const el = (extra = {}) => Object.assign(new EventTarget(), { hidden: false, dataset: {}, setAttribute() {}, focus() {}, querySelector: () => null }, extra);
+  const parts = { '.poster-play': el(), '.poster-status': el(), '.poster-slow': el(), '.poster-open': el() };
+  const poster = el({ dataset: {}, querySelector: (s) => parts[s] });
+  const iframe = el({ dataset: { src: 'flash/?game=a', fallback: 'https://archive.org/embed/a' }, src: '', contentWindow: {}, removeAttribute() { this.src = ''; } });
+  const found = { ':scope > .player-poster': poster, ':scope > iframe[data-src]': iframe, ':scope > .player-stop': el() };
+  const observed = [];
+  const win = Object.assign(new EventTarget(), {
+    navigator: {}, location: { origin: 'https://site.test' }, setTimeout: () => 0, clearTimeout() {},
+    IntersectionObserver: class { observe(target) { observed.push(target); } disconnect() {} },
+  });
+  initGameLauncher({ defaultView: win, querySelectorAll: () => [el({ querySelector: (s) => found[s] })], getElementById: () => null });
+  const say = (data, { source = iframe.contentWindow, origin = 'https://site.test' } = {}) => win.dispatchEvent(Object.assign(new Event('message'), { data, source, origin }));
+  return { poster, iframe, observed, say, play: () => parts['.poster-play'].dispatchEvent(new Event('click')) };
+}
+
+test('a Flash game waits for Play and keeps the poster until the movie is ready, not until the frame loads', () => {
+  const { poster, iframe, observed, say, play } = flashPlayer();
+  assert.deepEqual(observed, [], 'it would start with sound, so it never loads by itself');
+  play();
+  assert.equal(iframe.src, 'flash/?game=a');
+  iframe.dispatchEvent(new Event('load'));
+  assert.equal(poster.dataset.state, 'loading');
+  say('flash:ready', { source: {} });
+  say('flash:ready', { origin: 'https://evil.test' });
+  assert.equal(poster.dataset.state, 'loading');
+  say('flash:ready');
+  assert.equal(poster.dataset.state, 'running');
+});
+
+test('a Flash game that fails goes to the Archive player', () => {
+  const { poster, iframe, say, play } = flashPlayer();
+  play();
+  say('flash:failed');
+  assert.equal(iframe.src, 'https://archive.org/embed/a');
+  iframe.dispatchEvent(new Event('load'));
+  assert.equal(poster.dataset.state, 'running');
+});

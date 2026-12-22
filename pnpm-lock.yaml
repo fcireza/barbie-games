@@ -12,6 +12,9 @@ importers:
         specifier: ^9.0.22
         version: 9.0.22
     devDependencies:
+      '@ruffle-rs/ruffle':
+        specifier: 0.8.0
+        version: 0.8.0
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -174,6 +177,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@ruffle-rs/ruffle@0.8.0':
+    resolution: {integrity: sha512-zN3i1HFjSrH0VhdUlz0c5Fd2aVqYz4pgQ4UlmmeJ/GdCcIdgIl4uWOdPwG+LoU/4JuuNAnPecjtoLbgiSTRCCw==}
+
   boolbase@2.0.0:
     resolution: {integrity: sha512-DkVaaQHymRhpYEYo9x1oo7Q7B0Y6KJUsjm3c9eTyFDby4MHLBTwZ6ZDWBel5zrYxj1WsZgC5oLpiz+93MluXeA==}
     engines: {node: '>=20.19.0'}
@@ -301,6 +307,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@ruffle-rs/ruffle@0.8.0': {}
 
   boolbase@2.0.0: {}
 

@@ -48,13 +48,16 @@ test('every local reference of every page exists in the build', async () => {
   }
 });
 
-test('every script and stylesheet reference is hashed, and only hashed ones are published', () => {
-  for (const page of pages) for (const ref of localRefs(page.html)) if (/\.(js|css)$/.test(ref)) assert.match(ref, HASHED, page.path);
-  for (const file of files) if (/\.(js|css)$/.test(file)) assert.match(file, HASHED);
+// Ruffle is published as it comes, in a folder with its version.
+const RUFFLE = /(^|\/)ruffle\/\d+\.\d+\.\d+[^/]*\/ruffle\.js$/;
+
+test('every script and stylesheet reference is hashed or versioned, and only those are published', () => {
+  for (const page of pages) for (const ref of localRefs(page.html)) if (/\.(js|css)$/.test(ref) && !RUFFLE.test(ref)) assert.match(ref, HASHED, page.path);
+  for (const file of files) if (/\.(js|css)$/.test(file) && !RUFFLE.test(file)) assert.match(file, HASHED);
 });
 
 test('the imports between bundles and the images of the stylesheet exist', async () => {
-  for (const file of files.filter((f) => /\.(js|css)$/.test(f))) {
+  for (const file of files.filter((f) => /\.(js|css)$/.test(f) && !RUFFLE.test(f))) {
     const source = await script(file);
     const refs = file.endsWith('.css')
       ? [...source.matchAll(/url\("?([^")]+)"?\)/g)]
@@ -64,12 +67,19 @@ test('the imports between bundles and the images of the stylesheet exist', async
 });
 
 test('the theme script stays classic, in the head and before the stylesheet', async () => {
-  for (const { path, html } of pages) assert.match(html, /<head>[^]*<script src="[^"]*theme-init-\w+\.js"><\/script>[^]*<link rel="stylesheet"[^]*<\/head>/, path);
+  for (const { path, html } of pages.filter((p) => p.path !== 'flash/index.html')) assert.match(html, /<head>[^]*<script src="[^"]*theme-init-\w+\.js"><\/script>[^]*<link rel="stylesheet"[^]*<\/head>/, path);
   assert.doesNotMatch(await script(files.find((f) => f.startsWith('theme-init-'))), /\b(import|export)\b/);
 });
 
+test('Ruffle is published with its wasm files and licences, and only the Flash page loads it', () => {
+  const own = files.filter((f) => f.startsWith('ruffle/'));
+  for (const kind of [/ruffle\.js$/, /\.wasm$/, /LICENSE_MIT$/, /LICENSE_APACHE$/]) assert.ok(own.some((f) => kind.test(f)), String(kind));
+  assert.ok(!own.some((f) => f.endsWith('.map')));
+  assert.deepEqual(pages.filter((p) => p.html.includes('ruffle.js')).map((p) => p.path), ['flash/index.html']);
+});
+
 test('a page downloads no game by itself: its files are only named in data attributes', () => {
-  for (const { path, html } of pages) {
+  for (const { path, html } of pages.filter((p) => p.path !== 'flash/index.html')) {
     assert.doesNotMatch(html, /rel="(modulepreload|preload|prefetch)"/, path);
     for (const ref of values(html, 'src')) assert.doesNotMatch(ref, /game\/|chunks\//, path);
   }

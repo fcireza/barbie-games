@@ -6,6 +6,7 @@
 // so the home page and the files include it without editing the factory or the facade logic.
 import { normalize } from '../assets/filters.js'; // the same rule the home page applies to what you type
 import { ORIGINAL_COVER, POSTER, card, favButton, homeRoot } from './card.js';
+import { flashSource, swfUrl } from './flash.js';
 import { escapeHtml, fill, fullscreenControls, page, pauseControl, stopControl } from './shell.js';
 import { CARD_LINES, GAME_STRINGS } from './strings.js';
 
@@ -47,10 +48,10 @@ function gamePage(game, t, prefix) {
 <a class="poster-open" href="${escapeHtml(p.url)}" rel="noopener" hidden>${t.open}</a>
 </div>
 </div>
-<iframe data-src="${escapeHtml(p.embedUrl)}" title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+<iframe ${swfUrl(p.identifier) ? `data-src="${up}${escapeHtml(flashSource(p.identifier))}" data-fallback="${escapeHtml(p.embedUrl)}"` : `data-src="${escapeHtml(p.embedUrl)}"`} title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
 ${stopControl(t)}
 ${fullscreenControls(t)}
-<figcaption>${escapeHtml(fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
+<figcaption>${escapeHtml(swfUrl(p.identifier) ? t.flashEmulator : fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
 </figure>`)
     .join('\n');
   const hint = players ? `<p class="rotate-hint">${t.rotateHint}</p>\n` : '';

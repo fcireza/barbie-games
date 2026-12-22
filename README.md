@@ -189,6 +189,15 @@ gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearan
 samples collisions at least every `TILE / 2`, and grows the talk and pickup ranges by the extra radius. Color Workshop,
 Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only the visual rule.
 
+### Flash games in our own Ruffle (pilot)
+
+The games listed in `src/catalog/flash.js` run in our copy of [Ruffle](https://ruffle.rs) (`@ruffle-rs/ruffle`, MIT or Apache-2.0)
+instead of the Archive's player: one click instead of two, and one engine download, cached for all of them. We host only the emulator; each movie
+still comes from the Internet Archive. The build adds `flash/index.html`, the only page whose CSP allows WebAssembly, and copies
+Ruffle to `ruffle/<version>/`. The catalog page shows it in a frame, and goes to the Archive's player when the movie does not
+arrive. Movies get no script access, no links and no other hosts. To add a game, list its Archive item and main movie, then try
+it: games made of several files may not work.
+
 ### Catalog (`src/catalog/`)
 
 - `entries.js`: `createEntryFactory()` with `register(kind, create)` and `create(kind, data)`. Each entry has
