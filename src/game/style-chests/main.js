@@ -1,7 +1,12 @@
 // Style Chests: drawing and input. Rules live in logic.js, layout/timing in view.js; strings come from data-strings on #game.
-// Static art (backdrop, shelf, chests, slot frames, dog portraits, glows) is painted once into small canvases and blitted:
-// the frame loop creates no gradients. Nothing here is exported: the page imports the module and `start()` runs.
-import { circle, sparkle, stops } from '../dog.js';
+// Static art (rooms, alcoves, chests, frames, buttons, dog portraits, glows) is baked at the backing scale and blitted
+// (boutique-art.js paints it): the frame loop creates no gradients. Nothing here is exported: the page imports the module and `start()` runs.
+import { sparkle, stops } from '../dog.js';
+import { createBaker, fitCanvas, roundRect, drawTitle, drawPickCard, drawHint, drawPanel, drawButton, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
+import {
+  RARITY_LIGHT, rarityEmblem, paintBoutique, paintAlcove, paintChestBase, paintChestLid, paintChestLock, paintChestInside, paintRays,
+  paintCabinet, paintShelfBoard, paintStage, paintAudience, paintPodium,
+} from './boutique-art.js';
 import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, saveLook, DOGS } from '../look.js';
@@ -25,28 +30,12 @@ const INK = '#5a2a6a';
 const FONT = 'system-ui, sans-serif';
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 const RARITY_COLOR = { common: '#4aa8e8', rare: '#9a5cf0', magic: '#f5a800' };
+const RARITY_INK = { common: '#155a8a', rare: '#5f27b0', magic: '#7a4e00' }; // the same three as text on a light card
 const SPARK_COLORS = { common: ['#ffffff', '#9fd8ff', '#ffd23f'], rare: ['#ffffff', '#d9b8ff', '#ff7cc4', '#7fd6ff'], magic: ['#ffffff', '#ffe27a', '#ffc400', '#ffb3e0', '#c8f0ff'] };
-const PALETTES = {
-  neutral: { body: '#ff9ad0', lid: '#ff6fb5', band: '#ffd23f', edge: '#b2276f' },
-  silver: { body: '#c4d0e0', lid: '#8fa3bf', band: '#f4f8ff', edge: '#3f4f6b' },
-  gold: { body: '#ffd84a', lid: '#f2a900', band: '#fff2a8', edge: '#6b3d00' },
-  common: { body: '#8fd3ff', lid: '#5ab8f0', band: '#ffffff', edge: '#2a74a8' },
-  rare: { body: '#c79bff', lid: '#a06bff', band: '#ffe0f5', edge: '#5f2fb0' },
-  magic: { body: '#ffd23f', lid: '#ffb300', band: '#fff6c2', edge: '#a86a00' },
-};
+const CREAM = '#fff1d6';
+const GOLD = '#ffd566';
 
 // ---- Canvas helpers ----
-function roundRect(ctx, x, y, w, h, r) {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
-}
-
 function text(ctx, str, x, y, size, color, align = 'center', maxWidth) {
   ctx.font = `bold ${size}px ${FONT}`;
   ctx.textAlign = align;
@@ -56,20 +45,28 @@ function text(ctx, str, x, y, size, color, align = 'center', maxWidth) {
   else ctx.fillText(str, x, y);
 }
 
-function panel(ctx, x, y, w, h, fillStyle = 'rgba(255,255,255,0.78)', stroke = 'rgba(224,33,138,0.35)') {
-  roundRect(ctx, x, y, w, h, 18);
-  ctx.fillStyle = fillStyle;
+// A light card with a gold rim behind text drawn over a scene, so every scene (the night too) stays readable.
+function plate(ctx, r, alpha = 0.94) {
+  const radius = Math.min(14, r.h / 2);
+  roundRect(ctx, r.x, r.y + 3, r.w, r.h, radius);
+  ctx.fillStyle = 'rgba(15,0,30,0.4)';
   ctx.fill();
-  ctx.strokeStyle = stroke;
+  roundRect(ctx, r.x, r.y, r.w, r.h, radius);
+  ctx.fillStyle = `rgba(255,246,236,${alpha})`;
+  ctx.fill();
   ctx.lineWidth = 2;
+  ctx.strokeStyle = '#d9a441';
   ctx.stroke();
 }
 
-// A translucent plate behind text drawn over a scene, so every scene (the night too) stays readable.
-function plate(ctx, r, alpha = 0.66) {
-  roundRect(ctx, r.x, r.y, r.w, r.h, Math.min(14, r.h / 2));
-  ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+// A dark velvet strip with a thin gold rim: the ground for light text.
+function velvet(ctx, x, y, w, h, fillStyle = 'rgba(24,6,44,0.86)') {
+  roundRect(ctx, x, y, w, h, Math.min(16, h / 2));
+  ctx.fillStyle = fillStyle;
   ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,213,102,0.75)';
+  ctx.stroke();
 }
 
 // A padlock drawn with primitives (no emoji): shackle, body and keyhole; `u` scales it (1 = about 12 units wide).
@@ -89,7 +86,7 @@ function padlock(ctx, cx, cy, u, color) {
   ctx.fill();
 }
 
-function star(ctx, cx, cy, size, on) {
+function star(ctx, cx, cy, size, on, dark = false) {
   ctx.beginPath();
   for (let k = 0; k < 10; k += 1) {
     const a = -Math.PI / 2 + (k * Math.PI) / 5;
@@ -97,173 +94,114 @@ function star(ctx, cx, cy, size, on) {
     ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
   }
   ctx.closePath();
-  ctx.fillStyle = on ? '#ffc400' : 'rgba(120,90,160,0.25)';
+  ctx.fillStyle = on ? '#ffc400' : dark ? 'rgba(255,255,255,0.1)' : 'rgba(120,90,160,0.25)';
   ctx.fill();
-  ctx.strokeStyle = on ? '#b57f00' : 'rgba(120,90,160,0.5)';
+  ctx.strokeStyle = on ? (dark ? '#fff0b0' : '#b57f00') : dark ? 'rgba(255,230,190,0.6)' : 'rgba(120,90,160,0.5)';
   ctx.lineWidth = 2;
   ctx.stroke();
 }
 
-// ---- Cached sprites: painted once, blitted every frame (no per-frame gradients) ----
-const sprites = new Map(); // the fixed art: backdrop, chests, glows, shelf, frames. Never evicted.
-const portraits = new Map(); // dog portraits (one per look and size): least recently used goes first
+// ---- Cached art: painted once per backing scale, blitted every frame (no per-frame gradients) ----
+const baker = createBaker(); // the fixed art: rooms, alcoves, chests, frames, buttons, glows
+const portraits = new Map(); // dog portraits and scene thumbnails (one per look and size): least recently used goes first
 const PORTRAIT_CAP = 80;
-function sprite(key, w, h, paint, cache = sprites) {
-  let c = cache.get(key);
+let artScale = 1;
+function sprite(key, w, h, paint) {
+  let c = portraits.get(key);
   if (c) {
-    if (cache === portraits) { cache.delete(key); cache.set(key, c); }
+    portraits.delete(key);
+    portraits.set(key, c);
     return c;
   }
   c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w));
-  c.height = Math.max(1, Math.ceil(h));
-  paint(c.getContext('2d'), c.width, c.height);
-  if (cache === portraits && cache.size >= PORTRAIT_CAP) cache.delete(cache.keys().next().value);
-  cache.set(key, c);
+  c.width = Math.max(1, Math.ceil(w * artScale));
+  c.height = Math.max(1, Math.ceil(h * artScale));
+  c.logicalW = w;
+  c.logicalH = h;
+  const g = c.getContext('2d');
+  g.scale(artScale, artScale);
+  paint(g);
+  if (portraits.size >= PORTRAIT_CAP) portraits.delete(portraits.keys().next().value);
+  portraits.set(key, c);
   return c;
 }
 
-function backdrop() {
-  return sprite('backdrop', W, H, (g) => {
-    const sky = g.createLinearGradient(0, 0, 0, H);
-    stops(sky, [[0, '#c9ecff'], [0.55, '#f1ddff'], [1, '#ffe3f3']]);
-    g.fillStyle = sky;
-    g.fillRect(0, 0, W, H);
-    const bands = ['#ff9fc4', '#ffd0a0', '#fff3a0', '#b4f2c0', '#a8dcff', '#d0b4ff'];
-    g.lineWidth = 14;
-    bands.forEach((c, i) => {
-      g.strokeStyle = c;
-      g.globalAlpha = 0.35;
-      g.beginPath();
-      g.arc(W / 2, H + 120, 560 - i * 14, Math.PI, 0);
-      g.stroke();
-    });
-    g.globalAlpha = 1;
-    for (let i = 0; i < 16; i += 1) sparkle(g, (i * 211) % W, (i * 97) % H, 5 + (i % 3) * 3, 'rgba(255,255,255,0.7)');
-  });
-}
-
 // The six scenes: each is baked LAZILY the first time it is needed, at most one per frame (sceneCache.beginFrame in the loop), then reused.
-// `sceneImage` is null while a scene waits for its bake slot; callers fall back to the default stage for that frame.
-const sceneCache = createSceneCache({ makeCanvas: () => document.createElement('canvas') });
-const sceneImage = (id) => (id === DEFAULT_BACKDROP ? backdrop() : sceneCache.get(id));
+// The cache is rebuilt when the backing scale changes. `sceneImage` is null while a scene waits for its bake slot.
+const makeSceneCache = () => createSceneCache({ makeCanvas: () => document.createElement('canvas'), w: Math.round(W * artScale), h: Math.round(H * artScale) });
+let sceneCache = null;
+const sceneImage = (id) => (id === DEFAULT_BACKDROP ? null : sceneCache.get(id));
+function setArtScale(scale) {
+  if (scale === artScale && sceneCache) return;
+  artScale = scale;
+  baker.setScale(scale);
+  portraits.clear();
+  sceneCache = makeSceneCache();
+}
+const room = (ctx, key, paint) => baker.draw(ctx, `room:${key}`, 0, 0, W, H, (g) => paint(g, W, H));
+// The runway background: the baked scene, or the shop's own stage (also while a scene waits for its bake slot).
+function drawScenery(ctx, id) {
+  const img = sceneImage(id);
+  if (img) ctx.drawImage(img, 0, 0, W, H);
+  else room(ctx, 'stage', paintStage);
+}
 // A mini picture of a baked scene (cover-cropped to w x h), painted once per size.
 function sceneThumb(id, w, h) {
   const full = sceneCache.get(id);
   if (!full) return null;
-  return sprite(`scene-thumb:${id}:${Math.round(w)}x${Math.round(h)}`, w, h, (g, cw, ch) => {
-    const srcH = Math.min(full.height, (full.width * ch) / cw);
-    const srcW = (srcH * cw) / ch;
+  return sprite(`scene-thumb:${id}:${Math.round(w)}x${Math.round(h)}`, w, h, (g) => {
+    const srcH = Math.min(full.height, (full.width * h) / w);
+    const srcW = (srcH * w) / h;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(full, (full.width - srcW) / 2, (full.height - srcH) / 2, srcW, srcH, 0, 0, cw, ch);
+    g.drawImage(full, (full.width - srcW) / 2, (full.height - srcH) / 2, srcW, srcH, 0, 0, w, h);
   });
 }
 
-function glowSprite(rgb) {
-  return sprite(`glow:${rgb}`, 256, 256, (g) => {
+function drawGlow(ctx, rgb, x, y, w, h) {
+  baker.draw(ctx, `glow:${rgb}`, x, y, w, h, (g) => {
+    g.scale(w / 256, h / 256);
     const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     stops(grad, [[0, `rgba(${rgb},0.9)`], [0.5, `rgba(${rgb},0.35)`], [1, `rgba(${rgb},0)`]]);
     g.fillStyle = grad;
     g.fillRect(0, 0, 256, 256);
   });
 }
-const TIER_PALETTE = { wood: 'neutral', silver: 'silver', gold: 'gold' };
-const TIER_ACCENT = { wood: '#e0218a', silver: '#6f86a8', gold: '#d99a00' };
+const TIER_ACCENT = { wood: '#ff7ab8', silver: '#9fd0ff', gold: '#ffd23f' };
 const GLOW_RGB = { common: '120,200,255', rare: '190,140,255', magic: '255,205,60' };
+const SEAM_RGB = { wood: '255,190,110', silver: '150,215,255', gold: '255,215,90' };
 
-// A chest is two sprites: a base (200x110, body top at y=20) and a lid (200x80, flat bottom) per palette.
-function chestSprites(name) {
-  const p = PALETTES[name];
-  const base = sprite(`chest-base:${name}`, 200, 110, (g) => {
-    const grad = g.createLinearGradient(0, 20, 0, 110);
-    stops(grad, [[0, p.body], [1, p.lid]]);
-    roundRect(g, 10, 20, 180, 88, 12);
-    g.fillStyle = grad;
-    g.fill();
-    g.lineWidth = 4;
-    g.strokeStyle = p.edge;
-    g.stroke();
-    g.fillStyle = p.band;
-    g.fillRect(36, 20, 14, 88);
-    g.fillRect(150, 20, 14, 88);
-    g.strokeStyle = p.edge;
-    g.lineWidth = 2;
-    g.strokeRect(36, 20, 14, 88);
-    g.strokeRect(150, 20, 14, 88);
-  });
-  const lid = sprite(`chest-lid:${name}`, 200, 80, (g) => {
-    const grad = g.createLinearGradient(0, 0, 0, 80);
-    stops(grad, [[0, p.body], [1, p.lid]]);
-    g.beginPath();
-    g.moveTo(10, 80);
-    g.lineTo(10, 46);
-    g.quadraticCurveTo(10, 6, 100, 6);
-    g.quadraticCurveTo(190, 6, 190, 46);
-    g.lineTo(190, 80);
-    g.closePath();
-    g.fillStyle = grad;
-    g.fill();
-    g.lineWidth = 4;
-    g.strokeStyle = p.edge;
-    g.stroke();
-    g.fillStyle = p.band;
-    g.fillRect(36, 14, 14, 66);
-    g.fillRect(150, 14, 14, 66);
-    circle(g, 100, 74, 14, '#ffd23f'); // the lock
-    g.lineWidth = 3;
-    g.strokeStyle = '#a86a00';
-    g.beginPath();
-    g.arc(100, 74, 14, 0, Math.PI * 2);
-    g.stroke();
-    sparkle(g, 94, 68, 5, '#ffffff');
-  });
-  return { base, lid };
-}
-
-// lid 0 = shut, 1 = open (it may overshoot); squash < 1 presses the chest down. `open` lights the inside.
-function drawChest(ctx, paletteName, cx, bottom, scale, lid = 0, squash = 1, open = false) {
-  const { base, lid: lidSprite } = chestSprites(paletteName);
+// A chest stands with its floor at (cx, bottom). lid 0 = shut, 1 = open (it may overshoot); squash < 1 presses it down.
+// `open` shows the heaped inside; `leak` (0..1) is light escaping under the lid; `rgb` tints it.
+function drawChest(ctx, tier, cx, bottom, scale, lid = 0, squash = 1, open = false, leak = 0, rgb = SEAM_RGB[tier]) {
   ctx.save();
   ctx.translate(cx, bottom);
   ctx.scale(scale * (1 + (1 - squash) * 0.8), scale * squash);
-  ctx.drawImage(base, -100, -110);
+  baker.draw(ctx, `chest-base:${tier}`, -100, -110, 200, 114, (g) => paintChestBase(g, tier), 16);
   if (open && lid > 0.05) {
     ctx.globalAlpha = Math.min(1, lid);
-    ctx.drawImage(glowSprite(GLOW_RGB[paletteName] ?? '255,255,255'), -90, -190, 180, 120);
+    drawGlow(ctx, rgb, -110, -190, 220, 150);
+    baker.draw(ctx, 'chest-inside', -100, -134, 200, 56, paintChestInside);
     ctx.globalAlpha = 1;
   }
+  ctx.save();
   ctx.translate(-90, -90 - lid * 8);
   ctx.rotate(-lid * 0.62);
-  ctx.drawImage(lidSprite, -10, -80);
+  baker.draw(ctx, `chest-lid:${tier}`, -10, -80, 200, 82, (g) => paintChestLid(g, tier), 18);
+  if (!open) baker.draw(ctx, `chest-lock:${tier}`, 60, -18, 60, 64, (g) => paintChestLock(g, tier), 6);
+  ctx.restore();
+  if (leak > 0) {
+    ctx.globalAlpha = Math.min(1, leak);
+    drawGlow(ctx, rgb, -108, -108, 216, 36);
+    ctx.globalAlpha = 1;
+  }
   ctx.restore();
 }
 
-function shelfSprite(w, h) {
-  return sprite(`shelf:${Math.round(w)}x${Math.round(h)}`, w, h, (g) => {
-    const grad = g.createLinearGradient(0, 0, 0, h);
-    stops(grad, [[0, '#e8b98a'], [1, '#b87f52']]);
-    roundRect(g, 0, 0, w, h, 8);
-    g.fillStyle = grad;
-    g.fill();
-    g.strokeStyle = '#8a5a34';
-    g.lineWidth = 3;
-    g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.35)';
-    g.fillRect(8, 4, w - 16, 3);
-  });
-}
-
-// The cost plate under a chest (pre-rendered once per tier and size; the text is drawn on top each frame).
-function plateSprite(tier, w, h) {
-  return sprite(`plate:${tier}:${Math.round(w)}x${Math.round(h)}`, w + 4, h + 4, (g) => {
-    g.translate(2, 2);
-    roundRect(g, 0, 0, w, h, h / 2);
-    g.fillStyle = 'rgba(255,255,255,0.92)';
-    g.fill();
-    g.lineWidth = 3;
-    g.strokeStyle = TIER_ACCENT[tier];
-    g.stroke();
-  });
+// The brass plaque under a chest (baked per tier and size; the text is drawn on top each frame).
+function drawPlaque(ctx, tier, r) {
+  baker.draw(ctx, `plaque:${tier}:${Math.round(r.w)}x${Math.round(r.h)}`, r.x, r.y, r.w, r.h, (g) => {
+    drawPanel(g, 0, 0, r.w, r.h, { r: r.h / 2, top: '#3d1760', bottom: '#1c0834', stroke: TIER_ACCENT[tier], line: 2.5, sheen: 'rgba(255,255,255,0.18)' });
+  }, 24);
 }
 
 // The dog wearing `look`, painted once per (dog, look, radius). Not animated: callers bob and scale it.
@@ -271,49 +209,64 @@ function dogSprite(dog, look, r) {
   const radius = Math.max(4, Math.round(r));
   const key = `dog:${dog}:${SLOTS.map((s) => look[s]).join('/')}:${radius}`;
   const size = radius * 2.9;
-  return sprite(key, size, size, (g) => characters.drawFitted(g, dog, size / 2, size / 2 + radius * 0.05, radius, 0, look), portraits);
+  return sprite(key, size, size, (g) => characters.drawFitted(g, dog, size / 2, size / 2 + radius * 0.05, radius, 0, look));
 }
 function silhouetteSprite(dog, look, r) {
   const radius = Math.max(4, Math.round(r));
   const key = `sil:${dog}:${SLOTS.map((s) => look[s]).join('/')}:${radius}`;
   const size = radius * 2.9;
   return sprite(key, size, size, (g) => {
-    g.drawImage(dogSprite(dog, look, radius), 0, 0);
+    g.drawImage(dogSprite(dog, look, radius), 0, 0, size, size);
     g.globalCompositeOperation = 'source-in';
-    g.fillStyle = '#8b72ad';
+    g.fillStyle = '#8b6ab0';
     g.fillRect(0, 0, size, size);
-  }, portraits);
+  });
 }
+const blit = (ctx, s, cx, cy, scale = 1) => ctx.drawImage(s, cx - (s.logicalW * scale) / 2, cy - (s.logicalH * scale) / 2, s.logicalW * scale, s.logicalH * scale);
 function drawDog(ctx, dog, look, cx, cy, r, scale = 1, dy = 0) {
-  const s = dogSprite(dog, look, r);
-  ctx.drawImage(s, cx - (s.width * scale) / 2, cy + dy - (s.height * scale) / 2, s.width * scale, s.height * scale);
+  blit(ctx, dogSprite(dog, look, r), cx, cy + dy, scale);
 }
 const withPiece = (slot, option) => ({ ...DEFAULTS, [slot]: option });
 
-// Rarity border of a collection cell or picker (a pre-rendered slot frame).
-function slotFrame(w, h, color, owned) {
-  return sprite(`frame:${Math.round(w)}x${Math.round(h)}:${color}:${owned}`, w + 8, h + 8, (g) => {
-    g.translate(4, 4);
-    roundRect(g, 0, 0, w, h, 14);
-    g.fillStyle = owned ? 'rgba(255,255,255,0.92)' : 'rgba(235,225,248,0.75)';
+// A dark velvet medallion behind a portrait: white Barbie and black Lula both read on it.
+function medallion(ctx, cx, cy, r, rim) {
+  baker.draw(ctx, `medallion:${Math.round(r)}:${rim}`, cx - r, cy - r, r * 2, r * 2, (g) => {
+    const grad = g.createRadialGradient(r, r * 0.7, 0, r, r, r);
+    stops(grad, [[0, '#9a5ac0'], [0.6, '#5a2586'], [1, '#2c0c4c']]);
+    g.beginPath();
+    g.arc(r, r, r - 3, 0, Math.PI * 2);
+    g.fillStyle = grad;
     g.fill();
-    g.lineWidth = owned ? 4 : 2;
-    g.strokeStyle = color;
+    g.lineWidth = 5;
+    g.strokeStyle = rim;
     g.stroke();
-  });
+    g.lineWidth = 1.5;
+    g.strokeStyle = '#fff2b0';
+    g.beginPath();
+    g.arc(r, r, r - 8, 0, Math.PI * 2);
+    g.stroke();
+  }, 4);
 }
 
-// The jury meter's empty track (pre-rendered once per size; the fill and ticks are plain fills each frame).
-function meterTrack(w, h) {
-  return sprite(`meter:${Math.round(w)}x${Math.round(h)}`, w + 4, h + 4, (g) => {
-    g.translate(2, 2);
+// A collection cell or picker card (baked per size): a jewel of the rarity colour sits in its corner when owned.
+function slotFrame(ctx, x, y, w, h, color, owned) {
+  baker.draw(ctx, `frame:${Math.round(w)}x${Math.round(h)}:${color}:${owned}`, x, y, w, h, (g) => {
+    drawPanel(g, 0, 0, w, h, owned
+      ? { r: 14, top: '#fffaf2', bottom: '#f3dff0', stroke: color, line: 4 }
+      : { r: 14, top: '#35124f', bottom: '#1d0830', stroke: color, line: 2, sheen: 'rgba(255,255,255,0.08)' });
+  }, 20);
+}
+
+// The jury meter's empty track (baked once per size; the fill and ticks are plain fills each frame).
+function meterTrack(ctx, x, y, w, h) {
+  baker.draw(ctx, `meter:${Math.round(w)}x${Math.round(h)}`, x, y, w, h, (g) => {
     roundRect(g, 0, 0, w, h, h / 2);
-    g.fillStyle = 'rgba(120,90,160,0.18)';
+    g.fillStyle = '#4a2568';
     g.fill();
     g.lineWidth = 2;
-    g.strokeStyle = 'rgba(120,90,160,0.55)';
+    g.strokeStyle = '#c9973a';
     g.stroke();
-  });
+  }, 2);
 }
 
 function drawFocus(ctx, c, time) {
@@ -330,23 +283,25 @@ function drawFocus(ctx, c, time) {
   ctx.restore();
 }
 
+const BUTTON = {
+  primary: { color: '#b80f70', ink: '#ffffff' },
+  active: { color: '#ffd9ee', ink: '#5a0f55' },
+  tab: { color: '#432067', ink: '#ffe9b0' },
+  plain: { color: '#f7e6f8', ink: INK },
+};
 function button(ctx, c, label, ui, opts = {}) {
   const down = ui.pressed === c.id;
-  const cx = c.x + c.w / 2;
-  const cy = c.y + c.h / 2;
-  ctx.save();
-  ctx.translate(cx, cy);
-  const s = down ? 0.96 : 1;
-  ctx.scale(s, s);
-  ctx.translate(-cx, -cy);
-  roundRect(ctx, c.x, c.y, c.w, c.h, Math.min(18, c.h / 2));
-  ctx.fillStyle = opts.primary ? PINK : opts.active ? '#ffe3f3' : 'rgba(255,255,255,0.92)';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = opts.primary ? '#a8135f' : PINK;
-  ctx.stroke();
-  text(ctx, label, cx, cy, opts.size ?? 20, opts.primary ? '#ffffff' : opts.warn ? '#b3261e' : INK, 'center', c.w - 16);
-  ctx.restore();
+  const kind = opts.primary ? 'primary' : opts.active ? 'active' : opts.tab ? 'tab' : 'plain';
+  const { color, ink } = BUTTON[kind];
+  const lip = Math.min(6, c.h * 0.12);
+  baker.draw(ctx, `btn:${Math.round(c.w)}x${Math.round(c.h)}:${kind}:${down}`, c.x, c.y, c.w, c.h, (g) => {
+    drawButton(g, 0, 0, c.w, c.h, '', { color, pressed: down });
+    roundRect(g, 0, down ? lip : 0, c.w, c.h - lip, (c.h - lip) / 2);
+    g.lineWidth = 2;
+    g.strokeStyle = kind === 'primary' ? '#ffe08a' : '#d9a441';
+    g.stroke();
+  }, 4);
+  if (label) fitLabel(ctx, label, c.x + c.w / 2, c.y + (down ? lip : 0) + (c.h - lip) / 2 + 1, opts.size ?? 20, opts.warn ? '#a01f16' : ink, { maxWidth: c.w - 20, weight: 800, font: DISPLAY_FONT });
   if (ui.showFocus && ui.focus === c.id) drawFocus(ctx, c, ui.clock);
 }
 
@@ -478,7 +433,7 @@ function drawFx(ctx, fx, reduced) {
   for (const f of fx.floats) {
     const { alpha, rise } = floatAt(f.age, f.life, reduced);
     ctx.globalAlpha = alpha;
-    text(ctx, f.text, f.x, f.y - rise, 26, f.color ?? PINK, 'center', 320);
+    fitLabel(ctx, f.text, f.x, f.y - rise, 26, f.color ?? '#ffd9ee', { maxWidth: 320, outline: '#2a0840', outlineWidth: 6, weight: 800, font: DISPLAY_FONT });
   }
   ctx.globalAlpha = 1;
 }
@@ -565,6 +520,7 @@ function start() {
     ui.view = view;
     ui.focus = `tab:${view}`;
   };
+  setArtScale(fitCanvas(canvas, ctx));
   const resetCounters = () => {
     shown.tickets = state.tickets;
     shown.brillos = state.brillos;
@@ -600,10 +556,10 @@ function start() {
     if (roll.ticketsFromBrillos > 0) play('brillos_ticket', { delay: 0.6 });
     const c = frame({ ts: ui.ts, right: W - Math.max(20, ui.reserve) }).counters;
     if (roll.brillosGained > 0) {
-      fx.floats.push({ x: layout.text.x, y: layout.text.top + 118, age: 0, life: 1.4, text: fill(strings.brillosPlus, { n: roll.brillosGained }), color: RARITY_COLOR[roll.rarity] });
+      fx.floats.push({ x: layout.text.x, y: layout.text.top + 118, age: 0, life: 1.4, text: fill(strings.brillosPlus, { n: roll.brillosGained }), color: RARITY_LIGHT[roll.rarity] });
       fx.floats.push({ x: c.x + c.w - 70, y: c.y + c.h / 2 + 18, age: 0, life: 1.2, text: fill(strings.brillosPlus, { n: roll.brillosGained }) });
     }
-    if (roll.ticketsFromBrillos > 0) fx.floats.push({ x: c.x + 70, y: c.y + c.h / 2 + 18, age: 0, life: 1.4, text: `+${roll.ticketsFromBrillos}`, color: '#2e8b3d' });
+    if (roll.ticketsFromBrillos > 0) fx.floats.push({ x: c.x + 70, y: c.y + c.h / 2 + 18, age: 0, life: 1.4, text: `+${roll.ticketsFromBrillos}`, color: '#9dffb4' });
   };
 
   const activate = (id) => {
@@ -802,6 +758,7 @@ function start() {
     const tickets = Math.round(shown.tickets);
     const sc = 1 + 0.25 * easeOutBack(shown.ticketPulse) * shown.ticketPulse;
     const midY = c.y + c.h / 2;
+    velvet(ctx, c.x - 6, c.y + 1, c.w + 8, c.h - 4);
     ctx.save();
     ctx.translate(g.ticket.iconX, midY);
     ctx.rotate(-0.2);
@@ -815,123 +772,148 @@ function start() {
     ctx.save();
     ctx.translate(g.ticket.textX, midY);
     ctx.scale(sc, sc);
-    text(ctx, number(tickets) ?? `${strings.tickets} ${tickets}`, 0, 0, g.fontSize, INK, 'left', g.ticket.w / 1.25);
+    text(ctx, number(tickets) ?? `${strings.tickets} ${tickets}`, 0, 0, g.fontSize, CREAM, 'left', g.ticket.w / 1.25);
     ctx.restore();
     sparkle(ctx, g.brillos.iconX, midY, 11 + shown.brilloPulse * 4, '#ffb300');
     const brillos = `${Math.round(shown.brillos)}/${BRILLOS_PER_TICKET}`;
-    text(ctx, g.compact ? brillos : `${strings.brillos} ${brillos}`, g.brillos.textX, midY, g.fontSize, INK, 'left', g.brillos.w);
+    text(ctx, g.compact ? brillos : `${strings.brillos} ${brillos}`, g.brillos.textX, midY, g.fontSize, CREAM, 'left', g.brillos.w);
   };
 
   const drawTabs = (f) => {
     for (const tab of f.tabs) {
       const on = ui.view === tab.view;
-      button(ctx, tab, strings.tabs[tab.view], ui, { active: on, primary: on, size: 20 });
+      button(ctx, tab, strings.tabs[tab.view], ui, { primary: on, tab: true, size: 20 });
     }
   };
 
   const drawChests = (right) => {
     const needGo = !canOpen(state);
     const l = chestsLayout({ ts: ui.ts, right, bottom: ui.reserveBottom, needGo });
-    // pity bar
+    const rv = ui.reveal;
+    // the niches, then the pity bar over their tops
+    for (const c of l.chests) {
+      const plank = c.plankY - c.y;
+      baker.draw(ctx, `alcove:${c.tier}:${Math.round(c.w)}x${Math.round(plank)}`, c.x, c.y, c.w, plank + 26, (g) => paintAlcove(g, c.w, plank + 26, plank, c.tier), 24);
+    }
     const { pity } = l;
     const pl = pityLeft(state);
-    roundRect(ctx, pity.x, pity.y, pity.w, pity.h, pity.h / 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fill();
+    velvet(ctx, pity.x, pity.y, pity.w, pity.h);
     if (shown.pity > 0.005) {
-      roundRect(ctx, pity.x, pity.y, Math.max(pity.h, pity.w * shown.pity), pity.h, pity.h / 2);
-      ctx.fillStyle = pl.next ? '#ffb300' : '#c79bff';
+      roundRect(ctx, pity.x + 3, pity.y + 3, Math.max(pity.h - 6, (pity.w - 6) * shown.pity), pity.h - 6, (pity.h - 6) / 2);
+      ctx.fillStyle = pl.next ? '#b97800' : '#8a45c8';
       ctx.fill();
     }
-    roundRect(ctx, pity.x, pity.y, pity.w, pity.h, pity.h / 2);
-    ctx.strokeStyle = 'rgba(224,33,138,0.5)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    text(ctx, pl.next ? strings.pityNext : fill(strings.pityLabel, { n: pl.left }), pity.x + pity.w / 2, pity.y + pity.h / 2 + 1, 15, INK, 'center', pity.w - 16);
-    // the shelf and the three chests
-    const first = l.chests[0];
-    const plankY = first.plankY;
-    ctx.drawImage(shelfSprite(l.chests[2].x + l.chests[2].w - first.x + 40, 26), first.x - 20, plankY);
-    const rv = ui.reveal;
+    fitLabel(ctx, pl.next ? strings.pityNext : fill(strings.pityLabel, { n: pl.left }), pity.x + pity.w / 2, pity.y + pity.h / 2 + 1, 15, '#ffffff', { maxWidth: pity.w - 16, outline: '#22063c', outlineWidth: 4 });
     l.chests.forEach((c, i) => {
-      const scale = Math.min(c.w / 220, (c.sprite.h - 20) / 170);
+      const scale = Math.min(c.w / 220, (c.sprite.h - 20) / 170) * 0.93;
       const affordable = canOpen(state, c.tier);
+      const opening = rv && rv.chest === i;
       let squash = 1;
       let dx = 0;
-      if (rv && rv.chest === i) squash = revealAt(rv.roll.rarity, rv.t, reduced).squash;
+      let leak = 0;
+      if (opening) squash = revealAt(rv.roll.rarity, rv.t, reduced).squash;
       else if (pop.chests[i] > 0 && !reduced) dx = shakeOffset(pop.chests[i], ui.clock, 8).x;
-      const bob = reduced || (rv && rv.chest === i) ? 0 : Math.sin(ui.clock * 2 + i * 1.7) * 3;
-      ctx.globalAlpha = affordable ? 1 : 0.55;
-      if (rv && rv.chest === i && squash < 1 && !reduced) dx = Math.sin(rv.t * 60) * 3 * (1 - squash) * 7;
-      drawChest(ctx, TIER_PALETTE[c.tier], c.x + c.w / 2 + dx, plankY + 6 + bob, scale, 0, squash);
-      ctx.drawImage(plateSprite(c.tier, c.plate.w, c.plate.h), c.plate.x - 2, c.plate.y - 2);
-      const midY = c.plate.y + c.plate.h / 2 + 1;
-      text(ctx, strings.tiers[c.tier], c.plate.x + 16, midY, 16, INK, 'left', c.plate.w * 0.45);
-      const cost = TIERS[c.tier].cost;
-      text(ctx, cost === 1 ? strings.costOne : fill(strings.costMany, { n: cost }), c.plate.x + c.plate.w - 16, midY, 16, INK, 'right', c.plate.w * 0.45);
-      const pct = Math.round(tierValueHint(state, c.tier).chanceNew * 100);
-      text(ctx, fill(strings.newChance, { pct }), c.chance.x + c.chance.w / 2, c.chance.y + c.chance.h / 2, 15, INK, 'center', c.chance.w);
+      if (opening && squash < 1 && !reduced) dx = Math.sin(rv.t * 60) * 3 * (1 - squash) * 7;
+      if (opening) leak = Math.min(1, rv.t / REVEAL.anticipate);
+      else if (affordable) leak = reduced ? 0.35 : 0.3 + 0.15 * Math.sin(ui.clock * 2 + i * 1.9);
+      const cx = c.x + c.w / 2 + dx;
+      const floor = c.plankY + 4;
+      if (opening) {
+        ctx.globalAlpha = leak;
+        drawGlow(ctx, SEAM_RGB[c.tier], cx - 150, floor - 220 * scale, 300, 230 * scale);
+      }
+      ctx.globalAlpha = affordable ? 1 : 0.62;
+      drawChest(ctx, c.tier, cx, floor, scale, 0, squash, false, leak);
       ctx.globalAlpha = 1;
-      if (!rv && affordable) sparkle(ctx, c.x + c.w / 2 + 52 * scale, plankY - 150 * scale + Math.sin(ui.clock * 3 + i) * (reduced ? 0 : 3), 8, 'rgba(255,255,255,0.9)');
+      if (!affordable && !opening) { // a shape as well as dimming
+        const bx = c.x + c.w - 34;
+        velvet(ctx, bx - 17, c.y + 46, 34, 34);
+        padlock(ctx, bx, c.y + 63, 1.2, CREAM);
+      }
+      drawPlaque(ctx, c.tier, c.plate);
+      const midY = c.plate.y + c.plate.h / 2 + 1;
+      text(ctx, strings.tiers[c.tier], c.plate.x + 16, midY, 16, '#ffffff', 'left', c.plate.w * 0.45);
+      const cost = TIERS[c.tier].cost;
+      text(ctx, cost === 1 ? strings.costOne : fill(strings.costMany, { n: cost }), c.plate.x + c.plate.w - 16, midY, 16, TIER_ACCENT[c.tier], 'right', c.plate.w * 0.45);
+      const pct = Math.round(tierValueHint(state, c.tier).chanceNew * 100);
+      fitLabel(ctx, fill(strings.newChance, { pct }), c.chance.x + c.chance.w / 2, c.chance.y + c.chance.h / 2, 15, CREAM, { maxWidth: c.chance.w, outline: '#22063c', outlineWidth: 4 });
+      if (!rv && affordable) {
+        const twinkle = reduced ? 1 : 0.55 + 0.45 * Math.sin(ui.clock * 3 + i * 2.3);
+        sparkle(ctx, c.x + c.w / 2 + 58 * scale, floor - 160 * scale, 9 * twinkle + 2, '#ffffff');
+        sparkle(ctx, c.x + c.w / 2 - 74 * scale, floor - 70 * scale, 7 * (1.2 - twinkle) + 2, '#fff2b0');
+      }
       if (ui.showFocus && ui.focus === c.id && !rv) drawFocus(ctx, c, ui.clock);
       if (ui.pressed === c.id) {
         roundRect(ctx, c.x, c.y, c.w, c.h, 18);
-        ctx.fillStyle = 'rgba(224,33,138,0.12)';
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
         ctx.fill();
       }
     });
     if (l.go) button(ctx, l.go, strings.goRunway, ui, { primary: true });
     const wait = nextFreeIn(state, Date.now());
-    if (wait !== null) text(ctx, fill(strings.freeIn, { time: formatClock(wait) }), l.free.x + l.free.w, l.free.y + l.free.h / 2 + 1, 15, INK, 'right', l.free.w);
+    if (wait !== null) {
+      const line = fill(strings.freeIn, { time: formatClock(wait) });
+      velvet(ctx, l.free.x, l.free.y, l.free.w + 6, l.free.h);
+      text(ctx, line, l.free.x + l.free.w - 4, l.free.y + l.free.h / 2 + 1, 15, CREAM, 'right', l.free.w - 8);
+    }
     const hint = isComplete(state) ? strings.complete : needGo ? fill(strings.noTickets, { time: formatClock(wait ?? 0) }) : inputMode.hint(strings, 'openHint');
-    text(ctx, hint, l.hint.x, l.hint.y, 17, isComplete(state) ? '#a86a00' : INK, 'center', W - 60);
+    drawHint(ctx, hint, l.hint.x, l.hint.y, { size: 16, maxWidth: W - 200, ink: isComplete(state) ? GOLD : '#ffffff' });
   };
 
   // A scene cell of the Collection (not a control): the baked picture scaled down with its name, or a locked silhouette with '?' and the rarity.
   const drawSceneCell = (cell, piece, owned, color) => {
     const { thumb, strip } = cell;
     const img = owned ? sceneThumb(piece.option, thumb.w, thumb.h) : null;
-    if (img) ctx.drawImage(img, thumb.x, thumb.y);
+    if (img) ctx.drawImage(img, thumb.x, thumb.y, thumb.w, thumb.h);
     else {
       roundRect(ctx, thumb.x, thumb.y, thumb.w, thumb.h, 8);
-      ctx.fillStyle = owned ? 'rgba(200,185,225,0.7)' : 'rgba(139,114,173,0.75)';
+      ctx.fillStyle = owned ? 'rgba(200,185,225,0.7)' : 'rgba(10,0,24,0.45)';
       ctx.fill();
-      if (!owned) text(ctx, '?', thumb.x + thumb.w / 2, thumb.y + thumb.h * 0.38, Math.max(16, Math.min(30, thumb.h * 0.6)), '#ffffff', 'center');
+      if (!owned) text(ctx, '?', thumb.x + thumb.w / 2, thumb.y + thumb.h * 0.38, Math.max(16, Math.min(30, thumb.h * 0.6)), CREAM, 'center');
     }
-    plate(ctx, strip, 0.86);
+    roundRect(ctx, strip.x, strip.y, strip.w, strip.h, strip.h / 2);
+    ctx.fillStyle = owned ? 'rgba(255,248,238,0.95)' : 'rgba(30,8,52,0.95)';
+    ctx.fill();
     const label = owned ? strings.scenes[piece.option] : strings.rarity[piece.rarity];
-    text(ctx, label, strip.x + strip.w / 2, strip.y + strip.h / 2 + 1, Math.min(13, strip.h - 3), owned ? INK : color, 'center', strip.w - 6);
+    text(ctx, label, strip.x + strip.w / 2 + 5, strip.y + strip.h / 2 + 1, Math.min(13, strip.h - 3), owned ? INK : RARITY_LIGHT[piece.rarity], 'center', strip.w - 18);
+    rarityEmblem(ctx, piece.rarity, strip.x + 8, strip.y + strip.h / 2, Math.min(6, strip.h * 0.34));
   };
 
   const drawCollection = (right) => {
     const l = collectionLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
-    text(ctx, progressLine(strings, collectionByKind(state)), l.progress.x + 4, l.progress.y + 11, 20, PINK, 'left', l.progress.w);
-    if (!save.persistent) text(ctx, strings.storageOff, right, l.progress.y + 11, 13, '#b3261e', 'right', l.storage.w);
+    velvet(ctx, l.progress.x, l.progress.y - 1, Math.min(360, l.progress.w), l.progress.h + 2, 'rgba(24,6,44,0.95)');
+    fitLabel(ctx, progressLine(strings, collectionByKind(state)), l.progress.x + 12, l.progress.y + 12, 19, GOLD, { align: 'left', maxWidth: l.progress.w - 8, outline: '#22063c', outlineWidth: 5, weight: 800, font: DISPLAY_FONT });
+    if (!save.persistent) fitLabel(ctx, strings.storageOff, right, l.progress.y + 11, 13, '#ffc2bb', { align: 'right', maxWidth: l.storage.w, outline: '#22063c' });
     for (const row of l.rows) {
-      text(ctx, strings.slots[row.slot], 24, row.y + row.h / 2, Math.min(20, Math.max(13, row.h * 0.4)), INK, 'left', 140);
+      baker.draw(ctx, 'shelfboard', 20, row.y + row.h - 5, W - 40, 12, (g) => paintShelfBoard(g, W - 40));
+      fitLabel(ctx, strings.slots[row.slot], 30, row.y + row.h / 2, Math.min(19, Math.max(13, row.h * 0.4)), CREAM, { align: 'left', maxWidth: 134, weight: 800, font: DISPLAY_FONT });
       for (const cell of row.cells) {
         const piece = cell.piece;
         const owned = state.owned.includes(piece.id);
         const color = RARITY_COLOR[piece.rarity];
-        ctx.drawImage(slotFrame(cell.w, cell.h, owned ? color : 'rgba(120,90,160,0.45)', owned), cell.x - 4, cell.y - 4);
+        slotFrame(ctx, cell.x, cell.y, cell.w, cell.h, owned ? color : 'rgba(190,150,220,0.55)', owned);
         if (piece.slot === 'backdrop') { drawSceneCell(cell, piece, owned, color); continue; }
         const r = Math.min(cell.h * 0.4, 46);
         const px = cell.x + r * 1.25;
         const py = cell.y + cell.h / 2;
         const look = withPiece(piece.slot, piece.option);
-        if (owned) drawDog(ctx, state.dog, look, px, py, r);
-        else {
-          const s = silhouetteSprite(state.dog, look, r);
-          ctx.drawImage(s, px - s.width / 2, py - s.height / 2);
+        if (owned) {
+          medallion(ctx, px, py, Math.min(cell.h / 2 - 3, r * 1.2), color);
+          drawDog(ctx, state.dog, look, px, py, r);
+        } else {
+          blit(ctx, silhouetteSprite(state.dog, look, r), px, py);
           text(ctx, '?', px, py + 1, Math.max(16, r * 0.9), '#ffffff', 'center');
         }
         const tx = cell.x + r * 2.5 + 4;
-        text(ctx, owned ? pieceName(piece.id) : '???', tx, py - (cell.h > 56 ? 9 : 0), 14, owned ? INK : 'rgba(90,42,106,0.7)', 'left', cell.x + cell.w - tx - 6);
-        if (cell.h > 56) text(ctx, strings.rarity[piece.rarity], tx, py + 11, 13, color, 'left', cell.x + cell.w - tx - 6);
+        const tw = cell.x + cell.w - tx - 6;
+        text(ctx, owned ? pieceName(piece.id) : '???', tx, py - (cell.h > 56 ? 9 : 0), 14, owned ? INK : CREAM, 'left', tw);
+        if (cell.h > 56) text(ctx, strings.rarity[piece.rarity], tx, py + 11, 13, owned ? RARITY_INK[piece.rarity] : RARITY_LIGHT[piece.rarity], 'left', tw);
+        rarityEmblem(ctx, piece.rarity, cell.x + cell.w - 10, cell.y + 10, 6);
       }
     }
-    text(ctx, oddsLine(strings), l.odds.x + 4, l.odds.y + 9, 14, INK, 'left', l.odds.w - 8);
-    text(ctx, fill(strings.oddsGuarantee, PITY), l.odds.x + 4, l.odds.y + 29, 13, INK, 'left', l.odds.w - 8);
+    velvet(ctx, l.odds.x, l.odds.y - 1, l.odds.w, l.odds.h + 1);
+    text(ctx, oddsLine(strings), l.odds.x + 12, l.odds.y + 10, 14, CREAM, 'left', l.odds.w - 24);
+    text(ctx, fill(strings.oddsGuarantee, PITY), l.odds.x + 12, l.odds.y + 28, 13, CREAM, 'left', l.odds.w - 24);
     button(ctx, l.changeDog, strings.changeDog, ui, { size: 18 });
     button(ctx, l.reset, ui.armedUntil ? inputMode.hint(strings, 'resetConfirm') : strings.reset, ui, { size: 18, warn: true });
   };
@@ -943,7 +925,7 @@ function start() {
       text(ctx, line, m.x + m.w / 2, box.y + box.h / 2, 14, INK, 'center', m.w);
     });
     const { bar } = m;
-    ctx.drawImage(meterTrack(bar.w, bar.h), bar.x - 2, bar.y - 2);
+    meterTrack(ctx, bar.x, bar.y, bar.w, bar.h);
     const fillW = Math.max(0, (bar.w - 4) * meterFill(shown.meter));
     if (fillW > 0) {
       roundRect(ctx, bar.x + 2, bar.y + 2, Math.max(bar.h - 4, fillW), bar.h - 4, (bar.h - 4) / 2);
@@ -986,6 +968,9 @@ function start() {
   const drawRunway = (right) => {
     const l = runwayLayout({ ts: ui.ts, right, bottom: ui.reserveBottom, chars: juryChars });
     const theme = THEMES.find((t) => t.id === ui.themeId);
+    const pw = l.dog.r * 2.7;
+    const ph = l.dog.r * 0.7;
+    baker.draw(ctx, `podium:${Math.round(pw)}`, l.dog.cx - pw / 2, l.dog.cy + l.dog.r * 0.78, pw, ph, (g) => paintPodium(g, pw, ph));
     plate(ctx, l.heading); // the title, the stars and the tag sit on a plate: readable over any scene
     text(ctx, strings.themes[theme.id], l.theme.cx, l.theme.y, 24, PINK, 'center', l.heading.w - 16);
     for (let i = 0; i < 3; i += 1) star(ctx, l.theme.cx + (i - 1) * 30, l.theme.starsY, 24, i < (state.stars[theme.id] ?? 0));
@@ -994,7 +979,9 @@ function start() {
     plate(ctx, { x: l.meter.x - 6, y: l.meter.y - 4, w: l.meter.w + 12, h: l.meter.h + 8 });
     drawMeter(l.meter, live);
     const bob = reduced ? 0 : Math.sin(ui.clock * 2) * 4;
-    ctx.drawImage(glowSprite('255,255,255'), l.dog.cx - l.dog.r * 1.3, l.dog.cy - l.dog.r * 1.3, l.dog.r * 2.6, l.dog.r * 2.6);
+    ctx.globalAlpha = 0.8;
+    drawGlow(ctx, '255,245,250', l.dog.cx - l.dog.r * 1.3, l.dog.cy - l.dog.r * 1.3, l.dog.r * 2.6, l.dog.r * 2.6);
+    ctx.globalAlpha = 1;
     drawDog(ctx, state.dog, ui.look, l.dog.cx, l.dog.cy, l.dog.r, 1, bob);
     for (const s of l.slots) {
       const option = ui.look[s.slot];
@@ -1009,7 +996,7 @@ function start() {
       ctx.translate(cx, cy);
       ctx.scale(sc, sc);
       ctx.translate(-cx, -cy);
-      ctx.drawImage(slotFrame(s.w, s.h, color, true), s.x - 4, s.y - 4);
+      slotFrame(ctx, s.x, s.y, s.w, s.h, color, true);
       const tight = s.h < 70;
       text(ctx, strings.slots[s.slot], s.x + s.w / 2, s.y + (tight ? 11 : 16), tight ? 11 : 13, 'rgba(90,42,106,0.75)', 'center', s.w - 2 * ui.ts);
       text(ctx, pieceName(id), s.x + s.w / 2, s.y + s.h / 2 + (tight ? 2 : 0), tight ? 16 : 19, INK, 'center', s.w - 2 * ui.ts - 10);
@@ -1064,15 +1051,33 @@ function start() {
     button(ctx, l.show, strings.show, ui, { primary: true, size: 22 });
   };
 
+  const drawRays = (rarity, x, y, R, alpha) => {
+    ctx.save();
+    ctx.translate(x, y);
+    if (!reduced) ctx.rotate(ui.clock * 0.18);
+    ctx.globalAlpha = alpha;
+    baker.draw(ctx, `rays:${rarity}:${Math.round(R)}`, -R, -R, R * 2, R * 2, (g) => paintRays(g, R, rarity));
+    ctx.restore();
+  };
+  const velvetPanel = (key, r, stroke) => {
+    baker.draw(ctx, `panel:${key}:${Math.round(r.w)}x${Math.round(r.h)}:${stroke}`, r.x, r.y, r.w, r.h, (g) => {
+      drawPanel(g, 0, 0, r.w, r.h, { r: 22, top: '#43176a', bottom: '#190630', stroke, line: 5, sheen: 'rgba(255,230,170,0.55)' });
+      roundRect(g, 9, 9, r.w - 18, r.h - 18, 15);
+      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(255,213,102,0.6)';
+      g.stroke();
+    }, 26);
+  };
+
   const drawReveal = (right) => {
     const rv = ui.reveal;
-    const { rarity, piece } = rv.roll;
+    const { rarity, piece, tier } = rv.roll;
     const at = revealAt(rarity, rv.t, reduced);
     const l = revealLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
     const color = RARITY_COLOR[rarity];
-    ctx.fillStyle = 'rgba(60,20,90,0.3)';
+    ctx.fillStyle = 'rgba(12,0,26,0.66)';
     ctx.fillRect(0, 0, W, H);
-    panel(ctx, l.panel.x, l.panel.y, l.panel.w, l.panel.h, 'rgba(255,255,255,0.96)', color);
+    velvetPanel('reveal', l.panel, color);
     const sh = reduced ? { x: 0, y: 0 } : shakeOffset(trauma, ui.clock, 7);
     const { dog } = l;
     const since = Math.max(0, rv.t - REVEAL.anticipate - REVEAL.pop);
@@ -1081,20 +1086,32 @@ function start() {
     const scene = revealKind(piece) === 'scene';
     const grow = Math.max(0.05, easeOutBack(reduced ? 1 : since / 0.45));
     const rise = reduced ? 1 : easeOutCubic(since / 0.5);
+    ctx.save();
+    roundRect(ctx, l.panel.x + 4, l.panel.y + 4, l.panel.w - 8, l.panel.h - 8, 19);
+    ctx.clip();
+    const spot = scene ? { x: l.scene.chest.cx, y: l.scene.picture.y + l.scene.picture.h / 2, R: l.scene.picture.w * 0.8 } : { x: dog.cx, y: dog.cy - dog.r * 0.1, R: dog.r * 2.1 };
+    drawRays(rarity, spot.x + sh.x, spot.y + sh.y, spot.R * Math.min(1, grow), Math.min(1, 0.6 + at.flash));
+    if (!reduced && since < 0.5) { // the burst out of the chest
+      const k = easeOutCubic(since / 0.5);
+      ctx.globalAlpha = 0.8 * (1 - k);
+      drawGlow(ctx, GLOW_RGB[rarity], spot.x - spot.R * k, spot.y - spot.R * k, spot.R * 2 * k + 2, spot.R * 2 * k + 2);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
     if (scene) {
       // a rolled scene: a framed picture of it, the dog (unchanged) standing in front, the chest under it
       const { picture: pic, dog: sd, chest } = l.scene;
       const pcx = pic.x + pic.w / 2 + sh.x;
       const pcy = pic.y + pic.h / 2 + sh.y;
       ctx.globalAlpha = Math.min(0.9, halo);
-      ctx.drawImage(glowSprite(GLOW_RGB[rarity]), pcx - pic.w * 0.62, pcy - pic.h * 0.75, pic.w * 1.24, pic.h * 1.5);
+      drawGlow(ctx, GLOW_RGB[rarity], pcx - pic.w * 0.62, pcy - pic.h * 0.75, pic.w * 1.24, pic.h * 1.5);
       ctx.globalAlpha = 1;
       ctx.save();
       ctx.translate(pcx, pcy);
       ctx.scale(grow, grow);
       ctx.translate(-pcx, -pcy);
-      roundRect(ctx, pic.x - 6 + sh.x, pic.y - 6 + sh.y, pic.w + 12, pic.h + 12, 14);
-      ctx.fillStyle = '#ffffff';
+      roundRect(ctx, pic.x - 7 + sh.x, pic.y - 7 + sh.y, pic.w + 14, pic.h + 14, 14);
+      ctx.fillStyle = '#c98f2e';
       ctx.fill();
       ctx.lineWidth = 4;
       ctx.strokeStyle = color;
@@ -1102,62 +1119,77 @@ function start() {
       ctx.save();
       roundRect(ctx, pic.x + sh.x, pic.y + sh.y, pic.w, pic.h, 8);
       ctx.clip();
-      ctx.drawImage(sceneImage(piece.option) ?? backdrop(), pic.x + sh.x, pic.y + sh.y, pic.w, pic.h);
+      const img = sceneImage(piece.option);
+      if (img) ctx.drawImage(img, pic.x + sh.x, pic.y + sh.y, pic.w, pic.h);
+      else { ctx.fillStyle = '#2c0c4c'; ctx.fillRect(pic.x + sh.x, pic.y + sh.y, pic.w, pic.h); }
       ctx.restore();
       ctx.restore();
       drawDog(ctx, state.dog, DEFAULTS, sd.cx + sh.x, sd.cy + sh.y, sd.r, grow, (1 - rise) * sd.r * 0.5);
-      drawChest(ctx, rarity, chest.cx + sh.x, chest.bottom + sh.y, chest.scale, at.lid, at.squash, true);
+      drawChest(ctx, tier, chest.cx + sh.x, chest.bottom + sh.y, chest.scale, at.lid, at.squash, true, at.flash, GLOW_RGB[rarity]);
     } else {
       ctx.globalAlpha = Math.min(0.9, halo);
-      ctx.drawImage(glowSprite(GLOW_RGB[rarity]), dog.cx - dog.r * 1.6 + sh.x, dog.cy - dog.r * 1.6 + sh.y, dog.r * 3.2, dog.r * 3.2);
+      drawGlow(ctx, GLOW_RGB[rarity], dog.cx - dog.r * 1.6 + sh.x, dog.cy - dog.r * 1.6 + sh.y, dog.r * 3.2, dog.r * 3.2);
       ctx.globalAlpha = 1;
-      const chestScale = Math.min(1, dog.r / 150) * 0.6;
-      const chestBottom = dog.cy + dog.r * 1.05 + sh.y;
+      const chestScale = Math.min(1, dog.r / 150) * 0.56; // beside the dog, never over her
+      const chestBottom = l.panel.y + l.panel.h - 14 + sh.y;
+      const chestX = Math.max(l.panel.x + 14 + 100 * chestScale, dog.cx - dog.r * 1.02) + sh.x;
+      medallion(ctx, dog.cx + sh.x, dog.cy - dog.r * 0.15 + sh.y, dog.r * 0.98, color);
       drawDog(ctx, state.dog, withPiece(piece.slot, piece.option), dog.cx + sh.x, dog.cy - dog.r * 0.15 + sh.y, dog.r, grow, (1 - rise) * dog.r * 0.5);
-      drawChest(ctx, rarity, dog.cx + sh.x, chestBottom, chestScale, at.lid, at.squash, true);
+      drawChest(ctx, tier, chestX, chestBottom, chestScale, at.lid, at.squash, true, at.flash, GLOW_RGB[rarity]);
     }
     // text column
     const tx = l.text.x;
-    text(ctx, strings.tierChest[rv.roll.tier], l.panel.x + 215, l.panel.y + 20, 20, INK, 'center', 400);
-    text(ctx, strings.rarity[rarity], tx, l.text.top + 22, 34, color, 'center', 340);
-    text(ctx, scene ? fill(strings.sceneTitle, { name: strings.scenes[piece.option] }) : pieceName(piece.id), tx, l.text.top + 58, 22, INK, 'center', 340);
-    text(ctx, rv.roll.duplicate ? strings.duplicate : strings.isNew, tx, l.text.top + 86, 18, rv.roll.duplicate ? 'rgba(90,42,106,0.8)' : '#2e8b3d', 'center', 340);
-    if (rv.roll.ticketsFromBrillos > 0) text(ctx, fill(strings.converted, { n: rv.roll.ticketsFromBrillos }), tx, l.text.top + 140, 16, '#2e8b3d', 'center', 340);
+    fitLabel(ctx, strings.tierChest[tier], l.panel.x + 215, l.panel.y + 22, 19, CREAM, { maxWidth: 380, outline: '#22063c', outlineWidth: 5, weight: 800, font: DISPLAY_FONT });
+    const rarityW = fitRarity(strings.rarity[rarity], tx, l.text.top + 24, rarity);
+    for (const side of [-1, 1]) rarityEmblem(ctx, rarity, tx + side * (rarityW / 2 + 28), l.text.top + 24, 13);
+    text(ctx, scene ? fill(strings.sceneTitle, { name: strings.scenes[piece.option] }) : pieceName(piece.id), tx, l.text.top + 62, 22, '#ffffff', 'center', 340);
+    text(ctx, rv.roll.duplicate ? strings.duplicate : strings.isNew, tx, l.text.top + 90, 18, rv.roll.duplicate ? '#d8c4ee' : '#9dffb4', 'center', 340);
+    if (rv.roll.ticketsFromBrillos > 0) text(ctx, fill(strings.converted, { n: rv.roll.ticketsFromBrillos }), tx, l.text.top + 140, 16, '#9dffb4', 'center', 340);
     const ready = revealReady(rarity, rv.t, reduced);
     ctx.globalAlpha = ready ? 1 : 0.4;
     button(ctx, l.equip, scene ? strings.seeOnRunway : strings.equip, ui, { primary: true });
     button(ctx, l.next, strings.continue, ui);
     ctx.globalAlpha = 1;
   };
+  const fitRarity = (label, x, y, rarity) => {
+    const px = fitLabel(ctx, label, x, y, 36, RARITY_LIGHT[rarity], { maxWidth: 260, outline: '#22063c', outlineWidth: 7, weight: 900, font: DISPLAY_FONT });
+    ctx.font = `900 ${px}px ${DISPLAY_FONT}`;
+    return ctx.measureText(label).width;
+  };
 
   const drawResult = (right) => {
     const rs = ui.result;
     const l = resultLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
-    ctx.fillStyle = 'rgba(60,20,90,0.3)';
+    ctx.fillStyle = 'rgba(12,0,26,0.62)';
     ctx.fillRect(0, 0, W, H);
-    panel(ctx, l.panel.x, l.panel.y, l.panel.w, l.panel.h, 'rgba(255,255,255,0.96)');
-    ctx.drawImage(glowSprite('255,255,255'), l.dog.cx - l.dog.r * 1.4, l.dog.cy - l.dog.r * 1.4, l.dog.r * 2.8, l.dog.r * 2.8);
+    velvetPanel('result', l.panel, '#d9a441');
+    ctx.save();
+    roundRect(ctx, l.panel.x + 4, l.panel.y + 4, l.panel.w - 8, l.panel.h - 8, 19);
+    ctx.clip();
+    drawRays(rs.stars === 3 ? 'magic' : rs.stars === 2 ? 'rare' : 'common', l.dog.cx, l.dog.cy, l.dog.r * 2.4, 0.55);
+    ctx.restore();
+    medallion(ctx, l.dog.cx, l.dog.cy, l.dog.r * 1.3, GOLD);
     drawDog(ctx, state.dog, ui.look, l.dog.cx, l.dog.cy, l.dog.r, 1, reduced ? 0 : Math.sin(ui.clock * 3) * 5);
     const x = l.text.x;
-    text(ctx, fill(strings.resultTitle, { theme: strings.themes[rs.theme] }), x, l.text.y, 28, PINK, 'center', 380);
+    fitLabel(ctx, fill(strings.resultTitle, { theme: strings.themes[rs.theme] }), x, l.text.y, 28, GOLD, { maxWidth: 380, outline: '#22063c', outlineWidth: 6, weight: 900, font: DISPLAY_FONT });
     for (let i = 0; i < 3; i += 1) {
       const appear = reduced ? 1 : Math.min(1, Math.max(0, (rs.t - 0.25 - i * 0.3) / 0.3));
       const s = 48 * (i < rs.stars ? Math.max(0.01, easeOutBack(appear)) : 1);
-      star(ctx, x + (i - 1) * 66, l.text.y + 66, s, i < rs.stars);
+      star(ctx, x + (i - 1) * 66, l.text.y + 66, s, i < rs.stars, true);
     }
     const rows = resultLines(rs.sceneBonus > 0);
-    text(ctx, fill(strings.resultScore, { score: rs.score }), x, l.text.y + rows.score, 16, INK, 'center', 380);
-    if (rows.scene !== null) text(ctx, fill(strings.sceneBonusLine, { n: rs.sceneBonus }), x, l.text.y + rows.scene, 16, '#8a4fc0', 'center', 380);
+    text(ctx, fill(strings.resultScore, { score: rs.score }), x, l.text.y + rows.score, 16, '#ffffff', 'center', 380);
+    if (rows.scene !== null) text(ctx, fill(strings.sceneBonusLine, { n: rs.sceneBonus }), x, l.text.y + rows.scene, 16, '#d9b8ff', 'center', 380);
     const count = Math.round(rs.counted);
-    text(ctx, fill(strings.ticketsEarned, { n: count }), x, l.text.y + rows.tickets, 30, ticketsTone(rs.ticketsEarned) === 'gain' ? '#2e8b3d' : INK, 'center', 380);
+    text(ctx, fill(strings.ticketsEarned, { n: count }), x, l.text.y + rows.tickets, 30, ticketsTone(rs.ticketsEarned) === 'gain' ? '#9dffb4' : CREAM, 'center', 380);
     let tipEnd = l.text.y + rows.tickets + 22;
     if (rs.ticketsEarned === 0) {
       const words = strings.noMilestone.split(' ');
       const mid = Math.ceil(words.length / 2); // two short lines instead of one squeezed one
-      [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].forEach((line, i) => text(ctx, line, x, l.text.y + rows.tip + i * 18, 15, INK, 'center', 380));
+      [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].forEach((line, i) => text(ctx, line, x, l.text.y + rows.tip + i * 18, 15, CREAM, 'center', 380));
       tipEnd = l.text.y + rows.tip + 36;
     }
-    if (isComplete(state)) text(ctx, strings.complete, x, tipEnd + 18, 15, '#a86a00', 'center', 380);
+    if (isComplete(state)) text(ctx, strings.complete, x, tipEnd + 18, 15, GOLD, 'center', 380);
     button(ctx, l.useLook, rs.saved ? strings.lookSaved : strings.useLook, ui, { size: 17, active: rs.saved });
     button(ctx, l.next, strings.nextTheme, ui, { primary: true });
   };
@@ -1166,37 +1198,29 @@ function start() {
     const reserve = ui.reserve;
     const half = strings.title.length * 40 * 0.3;
     const cx = W / 2 + half + 12 <= W - reserve ? W / 2 : (W - reserve) / 2;
-    text(ctx, strings.title, cx, 54, 40, PINK, 'center', W - reserve - 24);
-    text(ctx, strings.pickTitle, cx, 100, 22, INK);
+    drawTitle(ctx, strings.title, cx, 52, 46, { top: '#fff7d0', bottom: '#ffc04d', maxWidth: W - reserve - 40 });
+    drawHint(ctx, strings.pickTitle, W / 2, 100, { size: 18 });
     selectLayout().forEach((c, i) => {
-      const on = ui.chosen === i;
-      panel(ctx, c.x, c.y, c.w, c.h, on ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.6)');
-      if (on) {
-        roundRect(ctx, c.x - 5, c.y - 5, c.w + 10, c.h + 10, 22);
-        ctx.strokeStyle = PINK;
-        ctx.lineWidth = 5;
-        ctx.stroke();
-      }
       const def = characters.get(c.id);
-      const r = on ? c.r : c.r * 0.85;
-      drawDog(ctx, c.id, looks[c.id], c.cx, c.y + c.h * 0.4, r, 1, reduced ? 0 : Math.sin(ui.clock * 2 + i) * 3);
-      text(ctx, def.name[lang], c.cx, c.y + c.h - 48, 28, on ? PINK : INK, 'center', c.w - 20);
-      text(ctx, def.description[lang], c.cx, c.y + c.h - 22, 14, INK, 'center', c.w - 20);
+      drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: ui.chosen === i, time: ui.clock, look: looks[c.id], reduced });
       if (ui.showFocus && ui.focus === `dog:${c.id}`) drawFocus(ctx, c, ui.clock);
     });
-    text(ctx, inputMode.hint(strings, 'pickHint'), W / 2, 482, 18, INK, 'center', W - 60);
+    drawHint(ctx, inputMode.hint(strings, 'pickHint'), W / 2, 484, { size: 16 });
   };
 
   const render = () => {
-    if (ui.screen === 'game' && ui.view === 'runway') {
+    const onRunway = ui.screen === 'game' && ui.view === 'runway';
+    if (onRunway) {
       if (fade.k < 1 && fade.from !== fade.id) {
-        ctx.drawImage(sceneImage(fade.from) ?? backdrop(), 0, 0);
+        drawScenery(ctx, fade.from);
         ctx.globalAlpha = fade.k;
-        ctx.drawImage(sceneImage(fade.id) ?? backdrop(), 0, 0);
+        drawScenery(ctx, fade.id);
         ctx.globalAlpha = 1;
-      } else ctx.drawImage(sceneImage(fade.id) ?? backdrop(), 0, 0);
-    } else ctx.drawImage(backdrop(), 0, 0);
-    if (!reduced) for (let i = 0; i < 5; i += 1) sparkle(ctx, 120 + i * 190, 40 + ((i * 83) % 60) + Math.sin(ui.clock * 2 + i) * 4, 6 + (i % 2) * 3, 'rgba(255,255,255,0.8)');
+      } else drawScenery(ctx, fade.id);
+      room(ctx, 'audience', paintAudience);
+    } else if (ui.screen === 'game' && ui.view === 'collection') room(ctx, 'cabinet', paintCabinet);
+    else room(ctx, 'boutique', paintBoutique);
+    if (!(ui.screen === 'game' && ui.view === 'collection')) drawMotes(ctx, ui.clock, { count: 22, color: '#ffe2a0', size: 2, reduced });
     if (ui.screen === 'select') {
       drawSelect();
     } else {
@@ -1206,7 +1230,7 @@ function start() {
       button(ctx, f.mute, '', ui, { active: state.muted });
       drawSpeaker(ctx, f.mute, state.muted);
       if (!ui.reveal && !ui.result) drawTabs(f);
-      else for (const tab of f.tabs) button(ctx, tab, strings.tabs[tab.view], { ...ui, focus: null }, { active: ui.view === tab.view, size: 20 });
+      else for (const tab of f.tabs) button(ctx, tab, strings.tabs[tab.view], { ...ui, focus: null }, { active: ui.view === tab.view, tab: true, size: 20 });
       if (ui.view === 'chests') drawChests(right);
       else if (ui.view === 'collection') drawCollection(right);
       else drawRunway(right);
@@ -1214,7 +1238,7 @@ function start() {
       else if (ui.result) drawResult(right);
       drawFx(ctx, fx, reduced);
     }
-    if (ui.toast) text(ctx, ui.toast.text, W / 2, ui.screen === 'select' ? 446 : H - ui.reserveBottom - 6 - ui.ts - 10, 18, '#b3261e', 'center', W - 80);
+    if (ui.toast) drawHint(ctx, ui.toast.text, W / 2, ui.screen === 'select' ? 446 : H - ui.reserveBottom - 6 - ui.ts - 10, { size: 17, fill: 'rgba(138,16,48,0.95)' });
     if (isPaused()) {
       drawPauseOverlay(ctx, W, H, strings.paused);
       text(ctx, inputMode.hint(strings, 'resume'), W / 2, H / 2 + H / 10, 22, '#ffffff', 'center', W - 60);
@@ -1225,6 +1249,7 @@ function start() {
   let last = performance.now();
   const frameLoop = (now) => {
     reduced = reducedMotion();
+    setArtScale(fitCanvas(canvas, ctx)); // sharp backing store, logical 960x540 from here on
     sceneCache.beginFrame(); // at most one scene is baked per frame
     const dt = Math.min(MAX_DT, (now - last) / 1000);
     last = now;
