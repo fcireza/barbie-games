@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { TRACK, LAPS, createGame, choose, startRace, step, aiInput, isPaused, setPaused, feedbackEvents, driftLevel, project } from '../src/game/kart-racer/logic.js';
 import { es, en } from '../src/game/kart-racer/strings.js';
 import { hintFor } from '../src/game/input-mode.js';
+import { TRACKS, trackById } from '../src/game/kart-racer/tracks.js';
+import { readBest, writeBest } from '../src/game/kart-racer/main.js';
 
 const GO = { throttle: 1, steer: 0 };
 const start = (patch = {}, seed = 7) => startRace(choose(createGame({ seed }), patch));
@@ -98,7 +100,7 @@ test('driving the loop counts laps and finishes after LAPS laps with a place and
   // Two laps of the 600-unit loop take about 34 s at the top speed (34 u/s); three real laps take over 45 s.
   assert.ok(s.race.result.time > 45 && s.race.result.time < 190);
   assert.equal(s.race.result.place, 1);
-  assert.equal(s.best.trial, s.race.result.time);
+  assert.equal(s.best.trial.meadow, s.race.result.time);
 });
 
 test('the race starts on lap 1: the grid sits just past the start line, so the first crossing is the end of lap 1', () => {
@@ -317,4 +319,59 @@ test('rivals never drift, and drift state stays plain and pure', () => {
   const n1 = step(d, DRIFT, 0.05);
   assert.deepEqual(d, copy);
   assert.deepEqual(step(d, DRIFT, 0.05), n1);
+});
+
+// ---- Tracks and per-track best times ----
+const store = (value) => {
+  const data = new Map(value === undefined ? [] : [['kart-racer-best', value]]);
+  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), data };
+};
+const NONE = { race: { meadow: null, beach: null, night: null }, trial: { meadow: null, beach: null, night: null } };
+
+test('the select screen starts on the meadow, picks a track and rejects unknown ones', () => {
+  const g = createGame({ seed: 1 });
+  assert.equal(g.trackId, 'meadow');
+  assert.equal(choose(g, { trackId: 'night' }).trackId, 'night');
+  assert.equal(choose(choose(g, { trackId: 'beach' }), { mode: 'trial' }).trackId, 'beach');
+  assert.throws(() => choose(g, { trackId: 'x' }), /unknown track "x"/);
+  assert.equal(TRACK, trackById('meadow').track);
+});
+
+test('a race freezes its track, places boxes on it and finishes there with its own best time', () => {
+  const g = choose(createGame({ seed: 4 }), { trackId: 'beach' });
+  let s = startRace(g);
+  assert.equal(s.race.trackId, 'beach');
+  const { points, width } = trackById('beach').track;
+  assert.ok(s.race.boxes.every((b) => points.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < width / 2 + 1)));
+  assert.ok(s.race.karts.every((k) => Math.abs(project(k.x, k.z, trackById('beach').track).lateral) < 5));
+  s = run(startRace(choose(createGame({ seed: 4 }), { trackId: 'beach', mode: 'trial' })), 200, bot);
+  assert.equal(s.status, 'finished');
+  assert.equal(s.best.trial.beach, s.race.result.time);
+  assert.equal(s.best.trial.meadow, null);
+  assert.equal(s.best.race.beach, null);
+});
+
+test('createGame takes per-track best times and ignores missing ones', () => {
+  assert.deepEqual(createGame({}).best, NONE);
+  const g = createGame({ best: { race: { beach: 80 }, trial: { night: 50.5 } } });
+  assert.deepEqual(g.best, { race: { meadow: null, beach: 80, night: null }, trial: { meadow: null, beach: null, night: 50.5 } });
+});
+
+test('readBest reads the per-track shape, migrates the old flat one to the meadow and nulls the rest', () => {
+  assert.deepEqual(readBest(store(JSON.stringify({ race: { beach: 80, night: 'x' }, trial: { meadow: 41.5 } }))), { race: { meadow: null, beach: 80, night: null }, trial: { meadow: 41.5, beach: null, night: null } });
+  assert.deepEqual(readBest(store(JSON.stringify({ race: 61.2, trial: 44 }))), { race: { meadow: 61.2, beach: null, night: null }, trial: { meadow: 44, beach: null, night: null } });
+  assert.deepEqual(readBest(store(JSON.stringify({ race: -3, trial: 'fast' }))), NONE);
+  for (const bad of ['not json', 'null', '7', undefined]) assert.deepEqual(readBest(store(bad)), NONE);
+  assert.deepEqual(readBest(null), NONE);
+  assert.deepEqual(readBest({ getItem: () => { throw new Error('blocked'); } }), NONE);
+});
+
+test('writeBest saves under the shared key, round-trips, and survives blocked storage', () => {
+  const st = store();
+  const best = { race: { meadow: 70, beach: null, night: 55 }, trial: { meadow: null, beach: 61, night: null } };
+  writeBest(st, best);
+  assert.equal(JSON.parse(st.data.get('kart-racer-best')).race.night, 55);
+  assert.deepEqual(readBest(st), best);
+  assert.doesNotThrow(() => writeBest({ setItem: () => { throw new Error('blocked'); } }, best));
+  assert.doesNotThrow(() => writeBest(null, best));
 });

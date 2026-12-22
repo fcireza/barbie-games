@@ -1,16 +1,16 @@
 // Kart Racer 3D view: builds the three.js scene from the rules' state. The vehicle model (`shape`) and the
 // racer palette come from the factories; nothing here changes the rules. `T` is the three.js module,
 // passed in so this file stays importable in Node.
-import { TRACK } from './logic.js';
+import { trackById } from './tracks.js';
 
 const hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // A flat strip between two lateral offsets of the centre line, one colour per quad.
-function ribbon(T, from, to, y, colorAt) {
+function ribbon(T, track, from, to, y, colorAt) {
   const pos = [];
   const col = [];
-  const pts = TRACK.points;
+  const pts = track.points;
   const n = pts.length;
   for (let i = 0; i < n; i += 1) {
     const a = pts[i];
@@ -27,46 +27,118 @@ function ribbon(T, from, to, y, colorAt) {
   return new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
 }
 
-function buildTrack(T, scene) {
-  const w = TRACK.width / 2;
-  const ground = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshLambertMaterial({ color: 0x78d46f }));
+const dot = (T, group, geo, color, x, y, z, rot) => {
+  const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color }));
+  m.position.set(x, y, z);
+  if (rot) m.rotation.set(...rot);
+  group.add(m);
+  return m;
+};
+
+function tree(T, i) {
+  const g = new T.Group();
+  dot(T, g, new T.CylinderGeometry(0.5, 0.7, 3), 0x8a5a3c, 0, 1.5, 0);
+  dot(T, g, new T.ConeGeometry(2.4, 5.5, 8), 0x2f9e5b, 0, 5, 0);
+  g.scale.setScalar(0.8 + hash(i + 900) * 0.8);
+  return g;
+}
+
+// A palm: a trunk bent along a curve, topped by a ring of drooping fronds.
+function palm(T, i) {
+  const g = new T.Group();
+  const lean = (hash(i + 40) - 0.5) * 5;
+  const curve = new T.CatmullRomCurve3([new T.Vector3(0, 0, 0), new T.Vector3(lean * 0.2, 3, 0), new T.Vector3(lean * 0.7, 6, 0), new T.Vector3(lean * 1.2, 8.5, 0)]);
+  g.add(new T.Mesh(new T.TubeGeometry(curve, 8, 0.45, 6), new T.MeshLambertMaterial({ color: 0xb98a55 })));
+  const top = curve.getPoint(1);
+  for (let f = 0; f < 6; f += 1) {
+    const a = (f / 6) * Math.PI * 2;
+    const frond = dot(T, g, new T.ConeGeometry(0.7, 4.2, 4), 0x2fb35b, top.x + Math.cos(a) * 1.7, top.y - 0.4, Math.sin(a) * 1.7, [Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15]);
+    frond.scale.set(1, 1, 0.35);
+  }
+  dot(T, g, new T.SphereGeometry(0.45, 8, 6), 0x6b4a2b, top.x, top.y - 0.3, 0);
+  g.scale.setScalar(0.85 + hash(i + 900) * 0.5);
+  return g;
+}
+
+// A lamp post: pole, arm and a glowing sphere (unlit, so it stays bright in the dark).
+function lamp(T) {
+  const g = new T.Group();
+  dot(T, g, new T.CylinderGeometry(0.25, 0.35, 8, 6), 0x555566, 0, 4, 0);
+  dot(T, g, new T.BoxGeometry(0.2, 0.2, 2.2), 0x555566, 0, 8, 1.1);
+  const bulb = new T.Mesh(new T.SphereGeometry(0.75, 10, 8), new T.MeshBasicMaterial({ color: 0xfff1a8 }));
+  bulb.position.set(0, 7.8, 2.2);
+  g.add(bulb);
+  return g;
+}
+
+function stars(T) {
+  const pos = [];
+  for (let i = 0; i < 260; i += 1) {
+    const a = hash(i) * Math.PI * 2;
+    const e = 0.15 + hash(i + 700) * 1.2;
+    pos.push(Math.cos(a) * Math.cos(e) * 440, Math.sin(e) * 440, Math.sin(a) * Math.cos(e) * 440);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  return new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false }));
+}
+
+// Everything that depends on the track, in one group so it can be swapped and disposed as a whole.
+function buildTrack(T, def) {
+  const group = new T.Group();
+  const { track, look } = def;
+  const w = track.width / 2;
+  const ground = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshLambertMaterial({ color: look.ground }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.1;
-  scene.add(ground);
-  scene.add(ribbon(T, -w, w, 0, () => 0x5b5b6b));
-  scene.add(ribbon(T, -0.3, 0.3, 0.02, (i) => (i % 2 ? 0xffffff : 0x5b5b6b)));
-  for (const side of [-1, 1]) scene.add(ribbon(T, side * w, side * (w + 1.6), 0.03, (i) => (Math.floor(i / 2) % 2 ? 0xff3b6b : 0xffffff)));
+  group.add(ground);
+  if (def.scenery === 'palms') group.add(ribbon(T, track, -w - 12, w + 12, -0.02, () => 0xf3e2a9)); // a sandy shore around the road
+  group.add(ribbon(T, track, -w, w, 0, () => look.road));
+  group.add(ribbon(T, track, -0.3, 0.3, 0.02, (i) => (i % 2 ? 0xffffff : look.road)));
+  for (const side of [-1, 1]) group.add(ribbon(T, track, side * w, side * (w + 1.6), 0.03, (i) => (Math.floor(i / 2) % 2 ? look.curbA : look.curbB)));
   // Start line: a checkered strip across the road at sample 0.
-  const p = TRACK.points[0];
+  const p = track.points[0];
   const cv = document.createElement('canvas');
   cv.width = 64; cv.height = 8;
   const c = cv.getContext('2d');
   for (let i = 0; i < 16; i += 1) for (let j = 0; j < 2; j += 1) { c.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c.fillRect(i * 4, j * 4, 4, 4); }
   const tex = new T.CanvasTexture(cv);
   tex.magFilter = T.NearestFilter;
-  const line = new T.Mesh(new T.PlaneGeometry(TRACK.width, 3), new T.MeshLambertMaterial({ map: tex }));
+  const line = new T.Mesh(new T.PlaneGeometry(track.width, 3), new T.MeshLambertMaterial({ map: tex }));
   line.rotation.order = 'YXZ'; // flatten first (X), then turn so its width runs along the road's lateral axis (Y)
   line.rotation.set(-Math.PI / 2, Math.atan2(-p.nz, p.nx), 0);
   line.position.set(p.x, 0.05, p.z);
-  scene.add(line);
-  // Trees (deterministic), kept off the road.
-  const trunk = new T.MeshLambertMaterial({ color: 0x8a5a3c });
-  const leaf = new T.MeshLambertMaterial({ color: 0x2f9e5b });
-  for (let i = 0; i < 90; i += 1) {
-    const x = (hash(i) * 2 - 1) * 260;
-    const z = (hash(i + 500) * 2 - 1) * 220;
-    if (TRACK.points.some((q) => Math.hypot(q.x - x, q.z - z) < TRACK.width + 4)) continue;
-    const tree = new T.Group();
-    const t = new T.Mesh(new T.CylinderGeometry(0.5, 0.7, 3), trunk);
-    t.position.y = 1.5;
-    const top = new T.Mesh(new T.ConeGeometry(2.4, 5.5, 8), leaf);
-    top.position.y = 5;
-    tree.add(t, top);
-    tree.position.set(x, 0, z);
-    tree.scale.setScalar(0.8 + hash(i + 900) * 0.8);
-    scene.add(tree);
+  group.add(line);
+  // Scenery (deterministic), kept off the road.
+  if (def.scenery === 'trees') {
+    for (let i = 0; i < 90; i += 1) {
+      const x = (hash(i) * 2 - 1) * 260;
+      const z = (hash(i + 500) * 2 - 1) * 220;
+      if (track.points.some((q) => Math.hypot(q.x - x, q.z - z) < track.width + 4)) continue;
+      const t = tree(T, i);
+      t.position.set(x, 0, z);
+      group.add(t);
+    }
+  } else {
+    const every = def.scenery === 'palms' ? 5 : 11;
+    track.points.forEach((q, i) => {
+      if (i % every !== 0) return;
+      const side = (i / every) % 2 ? 1 : -1;
+      const off = def.scenery === 'palms' ? w + 4 + hash(i) * 5 : w + 3;
+      const m = def.scenery === 'palms' ? palm(T, i) : lamp(T);
+      m.position.set(q.x + q.nx * side * off, 0, q.z + q.nz * side * off);
+      if (def.scenery === 'lamps') m.rotation.y = Math.atan2(-side * q.nx, -side * q.nz); // the arm reaches over the road
+      group.add(m);
+    });
   }
+  if (def.scenery === 'lamps') group.add(stars(T));
+  return group;
 }
+
+const disposeTree = (obj) => obj.traverse((o) => {
+  o.geometry?.dispose();
+  for (const m of [].concat(o.material ?? [])) { m.map?.dispose(); m.dispose(); }
+});
 
 function buildKart(T, k, isPlayer) {
   const g = new T.Group();
@@ -112,13 +184,31 @@ export function createWorld(T, canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   renderer.setSize(canvas.width, canvas.height, false);
   const scene = new T.Scene();
-  scene.background = new T.Color(0x9bdcff);
-  scene.fog = new T.Fog(0x9bdcff, 90, 330);
-  scene.add(new T.HemisphereLight(0xffffff, 0x88aa77, 1.5));
+  scene.fog = new T.Fog(0xffffff, 90, 330);
+  const hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1.5);
   const sun = new T.DirectionalLight(0xffffff, 1.6);
   sun.position.set(60, 100, 30);
-  scene.add(sun);
-  buildTrack(T, scene);
+  scene.add(hemi, sun);
+  let trackMeshes = null;
+  let shownTrack = null;
+  // Swap the track group, the sky, the fog and the light to the race's track (the old meshes are disposed).
+  const showTrack = (id) => {
+    const def = trackById(id);
+    const night = def.scenery === 'lamps';
+    if (trackMeshes) { scene.remove(trackMeshes); disposeTree(trackMeshes); }
+    trackMeshes = buildTrack(T, def);
+    scene.add(trackMeshes);
+    scene.background = new T.Color(def.look.sky);
+    scene.fog.color.set(def.look.fog);
+    scene.fog.near = night ? 40 : 90;
+    scene.fog.far = night ? 230 : 330;
+    hemi.color.set(def.look.sky);
+    hemi.groundColor.set(def.look.ambient);
+    hemi.intensity = night ? 1.9 : 1.5;
+    sun.color.set(def.look.sun);
+    sun.intensity = night ? 1.3 : 1.6;
+    shownTrack = id;
+  };
   const camera = new T.PerspectiveCamera(62, canvas.width / canvas.height, 0.5, 500);
   const state = { signature: '', karts: new Map(), group: new T.Group(), boxes: [], shells: [], obstacles: [], camHeading: 0, fov: 62 };
   scene.add(state.group);
@@ -136,6 +226,7 @@ export function createWorld(T, canvas) {
     // Draw the state. `reduced` keeps the camera from kicking; dt is real seconds since the last frame.
     render(s, time, dt, reduced) {
       const r = s.race;
+      if (r.trackId !== shownTrack) showTrack(r.trackId);
       const sig = r.karts.map((k) => `${k.racerId}:${k.vehicle.type}`).join();
       if (sig !== state.signature) {
         for (const m of state.karts.values()) state.group.remove(m);

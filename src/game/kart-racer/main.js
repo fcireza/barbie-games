@@ -1,6 +1,7 @@
 // Kart Racer: input, HUD and select screen on the page's 2D canvas; the 3D view (three.js, rendered off screen
 // and copied onto it) lives in world.js and the rules in logic.js. Text comes from data-strings on #game.
-import { createGame, choose, startRace, step, isPaused, setPaused, feedbackEvents, driftLevel, formatTime, TRACK, LAPS, MODES } from './logic.js';
+import { createGame, choose, startRace, step, isPaused, setPaused, feedbackEvents, driftLevel, formatTime, LAPS, MODES } from './logic.js';
+import { TRACKS, trackById } from './tracks.js';
 import { createAudio, soundsFor, readMuted, writeMuted } from './audio.js';
 import { racers } from './racers.js';
 import { createWorld } from './world.js';
@@ -21,15 +22,21 @@ const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntr
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
-// Best times by mode ({race, trial}, seconds); anything unreadable counts as "no time yet".
+// Best times by mode and track ({race: {meadow, beach, night}, trial: {...}}, seconds); anything unreadable counts as
+// "no time yet". The old flat shape ({race, trial}) belonged to the only track then, the meadow.
 export function readBest(storage) {
+  const ok = (v) => (Number.isFinite(v) && v > 0 ? v : null);
+  let raw = null;
   try {
-    const raw = JSON.parse(storage?.getItem(BEST_KEY) ?? 'null');
-    const ok = (v) => (Number.isFinite(v) && v > 0 ? v : null);
-    return { race: ok(raw?.race), trial: ok(raw?.trial) };
+    raw = JSON.parse(storage?.getItem(BEST_KEY) ?? 'null');
   } catch {
-    return { race: null, trial: null };
+    raw = null;
   }
+  const times = (mode) => {
+    const v = raw?.[mode];
+    return Object.fromEntries(TRACKS.map((t) => [t.id, ok(v !== null && typeof v === 'object' ? v[t.id] : t.id === 'meadow' ? v : null)]));
+  };
+  return { race: times('race'), trial: times('trial') };
 }
 export function writeBest(storage, best) {
   try {
@@ -39,9 +46,10 @@ export function writeBest(storage, best) {
   }
 }
 
-// Select screen hit boxes: two racer cards, the vehicle cards, the mode toggle and the start button.
-const RACER_CARDS = [0, 1].map((i) => ({ x: 60 + i * 450, y: 100, w: 390, h: 150 }));
-const VEHICLE_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 280, w: 270, h: 130 }));
+// Select screen hit boxes: two racer cards, the vehicle cards, the track cards, the mode toggle and the start button.
+const RACER_CARDS = [0, 1].map((i) => ({ x: 60 + i * 450, y: 74, w: 390, h: 106 }));
+const VEHICLE_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 192, w: 270, h: 108 }));
+const TRACK_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 312, w: 270, h: 96 }));
 const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
 const START_BTN = { x: 570, y: 444, w: 330, h: 64 };
 const MUTE_BTN = { x: W / 2 - 22, y: 16, w: 44, h: 44 };
@@ -80,6 +88,20 @@ function drawRacerIcon(ctx, pal, x, y, r, ponytail) {
   ctx.beginPath(); ctx.arc(x, y - r * 0.15, r * 1.05, Math.PI, 0); ctx.fill();
 }
 
+// A loop drawn small into a box, fitted to its bounds.
+function drawOutline(ctx, track, box, color) {
+  const xs = track.points.map((p) => p.x);
+  const zs = track.points.map((p) => p.z);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const sc = Math.min(box.w / (x1 - x0), box.h / (z1 - z0));
+  const ox = box.x + (box.w - (x1 - x0) * sc) / 2;
+  const oy = box.y + (box.h - (z1 - z0) * sc) / 2;
+  ctx.beginPath();
+  track.points.forEach((p, i) => { const x = ox + (p.x - x0) * sc; const y = oy + (p.z - z0) * sc; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+  ctx.closePath();
+  ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.stroke();
+}
+
 function drawSelect(ctx, s, strings, lg) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#ffd0e6'); g.addColorStop(1, '#bfe3ff');
@@ -90,36 +112,47 @@ function drawSelect(ctx, s, strings, lg) {
     const b = RACER_CARDS[i];
     const on = r.id === s.racerId;
     panel(ctx, b, 'rgba(255,255,255,0.9)', on ? PINK : null);
-    drawRacerIcon(ctx, r.palette, b.x + 90, b.y + 70, 36, r.id === 'barbie');
-    text(ctx, r.name[lg], b.x + 160, b.y + 80, 38, INK, 'left', 210);
-    text(ctx, strings.racer, b.x + 160, b.y + 112, 20, '#7a5a6e', 'left', 210);
+    drawRacerIcon(ctx, r.palette, b.x + 90, b.y + 46, 30, r.id === 'barbie');
+    text(ctx, r.name[lg], b.x + 160, b.y + 58, 36, INK, 'left', 210);
+    text(ctx, strings.racer, b.x + 160, b.y + 88, 20, '#7a5a6e', 'left', 210);
   });
   vehicles.list().forEach((v, i) => {
     const b = VEHICLE_CARDS[i];
     const on = v.id === s.vehicleId;
     panel(ctx, b, 'rgba(255,255,255,0.9)', on ? PINK : null);
     ctx.fillStyle = hex(v.model.body);
-    ctx.beginPath(); ctx.roundRect(b.x + 20, b.y + 22, 90, 44, 12); ctx.fill();
-    text(ctx, v.name[lg], b.x + 125, b.y + 52, 28, INK, 'left', 130);
+    ctx.beginPath(); ctx.roundRect(b.x + 20, b.y + 14, 90, 40, 12); ctx.fill();
+    text(ctx, v.name[lg], b.x + 125, b.y + 44, 28, INK, 'left', 130);
     const rows = [[v.stats.topSpeed / 40, '#ff4fa3'], [v.stats.accel / 26, '#35c2ff'], [v.stats.grip / 8, '#7bd66b']];
-    rows.forEach(([f, c], j) => bar(ctx, b.x + 20, b.y + 88 + j * 14, b.w - 40, f, c));
+    rows.forEach(([f, c], j) => bar(ctx, b.x + 20, b.y + 68 + j * 12, b.w - 40, f, c));
+  });
+  TRACKS.forEach((t, i) => {
+    const b = TRACK_CARDS[i];
+    panel(ctx, b, 'rgba(255,255,255,0.9)', t.id === s.trackId ? PINK : null);
+    drawOutline(ctx, t.track, { x: b.x + 14, y: b.y + 12, w: 104, h: 72 }, hex(t.look.curbA));
+    text(ctx, t.name[lg], b.x + 130, b.y + 52, 30, INK, 'left', 130);
+    text(ctx, strings.track, b.x + 130, b.y + 78, 18, '#7a5a6e', 'left', 130);
   });
   panel(ctx, MODE_BTN, 'rgba(255,255,255,0.9)');
   text(ctx, `${strings.mode}: ${strings.modes[s.mode]}`, MODE_BTN.x + MODE_BTN.w / 2, MODE_BTN.y + 34, 24);
   panel(ctx, START_BTN, PINK);
   text(ctx, strings.go, START_BTN.x + START_BTN.w / 2, START_BTN.y + 44, 34, '#fff');
-  const best = s.best[s.mode];
+  const best = s.best[s.mode][s.trackId];
   if (best) text(ctx, `${strings.best}: ${formatTime(best)}`, 225, 530, 18, '#7a5a6e');
-  text(ctx, strings.pickHint, W / 2, 430, 20, '#7a5a6e');
+  text(ctx, strings.pickHint, W / 2, 436, 20, '#7a5a6e');
 }
 
 function drawMinimap(ctx, s) {
   const box = { x: 20, y: 96, w: 150, h: 120 };
-  const sc = Math.min((box.w - 16) / 230, (box.h - 16) / 190);
-  const at = (x, z) => [box.x + box.w / 2 + x * sc + 5 * sc, box.y + box.h / 2 + z * sc - 10 * sc];
+  const track = trackById(s.race.trackId).track;
+  const xs = track.points.map((p) => p.x);
+  const zs = track.points.map((p) => p.z);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const sc = Math.min((box.w - 16) / (x1 - x0), (box.h - 16) / (z1 - z0));
+  const at = (x, z) => [box.x + box.w / 2 + (x - (x0 + x1) / 2) * sc, box.y + box.h / 2 + (z - (z0 + z1) / 2) * sc];
   panel(ctx, box, 'rgba(255,255,255,0.7)');
   ctx.beginPath();
-  TRACK.points.forEach((p, i) => { const [x, y] = at(p.x, p.z); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+  track.points.forEach((p, i) => { const [x, y] = at(p.x, p.z); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
   ctx.closePath();
   ctx.lineWidth = 5; ctx.strokeStyle = '#8a8aa0'; ctx.stroke();
   [...s.race.karts].reverse().forEach((k) => {
@@ -170,7 +203,7 @@ function drawFrame(ctx, s, strings, lg, touch) {
   else if (s.status === 'finished') {
     const { place, time } = s.race.result;
     const lines = s.race.karts.length > 1 ? [`${strings.resultPlace} ${place}/${s.race.karts.length}`] : [];
-    overlay(ctx, strings.finished, [...lines, `${strings.time}: ${formatTime(time)}`, `${strings.best}: ${formatTime(s.best[s.mode])}`], strings.againHint);
+    overlay(ctx, strings.finished, [...lines, `${strings.time}: ${formatTime(time)}`, `${strings.best}: ${formatTime(s.best[s.mode][s.race.trackId])}`], strings.againHint);
   }
 }
 
@@ -225,7 +258,7 @@ async function start() {
     else if (state.status === 'finished') state = choose(state, {});
   };
   const cycle = (list, current, d) => list[(list.findIndex((x) => x === current) + d + list.length) % list.length];
-  const ids = { racer: racers.list().map((r) => r.id), vehicle: vehicles.list().map((v) => v.id) };
+  const ids = { racer: racers.list().map((r) => r.id), vehicle: vehicles.list().map((v) => v.id), track: TRACKS.map((t) => t.id) };
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
@@ -235,7 +268,7 @@ async function start() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
-    if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'm', 'n', 'x', 'shift', 'p', 'escape', 'enter', ' '].includes(k)) return;
+    if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'm', 't', 'n', 'x', 'shift', 'p', 'escape', 'enter', ' '].includes(k)) return;
     e.preventDefault();
     if (e.repeat) return;
     const live = state.status === 'racing' || state.status === 'paused';
@@ -247,6 +280,7 @@ async function start() {
       else if (k === 'arrowright' || k === 'd') state = choose(state, { racerId: cycle(ids.racer, state.racerId, 1) });
       else if (k === 'arrowup' || k === 'w') state = choose(state, { vehicleId: cycle(ids.vehicle, state.vehicleId, -1) });
       else if (k === 'arrowdown' || k === 's') state = choose(state, { vehicleId: cycle(ids.vehicle, state.vehicleId, 1) });
+      else if (k === 't') state = choose(state, { trackId: cycle(ids.track, state.trackId, 1) });
       else if (k === 'm') state = choose(state, { mode: cycle(MODES, state.mode, 1) });
       else if (k === 'enter' || k === ' ') confirm();
     } else if (state.status === 'finished') { if (k === 'enter' || k === ' ') confirm(); }
@@ -265,8 +299,10 @@ async function start() {
     if (state.status === 'select') {
       const ri = RACER_CARDS.findIndex((b) => inside(b, p));
       const vi = VEHICLE_CARDS.findIndex((b) => inside(b, p));
+      const ti = TRACK_CARDS.findIndex((b) => inside(b, p));
       if (ri >= 0) state = choose(state, { racerId: ids.racer[ri] });
       else if (vi >= 0) state = choose(state, { vehicleId: ids.vehicle[vi] });
+      else if (ti >= 0) state = choose(state, { trackId: ids.track[ti] });
       else if (inside(MODE_BTN, p)) state = choose(state, { mode: cycle(MODES, state.mode, 1) });
       else if (inside(START_BTN, p)) confirm();
     } else if (state.status === 'racing') {
@@ -320,7 +356,9 @@ async function start() {
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); }
     if (state.status === 'finished' && state.race.result) {
       const saved = readBest(storage);
-      if (state.best[state.mode] !== saved[state.mode]) writeBest(storage, { ...saved, [state.mode]: state.best[state.mode] });
+      const { mode } = state;
+      const { trackId } = state.race;
+      if (state.best[mode][trackId] !== saved[mode][trackId]) writeBest(storage, { ...saved, [mode]: { ...saved[mode], [trackId]: state.best[mode][trackId] } });
     }
     ctx.clearRect(0, 0, W, H);
     if (state.status !== 'select') {

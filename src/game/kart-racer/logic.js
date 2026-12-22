@@ -2,6 +2,7 @@
 // step() never mutates its input and all randomness comes from state.seed, so a race replays exactly.
 import { racers } from './racers.js';
 import { vehicles } from './vehicles.js';
+import { TRACKS, trackById } from './tracks.js';
 
 export const LAPS = 3;
 export const COUNTDOWN = 3;
@@ -15,59 +16,32 @@ const RIVAL_SKILL = [0.93, 0.88, 0.97];
 const DRIFT_START = 0.6; // fraction of top speed needed to start a drift
 const DRIFT_END = 0.4; // below this fraction the drift ends
 const DRIFT_TURN = 1.35;
-const GRID_START = 12; // track sample of the front row
+const GRID_START = 44; // distance along the lap of the front row
+const GRID_ROW = 7.5; // distance between grid rows
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-// ---- Track: a closed Catmull-Rom loop sampled into points with cumulative distance `s` ----
-const CONTROL = [[0, -70], [70, -70], [110, -30], [90, 20], [40, 40], [30, 80], [-30, 90], [-90, 60], [-100, 0], [-60, -40]];
-const PER_SEGMENT = 20;
-
-function buildTrack() {
-  const n = CONTROL.length;
-  const raw = [];
-  for (let i = 0; i < n; i += 1) {
-    const [p0, p1, p2, p3] = [CONTROL[(i + n - 1) % n], CONTROL[i], CONTROL[(i + 1) % n], CONTROL[(i + 2) % n]];
-    for (let j = 0; j < PER_SEGMENT; j += 1) {
-      const t = j / PER_SEGMENT;
-      const at = (k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t ** 3);
-      raw.push({ x: at(0), z: at(1) });
-    }
-  }
-  let s = 0;
-  const points = raw.map((p, i) => {
-    if (i > 0) s += Math.hypot(p.x - raw[i - 1].x, p.z - raw[i - 1].z);
-    return { ...p, s };
-  });
-  const length = s + Math.hypot(raw[0].x - raw.at(-1).x, raw[0].z - raw.at(-1).z);
-  const m = points.length;
-  points.forEach((p, i) => {
-    const a = points[(i + m - 1) % m];
-    const b = points[(i + 1) % m];
-    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    p.tx = (b.x - a.x) / len;
-    p.tz = (b.z - a.z) / len;
-    p.nx = p.tz; // normal: the lateral axis (signed offset from the centre line)
-    p.nz = -p.tx;
-  });
-  return { points, length, width: 20 };
-}
-export const TRACK = buildTrack();
-const N = TRACK.points.length;
+// ---- Tracks live in tracks.js; every rule takes the active track ----
+export const TRACK = trackById('meadow').track;
 
 // Nearest centre-line sample, its signed lateral offset and the distance along the lap.
-export function project(x, z) {
+export function project(x, z, track = TRACK) {
+  const pts = track.points;
   let best = 0;
   let bestD = Infinity;
-  for (let i = 0; i < N; i += 1) {
-    const p = TRACK.points[i];
+  for (let i = 0; i < pts.length; i += 1) {
+    const p = pts[i];
     const d = (p.x - x) ** 2 + (p.z - z) ** 2;
     if (d < bestD) { bestD = d; best = i; }
   }
-  const p = TRACK.points[best];
+  const p = pts[best];
   return { index: best, s: p.s, lateral: (x - p.x) * p.nx + (z - p.z) * p.nz };
 }
+
+// First sample at or past a distance along the lap.
+const indexAt = (track, s) => Math.max(0, track.points.findIndex((p) => p.s >= s));
+const activeTrack = (state) => trackById(state.race?.trackId ?? state.trackId).track;
 
 // ---- Randomness (state.seed advances; the same seed replays the same race) ----
 function random(state) {
@@ -80,22 +54,24 @@ function random(state) {
 
 // ---- Game state machine: select -> racing <-> paused -> finished ----
 export function createGame({ seed = 1, best = {} } = {}) {
-  return { status: 'select', mode: 'race', racerId: racers.list()[0].id, vehicleId: racers.list()[0].defaultVehicle, seed, best: { race: best.race ?? null, trial: best.trial ?? null }, race: null };
+  const bestOf = (mode) => Object.fromEntries(TRACKS.map((t) => [t.id, best[mode]?.[t.id] ?? null]));
+  return { status: 'select', mode: 'race', trackId: TRACKS[0].id, racerId: racers.list()[0].id, vehicleId: racers.list()[0].defaultVehicle, seed, best: { race: bestOf('race'), trial: bestOf('trial') }, race: null };
 }
 
-export function choose(state, { racerId = state.racerId, vehicleId = state.vehicleId, mode = state.mode } = {}) {
+export function choose(state, { racerId = state.racerId, vehicleId = state.vehicleId, mode = state.mode, trackId = state.trackId } = {}) {
   racers.get(racerId);
   vehicles.get(vehicleId);
   if (!MODES.includes(mode)) throw new Error(`unknown mode "${mode}"`);
-  return { ...state, racerId, vehicleId, mode, status: 'select', race: null };
+  trackById(trackId);
+  return { ...state, racerId, vehicleId, mode, trackId, status: 'select', race: null };
 }
 
-function makeKart(id, racerId, vehicleId, slot, extra = {}) {
+function makeKart(track, id, racerId, vehicleId, slot, extra = {}) {
   const racer = racers.create(racerId, vehicleId);
   const row = Math.floor(slot / 2);
   const lat = slot % 2 === 0 ? -3.5 : 3.5;
-  const index = GRID_START - 2 * row; // just past the start line, so the first crossing ends lap 1 (no free lap)
-  const p = TRACK.points[index];
+  const index = indexAt(track, GRID_START - GRID_ROW * row); // just past the start line, so the first crossing ends lap 1 (no free lap)
+  const p = track.points[index];
   return {
     id, racerId, name: racer.name, palette: racer.palette, vehicle: racer.vehicle,
     x: p.x + p.nx * lat, z: p.z + p.nz * lat, heading: Math.atan2(p.tx, p.tz),
@@ -107,17 +83,18 @@ function makeKart(id, racerId, vehicleId, slot, extra = {}) {
 
 export function startRace(state) {
   const trial = state.mode === 'trial';
-  const karts = [makeKart('player', state.racerId, state.vehicleId, trial ? 0 : 2, { player: true })];
+  const track = trackById(state.trackId).track;
+  const karts = [makeKart(track, 'player', state.racerId, state.vehicleId, trial ? 0 : 2, { player: true })];
   if (!trial) {
     const rival = racers.list().find((r) => r.id !== state.racerId).id; // only two characters exist: rivals are the other one
-    [0, 1, 3].forEach((slot, i) => karts.push(makeKart(`rival${i + 1}`, rival, RIVAL_VEHICLES[i], slot, { skill: RIVAL_SKILL[i], lane: (i - 1) * 3 })));
+    [0, 1, 3].forEach((slot, i) => karts.push(makeKart(track, `rival${i + 1}`, rival, RIVAL_VEHICLES[i], slot, { skill: RIVAL_SKILL[i], lane: (i - 1) * 3 })));
   }
   const boxes = [];
   if (!trial) for (const frac of [0.12, 0.35, 0.58, 0.8]) for (const lat of [-5, 0, 5]) {
-    const p = TRACK.points[Math.floor(N * frac)];
+    const p = track.points[indexAt(track, track.length * frac)];
     boxes.push({ x: p.x + p.nx * lat, z: p.z + p.nz * lat, timer: 0 });
   }
-  return { ...state, status: 'racing', race: { karts, boxes, shells: [], obstacles: [], countdown: COUNTDOWN, time: 0, finishCount: 0, result: null } };
+  return { ...state, status: 'racing', race: { trackId: state.trackId, karts, boxes, shells: [], obstacles: [], countdown: COUNTDOWN, time: 0, finishCount: 0, result: null } };
 }
 
 export const isPaused = (state) => state.status === 'paused';
@@ -128,8 +105,10 @@ export function setPaused(state, paused) {
 
 // ---- Rivals: follow the centre line a few samples ahead, use items after holding them a moment ----
 export function aiInput(state, kart) {
-  const look = 5 + Math.floor(Math.max(0, kart.speed) / 7);
-  const t = TRACK.points[(kart.index + look) % N];
+  const track = activeTrack(state);
+  const n = track.points.length;
+  const look = Math.max(1, Math.round((15 + 3 * Math.floor(Math.max(0, kart.speed) / 7)) / (track.length / n))); // 15 units plus 3 per 7 of speed
+  const t = track.points[(kart.index + look) % n];
   const tx = t.x + t.nx * kart.lane;
   const tz = t.z + t.nz * kart.lane;
   const diff = wrap(Math.atan2(tx - kart.x, tz - kart.z) - kart.heading);
@@ -164,13 +143,14 @@ function updateDrift(k, c, dt) {
   if (k.drift !== 0) k.driftCharge += dt;
 }
 
-function driveKart(k, c, dt) {
+function driveKart(k, c, dt, TRACK) {
+  const N = TRACK.points.length;
   const v = k.vehicle.stats;
   k.spin = Math.max(0, k.spin - dt);
   k.boost = Math.max(0, k.boost - dt);
   k.invuln = Math.max(0, k.invuln - dt);
   k.itemHold = k.item ? k.itemHold + dt : 0;
-  k.offTrack = Math.abs(project(k.x, k.z).lateral) > TRACK.width / 2;
+  k.offTrack = Math.abs(project(k.x, k.z, TRACK).lateral) > TRACK.width / 2;
   updateDrift(k, c, dt);
   const cap = v.topSpeed * k.skill * (k.boost > 0 ? 1.5 : 1) * (k.offTrack ? 0.5 : 1);
   if (k.spin > 0) {
@@ -188,7 +168,7 @@ function driveKart(k, c, dt) {
   if (k.speed > cap) k.speed = Math.max(cap, k.speed - 50 * dt);
   k.x += Math.sin(k.heading) * k.speed * dt;
   k.z += Math.cos(k.heading) * k.speed * dt;
-  const pr = project(k.x, k.z);
+  const pr = project(k.x, k.z, TRACK);
   const limit = TRACK.width / 2 + 6;
   if (Math.abs(pr.lateral) > limit) { // a soft wall: back onto the verge, a little speed lost
     const p = TRACK.points[pr.index];
@@ -262,6 +242,7 @@ export function step(state, input = {}, dt = 0) {
   if (state.status !== 'racing') return state;
   const s = structuredClone(state);
   const r = s.race;
+  const track = trackById(r.trackId).track;
   dt = clamp(dt, 0, MAX_DT);
   if (r.countdown > 0) {
     r.countdown = Math.max(0, r.countdown - dt);
@@ -271,7 +252,7 @@ export function step(state, input = {}, dt = 0) {
   for (const k of r.karts) {
     if (k.finished) { k.speed *= Math.max(0, 1 - 2 * dt); k.x += Math.sin(k.heading) * k.speed * dt; k.z += Math.cos(k.heading) * k.speed * dt; continue; }
     const c = k.player ? input : aiInput(s, k);
-    driveKart(k, c, dt);
+    driveKart(k, c, dt, track);
     if (c.item && k.item && k.spin <= 0) useItem(s, k);
   }
   updateWorld(s, dt);
@@ -284,8 +265,8 @@ export function step(state, input = {}, dt = 0) {
   if (me.finished) {
     s.status = 'finished';
     r.result = { place: me.place, time: me.finishTime };
-    const key = s.mode;
-    if (s.mode === 'trial' || me.place === 1) s.best[key] = s.best[key] === null ? me.finishTime : Math.min(s.best[key], me.finishTime);
+    const times = s.best[s.mode];
+    if (s.mode === 'trial' || me.place === 1) times[r.trackId] = times[r.trackId] === null ? me.finishTime : Math.min(times[r.trackId], me.finishTime);
   }
   return s;
 }
