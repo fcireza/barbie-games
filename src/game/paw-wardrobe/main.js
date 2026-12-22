@@ -1,77 +1,42 @@
 // Paw Wardrobe: DOM controls (radio groups, Save, Reset) next to a live canvas preview.
 // Rules and persistence live in logic.js; strings come from data-strings on #game.
-import { mix, ellipse, stops, glow, sparkle, heart } from '../dog.js';
+import { ellipse, sparkle } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, LOOK_OPTIONS, DOGS } from '../look.js';
 import { measureReserve } from '../safe-area.js';
+import { fitCanvas, createBaker, fitLabel, drawMotes } from '../art.js';
+import { paintBoutique, drawLights, drawPopSparks, paintPlate, PODIUM_Y } from './boutique.js';
 import { createWardrobe, effectProgress, popScale, swapAlpha, burstParticle, chipLeft, captionFor, fillDog, POP_SECONDS, SWAP_SECONDS, BURST_SECONDS, BURST_COUNT } from './logic.js';
 
 const W = 960;
 const H = 540;
-const PREVIEW_R = 150; // radius of the preview frame: the dog is fitted to it, whatever its scale
+const PREVIEW_R = 134; // radius of the preview frame: the dog is fitted to it, whatever its scale
+const DOG_Y = PODIUM_Y - PREVIEW_R * 1.1; // the paws rest 1.1 radii below the centre
+const baker = createBaker(); // the boutique and the caption plates at the current backing scale
 const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
 
-// The static layers (gradients, glow, rainbow, meadow, hearts) never change: they are drawn once into this canvas.
-let backdropCache = null;
-function drawStaticBackdrop(ctx) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  stops(g, [[0, '#cfeeff'], [0.6, '#fde4f2'], [1, '#ffd2ea']]);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  glow(ctx, W / 2, H / 2 - 20, 300, [255, 255, 255], 0.7);
-  // pastel rainbow arch behind the dog
-  const bands = ['#ff8fb8', '#ffc58f', '#fff08f', '#a5f0b4', '#9ed8ff', '#c8a8ff'];
-  ctx.lineWidth = 16;
-  bands.forEach((c, i) => {
-    ctx.strokeStyle = mix(c, 0.35);
-    ctx.beginPath();
-    ctx.arc(W / 2, H - 40, 380 - i * 16, Math.PI, 0);
-    ctx.stroke();
-  });
-  // meadow
-  const m = ctx.createLinearGradient(0, H - 90, 0, H);
-  stops(m, [[0, '#c9f2c7'], [1, '#9fdfa8']]);
-  ctx.fillStyle = m;
+// The pup mirrored in the polished podium, faint: only what falls on the stage itself.
+function drawReflection(ctx, dog, look, time) {
+  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(W / 2, H + 40, 560, 130, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ellipse(ctx, W / 2, H - 70, 150, 22, 'rgba(60,30,60,0.12)');
-  heart(ctx, 100, 440, 22, 'rgba(224,33,138,0.5)');
-  heart(ctx, 860, 430, 18, 'rgba(224,33,138,0.4)');
-}
-
-function drawBackdrop(ctx, time, reduced) {
-  if (!backdropCache) {
-    backdropCache = document.createElement('canvas');
-    backdropCache.width = W;
-    backdropCache.height = H;
-    drawStaticBackdrop(backdropCache.getContext('2d'));
-  }
-  ctx.drawImage(backdropCache, 0, 0);
-  const t = reduced ? 0 : time;
-  [[130, 110], [820, 90], [190, 330], [770, 300], [480, 60]].forEach(([x, y], i) => {
-    sparkle(ctx, x, y + Math.sin(t * 2 + i) * 5, 14 + (i % 2) * 6, 'rgba(255,255,255,0.9)');
-  });
+  ctx.ellipse(W / 2, PODIUM_Y - 1, 168, 21, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.globalAlpha *= 0.3;
+  ctx.translate(0, PODIUM_Y * 2);
+  ctx.scale(1, -1);
+  characters.drawFitted(ctx, dog, W / 2, DOG_Y, PREVIEW_R, time, look);
+  ctx.restore();
 }
 
 // Caption of the last change, top centre and clear of the page buttons (`reserve` canvas units at the right).
 function drawChip(ctx, text, reserve) {
   ctx.save();
-  ctx.font = '600 24px system-ui, sans-serif';
-  const w = ctx.measureText(text).width + 40;
+  ctx.font = '700 24px system-ui, sans-serif';
+  const w = Math.ceil(ctx.measureText(text).width) + 56;
   const x = chipLeft(W, w, reserve);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-  ctx.strokeStyle = 'rgba(224, 33, 138, 0.6)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(x, 18, w, 44, 22);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#5a2a4a';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + w / 2, 41);
+  baker.draw(ctx, `plate:${w}`, x, 16, w, 46, (g) => paintPlate(g, w, 46), 20);
+  fitLabel(ctx, text, x + w / 2, 40, 24, '#ffffff');
   ctx.restore();
 }
 
@@ -179,6 +144,8 @@ function start() {
   measure();
   window.addEventListener('resize', () => { measure(); redraw(); });
   document.addEventListener('fullscreenchange', () => { measure(); redraw(); });
+  // the backing store follows the CSS size, also when nothing animates
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { measure(); redraw(); }).observe(canvas);
 
   // Only the preview animation pauses; the option controls stay usable. Nothing animates under reduced motion.
   const pause = () => {
@@ -199,28 +166,35 @@ function start() {
 
   let shown = 0; // the animation time of the last frame, held while paused
   function frame(ms) {
-    const time = motion && motion.matches ? 0 : wardrobe.paused ? shown : ms / 1000;
+    const reduced = motion?.matches === true;
+    const time = reduced ? 0 : wardrobe.paused ? shown : ms / 1000;
     shown = time;
-    drawBackdrop(ctx, time, motion?.matches);
+    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
+    baker.draw(ctx, 'boutique', 0, 0, W, H, (g) => paintBoutique(g, W, H));
+    drawLights(ctx, baker, time);
+    drawMotes(ctx, time, { count: 18, color: '#ffe9b8', size: 1.8, reduced });
     const now = wardrobe.paused ? shown : ms / 1000;
     const swap = effectProgress(fx.swap, now, SWAP_SECONDS);
     const pop = effectProgress(fx.pop, now, POP_SECONDS);
     const burst = effectProgress(fx.burst, now, BURST_SECONDS);
-    const cy = H / 2 + 30;
+    const look = wardrobe.look;
     ctx.save();
     ctx.globalAlpha = swapAlpha(swap);
+    drawReflection(ctx, wardrobe.dog, look, time);
+    ellipse(ctx, W / 2, PODIUM_Y - 1, 90, 12, 'rgba(70,10,60,0.35)');
     const k = popScale(pop);
-    ctx.translate(W / 2, cy);
+    ctx.translate(W / 2, PODIUM_Y);
     ctx.scale(k, k);
-    ctx.translate(-W / 2, -cy);
-    characters.drawFitted(ctx, wardrobe.dog, W / 2, cy, PREVIEW_R, time, wardrobe.look);
+    ctx.translate(-W / 2, -PODIUM_Y);
+    characters.drawFitted(ctx, wardrobe.dog, W / 2, DOG_Y, PREVIEW_R, time, look);
     ctx.restore();
+    drawPopSparks(ctx, W / 2, DOG_Y, pop ?? swap);
     if (burst !== null) {
       ctx.save();
       for (let i = 0; i < BURST_COUNT; i++) {
         const p = burstParticle(i, burst);
         ctx.globalAlpha = p.alpha;
-        sparkle(ctx, W / 2 + p.x, cy - 40 + p.y, p.size, i % 2 ? '#ffd84a' : '#ffffff');
+        sparkle(ctx, W / 2 + p.x, DOG_Y - 30 + p.y, p.size, i % 2 ? '#ffd84a' : '#ffffff');
       }
       ctx.restore();
     }
