@@ -15,9 +15,10 @@ Slug `kart-racer`, tenth original game.
 - [x] T1 (S2,S4,S5) vehicle + racer factories with tests. Commit: 45afa02
 - [x] T2 (S6) pure race logic: track, physics, laps, AI, items, time trial, with tests. Commit: 5bd88bc
 - [x] T3 (S3) vendor three.js and render/play slice (main.js, world.js, strings). Commit: eb11b28
-- [x] T4 (S7) register game, cover, README, site tests (cover is a placeholder until T5). Commit: pending
-- [ ] T5 verify build + tests + real browser launch
+- [x] T4 (S7) register game, cover, README, site tests (cover is a placeholder until T5). Commit: 70beeec
+- [x] T5 verify build + tests + real browser launch (Chrome headless via CDP: select, countdown, race, steer, item pickup, pause; 0 page errors; found and fixed a free first lap and an overlapping HUD). Commit: pending
 
 ## Log
 - L1: usando la skill game* prepara una rama con un juego estilo mario kart con dos personaje solamente, aplica un factory para los vehiculos, y otro para los personajes
 - L2: three.js 3D real; Barbie y Ken; 3 tipos y cada personaje elige; alcance: "Las tres opciones"
+- L3: Slice note: the branch diff is ~5.6k lines because src/game/vendor/three/ holds the minified three.js r188 (~775 KB); authored code is about 1.1k lines.

@@ -12,6 +12,7 @@ const SPIN_TIME = 1.1;
 const ITEMS = ['turbo', 'shell', 'banana'];
 const RIVAL_VEHICLES = ['kart', 'bike', 'float'];
 const RIVAL_SKILL = [0.93, 0.88, 0.97];
+const GRID_START = 12; // track sample of the front row
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -90,11 +91,12 @@ function makeKart(id, racerId, vehicleId, slot, extra = {}) {
   const racer = racers.create(racerId, vehicleId);
   const row = Math.floor(slot / 2);
   const lat = slot % 2 === 0 ? -3.5 : 3.5;
-  const p = TRACK.points[N - 2 - 2 * row];
+  const index = GRID_START - 2 * row; // just past the start line, so the first crossing ends lap 1 (no free lap)
+  const p = TRACK.points[index];
   return {
     id, racerId, name: racer.name, palette: racer.palette, vehicle: racer.vehicle,
     x: p.x + p.nx * lat, z: p.z + p.nz * lat, heading: Math.atan2(p.tx, p.tz),
-    speed: 0, lap: 0, index: N - 2 - 2 * row, s: p.s, progress: p.s - TRACK.length, place: 1,
+    speed: 0, lap: 0, index, s: p.s, progress: p.s, place: 1,
     boost: 0, spin: 0, invuln: 0, item: null, itemHold: 0, offTrack: false,
     finished: false, finishTime: null, skill: 1, lane: 0, ...extra,
   };
@@ -179,7 +181,7 @@ function driveKart(k, c, dt) {
   else if (k.index < N * 0.25 && pr.index > N * 0.75) k.lap = Math.max(0, k.lap - 1);
   k.index = pr.index;
   k.s = pr.s;
-  k.progress = k.lap * TRACK.length + (k.lap === 0 && pr.index > N / 2 ? pr.s - TRACK.length : pr.s);
+  k.progress = k.lap * TRACK.length + pr.s;
 }
 
 function useItem(s, k) {

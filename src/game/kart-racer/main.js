@@ -43,7 +43,7 @@ const RACER_CARDS = [0, 1].map((i) => ({ x: 60 + i * 450, y: 100, w: 390, h: 150
 const VEHICLE_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 280, w: 270, h: 130 }));
 const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
 const START_BTN = { x: 570, y: 444, w: 330, h: 64 };
-const ITEM_BTN = { x: W / 2 - 40, y: H - 100, w: 80, h: 80 };
+const ITEM_BTN = { x: W / 2 - 40, y: H - 130, w: 80, h: 80 };
 const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
 function text(ctx, str, x, y, size, fill = INK, align = 'center', maxW = W - 80) {
@@ -130,15 +130,15 @@ function drawMinimap(ctx, s) {
 function drawHud(ctx, s, strings, touch) {
   const r = s.race;
   const me = r.karts[0];
-  const hudPanel = { x: 20, y: 16, w: 240, h: 70 };
+  const hudPanel = { x: 20, y: 16, w: 300, h: 70 };
   panel(ctx, hudPanel, 'rgba(255,255,255,0.8)');
   text(ctx, `${strings.lap} ${Math.min(me.lap + 1, LAPS)}/${LAPS}`, 36, 48, 28, INK, 'left', 130);
   if (r.karts.length > 1) text(ctx, `${strings.place} ${me.place}/${r.karts.length}`, 36, 76, 22, PINK, 'left', 150);
-  text(ctx, formatTime(r.time), 244, 56, 26, INK, 'right', 100);
+  text(ctx, formatTime(r.time), 304, 58, 28, INK, 'right', 130);
   drawMinimap(ctx, s);
-  bar(ctx, 20, H - 28, 180, me.speed / (me.vehicle.stats.topSpeed * 1.5), me.boost > 0 ? '#ffb000' : '#ff4fa3');
+  bar(ctx, 20, H - 56, 180, me.speed / (me.vehicle.stats.topSpeed * 1.5), me.boost > 0 ? '#ffb000' : '#ff4fa3');
   if (r.boxes.length) {
-    const b = touch ? ITEM_BTN : { x: W - 120, y: H - 120, w: 96, h: 96 };
+    const b = touch ? ITEM_BTN : { x: W - 120, y: H - 150, w: 96, h: 96 };
     panel(ctx, b, 'rgba(255,255,255,0.85)', me.item ? PINK : null);
     text(ctx, me.item ? strings.items[me.item] : strings.noItem, b.x + b.w / 2, b.y + b.h / 2 + 7, me.item ? 18 : 14, INK, 'center', b.w - 8);
   }

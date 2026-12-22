@@ -95,9 +95,16 @@ test('driving the loop counts laps and finishes after LAPS laps with a place and
   s = run(s, 200, bot);
   assert.equal(s.status, 'finished');
   assert.equal(player(s).lap, LAPS);
-  assert.ok(s.race.result.time > 20 && s.race.result.time < 190);
+  // Two laps of the 600-unit loop take about 34 s at the top speed (34 u/s); three real laps take over 45 s.
+  assert.ok(s.race.result.time > 45 && s.race.result.time < 190);
   assert.equal(s.race.result.place, 1);
   assert.equal(s.best.trial, s.race.result.time);
+});
+
+test('the race starts on lap 1: the grid sits just past the start line, so the first crossing is the end of lap 1', () => {
+  const s = run(start({ mode: 'trial' }), 8, bot);
+  assert.equal(player(s).lap, 0);
+  assert.ok(start().race.karts.every((k) => k.lap === 0 && k.progress >= 0));
 });
 
 test('driving backwards across the line does not count a lap', () => {
