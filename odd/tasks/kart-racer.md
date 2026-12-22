@@ -36,3 +36,4 @@ Slug `kart-racer`, tenth original game.
 - L4: pideme todos los accesos, voy a descansar. quiero tener una version similar a mario kart funcional
 - L5: answers: local commits only; Overdrive (16 passes); CC0/public-domain assets allowed; Chrome headless+server, /tmp, pnpm dev deps, subagents granted.
 - L6: Decision: the 3D drivers are modelled in code, so they are original characters (Lumi, Tao) instead of Barbie and Ken; one data change in racers.js to revisit.
+- L7: Final independent verification passed (all S met). Open gaps: real finish + podium in a browser, touch/gamepad device test, audio by ear.
