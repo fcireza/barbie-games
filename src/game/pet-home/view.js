@@ -10,8 +10,15 @@
 //       bar), hint (the line under the panel), status (name, stage, mood), stage, floorY, object (the room's ball, bowl, sponge or
 //       lamp, a control), pet { r, home, near, feetY, rect } (home = where it stands, near = next to the object, rect = its hit
 //       box at home), reset ('Adoptar otra perrita'), toast (the message line beside it)
-//   controlsOf(layout) -> [{ id, x, y, w, h }] every tappable control in focus order; hitTarget(layout, point, petX) -> id | 'pet' | null
-//   petRect(layout, x) -> the pet's hit box when it stands at x
+//   controlsOf(layout) -> [{ id, x, y, w, h }] every tappable control in focus order; hitTarget(layout, point, petX, petY) -> id | 'pet' |
+//       null (petX, petY: where her paws are NOW: she walks, so the hit box follows her; both default to her home)
+//   petRect(layout, x, feetY) -> the pet's hit box when her paws are at (x, feetY)
+//   floorRect(layout) -> { x, y, w, h }: the canvas rectangle her PAWS may stand on (behavior.js walks inside it, normalized 0..1):
+//       between the object's side and the far wall (her whole body stays on the stage), as deep as the head still clears the status
+//       plate (at most half a pet radius); disjoint from the bar, the panel, the hint, the status plate and the bottom row;
+//       its bottom edge is the front line (pet.feetY), so (home.x, 1) is where she always stood
+//   floorSpots(layout) -> the normalized places she waits at: { home, bowl, ball, sponge, lamp } (an object not in this room: null;
+//       sponge is the tub spot: in the Baño she stays in the tub); toFloor(rect, point) / fromFloor(rect, n): canvas <-> normalized
 //   needTier(value) -> 'ok' (>= 60) | 'pronto' (31..59) | 'warn' (<= 30); barFill(value); warnPulse(t, reduced)
 //   roomTier(room, needs) -> the worst tier of the needs that live in the room (Sala: play and love, Cocina: food, Baño: clean,
 //       Dormitorio: sleep): the attention dot of the room button; wantsRoom(intent) -> the room a need is looked after in
@@ -195,11 +202,12 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   const restX0 = stage.x + (kitchen ? objS + GAP : 0);
   const restX1 = stage.x + stage.w - (kitchen ? 0 : objS + GAP);
   const feetY = floorY - 6;
-  const r = clamp(Math.min((feetY - (status.y + status.h + 6)) / 2.45, (restX1 - restX0) / 1.9, 130), 20, 130);
+  // (the width bound leaves room to walk: a pet that fills the whole resting width could not take a step)
+  const r = clamp(Math.min((feetY - (status.y + status.h + 6)) / 2.45, (restX1 - restX0) / 2.4, 130), 20, 130);
   const half = 0.95 * r;
   const home = (restX0 + restX1) / 2;
   const near = kitchen ? restX0 + half : restX1 - half;
-  const pet = { r, home, near, feetY, rect: { x: home - half, y: feetY - 2.3 * r, w: 2 * half, h: 2.35 * r } };
+  const pet = { r, home, near, feetY, walk: [restX0 + half, restX1 - half], rect: { x: home - half, y: feetY - 2.3 * r, w: 2 * half, h: 2.35 * r } };
   const reset = { id: 'reset', x: PAD, y: yD, w: RESET_W, h: u };
   const toastX = PAD + RESET_W + 12;
   const toast = { x: toastX, y: yD, w: R - toastX, h: u };
@@ -208,15 +216,39 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
 
 const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
 export const controlsOf = (l) => [...l.rooms.map(rect), rect(l.object), rect(l.reset)];
-export const petRect = (l, x = l.pet.home) => ({ ...l.pet.rect, x: x - l.pet.rect.w / 2 });
+export const petRect = (l, x = l.pet.home, feetY = l.pet.feetY) => ({ ...l.pet.rect, x: x - l.pet.rect.w / 2, y: l.pet.rect.y + (feetY - l.pet.feetY) });
+
+// Where her paws may stand (see the header): normalized x 0..1 spans `pet.walk`, y 1 is the front line (feetY), y 0 the back.
+export function floorRect(l) {
+  const { r, feetY, walk } = l.pet;
+  const x0 = Math.min(walk[0], walk[1]);
+  const headClear = l.status.y + l.status.h + 6 + 2.3 * r; // the lowest her paws go back so the head clears the status plate
+  const depth = clamp(feetY - headClear, 0, 0.5 * r);
+  return { x: x0, y: feetY - depth, w: Math.max(0, walk[1] - walk[0]), h: depth };
+}
+export const toFloor = (f, p) => ({ x: f.w > 0 ? (p.x - f.x) / f.w : 0.5, y: f.h > 0 ? (p.y - f.y) / f.h : 1 });
+export const fromFloor = (f, n) => ({ x: f.x + n.x * f.w, y: f.y + n.y * f.h });
+// The normalized places she waits at. The bowl, the ball and the lamp are 'near' (next to the object); the tub is 'home'.
+export function floorSpots(l) {
+  const f = floorRect(l);
+  const home = toFloor(f, { x: l.pet.home, y: l.pet.feetY });
+  const near = toFloor(f, { x: l.pet.near, y: l.pet.feetY });
+  return {
+    home,
+    bowl: l.room === 'cocina' ? near : null,
+    ball: l.room === 'sala' ? near : null,
+    sponge: l.room === 'bano' ? home : null,
+    lamp: l.room === 'dormitorio' ? near : null,
+  };
+}
 
 const within = (r, p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-// A control wins over the pet; `petX` is where the pet stands now (it walks to the bowl and the ball).
-export function hitTarget(l, point, petX = l.pet.home) {
+// A control wins over the pet; (petX, petY) is where her paws are now (she walks: the hit box goes with her).
+export function hitTarget(l, point, petX = l.pet.home, petY = l.pet.feetY) {
   if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
   const list = controlsOf(l);
   for (let i = list.length - 1; i >= 0; i -= 1) if (within(list[i], point)) return list[i].id;
-  return within(petRect(l, finite(petX, l.pet.home)), point) ? 'pet' : null;
+  return within(petRect(l, finite(petX, l.pet.home), finite(petY, l.pet.feetY)), point) ? 'pet' : null;
 }
 
 export function moveRoom(room, dir) {

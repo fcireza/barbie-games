@@ -650,8 +650,8 @@ function fakeCanvasMaker(stats) {
 const newStats = () => ({ gradients: 0, calls: [] });
 
 // ---- rig.js ----
-test('rig: the seven poses of the art slot and the stage scales (cachorra 0.78, joven 0.92, adulta 1)', () => {
-  assert.deepEqual(POSES, ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play']);
+test('rig: the poses of the art slot (the seven of the first slice, then walk, beg and rest) and the stage scales (cachorra 0.78, joven 0.92, adulta 1)', () => {
+  assert.deepEqual(POSES, ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest']);
   assert.deepEqual(STAGE_SCALE, { cachorra: 0.78, joven: 0.92, adulta: 1 });
   assert.equal(stageScale('cachorra'), 0.78);
   assert.equal(stageScale('adulta'), 1);
@@ -686,7 +686,7 @@ test('rig: poseTransform is deterministic, finite and every pose keeps its feet 
     assert.deepEqual(a, poseTransform(pose, t));
     for (const k of ['sx', 'sy', 'dx', 'dy', 'rot']) assert.ok(Number.isFinite(a[k]), `${pose} ${k}`);
     assert.ok(a.sx > 0.5 && a.sx < 1.5 && a.sy > 0.5 && a.sy < 1.5, `${pose} scale ${a.sx} ${a.sy}`);
-    assert.ok(a.dy <= 0.0001 || pose === 'sad' || pose === 'sleep', `${pose} never sinks below the floor (dy ${a.dy})`);
+    assert.ok(a.dy <= 0.0001 || pose === 'sad' || pose === 'sleep' || pose === 'rest', `${pose} never sinks below the floor (dy ${a.dy})`);
     assert.ok(a.eyes === 'open' || a.eyes === 'closed');
   }
   assert.deepEqual(poseTransform('nonsense', 1), poseTransform('idle', 1), 'an unknown pose is idle');
@@ -1590,4 +1590,523 @@ test('strings: the new refusals and lines are the ones of the spec', () => {
   assert.equal(S.back, 'Volver');
   assert.equal(SEN.back, 'Back');
   for (const g of [S, SM, SEN]) for (const key of ['hintBano', 'hintBanoTouch', 'hintDormitorio', 'hintDormitorioTouch', 'napStart', 'napWake', 'spongeTip', 'sleeping', 'sleepingMin']) assert.ok(typeof g[key] === 'string' && g[key], key);
+});
+
+// =====================================================================================================================
+// Game-loop pass 1: the pet is ALIVE. behavior.js (pure state machine), view.js floorRect / spots / hit box at her position, rig
+// poses walk, beg and rest, facing and gaze.
+// =====================================================================================================================
+import {
+  createBehavior, stepBehavior, callTo, placeAt, enterRoom, lookAt, poseHint, isSettled, STATES, SEEK, WALK_SPEED, TROT_SPEED,
+  MAX_STEP_DT, ARRIVE_R, SEEK_BELOW, HOLD_S, HOP_S, MIN_WANDER,
+} from '../src/game/pet-home/behavior.js';
+import { floorRect, floorSpots, toFloor, fromFloor, petRect } from '../src/game/pet-home/view.js';
+
+const rngOf = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const FULL = { food: 100, play: 100, sleep: 100, clean: 100, love: 100 };
+const DT = 1 / 60;
+// A behaviour context for a room at the usual layout (ts 44, right 940): the real floor rectangle and the real spots.
+const roomCtx = (room, over = {}) => {
+  const l = layout({ ts: 44, right: 940, bottom: 0, room });
+  return { room, needs: { ...FULL }, asleep: false, busy: false, pointer: null, reduced: false, objects: floorSpots(l), floor: floorRect(l), ...over };
+};
+const isoD = (a, b, ctx) => Math.hypot(a.x - b.x, (a.y - b.y) * (ctx.floor.h / ctx.floor.w));
+// Runs `steps` steps of `dt`; `ctxAt(i, b)` may return a changed context; `each(b, prev, i)` observes every step.
+function simulate(b0, steps, ctxAt, random, each, dt = DT) {
+  let b = b0;
+  for (let i = 0; i < steps; i += 1) {
+    const prev = b;
+    b = stepBehavior(b, dt, typeof ctxAt === 'function' ? ctxAt(i, b) : ctxAt, random);
+    if (each) each(b, prev, i);
+  }
+  return b;
+}
+const MOVING = new Set(['wander', 'seek', 'follow', 'greet', 'sleepSpot']);
+
+// ---- view.js: the floor ----
+test('floorRect: the paws walk inside the stage, clear of the bar, panel, hint, status, bottom row and the room object, at every size', () => {
+  for (const s of SWEEP) {
+    const l = layout(s);
+    const f = floorRect(l);
+    for (const k of ['x', 'y', 'w', 'h']) assert.ok(Number.isFinite(f[k]), `${k} at ${tag(s)}`);
+    assert.ok(f.w >= 0.4 * l.pet.r && f.h >= 0, `a floor to walk on: ${f.w}x${f.h} (r ${l.pet.r}) at ${tag(s)}`);
+    assert.ok(inside(f, s.bottom), `the floor leaves the canvas at ${tag(s)}`);
+    assert.ok(Math.abs(f.y + f.h - l.pet.feetY) < 1e-9, 'the front line is where she always stood');
+    for (const other of [...l.rooms, l.hearts, l.panel, l.hint, l.status, l.reset, l.toast, l.object]) assert.ok(!overlap(f, other), `the floor overlaps ${other.id ?? 'a panel'} at ${tag(s)}`);
+    // the whole body at the four corners: on the stage, under the status plate, clear of everything the player touches
+    for (const nx of [0, 1]) for (const ny of [0, 1]) {
+      const p = fromFloor(f, { x: nx, y: ny });
+      const body = petRect(l, p.x, p.y);
+      assert.ok(body.x >= l.stage.x - 1e-9 && body.x + body.w <= l.stage.x + l.stage.w + 1e-9, `the body leaves the stage at ${tag(s)} corner ${nx},${ny}`);
+      for (const other of [...l.rooms, l.hearts, l.panel, l.hint, l.status, l.reset, l.toast, l.object]) assert.ok(!overlap(body, other), `the body overlaps ${other.id ?? 'a panel'} at ${tag(s)} corner ${nx},${ny}`);
+    }
+  }
+});
+
+test('floorSpots: home is the middle of the front line, the bowl, the ball and the lamp are on the near edge, the tub is home; toFloor and fromFloor round trip', () => {
+  for (const room of ROOMS) {
+    const l = layout({ ts: 44, right: 940, bottom: 0, room });
+    const f = floorRect(l);
+    const sp = floorSpots(l);
+    assert.ok(Math.abs(sp.home.x - 0.5) < 1e-9 && Math.abs(sp.home.y - 1) < 1e-9, room);
+    const object = { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp' }[room];
+    for (const k of ['bowl', 'ball', 'sponge', 'lamp']) assert.equal(sp[k] !== null, k === object, `${k} in ${room}`);
+    if (room === 'bano') assert.deepEqual(sp.sponge, sp.home, 'in the Baño she waits in the tub');
+    else { const near = sp[object]; assert.ok(Math.abs(near.x - (room === 'cocina' ? 0 : 1)) < 1e-9 && Math.abs(near.y - 1) < 1e-9, `${object} spot ${JSON.stringify(near)}`); }
+    const p = { x: f.x + 0.3 * f.w, y: f.y + 0.6 * f.h };
+    const back = fromFloor(f, toFloor(f, p));
+    assert.ok(Math.abs(back.x - p.x) < 1e-9 && Math.abs(back.y - p.y) < 1e-9);
+  }
+  assert.deepEqual(toFloor({ x: 5, y: 5, w: 0, h: 0 }, { x: 9, y: 9 }), { x: 0.5, y: 1 }, 'a flat floor still answers');
+});
+
+test('hitTarget: the pet is hit where she IS now (x and y), controls still win, and her old spot answers null', () => {
+  const l = layout({ ts: 44, right: 940, bottom: 0, room: 'sala' });
+  const f = floorRect(l);
+  const spot = fromFloor(f, { x: 0.15, y: 0 }); // far left and at the back of the floor
+  const rect = petRect(l, spot.x, spot.y);
+  assert.ok(rect.y < l.pet.rect.y - 10, 'the back of the floor is higher');
+  assert.equal(hitTarget(l, { x: spot.x, y: rect.y + rect.h / 2 }, spot.x, spot.y), 'pet');
+  assert.equal(hitTarget(l, { x: spot.x, y: rect.y + 5 }, spot.x, spot.y), 'pet');
+  assert.equal(hitTarget(l, { x: spot.x, y: rect.y + 5 }), null, 'without her position the old home box answers: her head is above it');
+  assert.equal(hitTarget(l, { x: l.pet.home, y: l.pet.feetY }, spot.x, spot.y), null, 'her old standing place is empty');
+  assert.equal(hitTarget(l, { x: spot.x, y: rect.y - 3 }, spot.x, spot.y), null, 'above the head');
+  assert.equal(hitTarget(l, { x: spot.x, y: spot.y + 0.4 * l.pet.r }, spot.x, spot.y), null, 'under the paws');
+  assert.equal(petRect(l).y, l.pet.rect.y, 'the default is the old box');
+  const ball = l.object;
+  assert.equal(hitTarget(l, { x: ball.x + ball.w / 2, y: ball.y + ball.h / 2 }, ball.x + ball.w / 2, ball.y + ball.h), 'ball', 'a control wins over the pet');
+  assert.equal(hitTarget(l, { x: spot.x, y: rect.y + 5 }, NaN, NaN) === 'pet' || hitTarget(l, { x: spot.x, y: rect.y + 5 }, NaN, NaN) === null, true, 'a NaN position never throws');
+});
+
+// ---- behavior.js: the machine ----
+test('behavior: the constants of the spec (0.18 walk, 0.3 trot, seek under 60, idle and rest 2-6 s) and the state data', () => {
+  assert.deepEqual([WALK_SPEED, TROT_SPEED, SEEK_BELOW, MAX_STEP_DT], [0.18, 0.3, 60, 0.1]);
+  assert.deepEqual(HOLD_S, [2, 6]);
+  assert.deepEqual(Object.keys(STATES).sort(), ['follow', 'greet', 'idle', 'rest', 'seek', 'sleepSpot', 'wander']);
+  assert.deepEqual(SEEK, {
+    cocina: [{ need: 'food', object: 'bowl' }], sala: [{ need: 'play', object: 'ball' }], bano: [{ need: 'clean', object: 'sponge' }], dormitorio: [{ need: 'sleep', object: 'lamp' }],
+  });
+  const b = createBehavior({ x: 0.2, y: 0.5, facing: -1 });
+  for (const k of ['state', 'x', 'y', 'tx', 'ty', 'facing', 'timer', 'speed', 'lookX', 'lookY']) assert.ok(k in b, k);
+  assert.deepEqual([b.state, b.x, b.y, b.facing], ['idle', 0.2, 0.5, -1]);
+  assert.deepEqual(createBehavior({ x: NaN, y: 9, facing: 0 }).y, 1, 'a bad point is clamped');
+});
+
+test('behavior: 5000 seeded steps in each room (needs, sleep and busy flicker): she never leaves the floor, never beats the speed cap, never moves busy or asleep, faces her way', () => {
+  for (const room of ROOMS) for (const seed of [1, 2, 3]) {
+    const random = rngOf(seed * 7919);
+    const plan = rngOf(seed * 104729 + 5);
+    let asleep = false;
+    let busy = false;
+    let needs = { ...FULL };
+    const ctxAt = (i, b) => {
+      if (i % 400 === 0) { asleep = plan() < 0.2; busy = plan() < 0.2; needs = { food: plan() * 100, play: plan() * 100, sleep: plan() * 100, clean: plan() * 100, love: plan() * 100 }; if (plan() < 0.4) needs = { ...FULL }; }
+      return roomCtx(room, { asleep, busy, needs, pointer: plan() < 0.5 ? { x: plan() * 3 - 1, y: plan() * 3 - 1, down: plan() < 0.5 } : null });
+    };
+    const ctx0 = roomCtx(room);
+    let b = createBehavior({ x: 0.5, y: 1 });
+    for (let i = 0; i < 5000; i += 1) {
+      const prev = b;
+      const c = ctxAt(i, b);
+      b = stepBehavior(b, DT, c, random);
+      const tag2 = `${room} seed ${seed} step ${i} ${b.state}`;
+      assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y) && b.x >= 0 && b.x <= 1 && b.y >= 0 && b.y <= 1, `off the floor: ${tag2} ${b.x},${b.y}`);
+      assert.ok(Math.abs(b.lookX) <= 1 && Math.abs(b.lookY) <= 1, `look ${tag2}`);
+      const moved = isoD(b, prev, ctx0);
+      const cap = (b.state === 'follow' || b.state === 'greet' ? TROT_SPEED : WALK_SPEED) * DT * (1 + 1e-9) + (b.arrived && !prev.arrived ? ARRIVE_R : 0); // the last snap is at most ARRIVE_R
+      if (prev.state === b.state) assert.ok(moved <= cap + 1e-12, `too fast (${moved / DT} floor widths/s): ${tag2}`);
+      assert.ok(moved <= TROT_SPEED * DT * (1 + 1e-9) + ARRIVE_R + 1e-12 || room === 'bano' || (b.state === 'sleepSpot' && b.arrived) || prev.state === 'sleepSpot', `a step of ${moved}: ${tag2}`);
+      if (c.busy && !c.asleep) assert.ok(b.x === prev.x && b.y === prev.y, `moved while busy: ${tag2}`);
+      if (isSettled(prev) && c.asleep) assert.ok(b.x === prev.x && b.y === prev.y, `moved asleep: ${tag2}`);
+      if (room === 'bano') assert.ok(Math.abs(b.x - 0.5) < 1e-9 && Math.abs(b.y - 1) < 1e-9, `left the tub: ${tag2}`);
+      if (b.x - prev.x > 0.0005 && !c.asleep) assert.equal(b.facing, 1, `facing right: ${tag2}`);
+      if (prev.x - b.x > 0.0005 && !c.asleep) assert.equal(b.facing, -1, `facing left: ${tag2}`);
+    }
+  }
+});
+
+test('behavior: the same seed and inputs give the same life; another seed another; the input state is never changed', () => {
+  const run = (seed) => { const out = []; simulate(createBehavior(), 3000, () => roomCtx('sala'), rngOf(seed), (b) => out.push(`${b.state}:${b.x.toFixed(5)}:${b.y.toFixed(5)}:${b.facing}`)); return out.join('|'); };
+  assert.equal(run(11), run(11));
+  assert.notEqual(run(11), run(12));
+  const frozen = deepFreeze(createBehavior({ x: 0.3 }));
+  const c = deepFreeze(roomCtx('cocina', { needs: { ...FULL, food: 10 }, pointer: { x: 0.2, y: 0.4, down: false } }));
+  const next = stepBehavior(frozen, DT, c, rngOf(1));
+  assert.notEqual(next, frozen);
+  assert.equal(frozen.state, 'idle');
+  assert.equal(callTo(frozen, { x: 0.9, y: 0.5 }, c).state, 'follow');
+  assert.equal(frozen.state, 'idle');
+  assert.equal(placeAt(frozen, 0.9, 0.9).x, 0.9);
+  assert.equal(frozen.x, 0.3);
+  assert.equal(enterRoom(frozen, c).state, 'greet');
+  assert.doesNotThrow(() => stepBehavior(null, DT, null, null));
+  assert.doesNotThrow(() => stepBehavior({ state: 'nonsense', x: NaN }, NaN, {}, () => NaN));
+});
+
+test('behavior: dt is clamped: a hidden tab (a 60 s step) moves her no further than one clamped step, and NaN or negative dt moves nothing', () => {
+  const c = roomCtx('sala');
+  const wander = { ...createBehavior({ x: 0.1, y: 0.5 }), state: 'wander', tx: 0.9, ty: 0.5, arrived: false };
+  const far = stepBehavior(wander, 60, c, rngOf(1));
+  assert.ok(isoD(far, wander, c) <= WALK_SPEED * MAX_STEP_DT + 1e-9, `moved ${isoD(far, wander, c)}`);
+  assert.ok(far.x < 0.2, 'she did not teleport');
+  for (const dt of [NaN, -5, Infinity, undefined, 0]) {
+    const same = stepBehavior(wander, dt, c, rngOf(1));
+    assert.ok(Math.abs(same.x - wander.x) < 1e-12 && Math.abs(same.y - wander.y) < 1e-12 || dt === Infinity, `dt ${dt}`);
+  }
+  assert.ok(isoD(stepBehavior(wander, Infinity, c, rngOf(1)), wander, c) <= WALK_SPEED * MAX_STEP_DT + 1e-9, 'an infinite dt is a clamped step too, or none');
+});
+
+test('behavior: arrival snaps and stops: after she gets there the position changes by less than 0.001 per step for 60 steps (wander, seek, follow)', () => {
+  const stillAfter = (b, c, label) => {
+    assert.equal(b.arrived, true, label);
+    let p = b;
+    for (let i = 0; i < 60; i += 1) {
+      const n = stepBehavior(p, DT, c, () => 0.99); // 0.99: the timers never end in this window, no new walk starts
+      assert.ok(Math.abs(n.x - p.x) < 0.001 && Math.abs(n.y - p.y) < 0.001, `${label} jitters at step ${i}`);
+      p = n;
+    }
+  };
+  // follow
+  let c = roomCtx('sala');
+  let b = callTo(createBehavior({ x: 0.1, y: 0.4 }), { x: 0.8, y: 0.9 }, c);
+  let steps = 0;
+  const trail = [];
+  while (b.state === 'follow' && steps < 2000) { b = stepBehavior(b, DT, c, rngOf(1)); trail.push(b.x); steps += 1; }
+  assert.equal(b.state, 'idle'); stillAfter(b, c, 'follow');
+  assert.ok(trail.every((x, i) => i === 0 || x >= trail[i - 1] - 1e-12), 'no oscillation: x only grows on the way to the right');
+  // seek
+  c = roomCtx('cocina', { needs: { ...FULL, food: 20 } });
+  b = simulate(createBehavior({ x: 0.9, y: 0.5 }), 900, c, rngOf(2));
+  assert.equal(b.state, 'seek'); stillAfter(b, c, 'seek');
+  // wander: the first time a wander ends
+  c = roomCtx('sala');
+  b = createBehavior({ x: 0.5, y: 1 });
+  let seen = false;
+  const r = rngOf(3);
+  for (let i = 0; i < 5000 && !seen; i += 1) { const prev = b; b = stepBehavior(b, DT, c, r); if (prev.state === 'wander' && b.state !== 'wander') seen = true; }
+  assert.ok(seen, 'a wander ended'); stillAfter(b, c, 'wander');
+});
+
+test('behavior: wander picks a new point only after 2-6 s of idle or rest, never the same spot twice in a row, and always far enough', () => {
+  const c = roomCtx('sala');
+  const r = rngOf(42);
+  let b = createBehavior();
+  let calm = 0;
+  let lastTarget = null;
+  const gaps = [];
+  let starts = 0;
+  for (let i = 0; i < 60 * 60 * 5; i += 1) {
+    const prev = b;
+    b = stepBehavior(b, DT, c, r);
+    if (b.state === 'idle' || b.state === 'rest') calm += DT; // standing
+    if (b.state === 'wander' && prev.state !== 'wander') {
+      starts += 1;
+      gaps.push(calm);
+      assert.ok(isoD({ x: b.tx, y: b.ty }, prev, c) >= MIN_WANDER - 1e-9, `a wander of ${isoD({ x: b.tx, y: b.ty }, prev, c)}`);
+      if (lastTarget) assert.ok(isoD({ x: b.tx, y: b.ty }, lastTarget, c) >= MIN_WANDER / 2 - 1e-9, 'the same spot twice');
+      assert.ok(b.tx >= 0 && b.tx <= 1 && b.ty >= 0 && b.ty <= 1);
+      lastTarget = { x: b.tx, y: b.ty };
+      calm = 0;
+    }
+  }
+  assert.ok(starts > 20, `she wandered ${starts} times in 5 minutes`);
+  // each stand lasted one or two holds (idle, then maybe a rest): 2 to 12 s, never under 2 s
+  for (const g of gaps.slice(1)) assert.ok(g >= HOLD_S[0] - 2 * DT && g <= 2 * HOLD_S[1] + 4 * DT, `stood ${g} s`);
+  // one hold, measured exactly: idle ends between 2 and 6 s
+  for (const u of [0, 0.5, 0.999]) {
+    let s = createBehavior();
+    s = { ...s, state: 'rest', timer: HOLD_S[0] + u * (HOLD_S[1] - HOLD_S[0]) };
+    const t0 = s.timer;
+    let t = 0;
+    while (s.state === 'rest' && t < 10) { s = stepBehavior(s, DT, c, () => 0.9); t += DT; }
+    assert.ok(Math.abs(t - t0) < 2 * DT + 1e-9, `rest of ${t0} s lasted ${t}`);
+    assert.equal(s.state, 'wander', 'after a rest she walks');
+  }
+});
+
+test('behavior: a calm pet: in 10 simulated minutes per room she spends at least 50% of the time idle or resting and does not pace', () => {
+  for (const room of ROOMS) for (const seed of [5, 6]) {
+    const c = roomCtx(room);
+    const r = rngOf(seed);
+    const time = {};
+    let flips = 0;
+    let dirNow = 0;
+    simulate(createBehavior(), 60 * 600, c, r, (b, prev) => {
+      time[b.state] = (time[b.state] ?? 0) + DT;
+      const dx = b.x - prev.x;
+      if (Math.abs(dx) > 1e-6) { const dir = Math.sign(dx); if (dirNow && dir !== dirNow) flips += 1; dirNow = dir; }
+    });
+    const calm = ((time.idle ?? 0) + (time.rest ?? 0)) / 600;
+    assert.ok(calm >= 0.5, `${room} seed ${seed}: calm ${(calm * 100).toFixed(0)}%`);
+    assert.ok(flips / 10 <= 6, `${room} seed ${seed}: ${flips / 10} direction flips a minute`);
+  }
+});
+
+test('behavior: seek: the lowest need under 60 that lives in the room sends her to that object and she waits there begging; with none she wanders', () => {
+  const cases = [
+    ['cocina', 'food', 'bowl'], ['sala', 'play', 'ball'], ['bano', 'clean', 'sponge'], ['dormitorio', 'sleep', 'lamp'],
+  ];
+  for (const [room, need, object] of cases) {
+    const c = roomCtx(room, { needs: { ...FULL, [need]: 30 } });
+    const spot = c.objects[object];
+    for (const start of [{ x: 0.95, y: 0.2 }, { x: 0.02, y: 1 }, { x: 0.5, y: 0.5 }]) {
+      let b = createBehavior(start);
+      let t = 0;
+      while (t < 12 && !(b.state === 'seek' && b.arrived)) { b = stepBehavior(b, DT, c, rngOf(9)); t += DT; }
+      assert.equal(b.state, 'seek', `${room} ${need} from ${JSON.stringify(start)}`);
+      assert.ok(isoD(b, spot, c) < 1e-9, `${room}: she stands at the ${object}`);
+      assert.equal(poseHint(b), 'beg', 'waiting, begging');
+      assert.ok(t <= 5.6 + 0.2, `${room}: ${t.toFixed(1)} s from ${JSON.stringify(start)}`);
+      const later = simulate(b, 600, c, rngOf(9)); // she keeps waiting there
+      assert.ok(later.state === 'seek' && later.x === b.x && later.y === b.y);
+      // fed (the need is back over 60): she goes back to normal
+      const fed = stepBehavior(later, DT, { ...c, needs: { ...FULL } }, rngOf(9));
+      assert.equal(fed.state, 'idle');
+    }
+  }
+  // a need that does not live in the room does not move her: food 5 in the Sala, play 5 in the Cocina, love 5 anywhere
+  for (const [room, needs] of [['sala', { food: 5 }], ['cocina', { play: 5, love: 5 }], ['sala', { love: 5 }], ['dormitorio', { food: 5, play: 5, clean: 5, love: 5 }]]) {
+    const c = roomCtx(room, { needs: { ...FULL, ...needs } });
+    let seeks = 0;
+    simulate(createBehavior(), 3000, c, rngOf(4), (b) => { if (b.state === 'seek') seeks += 1; });
+    assert.equal(seeks, 0, `${room} ${JSON.stringify(needs)} does not seek`);
+  }
+  // the lowest wins when several needs are low, and only needs of the room count: Sala play 55 + food 5 -> the ball; the exact edge is 60
+  const sala = roomCtx('sala', { needs: { ...FULL, food: 5, play: 55 } });
+  assert.equal(simulate(createBehavior({ x: 0.2, y: 1 }), 900, sala, rngOf(1)).state, 'seek');
+  const edge = roomCtx('cocina', { needs: { ...FULL, food: 60 } });
+  assert.notEqual(stepBehavior(createBehavior(), DT, edge, rngOf(1)).state, 'seek', '60 is not under 60');
+  assert.equal(stepBehavior(createBehavior(), DT, { ...edge, needs: { ...FULL, food: 59.9 } }, rngOf(1)).state, 'seek');
+  // the walk to the bowl from the far side is under 6 s at the walk speed
+  let b = createBehavior({ x: 1, y: 1 });
+  const c = roomCtx('cocina', { needs: { ...FULL, food: 20 } });
+  let t = 0;
+  while (!(b.state === 'seek' && b.arrived) && t < 20) { b = stepBehavior(b, DT, c, rngOf(1)); t += DT; }
+  assert.ok(t < 6.2, `the bowl from the far side took ${t.toFixed(2)} s`);
+});
+
+test('behavior: follow: a touch on the floor turns her and she trots there (never over 0.3), then she is idle again', () => {
+  const c = roomCtx('sala');
+  const b0 = createBehavior({ x: 0.5, y: 1, facing: 1 });
+  const left = callTo(b0, { x: 0.05, y: 0.4 }, c);
+  assert.equal(left.state, 'follow');
+  assert.equal(left.facing, -1, 'she turns toward the touch at once');
+  assert.deepEqual([left.tx, left.ty], [0.05, 0.4]);
+  let b = left;
+  let t = 0;
+  let top = 0;
+  while (b.state === 'follow' && t < 10) { const p = b; b = stepBehavior(b, DT, c, rngOf(3)); top = Math.max(top, isoD(b, p, c) / DT); t += DT; }
+  assert.equal(b.state, 'idle');
+  assert.ok(top <= TROT_SPEED + 1e-6 && top > WALK_SPEED, `trot ${top}`);
+  assert.ok(t < 3.2, `${t} s`);
+  assert.deepEqual([b.x, b.y], [0.05, 0.4]);
+  assert.equal(poseHint(left), 'walk');
+  assert.equal(callTo(b0, { x: 7, y: -3 }, c).tx, 1, 'a touch outside the floor goes to its nearest edge');
+  assert.equal(callTo(b0, { x: NaN, y: 1 }, c).state, 'idle', 'a bad touch is ignored');
+  assert.equal(callTo(b0, { x: 0.9, y: 1 }, { ...c, asleep: true }).state, 'idle', 'asleep she does not come');
+  const bath = roomCtx('bano');
+  const turned = callTo(createBehavior({ x: 0.5, y: 1 }), { x: 0.1, y: 1 }, bath);
+  assert.deepEqual([turned.state, turned.facing], ['idle', -1], 'in the tub she only turns');
+  const calm = callTo(b0, { x: 0.1, y: 1 }, { ...c, reduced: true });
+  assert.deepEqual([calm.state, calm.facing], ['idle', -1], 'reduced motion: she only turns');
+});
+
+test('behavior: busy (eating, playing, being petted or scrubbed) freezes her and her timers; she picks up where she was', () => {
+  const c = roomCtx('sala');
+  let b = { ...createBehavior({ x: 0.2, y: 0.6 }), state: 'wander', tx: 0.9, ty: 0.6, arrived: false };
+  b = simulate(b, 30, c, rngOf(1));
+  const frozen = simulate(b, 600, { ...c, busy: true }, rngOf(1));
+  assert.deepEqual([frozen.x, frozen.y, frozen.state, frozen.timer], [b.x, b.y, b.state, b.timer]);
+  assert.equal(frozen.speed, 0);
+  const idle = { ...createBehavior(), timer: 3 };
+  assert.equal(simulate(idle, 600, { ...c, busy: true }, rngOf(1)).timer, 3, 'the hold does not run down busy');
+  const after = simulate(frozen, 600, c, rngOf(1));
+  assert.ok(after.x > frozen.x, 'she walks on afterwards');
+});
+
+test('behavior: asleep: she goes to her sleep spot (the bed or the floor spot), lies there and does not move until she wakes; reduced motion puts her there at once', () => {
+  for (const room of ROOMS) {
+    const c = roomCtx(room, { asleep: true });
+    const home = c.objects.home;
+    let b = createBehavior({ x: 0.95, y: 0.2 });
+    let t = 0;
+    while (!isSettled(b) && t < 12) { b = stepBehavior(b, DT, c, rngOf(5)); t += DT; }
+    assert.ok(isSettled(b), room);
+    assert.ok(isoD(b, home, c) < 1e-9, `${room}: she lies on the sleep spot`);
+    assert.equal(b.state, 'sleepSpot');
+    assert.equal(poseHint(b), 'rest');
+    const later = simulate(b, 5000, { ...c, pointer: { x: 0.1, y: 0.1, down: true } }, rngOf(5));
+    assert.deepEqual([later.x, later.y], [b.x, b.y], 'she never moves asleep');
+    assert.equal(later.lookX, 0, 'her head does not follow a finger asleep');
+    assert.equal(callTo(later, { x: 0.9, y: 1 }, c).state, 'sleepSpot', 'a touch does not call a sleeping pet');
+    const up = stepBehavior(later, DT, { ...c, asleep: false }, rngOf(5));
+    assert.equal(up.state, 'idle', 'awake again');
+    assert.ok(!isSettled(up));
+    const snap = stepBehavior(createBehavior({ x: 0.95, y: 0.2 }), DT, { ...c, reduced: true }, rngOf(5));
+    assert.ok(isSettled(snap) && isoD(snap, home, c) < 1e-9, 'reduced: no walk to bed');
+  }
+  assert.equal(poseHint(stepBehavior(createBehavior({ x: 0.95, y: 0.2 }), DT, roomCtx('sala', { asleep: true }), rngOf(1))), 'walk', 'on the way to bed she walks');
+});
+
+test('behavior: the Baño: she stays in the tub spot whatever happens; she still rests and begs for the sponge', () => {
+  const home = roomCtx('bano').objects.home;
+  for (const needs of [FULL, { ...FULL, clean: 20 }]) {
+    const c = roomCtx('bano', { needs });
+    const seen = new Set();
+    simulate(createBehavior({ x: 0.1, y: 0.3 }), 5000, (i) => ({ ...c, pointer: i % 90 < 45 ? { x: 0.9, y: 0.5, down: false } : null }), rngOf(8), (b) => {
+      assert.ok(Math.abs(b.x - home.x) < 1e-9 && Math.abs(b.y - home.y) < 1e-9, `${b.state} left the tub at ${b.x},${b.y}`);
+      seen.add(poseHint(b));
+    });
+    if (needs.clean < 60) assert.deepEqual([...seen], ['beg'], 'dirty: she waits for the sponge'); else { assert.ok(seen.has('idle') && seen.has('rest') && !seen.has('walk'), [...seen].join()); }
+  }
+});
+
+test('behavior: reduced motion keeps her still: she neither wanders nor trots nor hops, but looks toward the finger by a small head offset', () => {
+  const c = roomCtx('sala', { reduced: true });
+  const start = createBehavior({ x: 0.3, y: 0.8 });
+  let b = enterRoom(start, c);
+  assert.equal(b.state, 'idle', 'no greeting hop');
+  const states = new Set();
+  b = simulate(b, 6000, (i) => ({ ...c, pointer: i % 200 < 100 ? { x: 0.9, y: 0.2, down: i % 50 < 25 } : { x: -0.5, y: 0.5, down: false } }), rngOf(2), (n) => states.add(n.state));
+  assert.deepEqual([b.x, b.y], [0.3, 0.8]);
+  assert.deepEqual([...states], ['idle']);
+  assert.equal(stepBehavior(b, DT, { ...c, pointer: { x: 0.9, y: 0.8 } }, rngOf(1)).lookX, 1, 'she looks right at once');
+  assert.equal(stepBehavior(b, DT, { ...c, pointer: { x: -4, y: 0.8 } }, rngOf(1)).lookX, -1);
+  assert.equal(stepBehavior(b, DT, c, rngOf(1)).lookX, 0, 'no finger: no gaze wandering either');
+  // what she needs still puts her there, once, with a snap, and then she is still
+  const hungry = roomCtx('cocina', { reduced: true, needs: { ...FULL, food: 10 } });
+  const there = stepBehavior(createBehavior({ x: 0.9, y: 0.8 }), DT, hungry, rngOf(1));
+  assert.ok(isoD(there, hungry.objects.bowl, hungry) < 1e-9);
+  assert.deepEqual(simulate(there, 3000, hungry, rngOf(1)).x, there.x);
+  // reduced switched on in the middle of a walk: she stops where she is
+  const mid = simulate({ ...createBehavior({ x: 0.1, y: 1 }), state: 'wander', tx: 0.9, ty: 1, arrived: false }, 20, roomCtx('sala'), rngOf(1));
+  const halted = stepBehavior(mid, DT, c, rngOf(1));
+  assert.deepEqual([halted.state, halted.x], ['idle', mid.x]);
+});
+
+test('behavior: greet: opening a room she trots to the middle (or to what she needs) and hops once; asleep she is on her spot; in the Baño she hops in the tub', () => {
+  const c = roomCtx('sala');
+  let b = enterRoom(createBehavior({ x: 0.95, y: 1 }), c);
+  assert.equal(b.state, 'greet');
+  assert.deepEqual([b.tx, b.ty], [0.5, 0.7]);
+  const poses = [];
+  let t = 0;
+  let top = 0;
+  while (b.state === 'greet' && t < 10) { const p = b; b = stepBehavior(b, DT, c, rngOf(1)); poses.push(poseHint(b)); top = Math.max(top, isoD(b, p, c) / DT); t += DT; }
+  assert.equal(b.state, 'idle');
+  assert.ok(poses[0] === 'walk' && poses.includes('beg'), 'she walks in, then hops');
+  assert.ok(top <= TROT_SPEED + 1e-6 && top > WALK_SPEED, 'a trot');
+  assert.ok(isoD(b, { x: 0.5, y: 0.7 }, c) < 1e-9);
+  assert.ok(t <= 0.5 / 0.2 + HOP_S + 0.5, `${t} s`);
+  const hungry = roomCtx('cocina', { needs: { ...FULL, food: 20 } });
+  assert.deepEqual([enterRoom(createBehavior(), hungry).tx, enterRoom(createBehavior(), hungry).ty], [hungry.objects.bowl.x, hungry.objects.bowl.y], 'hungry she greets at the bowl');
+  const night = enterRoom(createBehavior({ x: 0.9, y: 0.3 }), roomCtx('dormitorio', { asleep: true }));
+  assert.ok(isSettled(night) && isoD(night, roomCtx('dormitorio').objects.home, c) < 1e-9);
+  const bath = roomCtx('bano');
+  let tub = enterRoom(createBehavior({ x: 0.9, y: 0.3 }), bath);
+  tub = simulate(tub, 10, bath, rngOf(1));
+  assert.deepEqual([tub.x, tub.y], [0.5, 1], 'in the tub');
+  assert.equal(poseHint(tub), 'beg', 'the hop');
+  assert.equal(simulate(tub, 120, bath, rngOf(1)).state, 'idle');
+  assert.equal(poseHint(enterRoom(createBehavior(), roomCtx('sala', { reduced: true }))), 'idle');
+});
+
+test('lookAt: -1..1 toward the finger with a dead zone around her; no finger or a bad one is 0; the idle gaze stays small and moves her head, not her feet', () => {
+  const b = createBehavior({ x: 0.5, y: 1 });
+  assert.equal(lookAt(b, null), 0);
+  assert.equal(lookAt(b, { x: NaN, y: 0 }), 0);
+  assert.equal(lookAt(b, { x: 0.51, y: 0 }), 0, 'inside the dead zone');
+  assert.equal(lookAt(b, { x: 5, y: 0 }), 1);
+  assert.equal(lookAt(b, { x: -5, y: 0 }), -1);
+  const mid = lookAt(b, { x: 0.65, y: 0 });
+  assert.ok(mid > 0.2 && mid < 0.8, `${mid}`);
+  assert.ok(lookAt(b, { x: 0.7, y: 0 }) > mid, 'it grows with the distance');
+  let g = createBehavior();
+  const looks = new Set();
+  const c = roomCtx('sala');
+  g = simulate(g, 1200, c, rngOf(6), (n) => { looks.add(Math.round(n.lookX * 10)); assert.ok(Math.abs(n.lookX) <= 0.71 + 1e-9 && Math.abs(n.lookY) <= 0.51 + 1e-9, 'a small gaze'); });
+  assert.ok(looks.size > 3, 'she looks around while she stands');
+  // the head turn is eased: a finger appearing does not snap the head
+  const first = stepBehavior(createBehavior(), DT, { ...c, pointer: { x: 1, y: 1 } }, rngOf(1));
+  assert.ok(first.lookX > 0 && first.lookX < 0.5, `eased: ${first.lookX}`);
+});
+
+test('poseHint: idle, walk (any step on the way), rest, beg (waiting at what she needs, or the greet hop)', () => {
+  const at = (state, arrived, extra = {}) => ({ ...createBehavior(), state, arrived, ...extra });
+  assert.equal(poseHint(at('idle', true)), 'idle');
+  assert.equal(poseHint(at('rest', true)), 'rest');
+  assert.equal(poseHint(at('wander', false)), 'walk');
+  assert.equal(poseHint(at('follow', false)), 'walk');
+  assert.equal(poseHint(at('seek', false)), 'walk');
+  assert.equal(poseHint(at('seek', true)), 'beg');
+  assert.equal(poseHint(at('greet', false)), 'walk');
+  assert.equal(poseHint(at('greet', true, { hop: true })), 'beg');
+  assert.equal(poseHint(at('sleepSpot', true)), 'rest');
+  assert.equal(poseHint(null), 'idle');
+  assert.ok(['idle', 'walk', 'rest', 'beg'].includes(poseHint(at('nonsense', true))));
+  for (const state of Object.keys(STATES)) for (const arrived of [true, false]) assert.ok(POSES.includes(poseHint(at(state, arrived))), `${state} ${arrived} is a rig pose`);
+});
+
+// ---- rig.js: walk, beg, rest, facing, gaze ----
+test('rig: walk bobs and leans toward its facing, beg bounces with a head tilt, rest sits low and still; reduced motion keeps their still versions', () => {
+  const dys = (pose, n = 60) => Array.from({ length: n }, (_, i) => poseTransform(pose, i / 30).dy);
+  const walk = dys('walk');
+  assert.ok(Math.max(...walk) - Math.min(...walk) > 0.05, 'the bob is visible (>= 0.05 r)');
+  assert.ok(Math.max(...walk) <= 0, 'it never sinks');
+  assert.ok(poseTransform('walk', 0.3, { facing: 1 }).rot > 0.04 && poseTransform('walk', 0.3, { facing: -1 }).rot < -0.04, 'the lean follows the facing');
+  const beg = dys('beg');
+  assert.ok(Math.max(...beg) - Math.min(...beg) > 0.05 && Math.max(...beg) <= 0);
+  assert.ok(Math.abs(poseTransform('beg', 1).rot) > 0.06, 'a head tilt');
+  assert.equal(Math.sign(poseTransform('beg', 1, { facing: -1 }).rot), -1);
+  const rest = poseTransform('rest', 1);
+  const idle = poseTransform('idle', 1);
+  assert.ok(rest.sy < idle.sy - 0.08 && rest.dy > 0, 'sitting is lower');
+  assert.equal(rest.eyes, 'open');
+  for (const pose of ['walk', 'beg', 'rest']) {
+    const still = [0, 0.7, 9.1].map((t) => poseTransform(pose, t, { reduced: true, facing: -1 }));
+    for (const x of still) assert.deepEqual(x, still[0], `${pose} holds still`);
+  }
+  assert.deepEqual(poseTransform('walk', 0.3), poseTransform('walk', 0.3, { facing: 1, gaze: 0 }), 'the defaults');
+});
+
+test('rig: the gaze turns the head a hair toward the finger (sideways shift and a lean about the paws); asleep it does nothing; bad values are 0', () => {
+  for (const pose of POSES.filter((p) => p !== 'sleep')) {
+    const a = poseTransform(pose, 0.4);
+    const r = poseTransform(pose, 0.4, { gaze: 1 });
+    const l = poseTransform(pose, 0.4, { gaze: -1 });
+    assert.ok(r.dx > a.dx && l.dx < a.dx && r.rot > a.rot && l.rot < a.rot, pose);
+    assert.ok(r.dx - a.dx <= 0.05 && r.rot - a.rot <= 0.05, `${pose}: only a few pixels`);
+    assert.deepEqual(poseTransform(pose, 0.4, { gaze: NaN }), a);
+    assert.deepEqual(poseTransform(pose, 0.4, { gaze: 9 }), r, 'clamped to 1');
+  }
+  assert.deepEqual(poseTransform('sleep', 0.4, { gaze: 1 }), poseTransform('sleep', 0.4));
+});
+
+test('rig: facing -1 mirrors the sprite with a canvas scale (no new bake), the Zs and the drops stay put, an eye patch bake is shared', () => {
+  const stats = newStats();
+  const { makeCanvas, made } = fakeCanvasMaker(stats);
+  const rig = createRig({ makeCanvas });
+  const ctx = fakeCtx(stats);
+  const scaleX = (opts) => {
+    stats.calls.length = 0;
+    rig.drawPet(ctx, { dog: 'milo', look: {}, t: 1, stage: 'adulta', ...opts }, 300, 400, 90);
+    return [stats.calls.filter((c) => c[0] === 'scale').map((c) => c[1]).pop()]; // the last: the blit (the bake scales its own canvas)
+  };
+  const right = scaleX({ pose: 'walk', facing: 1 });
+  const bakes = made.length;
+  const left = scaleX({ pose: 'walk', facing: -1 });
+  assert.equal(made.length, bakes, 'the mirror is a canvas scale, not a new bake');
+  assert.ok(right[0] > 0 && left[0] < 0 && Math.abs(Math.abs(left[0]) - right[0]) < 1e-9, `${right} ${left}`);
+  assert.ok(scaleX({ pose: 'walk' })[0] > 0, 'no facing is facing right');
+  assert.ok(scaleX({ pose: 'walk', facing: 'x' })[0] > 0);
+  assert.ok(scaleX({ pose: 'walk', facing: 0 })[0] > 0);
+  const zs = (opts) => { stats.calls.length = 0; rig.drawPet(ctx, { dog: 'milo', look: {}, pose: 'sleep', t: 1, stage: 'adulta', ...opts }, 300, 400, 90); return stats.calls.filter((c) => c[0] === 'fillText').map((c) => [c[1], c[2], c[3]]); };
+  assert.deepEqual(zs({ facing: -1 }), zs({ facing: 1 }));
+  assert.equal(zs({ facing: -1 }).length, 3);
+  assert.ok(zs({ facing: -1 }).every((z) => z[0] === 'Z'));
+  rig.drawPet(ctx, { dog: 'milo', look: {}, pose: 'walk', gaze: 1, facing: -1, t: 1 }, 300, 400, 90);
+  const g = stats.gradients;
+  for (let i = 0; i < 60; i += 1) rig.drawPet(ctx, { dog: 'milo', look: {}, pose: ['walk', 'beg', 'rest', 'idle'][i % 4], gaze: Math.sin(i), facing: i % 2 ? 1 : -1, t: i / 30 }, 300, 400, 90);
+  assert.equal(stats.gradients, g, 'no gradient per frame with the new poses');
+  assert.ok(made.length <= bakes + 2, `a handful of bakes (open and closed eyes), not one per pose or facing: ${made.length}`);
 });

@@ -2,16 +2,22 @@
 // character factory (src/game/characters, src/game/dog.js: not edited) with transforms; the day the user sends photos of
 // Barbie, Lula and Milo it is replaced by a layered photo-cutout rig that keeps THIS interface and nothing else changes.
 //
-//   drawPet(ctx, { dog, look, pose, t, stage, mood, reduced }, x, y, r)
+//   drawPet(ctx, { dog, look, pose, t, stage, mood, reduced, facing, gaze }, x, y, r)
 //       (x, y) is the point on the FLOOR under the pet (between its paws); r is the base radius of a full-size dog (the view's
 //       pet.r). dog: a look.js dog id (unknown -> barbie). look: a look.js look (unknown parts and values are ignored, missing
 //       ones take the dog's default). pose: one of POSES; when omitted it comes from the mood (poseFor). t: seconds, only used for
 //       motion. stage: 'cachorra' | 'joven' | 'adulta' (STAGE_SCALE). reduced: no motion (every pose is a still image that still
 //       reads: sad is lower, sleep is lying, ...). A bad r draws nothing and never throws.
+//       facing: 1 (default) or -1: the sprite is MIRRORED around the paws (a canvas scale, never a new bake); the Zs and the water
+//       drops are drawn after the mirror, so they stay where they were. gaze: -1..1, the head turn toward the finger (behavior.js
+//       lookX). The factory paints the whole dog into one sprite and cannot move the head alone, so the gaze shifts and leans the WHOLE
+//       sprite a hair (about 0.03 r and 0.03 rad about the paws): the head moves most, the paws stay. (`look` is the clothes.)
 //   POSES, STAGE_SCALE, stageScale(stage)
 //   poseFor({ mood, asleep, action }, t, { calm }) -> pose. PURE. Sleep wins; then the action animation ('feed' -> eat,
 //       'play' -> play, 'pet' -> happy, 'wash' -> wash); then the mood (tristona -> sad; feliz hops for 1 s every 9 s unless calm).
-//   poseTransform(pose, t, { reduced }) -> { sx, sy, dx, dy, rot, eyes: 'open'|'closed', zs, drops }. PURE. `drops` (the wash pose only) asks for the
+//   poseTransform(pose, t, { reduced, facing, gaze }) -> { sx, sy, dx, dy, rot, eyes: 'open'|'closed', zs, drops }. PURE. The walk pose
+//       (the dog has no legs to swing: a quick bob and a slight forward lean toward `facing`), beg (a gentle bounce and a head tilt:
+//       'come here, I need this') and rest (sitting low and still, breathing slowly) come from behavior.js poseHint. `drops` (the wash pose only) asks for the
 //       water-drop shimmer drawn around the pet: the head shake is `rot`; under reduced motion the drops are still. dx, dy are in radii (dy > 0
 //       is down), the transform is anchored at the paws, so squash and breathing never lift the pet off the floor.
 //   createRig({ makeCanvas }) -> { drawPet, prewarm(opts) }: a rig with its own sprite cache (tests inject the canvas maker).
@@ -25,7 +31,9 @@
 import { characters } from '../characters/index.js';
 import { DOGS, parseLook } from '../look.js';
 
-export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play'];
+export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest'];
+const GAZE_SHIFT = 0.03; // radii of sideways shift at full gaze
+const GAZE_LEAN = 0.03; // radians of lean at full gaze
 export const STAGE_SCALE = { cachorra: 0.78, joven: 0.92, adulta: 1 };
 export const stageScale = (stage) => (Object.hasOwn(STAGE_SCALE, stage) ? STAGE_SCALE[stage] : 1);
 
@@ -45,8 +53,10 @@ const BLINK_EVERY = 4.3;
 const BLINK_FOR = 0.12;
 
 // The still version of each pose (what reduced motion shows) plus what moves on top of it.
-export function poseTransform(pose, t, { reduced = false } = {}) {
+export function poseTransform(pose, t, { reduced = false, facing = 1, gaze = 0 } = {}) {
   const k = POSES.includes(pose) ? pose : 'idle';
+  const f = facing < 0 ? -1 : 1;
+  const g = Number.isFinite(gaze) ? Math.max(-1, Math.min(1, gaze)) : 0;
   const m = reduced || !Number.isFinite(t) ? 0 : 1;
   const time = m ? t : 0;
   const out = { sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, eyes: 'open', zs: false, drops: false };
@@ -68,6 +78,18 @@ export function poseTransform(pose, t, { reduced = false } = {}) {
     out.sx = 1 + 0.03 * Math.sin(time * 9 + 1) * m;
     out.dy = -0.02 * Math.abs(Math.sin(time * 9)) * m;
     out.drops = true;
+  } else if (k === 'walk') {
+    out.dy = -0.03 - 0.07 * Math.abs(Math.sin(time * 7.5)) * m; // the bob sells the steps
+    out.sy = 1 + 0.025 * Math.cos(time * 15) * m;
+    out.rot = 0.06 * f; // a slight lean forward
+  } else if (k === 'beg') {
+    out.dy = -0.04 - 0.1 * Math.abs(Math.sin(time * 4)) * m; // a gentle bounce
+    out.rot = 0.1 * f + 0.03 * Math.sin(time * 2) * m; // the head tilt
+  } else if (k === 'rest') {
+    out.sx = 1.05;
+    out.sy = 0.88 + 0.01 * Math.sin(time * 1.8) * m;
+    out.dy = 0.035;
+    if (m && time % BLINK_EVERY < BLINK_FOR) out.eyes = 'closed';
   } else if (k === 'sad') {
     out.dy = 0.06;
     out.sx = 0.94;
@@ -79,6 +101,7 @@ export function poseTransform(pose, t, { reduced = false } = {}) {
     out.eyes = 'closed';
     out.zs = true;
   }
+  if (k !== 'sleep') { out.dx += g * GAZE_SHIFT; out.rot += g * GAZE_LEAN; }
   return out;
 }
 
@@ -148,7 +171,8 @@ export function createRig({ makeCanvas = () => document.createElement('canvas') 
     const { dog, look } = normal(opts);
     const t = Number.isFinite(opts?.t) ? opts.t : 0;
     const pose = POSES.includes(opts?.pose) ? opts.pose : poseFor({ mood: opts?.mood }, t);
-    const tf = poseTransform(pose, t, { reduced: opts?.reduced === true });
+    const facing = opts?.facing < 0 ? -1 : 1;
+    const tf = poseTransform(pose, t, { reduced: opts?.reduced === true, facing, gaze: opts?.gaze });
     const scaled = r * stageScale(opts?.stage);
     const rr = bakeRadius(scaled);
     const sprite = bake(dog, look, rr, tf.eyes);
@@ -158,7 +182,7 @@ export function createRig({ makeCanvas = () => document.createElement('canvas') 
     ctx.save();
     ctx.translate(x + tf.dx * scaled, y + tf.dy * scaled);
     ctx.rotate(tf.rot);
-    ctx.scale(tf.sx * k, tf.sy * k);
+    ctx.scale(facing * tf.sx * k, tf.sy * k); // facing -1 mirrors around the paws (the axis through x)
     ctx.drawImage(sprite, -size / 2, -feet);
     ctx.restore();
     if (tf.zs) drawZs(ctx, x, y, scaled, t, opts?.reduced === true);

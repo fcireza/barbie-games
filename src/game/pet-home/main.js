@@ -12,13 +12,14 @@ import { reducedMotion } from '../feel.js';
 import { measureReserve, measureReserveBottom } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
 import { NEEDS } from './data.js';
-import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, intent, isNight, localHour } from './logic.js';
+import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, isNight, localHour } from './logic.js';
 import { genderOf, localize } from './strings.js';
 import { createSave, parseSave, KEY } from './save.js';
 import { drawPet, prewarmPet, poseFor, stageScale } from './rig.js';
+import { createBehavior, stepBehavior, callTo, placeAt, enterRoom, poseHint, isSettled } from './behavior.js';
 import {
   W, H, ROOMS, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget, moveRoom, petStep,
-  scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary, soonHint, wantsRoom, roomTier, refuseText,
+  scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary, soonHint, roomTier, refuseText, floorRect, floorSpots, toFloor, fromFloor,
   wakeTap, tapReset, arcAt, floatAt, approach, stepCounter, fitText, pickScreen, hitPick,
 } from './view.js';
 
@@ -31,6 +32,8 @@ const TIER_COLOR = { ok: '#3bb273', pronto: '#f2c230', warn: '#f28b30' };
 const WATER = '#3aa8e8';
 const HINT_KEY = { sala: 'hintSala', cocina: 'hintCocina', bano: 'hintBano', dormitorio: 'hintDormitorio' };
 const WALL_Y = 330; // where the wall ends and the floor starts in both rooms
+const TAP_SLOP = 24; // a touch that moves less than this (canvas units) is a tap, not a drag
+const NEAR_SPOT = 0.05; // floor widths: she counts as 'at' the bowl inside this
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -535,10 +538,17 @@ function start() {
 
   const ui = {
     screen: saved ? 'game' : 'pick', pickBack: false, room: 'sala', clock: 0, paused: false, showFocus: false, chosen: Math.max(0, DOGS.indexOf(state.dog)),
-    toast: null, armedReset: 0, wakeArmed: 0, anim: null, petX: 0, lift: 0, ts: 44, reserve: 0, reserveBottom: 0, l: null, hour: localHour(t0),
+    toast: null, armedReset: 0, wakeArmed: 0, anim: null, petX: 0, petY: 0, lift: 0, f: null, spots: null, errand: null, ts: 44, reserve: 0, reserveBottom: 0, l: null, hour: localHour(t0),
     sponge: { x: 0, y: 0 }, lastPress: -9,
   };
-  const pointer = { id: null, x: -1, y: -1, down: false, start: null };
+  const pointer = { id: null, x: -1, y: -1, down: false, start: null, x0: -1, y0: -1 };
+  const hover = { x: -1, y: -1, on: false }; // a mouse over the canvas (no button): she looks at it
+  // The pet's life (behavior.js): one state per open room, a remembered spot per room, and the context the machine reads each frame.
+  let beh = null;
+  let behRoom = null;
+  const mem = {};
+  const bptr = { x: 0, y: 0, down: false };
+  const bctx = { room: 'sala', needs: null, asleep: false, busy: false, pointer: null, reduced: false, objects: null, floor: null };
   let acc = { t: 0, done: false };
   let petProgress = 0;
   let heartTimer = 0;
@@ -607,18 +617,33 @@ function start() {
     for (let i = 0; i < 7; i += 1) fx.parts.push({ kind: 'pellet', x: o.x + o.w / 2 + (i - 3) * 6, y: o.y - 60 - i * 12, vx: 0, vy: 0, g: 520, age: 0, life: 0.55 + i * 0.05, size: 4 });
   };
   const spawnSparkles = (l) => {
-    const cy = l.pet.feetY - 1.2 * l.pet.r;
+    const cy = ui.petY - 1.2 * l.pet.r;
     for (let i = 0; i < 10 && fx.parts.length < 60; i += 1) {
       const a = (i / 10) * Math.PI * 2;
       fx.parts.push({ kind: 'spark', x: ui.petX + Math.cos(a) * l.pet.r * 0.5, y: cy + Math.sin(a) * l.pet.r * 0.6, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70 - 30, g: 40, age: 0, life: 0.9 + (i % 3) * 0.1, size: 8 + (i % 2) * 6 });
     }
   };
   const reward = (l, kind) => {
-    const y = l.pet.feetY - 2.1 * l.pet.r;
+    const y = ui.petY - 2.1 * l.pet.r;
     fx.floats.push({ x: ui.petX, y, age: 0, life: 1.2, text: '+1' });
     shown.pulse = 1;
     if (!reduced) popHearts(ui.petX, y + 20, kind === 'pet' ? 5 : 3);
   };
+
+  // The feed counts at once; the eating animation plays AT the bowl: if she is not near she trots there first (the animation starts
+  // when she arrives: `ui.errand`), and under reduced motion she is simply put there.
+  const feedAtBowl = (l) => {
+    const bowl = ui.spots.bowl;
+    const near = !beh || !bowl || Math.hypot(beh.x - bowl.x, (beh.y - bowl.y) * (ui.f.h / Math.max(1, ui.f.w))) < NEAR_SPOT;
+    if (near || reduced) {
+      if (reduced && beh && bowl) beh = placeAt(beh, bowl.x, bowl.y);
+      startFeed(l);
+    } else {
+      ui.errand = { kind: 'feed', t: 0 };
+      beh = callTo(beh, bowl, fillCtx());
+    }
+  };
+  const startFeed = (l) => { ui.anim = { kind: 'feed', age: 0, dur: 1.8 }; if (!reduced) spawnPellets(l); };
 
   // A care action: advance to now first, then act. Refusals are soft toasts; success pops a heart.
   // A sleeping pet: by day (a nap) tapping or petting her wakes her for free; at night the first tap warns and the second wakes her.
@@ -648,8 +673,11 @@ function start() {
     state = r.state;
     persist(now);
     reward(l, kind);
-    if (kind === 'feed') { ui.anim = { kind: 'feed', age: 0, dur: 1.8 }; if (!reduced) spawnPellets(l); } else if (kind === 'play') ui.anim = { kind: 'play', age: 0, dur: reduced ? 1 : 2.6 };
-    else if (kind === 'wash') { ui.anim = { kind: 'wash', age: 0, dur: reduced ? 1.2 : 1.9 }; if (!reduced) spawnSparkles(l); } else ui.anim = { kind: 'pet', age: 0, dur: 1.4 };
+    if (kind === 'feed') feedAtBowl(l);
+    else if (kind === 'play') {
+      ui.anim = { kind: 'play', age: 0, dur: reduced ? 1 : 2.6 };
+      if (!reduced && beh) beh = callTo(beh, toFloor(ui.f, ballSpot(l)), fillCtx()); // she runs to where the ball lands
+    } else if (kind === 'wash') { ui.anim = { kind: 'wash', age: 0, dur: reduced ? 1.2 : 1.9 }; if (!reduced) spawnSparkles(l); } else ui.anim = { kind: 'pet', age: 0, dur: 1.4 };
   };
   // The lamp (or the bed): put her to bed for a nap. She wakes by herself when sleep is full (logic.advance); refused above 85.
   const doNap = () => {
@@ -676,6 +704,10 @@ function start() {
     shown.hearts = state.hearts;
     warming = true;
     ui.petX = 0;
+    beh = null;
+    behRoom = null;
+    ui.errand = null;
+    for (const k of Object.keys(mem)) delete mem[k];
     persist(now);
   };
 
@@ -718,7 +750,7 @@ function start() {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
   };
-  const targetAt = (p) => (ui.screen === 'pick' ? hitPick(currentPick(), p) : ui.l ? hitTarget(ui.l, p, ui.petX) : null);
+  const targetAt = (p) => (ui.screen === 'pick' ? hitPick(currentPick(), p) : ui.l ? hitTarget(ui.l, p, ui.petX, ui.petY) : null);
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -751,6 +783,8 @@ function start() {
     pointer.id = e.pointerId;
     pointer.x = p.x;
     pointer.y = p.y;
+    pointer.x0 = p.x;
+    pointer.y0 = p.y;
     pointer.down = true;
     pointer.start = targetAt(p);
     ui.showFocus = false;
@@ -758,6 +792,7 @@ function start() {
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (pointer.id === null && e.pointerType === 'mouse') { const h = toCanvas(e); hover.x = h.x; hover.y = h.y; hover.on = true; }
     if (e.pointerId !== pointer.id) return;
     const p = toCanvas(e);
     pointer.x = p.x;
@@ -768,14 +803,17 @@ function start() {
     const p = toCanvas(e);
     const start = pointer.start;
     const wasDone = acc.done;
+    const tapped = Math.hypot(p.x - pointer.x0, p.y - pointer.y0) < TAP_SLOP && petProgress === 0 && scrubProgress === 0;
     releasePointer();
     const end = targetAt(p);
+    if (start === null && end === null && tapped) callToFloor(p); // a tap on the empty floor: she trots there
     if (!start || end !== start) return;
     if (start === 'pet') {
       if (state.asleep) doAction('pet');
       else if (!wasDone) ui.anim = { kind: 'pet', age: 0, dur: 0.6 }; // a plain tap on her: a little hop, no reward
     } else activate(start);
   });
+  canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover.on = false; });
   canvas.addEventListener('pointercancel', releasePointer);
   canvas.addEventListener('lostpointercapture', releasePointer);
   window.addEventListener('blur', () => { releasePointer(); releaseKeys(); });
@@ -787,8 +825,37 @@ function start() {
   const currentLayout = () => {
     const right = W - Math.max(20, ui.reserve);
     const key = `${ui.ts}|${right}|${ui.reserveBottom}|${ui.room}`;
-    if (key !== layoutKey || !ui.l) { layoutKey = key; ui.l = layout({ ts: ui.ts, right, bottom: ui.reserveBottom, room: ui.room }); }
+    if (key !== layoutKey || !ui.l) {
+      layoutKey = key;
+      ui.l = layout({ ts: ui.ts, right, bottom: ui.reserveBottom, room: ui.room });
+      ui.f = floorRect(ui.l); // where her paws may stand, and the normalized places she waits at
+      ui.spots = floorSpots(ui.l);
+    }
     return ui.l;
+  };
+
+  // What the behaviour machine reads each frame (one reused object; the machine copies what it keeps). `busy`: an action animation is
+  // playing (unless she is still trotting to it), or a hand is on her (petting, the sponge, the keys): she stands still.
+  const fillCtx = () => {
+    const c = bctx;
+    c.room = ui.room;
+    c.needs = state.needs;
+    c.asleep = state.asleep;
+    c.reduced = reduced;
+    c.objects = ui.spots;
+    c.floor = ui.f;
+    const src = pointer.id !== null ? pointer : hover.on ? hover : null;
+    if (src && ui.f) { const n = toFloor(ui.f, src); bptr.x = n.x; bptr.y = n.y; bptr.down = pointer.down; c.pointer = bptr; } else c.pointer = null;
+    const hands = (pointer.down && (pointer.start === 'pet' || pointer.start === 'sponge')) || scrubbing || keyHeld || petProgress > 0;
+    c.busy = hands || (ui.anim !== null && !(beh && beh.state === 'follow'));
+    return c;
+  };
+  // A tap on empty floor (not on a control or on her, not a drag, not while she sleeps or an animation plays): she trots there.
+  const callToFloor = (p) => {
+    const l = ui.l;
+    if (!l || !beh || state.asleep || ui.anim || ui.errand || isPaused()) return;
+    if (p.y < WALL_Y || p.x < l.stage.x || p.x > l.stage.x + l.stage.w) return;
+    beh = callTo(beh, toFloor(ui.f, p), fillCtx());
   };
 
   // Where the sponge rests on the Baño shelf (matches drawShelf) and whether it is out of the shelf (in the hand, or on its way back).
@@ -808,19 +875,19 @@ function start() {
     const l = currentLayout();
     if (ui.anim) { ui.anim.age += dt; if (ui.anim.age >= ui.anim.dur) ui.anim = null; }
     // drag over the pet: 0.9 s of continuous drag is one pet
-    const over = pointer.down && (pointer.start === null || pointer.start === 'pet') && hitTarget(l, pointer, ui.petX) === 'pet' && !state.asleep;
+    const over = pointer.down && (pointer.start === null || pointer.start === 'pet') && hitTarget(l, pointer, ui.petX, ui.petY) === 'pet' && !state.asleep;
     const r = petStep(acc, { down: pointer.down, over }, dt);
     acc = r.acc;
     petProgress = r.progress;
     if (over && !r.acc.done && !reduced) {
       heartTimer -= dt;
-      if (heartTimer <= 0) { heartTimer = 0.35; popHearts(ui.petX, l.pet.feetY - 2 * l.pet.r, 1); }
+      if (heartTimer <= 0) { heartTimer = 0.35; popHearts(ui.petX, ui.petY - 2 * l.pet.r, 1); }
     }
     if (r.fire) doAction('pet');
     // the sponge: dragged from its shelf over the pet, or held with the keyboard; the same accumulator as petting, 1.5 s
     const inBath = ui.room === 'bano';
     const dragging = inBath && pointer.down && pointer.start === 'sponge';
-    const wantScrub = inBath && ((dragging && hitTarget(l, pointer, ui.petX) === 'pet') || keyHeld);
+    const wantScrub = inBath && ((dragging && hitTarget(l, pointer, ui.petX, ui.petY) === 'pet') || keyHeld);
     if (!wantScrub) { scrubChecked = false; scrubBlocked = false; } else if (!scrubChecked) {
       scrubChecked = true; // asked once when the sponge first touches her: a clean (or sleeping) pet is refused at once, not after 1.5 s
       const c = canAct(state, 'wash', Date.now());
@@ -832,10 +899,10 @@ function start() {
     scrubAcc = sr.acc;
     scrubProgress = sr.progress;
     if (sr.fire) { keyHeld = false; doAction('wash'); }
-    const body = { x: ui.petX - 0.85 * l.pet.r, y: l.pet.feetY - 2.1 * l.pet.r, w: 1.7 * l.pet.r, h: 1.9 * l.pet.r };
+    const body = { x: ui.petX - 0.85 * l.pet.r, y: ui.petY - 2.1 * l.pet.r, w: 1.7 * l.pet.r, h: 1.9 * l.pet.r };
     bubbles = stepBubbles(bubbles, dt, { rate: scrubbing && !reduced ? 22 : 0, area: body });
     const shelf = shelfPoint(l);
-    const hand = dragging ? { x: pointer.x, y: pointer.y } : keyHeld || ui.clock - ui.lastPress < 0.5 ? { x: ui.petX, y: l.pet.feetY - 1.0 * l.pet.r } : shelf;
+    const hand = dragging ? { x: pointer.x, y: pointer.y } : keyHeld || ui.clock - ui.lastPress < 0.5 ? { x: ui.petX, y: ui.petY - 1.0 * l.pet.r } : shelf;
     if (ui.sponge.x === 0 || reduced) { ui.sponge.x = hand.x; ui.sponge.y = hand.y; } else {
       ui.sponge.x = approach(ui.sponge.x, hand.x, dt, dragging ? 30 : 14);
       ui.sponge.y = approach(ui.sponge.y, hand.y, dt, dragging ? 30 : 14);
@@ -843,14 +910,23 @@ function start() {
     for (const n of NEEDS) shown.needs[n] = reduced ? state.needs[n] : approach(shown.needs[n], state.needs[n], dt, 5);
     shown.hearts = reduced ? state.hearts : stepCounter(shown.hearts, state.hearts, dt, 6);
     shown.pulse = Math.max(0, shown.pulse - dt * 3);
-    // where the pet stands: next to the bowl while eating or when hungry in the kitchen, chasing the ball
-    let target = l.pet.home;
-    if (!state.asleep && ui.room !== 'bano' && ui.room !== 'dormitorio') { // in the tub and by the bed she stays put
-      if (ui.anim?.kind === 'feed' || wantsRoom(intent(state)) === ui.room) target = l.pet.near;
-      if (ui.anim?.kind === 'play' && !reduced) target = ballSpot(l).x;
+    // the pet's life: the behaviour state machine decides where she is; the floor rectangle maps it to the canvas (and she looks at the finger)
+    if (behRoom !== ui.room) { // the first frame and every room change: each room remembers where she stood, and she greets
+      if (beh) mem[behRoom] = { x: beh.x, y: beh.y, facing: beh.facing };
+      ui.errand = null;
+      beh = enterRoom(createBehavior(mem[ui.room] ?? ui.spots.home), fillCtx());
+      behRoom = ui.room;
     }
-    ui.petX = ui.petX === 0 || reduced ? target : approach(ui.petX, target, dt, 5);
-    const lift = ui.room === 'dormitorio' && state.asleep ? 0.42 * l.pet.r : 0; // she lies on the mattress
+    if (ui.errand) { // she was sent to the bowl: the eating starts when she gets there (or after a safe 4 s)
+      ui.errand.t += dt;
+      if (beh.state !== 'follow' || ui.errand.t > 4) { ui.errand = null; startFeed(l); }
+    }
+    beh = stepBehavior(beh, dt, fillCtx(), Math.random);
+    const at = fromFloor(ui.f, beh);
+    ui.petX = at.x;
+    ui.petY = at.y;
+    const lie = ui.room === 'dormitorio' && state.asleep && isSettled(beh);
+    const lift = lie ? 0.42 * l.pet.r : 0; // she lies on the mattress
     ui.lift = reduced ? lift : approach(ui.lift, lift, dt, 8);
     for (const p of fx.parts) { p.age += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
     fx.parts = fx.parts.filter((p) => p.age < p.life);
@@ -906,39 +982,46 @@ function start() {
   };
 
   const drawPetScene = (l) => {
-    const m = mood(state);
     const kind = ui.anim?.kind;
     const bath = ui.room === 'bano';
     const bed = ui.room === 'dormitorio';
-    let pose = poseFor({ mood: m, asleep: state.asleep, action: scrubProgress > 0 ? 'wash' : petProgress > 0 ? 'pet' : kind }, ui.clock, { calm: reduced });
-    if (!state.asleep && kind === 'grumpy') pose = 'sad';
+    const asleepNow = state.asleep && isSettled(beh); // on her way to bed she still walks: the sleep pose waits until she lies down
+    const m = state.asleep && !asleepNow ? 'contenta' : mood(state);
+    let pose = poseFor({ mood: m, asleep: asleepNow, action: scrubProgress > 0 ? 'wash' : petProgress > 0 ? 'pet' : kind }, ui.clock, { calm: reduced });
+    if (!asleepNow && kind === 'grumpy') pose = 'sad';
+    // her life shows through the pose when no care animation, sleep or mood decides it: walking and begging win, resting sits, the rest is idle
+    const hint = poseHint(beh);
+    if (!kind && !(scrubProgress > 0) && !(petProgress > 0) && !asleepNow && (pose === 'idle' || pose === 'happy' || pose === 'sad')) {
+      if (hint === 'walk' || hint === 'beg') pose = hint;
+      else if (hint === 'rest' && pose === 'idle') pose = 'rest';
+    }
     const st = stage(state);
-    const feet = l.pet.feetY - ui.lift;
+    const feet = ui.petY - ui.lift;
     const shadowW = l.pet.r * 0.95 * stageScale(st);
     if (bath) drawPiece(ctx, 'tubBack', l.pet.r, l.pet.home, l.pet.feetY);
     if (bed) drawPiece(ctx, 'bedBack', l.pet.r, l.pet.home, l.pet.feetY);
     if (ui.lift < 1) {
       ctx.beginPath();
-      ctx.ellipse(ui.petX, l.pet.feetY + 2, shadowW, shadowW * 0.22, 0, 0, Math.PI * 2);
+      ctx.ellipse(ui.petX, ui.petY + 2, shadowW, shadowW * 0.22, 0, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(60,20,90,0.2)';
       ctx.fill();
     }
-    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced }, ui.petX, feet, l.pet.r);
+    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced, facing: beh?.facing, gaze: beh?.lookX }, ui.petX, feet, l.pet.r);
     if (bath) drawPiece(ctx, 'tubFront', l.pet.r, l.pet.home, l.pet.feetY);
     if (bed && ui.lift > 0.2 * l.pet.r) drawPiece(ctx, 'bedFront', l.pet.r, l.pet.home, l.pet.feetY);
     const ring = scrubProgress > 0 ? scrubProgress : petProgress;
     if (ring > 0 && ring < 1 && !state.asleep) {
       ctx.beginPath();
-      ctx.arc(ui.petX, l.pet.feetY - 1.1 * l.pet.r, l.pet.r * 1.15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring);
+      ctx.arc(ui.petX, ui.petY - 1.1 * l.pet.r, l.pet.r * 1.15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring);
       ctx.lineWidth = 6;
       ctx.lineCap = 'round';
       ctx.strokeStyle = scrubProgress > 0 ? WATER : PINK;
       ctx.stroke();
     }
-    const body = { x: ui.petX - 0.85 * l.pet.r, y: l.pet.feetY - 2.1 * l.pet.r, w: 1.7 * l.pet.r, h: 1.9 * l.pet.r };
+    const body = { x: ui.petX - 0.85 * l.pet.r, y: ui.petY - 2.1 * l.pet.r, w: 1.7 * l.pet.r, h: 1.9 * l.pet.r };
     if (reduced) {
       if (scrubbing) drawBubbles(staticBubbles(body)); // three still bubbles, no particles
-      if (kind === 'wash') for (const [dx, dy, k] of [[-0.7, -1.7, 0.16], [0.75, -1.2, 0.2], [0.05, -2.2, 0.14]]) sparkle(ctx, ui.petX + dx * l.pet.r, l.pet.feetY + dy * l.pet.r, k * l.pet.r, '#ffd23f');
+      if (kind === 'wash') for (const [dx, dy, k] of [[-0.7, -1.7, 0.16], [0.75, -1.2, 0.2], [0.05, -2.2, 0.14]]) sparkle(ctx, ui.petX + dx * l.pet.r, ui.petY + dy * l.pet.r, k * l.pet.r, '#ffd23f');
     } else drawBubbles(bubbles.list);
   };
 
