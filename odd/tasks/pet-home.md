@@ -59,7 +59,7 @@ pet; publish style-chests first). Commits stay local until the user asks for a p
 - [ ] T34 (loop) game-loop passes (Arcade, up to 8): play, find the weakest part, change, replay; journal below. Commit: -
 - [x] T36 (loop pass 1) Behaviour state machine so the pet lives: `behavior.js`, rig poses, floor rectangle. Commit: 91cf8a2
 - [x] T37 (loop pass 2) Hearts shop that decorates the house: `shop.js`, optional `owned` in the save, shop panel, props per room. Commit: cd9b45e + plant preview fix
-- [ ] T38 (loop pass 3) Synthesized sound with a mute, like Style Chests: `sound.js`, hooks in main.js. Commit: -
+- [x] T38 (loop pass 3) Synthesized sound with a mute, like Style Chests: `sound.js`, hooks in main.js. Commit: fbe596b
 - [x] T35 Bano and Dormitorio rooms (the clean need was unrecoverable), gendered Spanish for Milo, a cancel on the adoption pick, 4-room bar layout. Commit: 0b70a79
 
 ## Log
@@ -96,3 +96,9 @@ pet; publish style-chests first). Commits stay local until the user asks for a p
 - Replay (real Chrome, clock at 14:00): the panel opens, two purchases took hearts 20 -> 2, props appeared in the Sala, the save held `owned`, no console errors. Defect found and fixed: the plant preview overflowed its card by half its height (leaves painted above the rect); all 12 cards re-checked visually in the four rooms.
 - Not verified: a real phone, the panel at 320 px wide (covered by the layout sweep tests only).
 - Budget used: 2 of 8. Next: P3 sound.
+
+### Pass 3 (kept): sound (P3)
+- Change: `sound.js` (13 cues as data, sine/triangle only, master 0.18, 4 voices max, per-cue throttles, nothing while muted, paused or hidden, resume on the first gesture), speaker button + key M, mute saved under its own key `barbie-games-pet-sound` (the pet save is untouched). 730 tests (+10).
+- Replay (real Chrome, AudioContext wrapped to count nodes): 0 contexts before any gesture; 1 context and 2 oscillators after the first key (greeting); 6 after a feed; M saved `{"muted":true}` and 0 oscillators were created while muted; M again saved `{"muted":false}` and sound resumed; no console errors.
+- NOT verified: how it sounds (nobody listened: levels, the 110 Hz purr on small speakers), the speaker position at narrow widths in a browser, and the speaker is covered by the shop panel while it is open (M still works).
+- Budget used: 3 of 8. Next: P4 daily gift.
