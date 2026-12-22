@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SLOW_MS, nextState } from '../src/assets/launcher-state.js';
+import { SLOW_MS, nextState, shouldPreload } from '../src/assets/launcher-state.js';
 import { initGameLauncher } from '../src/assets/game-launcher.js';
 
 test('the start screen goes idle -> loading -> running, or loading -> error -> loading on retry', () => {
@@ -63,4 +63,70 @@ test('the unbundled page, which lists no files, requests nothing ahead', () => {
   initGameLauncher(doc);
   button.dispatchEvent(new Event('pointerenter'));
   assert.deepEqual(head, []);
+});
+
+test('an emulator loads ahead of the click unless the visitor saves data or the network is slow', () => {
+  assert.equal(shouldPreload(undefined), true, 'browsers without the Network Information API (Safari, Firefox)');
+  assert.equal(shouldPreload({ saveData: false, effectiveType: '4g' }), true);
+  assert.equal(shouldPreload({ saveData: true, effectiveType: '4g' }), false);
+  for (const effectiveType of ['slow-2g', '2g', '3g']) assert.equal(shouldPreload({ effectiveType }), false, effectiveType);
+});
+
+// A page with emulator players; `near` reports a player as close to the screen, `observed` lists the watched ones.
+function playerPage(count, connection) {
+  const page = { observed: [], near: null, focused: 0 };
+  const el = (extra = {}) => Object.assign(new EventTarget(), { hidden: false, dataset: {}, setAttribute() {}, focus() {}, querySelector: () => null }, extra);
+  page.players = Array.from({ length: count }, (_, i) => {
+    const parts = { '.poster-play': el(), '.poster-status': el(), '.poster-slow': el(), '.poster-open': el() };
+    const poster = el({ dataset: { loading: 'Loading' }, querySelector: (s) => parts[s] });
+    const iframe = el({ dataset: { src: `https://archive.org/embed/${i}` }, src: '', focus: () => { page.focused += 1; }, removeAttribute() { this.src = ''; } });
+    const stop = el({ hidden: true });
+    const bySelector = { ':scope > .player-poster': poster, ':scope > iframe[data-src]': iframe, ':scope > .player-stop': stop };
+    return { figure: el({ querySelector: (s) => bySelector[s] }), play: parts['.poster-play'], poster, iframe, stop };
+  });
+  const win = {
+    navigator: { connection },
+    setTimeout: () => 0,
+    clearTimeout() {},
+    IntersectionObserver: class {
+      constructor(fn) { page.near = () => fn([{ isIntersecting: true }]); }
+      observe(target) { page.observed.push(target); }
+      disconnect() { page.observed = []; }
+    },
+  };
+  initGameLauncher({ defaultView: win, querySelectorAll: () => page.players.map((p) => p.figure), getElementById: () => null });
+  return page;
+}
+
+test('only the first emulator of a page loads by itself, when it comes near the screen, without taking the focus', () => {
+  const page = playerPage(2);
+  const [first, second] = page.players;
+  assert.deepEqual(page.observed, [first.figure]);
+  assert.equal(first.iframe.src, '');
+  page.near();
+  assert.equal(first.iframe.src, 'https://archive.org/embed/0');
+  assert.equal(second.iframe.src, '');
+  first.iframe.dispatchEvent(new Event('load'));
+  assert.equal(first.poster.dataset.state, 'running');
+  assert.equal(page.focused, 0);
+});
+
+test('Play still loads any emulator and gives it the focus, and a stopped one stays stopped', () => {
+  const page = playerPage(2);
+  const [first, second] = page.players;
+  second.play.dispatchEvent(new Event('click'));
+  assert.equal(second.iframe.src, 'https://archive.org/embed/1');
+  second.iframe.dispatchEvent(new Event('load'));
+  assert.equal(page.focused, 1);
+  first.play.dispatchEvent(new Event('click'));
+  first.stop.dispatchEvent(new Event('click'));
+  page.near();
+  assert.equal(first.iframe.src, '');
+});
+
+test('with data saving on, an emulator waits for Play', () => {
+  const page = playerPage(1, { saveData: true });
+  assert.deepEqual(page.observed, []);
+  page.players[0].play.dispatchEvent(new Event('click'));
+  assert.equal(page.players[0].iframe.src, 'https://archive.org/embed/0');
 });

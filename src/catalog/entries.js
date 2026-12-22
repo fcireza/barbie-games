@@ -35,9 +35,9 @@ function gamePage(game, t, prefix) {
   const up = prefix ? '../../../' : '../../';
   const switchHref = prefix ? `${up}games/${game.id}/` : `${up}en/games/${game.id}/`;
   const players = game.play
-    .map((p) => `<figure class="player">
+    .map((p, i) => `<figure class="player">
 <div class="game-poster player-poster" data-state="idle" data-loading="${escapeHtml(t.loadingEmulator)}">
-<img class="poster-art" src="https://archive.org/services/img/${escapeHtml(p.identifier)}" alt="">
+<img class="poster-art" src="https://archive.org/services/img/${escapeHtml(p.identifier)}" alt=""${i > 0 ? ' loading="lazy"' : ''}>
 <div class="poster-body">
 <p class="poster-title">${escapeHtml(game.title)}</p>
 <button type="button" class="poster-play">${escapeHtml(t.play)}</button>
@@ -47,7 +47,7 @@ function gamePage(game, t, prefix) {
 <a class="poster-open" href="${escapeHtml(p.url)}" rel="noopener" hidden>${t.open}</a>
 </div>
 </div>
-<iframe data-src="${escapeHtml(p.embedUrl)}" title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allowfullscreen></iframe>
+<iframe data-src="${escapeHtml(p.embedUrl)}" title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
 ${stopControl(t)}
 ${fullscreenControls(t)}
 <figcaption>${escapeHtml(fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>

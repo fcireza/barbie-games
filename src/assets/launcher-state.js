@@ -12,3 +12,7 @@ export const nextState = (state, event) => NEXT[state]?.[event] ?? state;
 
 // A catalog emulator that has not fired load after this long gets the slow-load hint (L4).
 export const SLOW_MS = 20000;
+
+// May an emulator (about 1 MB of archive.org page) load before the click? Not when the visitor saves data or the network
+// is slow. `connection` is navigator.connection, which Safari and Firefox do not have.
+export const shouldPreload = (connection) => !connection?.saveData && !/(2|3)g$/.test(connection?.effectiveType ?? '');

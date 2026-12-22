@@ -762,18 +762,18 @@ test('every catalog player has a poster with the cover, title and Jugar, a data-
   let checked = 0;
   for (const [path, html] of site()) {
     const lang = path.startsWith('en/') ? 'en' : 'es';
-    for (const figure of html.matchAll(/<figure class="player">([^]*?)<\/figure>/g)) {
+    for (const [i, figure] of [...html.matchAll(/<figure class="player">([^]*?)<\/figure>/g)].entries()) {
       checked++;
       const f = figure[1];
       const iframe = f.match(/<iframe [^>]*>/)[0];
       assert.match(iframe, / data-src="https:\/\/archive\.org\/embed\/[^"]+"/, path);
-      assert.doesNotMatch(iframe, /\ssrc=/, `${path}: nothing loads before the click`);
-      assert.match(iframe, / title="[^"]+" width="800" height="600" allowfullscreen/, path);
+      assert.doesNotMatch(iframe, /\ssrc=/, `${path}: the page itself loads no emulator; the launcher does`);
+      assert.match(iframe, / title="[^"]+" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen/, path);
       const id = iframe.match(/embed\/([^"]+)"/)[1];
       const poster = f.match(/<div class="game-poster player-poster" data-state="idle"([^>]*)>([^]*?)<iframe /);
       assert.ok(poster, `${path}: poster before the iframe`);
       assert.ok(poster[1].includes(` data-loading="${T[lang].loading}"`), `${path}: loading text`);
-      assert.ok(poster[2].includes(`<img class="poster-art" src="https://archive.org/services/img/${id}" alt="">`), `${path}: cover`);
+      assert.ok(poster[2].includes(`<img class="poster-art" src="https://archive.org/services/img/${id}" alt=""${i > 0 ? ' loading="lazy"' : ''}>`), `${path}: cover`);
       assert.match(poster[2], /<p class="poster-title">[^<]+<\/p>/, path);
       assert.ok(poster[2].includes(`<button type="button" class="poster-play">${T[lang].play}</button>`), `${path}: Play`);
       assert.ok(poster[2].includes('<p class="poster-status" role="status" aria-live="polite"></p>'), `${path}: status`);
