@@ -3,7 +3,7 @@
 // stop (W minus the space the page buttons cover, safe-area.js measureReserve); `bottom` is the strip kept free at the bottom
 // (safe-area.js measureReserveBottom). Rects are { x, y, w, h } in the 960x540 canvas.
 //
-//   layout({ ts, right, bottom, room }) -> everything the screen draws and touches:
+//   layout({ ts, right, bottom, room, gift }) -> everything the screen draws and touches:
 //       rooms (the four room buttons 'room:sala', 'room:cocina', 'room:bano', 'room:dormitorio': icon buttons, square (ts) unless
 //       `labels` is true, when each is ROOM_LABEL_W wide or more and shows its name), hearts (counter, not a control: right end of
 //       the bar row, or under the bar when four buttons leave no room for it), panel + rows (the five needs, each with icon, label,
@@ -15,6 +15,12 @@
 //   (the speaker 'sound' (mute), ts x ts, same logic as the shop button: left of it on the bar row when the room buttons leave the room,
 //       else right of the shop button under the bar, else in the bottom row after the reset button (which then gives up width, never below
 //       ts, so the toast keeps MIN_TOAST_W); Sala-side keys: M toggles it, main.js draws it and sound.js owns the mute)
+//   (the gift button 'gift' (the daily present, gift.js), ts x ts, only when `gift` is true (the gift is ready; otherwise `layout.gift` is
+//       null and nothing else changes): on the bar row it sits left of the speaker (or of the shop button when the speaker has no place
+//       there), under the bar right of the speaker when the left column still fits, else in the bottom row after the other buttons (the
+//       reset button gives up width first, down to ts, then the toast; the bottom row's gap is 6 instead of 12 when a very large ts would
+//       otherwise push it past the page buttons). It never moves the room bar, the hearts, the panel, the hint or the stage; the shop
+//       button only moves when it is itself in the bottom row, and the speaker and the toast only in the bottom row.)
 //   shopLayout(layout, count = 3) -> the hearts shop panel: { panel (the stage, taller only when the touch targets need it), cols (3, or
 //       2 with a 2 x 2 grid), title (null in the grid), close, items [{ id 'buy:<i>', i, x, y, w, h, art, label, status }], note }; every
 //       control is >= ts and inside the panel, which never touches the room bar, the shop button (except the one pushed into the bottom row),
@@ -177,7 +183,7 @@ export function sleepLine(ms, strings) {
 }
 
 // ---- Layout ----
-export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
+export function layout({ ts, right, bottom = 0, room = 'sala', gift = false } = {}) {
   const u = Math.max(44, finite(ts, 44));
   const R = clamp(finite(right, W), 480, W);
   const B = clamp(finite(bottom, 0), 0, H * 0.2);
@@ -200,12 +206,15 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   let shop;
   let sound = null; // the speaker (mute): left of the shop button on the bar, right of it under the bar, else in the bottom row
   let shopBottom = false;
+  let giftRect = null; // the daily gift (only when ready): placed like the speaker, after it
   let top; // where the left column (panel, hint) starts
   if (heartsOnRow) {
     hearts = { x: R - HEARTS_W, y: rowY + (u - 44) / 2, w: HEARTS_W, h: 44 };
     shop = { id: 'shop', x: hearts.x - GAP - u, y: rowY, w: u, h: u };
     const sx0 = shop.x - GAP - u;
     if (PAD + n * roomW + (n - 1) * GAP + GAP <= sx0) sound = { id: 'sound', x: sx0, y: rowY, w: u, h: u };
+    const gx = (sound ?? shop).x - GAP - u;
+    if (gift && PAD + n * roomW + (n - 1) * GAP + GAP <= gx) giftRect = { id: 'gift', x: gx, y: rowY, w: u, h: u };
     top = stageTop;
   } else {
     const row2 = rowY + u + GAP;
@@ -215,6 +224,8 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
       hearts = { x: PAD, y: row2 + (rowH - 44) / 2, w: HEARTS_W, h: 44 };
       shop = { id: 'shop', x: beside, y: row2, w: u, h: u };
       if (beside + u + GAP + u <= sx - GAP) sound = { id: 'sound', x: beside + u + GAP, y: row2, w: u, h: u };
+      const gx = (sound ?? shop).x + u + GAP;
+      if (gift && sound && gx + u <= sx - GAP) giftRect = { id: 'gift', x: gx, y: row2, w: u, h: u };
       top = row2 + rowH + 10;
     } else { // too tall for that (a big ts): the button joins the bottom row, after the reset button
       hearts = { x: PAD, y: row2, w: HEARTS_W, h: 44 };
@@ -224,16 +235,23 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   }
   // The bottom row: the reset button, then the shop button and the speaker when they have no place above, then the toast (>= MIN_TOAST_W:
   // the reset button gives up width, down to ts, before the toast does).
-  const inBottom = (shopBottom ? 1 : 0) + (sound ? 0 : 1);
-  const resetW = Math.max(u, Math.min(RESET_W, R - PAD - 12 - inBottom * (u + 12) - MIN_TOAST_W));
-  let toastX = PAD + resetW + 12;
+  const giftBottom = gift && !giftRect;
+  const inBottom = (shopBottom ? 1 : 0) + (sound ? 0 : 1) + (giftBottom ? 1 : 0);
+  // the gap of the bottom row is 12; when the gift joins it and the buttons would pass the page buttons (a very large ts), it is 6
+  const bg = giftBottom && PAD + u + 12 + inBottom * (u + 12) - 12 > R ? 6 : 12;
+  const resetW = Math.max(u, Math.min(RESET_W, R - PAD - bg - inBottom * (u + bg) - MIN_TOAST_W));
+  let toastX = PAD + resetW + bg;
   if (shopBottom) {
     shop = { id: 'shop', x: toastX, y: yD, w: u, h: u };
-    toastX = shop.x + u + 12;
+    toastX = shop.x + u + bg;
   }
   if (!sound) {
     sound = { id: 'sound', x: toastX, y: yD, w: u, h: u };
-    toastX = sound.x + u + 12;
+    toastX = sound.x + u + bg;
+  }
+  if (giftBottom) {
+    giftRect = { id: 'gift', x: toastX, y: yD, w: u, h: u };
+    toastX = giftRect.x + u + bg;
   }
   const avail = yD - GAP - top;
   const rowH = clamp((avail - 12 - 6 - HINT_H) / NEEDS.length, 22, 34);
@@ -266,11 +284,11 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   const pet = { r, home, near, feetY, walk: [restX0 + half, restX1 - half], rect: { x: home - half, y: feetY - 2.3 * r, w: 2 * half, h: 2.35 * r } };
   const reset = { id: 'reset', x: PAD, y: yD, w: resetW, h: u };
   const toast = { x: toastX, y: yD, w: R - toastX, h: u };
-  return { ts: u, right: R, bottom: B, room: where, rooms, labels, hearts, shop, sound, panel, rows, hint, status, stage, floorY, object, pet, reset, toast };
+  return { ts: u, right: R, bottom: B, room: where, rooms, labels, hearts, shop, sound, gift: giftRect, panel, rows, hint, status, stage, floorY, object, pet, reset, toast };
 }
 
 const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
-export const controlsOf = (l) => [...l.rooms.map(rect), rect(l.shop), rect(l.sound), rect(l.object), rect(l.reset)];
+export const controlsOf = (l) => [...l.rooms.map(rect), rect(l.shop), rect(l.sound), ...(l.gift ? [rect(l.gift)] : []), rect(l.object), rect(l.reset)];
 export const petRect = (l, x = l.pet.home, feetY = l.pet.feetY) => ({ ...l.pet.rect, x: x - l.pet.rect.w / 2, y: l.pet.rect.y + (feetY - l.pet.feetY) });
 
 // Where her paws may stand (see the header): normalized x 0..1 spans `pet.walk`, y 1 is the front line (feetY), y 0 the back.

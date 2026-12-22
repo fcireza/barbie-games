@@ -7,12 +7,14 @@
 //     awakeOverride: boolean (set by `wake` at night: stays awake until 07:00 or `toBed`), lastSeen: ms, bornAt: ms,
 //     hearts, careDays: ['YYYY-MM-DD', ...] (ascending, unique), cooldowns: { feed|play|pet|wash: ms of the last success },
 //     stats: { actions, wakes, todayKey: 'YYYY-MM-DD'|null, todayCount },
-//     owned: string[] (decor ids bought with hearts, see shop.js; optional: a v0.13.0 save has none and reads as []) }
+//     owned: string[] (decor ids bought with hearts, see shop.js; optional: a v0.13.0 save has none and reads as []),
+//     gift: { day: 'YYYY-MM-DD', streak } (the daily gift, see gift.js; optional: absent until the first claim; the player's, so `adopt` keeps it) }
 //
 // API
-//   newPet({ dog, name, now, tzMin, owned }) -> state (unknown dog -> 'barbie'; all needs 100; awake unless it is night; owned [] by default)
+//   newPet({ dog, name, now, tzMin, owned, gift }) -> state (unknown dog -> 'barbie'; all needs 100; awake unless it is night; owned [] by
+//       default; `gift` is kept as a copy only when it is { day: string, streak: number }, else the key is absent)
 //   adopt(state, dog, now, { tzMin }) -> a brand new pet that keeps ONLY the house (`owned`: the decor stays, the hearts do not, as the
-//       hearts never did); everything else of `state` is dropped
+//       hearts never did) and the daily gift with its streak (the player's, like the house); everything else of `state` is dropped
 //   localHour(now, tzMin) -> 0 <= hours < 24 (fractional), isNight(now, tzMin) -> 22:00 <= t < 07:00, dayKey(now, tzMin) -> 'YYYY-MM-DD'
 //   advance(state, now, { tzMin }) -> { state, summary }. Applies the time from lastSeen to now in segments (<= 15 min, split at
 //       22:00 and 07:00 local). At most CATCHUP_CAP_MS is applied: when more passed, the LAST 24 h before `now` are simulated (so the
@@ -79,7 +81,7 @@ export function cleanName(name, dog) {
   return clean || fallback;
 }
 
-export function newPet({ dog, name, now, tzMin, owned } = {}) {
+export function newPet({ dog, name, now, tzMin, owned, gift } = {}) {
   const kind = DOGS.includes(dog) ? dog : 'barbie';
   const asleep = isNight(now, offsetOf(now, { tzMin }));
   return {
@@ -96,11 +98,12 @@ export function newPet({ dog, name, now, tzMin, owned } = {}) {
     cooldowns: {},
     stats: { actions: 0, wakes: 0, todayKey: null, todayCount: 0 },
     owned: ownedOf({ owned }),
+    ...(gift && typeof gift.day === 'string' && Number.isFinite(gift.streak) ? { gift: { day: gift.day, streak: gift.streak } } : {}),
   };
 }
 
 export function adopt(state, dog, now, opts) {
-  return newPet({ dog, now, tzMin: opts?.tzMin, owned: ownedOf(state) });
+  return newPet({ dog, now, tzMin: opts?.tzMin, owned: ownedOf(state), gift: state?.gift });
 }
 
 const copy = (s) => ({ ...s, needs: { ...s.needs }, careDays: [...s.careDays], cooldowns: { ...s.cooldowns }, stats: { ...s.stats }, ...(Array.isArray(s.owned) ? { owned: [...s.owned] } : {}) });

@@ -6,7 +6,8 @@
 // per frame) and the pause overlay only freezes animation and input: the clock keeps running (a paused page does not silently
 // age the pet beyond real time, and does not stop it either). SOUND (sound.js: synthesized cues, the mute in its own key): this file only
 // calls `sound.play(cue)` at the existing success and refusal points and `sound.unlock()` on every key and pointer gesture; M and the
-// speaker button toggle the mute. Nothing here is exported: the page imports the module.
+// speaker button toggle the mute. THE DAILY GIFT (gift.js, pure): once per local day a gift button shows next to the hearts (and G
+// opens it); it is never claimed by itself: the player taps it, and `openGift` is the one place that calls `claimGift`. Nothing here is exported: the page imports the module.
 import { heart, sparkle } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
@@ -20,6 +21,7 @@ import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood
 import { genderOf, localize } from './strings.js';
 import { CATALOG, buy, canBuy, ownedIds, decorOf, missing as missingFor, nextGoal, drawItem } from './shop.js';
 import { createSave, parseSave, KEY } from './save.js';
+import { giftStatus, claimGift } from './gift.js';
 import { drawPet, prewarmPet, poseFor, stageScale } from './rig.js';
 import { createBehavior, stepBehavior, callTo, placeAt, enterRoom, poseHint, isSettled } from './behavior.js';
 import {
@@ -532,6 +534,30 @@ function bagIcon(ctx, cx, cy, s, color) {
   heart(ctx, cx, cy + s * 0.3, s * 0.34, color === '#ffffff' ? PINK : '#ffffff');
 }
 
+// The gift button's icon: a wrapped present (box, lid, ribbon and a bow), flat fills.
+function giftIcon(ctx, cx, cy, s) {
+  roundRect(ctx, cx - s * 0.85, cy - s * 0.1, s * 1.7, s * 1.05, s * 0.12);
+  ctx.fillStyle = '#ff7eb6';
+  ctx.fill();
+  ctx.lineWidth = Math.max(2, s * 0.12);
+  ctx.strokeStyle = '#b2276f';
+  ctx.stroke();
+  roundRect(ctx, cx - s * 0.95, cy - s * 0.5, s * 1.9, s * 0.45, s * 0.1);
+  ctx.fillStyle = '#ffa8d0';
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffd23f';
+  ctx.fillRect(cx - s * 0.14, cy - s * 0.5, s * 0.28, s * 1.45);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(cx + side * s * 0.34, cy - s * 0.7, s * 0.34, s * 0.2, side * -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, s * 0.08);
+    ctx.strokeStyle = '#d99a00';
+    ctx.stroke();
+  }
+}
+
 // The speaker button's icon: a speaker with sound waves, or struck through when muted (drawn, no emoji fonts).
 function drawSpeaker(ctx, r, muted) {
   const u = Math.min(r.w, r.h) / 44;
@@ -605,7 +631,7 @@ function start() {
   const ui = {
     screen: saved ? 'game' : 'pick', pickBack: false, room: 'sala', clock: 0, paused: false, showFocus: false, chosen: Math.max(0, DOGS.indexOf(state.dog)),
     toast: null, armedReset: 0, wakeArmed: 0, anim: null, petX: 0, petY: 0, lift: 0, f: null, spots: null, errand: null, ts: 44, reserve: 0, reserveBottom: 0, l: null, hour: localHour(t0),
-    sponge: { x: 0, y: 0 }, lastPress: -9, shopOpen: false, shopFocus: 0, shopNote: null, sl: null, decor: null,
+    sponge: { x: 0, y: 0 }, lastPress: -9, giftReady: false, giftNext: 1, giftStreak: 0, giftBubble: null, shopOpen: false, shopFocus: 0, shopNote: null, sl: null, decor: null,
   };
   const pointer = { id: null, x: -1, y: -1, down: false, start: null, x0: -1, y0: -1 };
   const hover = { x: -1, y: -1, on: false }; // a mouse over the canvas (no button): she looks at it
@@ -642,6 +668,14 @@ function start() {
 
   let goalKey = '';
   let goalText = null;
+  // The gift is ready on a new local day (asked once a second by `tick`, and after a claim or an adoption): the layout grows its button.
+  const refreshGift = (now) => {
+    const g = giftStatus(state, now);
+    ui.giftReady = ui.screen === 'game' && g.ready;
+    ui.giftNext = g.nextStreak;
+    ui.giftStreak = g.streak;
+  };
+  refreshGift(t0);
   const say = (message, seconds = 2.6) => { ui.toast = { text: message, until: ui.clock + seconds }; };
   const soundLabel = () => (sound.muted ? strings.soundOff : strings.soundOn);
   const toggleSound = () => { // M or the speaker: a gesture, so the graph may be made here
@@ -681,6 +715,7 @@ function start() {
     state = r.state;
     lastTick = now;
     ui.hour = localHour(now);
+    refreshGift(now);
     if (r.summary.appliedMs >= SHOW_AWAY_MS) {
       const msg = offlineSummary(r.summary, strings);
       if (msg) say(msg, 6);
@@ -783,6 +818,32 @@ function start() {
     persist(now);
   };
 
+  // The gift button (or G): the one claim. Hearts fly from the button to the counter, a bubble says '+N, racha K', she does the happy pose
+  // and the existing 'goal' sparkle plays. Not ready (already claimed today, or a clock set back): a soft line about tomorrow, nothing else.
+  const openGift = () => {
+    if (ui.screen !== 'game') return;
+    const now = Date.now();
+    tick(now, true);
+    const l = ui.l;
+    const from = l?.gift ?? l?.shop;
+    const r = claimGift(state, now);
+    if (!r.ok) { say(fill(strings.gift.next, { k: giftStatus(state, now).nextStreak }), 2.8); refreshGift(now); return; }
+    state = r.state;
+    persist(now);
+    refreshGift(now);
+    ui.giftBubble = { text: fill(strings.gift.got, { n: r.hearts, k: r.streak }), until: ui.clock + 3.6 };
+    ui.anim = { kind: 'pet', age: 0, dur: reduced ? 1 : 1.6 };
+    shown.pulse = 1;
+    sound.play('goal');
+    for (let i = 0; i < Math.min(4, r.hearts); i += 1) sound.play('heart', { delay: 0.25 + i * 0.09 });
+    if (reduced || !l || !from) return;
+    const n = Math.min(10, r.hearts);
+    for (let i = 0; i < n && fx.parts.length < 60; i += 1) {
+      fx.parts.push({ kind: 'fly', x: from.x + from.w / 2, y: from.y + from.h / 2, x0: from.x + from.w / 2, y0: from.y + from.h / 2, tx: l.hearts.x + 26, ty: l.hearts.y + l.hearts.h / 2, vx: 0, vy: 0, g: 0, age: -i * 0.07, life: 0.8, size: 10 });
+    }
+    spawnSparkles(l);
+  };
+
   const adoptDog = (dog) => {
     const now = Date.now();
     state = adopt(state, dog, now);
@@ -796,6 +857,7 @@ function start() {
     lastTick = now;
     shown.needs = { ...state.needs };
     shown.hearts = state.hearts;
+    refreshGift(now);
     warming = true;
     ui.petX = 0;
     beh = null;
@@ -854,6 +916,7 @@ function start() {
     if (ui.screen === 'pick') { if (id === 'cancel') cancelPick(); else if (id) adoptDog(id); return; }
     if (id.startsWith('room:')) { ui.room = id.slice(5); if (ui.shopOpen) { ui.shopNote = null; ui.shopFocus = 0; } return; }
     if (id === 'sound') { toggleSound(); return; }
+    if (id === 'gift') { openGift(); return; }
     if (id === 'shop') { if (ui.shopOpen) closeShop(); else openShop(); return; }
     if (id === 'shop-close') { closeShop(); return; }
     if (id.startsWith('buy:')) { buyItem(Number(id.slice(4))); return; }
@@ -896,7 +959,7 @@ function start() {
       const inShop = hitShop(ui.sl, p);
       if (inShop) return inShop;
       const id = hitTarget(ui.l, p, ui.petX, ui.petY);
-      return id && (id === 'shop' || id.startsWith('room:')) ? id : null;
+      return id && (id === 'shop' || id === 'gift' || id.startsWith('room:')) ? id : null;
     }
     return hitTarget(ui.l, p, ui.petX, ui.petY);
   };
@@ -910,10 +973,11 @@ function start() {
     if (k === 'escape' && ui.screen === 'pick' && ui.pickBack && !isPaused()) { e.preventDefault(); cancelPick(); return; }
     if (k === 'escape') { if (ui.shopOpen && !isPaused()) { e.preventDefault(); closeShop(); } return; }
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
-    if (!['arrowleft', 'arrowright', 'enter', ' ', 's'].includes(k)) return;
+    if (!['arrowleft', 'arrowright', 'enter', ' ', 's', 'g'].includes(k)) return;
     e.preventDefault();
     if (isPaused()) { resume(); return; }
     ui.showFocus = true;
+    if (k === 'g') { if (ui.screen === 'game') openGift(); return; } // G: the daily gift (nothing on the pick screen)
     if (ui.screen === 'pick') {
       if (k === 'arrowleft') ui.chosen = Math.max(0, ui.chosen - 1);
       else if (k === 'arrowright') ui.chosen = Math.min(DOGS.length - 1, ui.chosen + 1);
@@ -985,10 +1049,10 @@ function start() {
 
   const currentLayout = () => {
     const right = W - Math.max(20, ui.reserve);
-    const key = `${ui.ts}|${right}|${ui.reserveBottom}|${ui.room}`;
+    const key = `${ui.ts}|${right}|${ui.reserveBottom}|${ui.room}|${ui.giftReady}`;
     if (key !== layoutKey || !ui.l) {
       layoutKey = key;
-      ui.l = layout({ ts: ui.ts, right, bottom: ui.reserveBottom, room: ui.room });
+      ui.l = layout({ ts: ui.ts, right, bottom: ui.reserveBottom, room: ui.room, gift: ui.giftReady });
       ui.f = floorRect(ui.l); // where her paws may stand, and the normalized places she waits at
       ui.spots = floorSpots(ui.l);
       ui.sl = shopLayout(ui.l);
@@ -1034,6 +1098,7 @@ function start() {
     ui.clock += dt;
     if (ui.toast && ui.clock > ui.toast.until) ui.toast = null;
     if (ui.shopNote && ui.clock > ui.shopNote.until) ui.shopNote = null;
+    if (ui.giftBubble && ui.clock > ui.giftBubble.until) ui.giftBubble = null;
     if (ui.armedReset && ui.clock * 1000 > ui.armedReset) ui.armedReset = 0;
     if (ui.screen !== 'game') return;
     const l = currentLayout();
@@ -1101,7 +1166,15 @@ function start() {
     const lie = ui.room === 'dormitorio' && state.asleep && isSettled(beh);
     const lift = lie ? 0.42 * l.pet.r : 0; // she lies on the mattress
     ui.lift = reduced ? lift : approach(ui.lift, lift, dt, 8);
-    for (const p of fx.parts) { p.age += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    for (const p of fx.parts) {
+      p.age += dt;
+      if (p.kind === 'fly') { // a gift heart: an arc from the button to the counter (waits while its age is negative)
+        const k = Math.min(1, Math.max(0, p.age / p.life));
+        const e = k * k * (3 - 2 * k);
+        p.x = p.x0 + (p.tx - p.x0) * e;
+        p.y = p.y0 + (p.ty - p.y0) * e - Math.sin(Math.PI * e) * 50;
+      } else { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    }
     fx.parts = fx.parts.filter((p) => p.age < p.life);
     for (const f of fx.floats) f.age += dt;
     fx.floats = fx.floats.filter((f) => f.age < f.life);
@@ -1123,6 +1196,7 @@ function start() {
   // ---- Drawing ----
   const drawFx = () => {
     for (const p of fx.parts) {
+      if (p.kind === 'fly') { if (p.age >= 0) { ctx.globalAlpha = 1; heart(ctx, p.x, p.y, p.size, PINK); } continue; }
       ctx.globalAlpha = Math.max(0, 1 - p.age / p.life);
       if (p.kind === 'heart') heart(ctx, p.x, p.y, p.size, PINK);
       else if (p.kind === 'spark') sparkle(ctx, p.x, p.y, p.size, '#ffd23f');
@@ -1248,6 +1322,17 @@ function start() {
     ctx.strokeStyle = sound.muted ? '#b3261e' : PINK;
     ctx.stroke();
     drawSpeaker(ctx, sp, sound.muted);
+    if (l.gift) { // the daily gift: a present with a bounce (still under reduced motion) and a ring so it is noticed
+      const g = l.gift;
+      const bounce = reduced ? 0 : -Math.abs(Math.sin(ui.clock * 4.2)) * Math.min(7, g.h * 0.16);
+      roundRect(ctx, g.x, g.y, g.w, g.h, Math.min(18, g.h / 2));
+      ctx.fillStyle = '#fff3b0';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = PINK;
+      ctx.stroke();
+      giftIcon(ctx, g.x + g.w / 2, g.y + g.h / 2 + g.h * 0.06 + bounce, g.h * 0.27);
+    }
     const goal = nextGoal(state);
     if (!ui.shopOpen && goal && state.hearts >= goal.price) {
       ctx.beginPath();
@@ -1304,7 +1389,9 @@ function start() {
     // asleep: how long until she wakes (in the Dormitorio it alternates with how to wake her); awake: the need she asks for, or the room's hint
     const gk = `${state.hearts}|${state.owned?.length ?? 0}|${state.dog}`;
     if (gk !== goalKey) { goalKey = gk; goalText = goalHint(state, strings); }
-    const hintText = state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? goalText ?? roomHint;
+    // after a claim, 'Regalo de mañana: racha K+1' takes one turn in three of the idle line (never under reduced motion: that line stays still)
+    const giftLine = ui.giftReady ? inputMode.hint(strings.gift, 'hint') : !reduced && ui.giftStreak > 0 && Math.floor(ui.clock / 4) % 3 === 2 ? fill(strings.gift.next, { k: ui.giftNext }) : null;
+    const hintText = state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? (ui.giftReady ? giftLine : null) ?? goalText ?? giftLine ?? roomHint;
     textBox(ctx, hintText, l.hint, hint?.tier === 'warn' ? '#b85a00' : INK, 15);
     const st = fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] });
     plate(ctx, l.status, 0.8, 14);
@@ -1318,6 +1405,12 @@ function start() {
     ctx.stroke();
     textBox(ctx, ui.armedReset ? strings.resetConfirm : strings.reset, rs, ui.armedReset ? '#b3261e' : INK, 16);
     if (ui.toast) { plate(ctx, l.toast, 0.92, 14); textBox(ctx, ui.toast.text, l.toast, '#7a2a6a', 18); }
+    if (ui.giftBubble) { // '+4, racha 3' under the status plate, over the wall
+      const bw = Math.min(320, l.stage.w - 20);
+      const b = { x: l.stage.x + (l.stage.w - bw) / 2, y: l.status.y + l.status.h + 10, w: bw, h: 44 };
+      plate(ctx, b, 0.95, 22);
+      textBox(ctx, ui.giftBubble.text, b, PINK, 24);
+    }
   };
 
   // The shop panel: three cells (preview, name, price badge, state) and a close button over the stage, a bubble with the last answer.
@@ -1497,7 +1590,7 @@ function start() {
       if (key !== warmKey) { warmKey = key; warming = true; }
       if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r }); // one sprite per frame
       else warmSprites(l.pet.r); // then the rooms and the tub and bed pieces, one per frame
-      const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}. ${soundLabel()}`;
+      const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}. ${soundLabel()}${ui.giftReady ? `. ${strings.gift.open}` : ''}`;
       if (label !== statusKey) { statusKey = label; canvas.setAttribute('aria-label', label); }
     }
     render();

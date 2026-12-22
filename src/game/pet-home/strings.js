@@ -20,9 +20,9 @@ export function localize(node, gender) {
 export const es = {
   title: 'Casa de Patitas',
   card: 'Juego original · mascota virtual · en el navegador',
-  howTo: 'Tu mascota vive en su casa y el tiempo pasa de verdad, también cuando cerrás la página. Dale de comer tocando el plato en la Cocina, jugá con la pelota en la Sala, bañala con la esponja en el Baño y acostala a dormir una siesta en el Dormitorio. Mimala arrastrando el dedo sobre ella. De noche duerme. Cuidala todos los días para que crezca: nunca se enferma, solo se pone triste si la dejás sola mucho tiempo. Los corazones que ganás cuidándola compran adornos para que cada cuarto sea tuyo.',
-  controls: 'Controles: ← → cambian de cuarto, Enter usa el plato, la pelota, la esponja o la lámpara, Espacio mima (en el Baño frota), S abre la tienda de corazones (← → eligen, Enter compra, Esc cierra); con el mouse, tocá los objetos y arrastrá sobre la mascota para mimarla o la esponja para bañarla. M activa o silencia el sonido (el botón del parlante también). P pausa.',
-  controlsTouch: 'Controles: tocá los botones de cuarto, el plato, la pelota y la lámpara; arrastrá el dedo sobre la mascota para mimarla y la esponja sobre ella para bañarla; tocá la bolsa junto a los corazones para decorar con ellos y el parlante para activar o silenciar el sonido. Usá el botón de pausa para frenar la animación (el tiempo de la mascota sigue corriendo).',
+  howTo: 'Tu mascota vive en su casa y el tiempo pasa de verdad, también cuando cerrás la página. Dale de comer tocando el plato en la Cocina, jugá con la pelota en la Sala, bañala con la esponja en el Baño y acostala a dormir una siesta en el Dormitorio. Mimala arrastrando el dedo sobre ella. De noche duerme. Cuidala todos los días para que crezca: nunca se enferma, solo se pone triste si la dejás sola mucho tiempo. Los corazones que ganás cuidándola compran adornos para que cada cuarto sea tuyo. Cada día te espera además un regalo de corazones: abrilo y mantené la racha (si un día faltás, la racha solo baja un poco).',
+  controls: 'Controles: ← → cambian de cuarto, Enter usa el plato, la pelota, la esponja o la lámpara, Espacio mima (en el Baño frota), S abre la tienda de corazones (← → eligen, Enter compra, Esc cierra); con el mouse, tocá los objetos y arrastrá sobre la mascota para mimarla o la esponja para bañarla. M activa o silencia el sonido (el botón del parlante también). G abre el regalo del día cuando hay uno. P pausa.',
+  controlsTouch: 'Controles: tocá los botones de cuarto, el plato, la pelota y la lámpara; arrastrá el dedo sobre la mascota para mimarla y la esponja sobre ella para bañarla; tocá la bolsa junto a los corazones para decorar con ellos, el parlante para activar o silenciar el sonido y el regalo cuando aparece, para abrirlo. Usá el botón de pausa para frenar la animación (el tiempo de la mascota sigue corriendo).',
   canvasLabel: 'Juego Casa de Patitas',
   game: {
     title: 'Casa de Patitas',
@@ -101,6 +101,13 @@ export const es = {
       goal: 'Meta: {item}. Te faltan {n}',
       goalReady: '¡Ya podés comprar: {item}!',
     },
+    gift: {
+      open: 'Regalo del día',
+      got: '+{n}, racha {k}',
+      next: 'Regalo de mañana: racha {k}',
+      hint: 'G abre el regalo del día',
+      hintTouch: 'Tocá el regalo para abrirlo',
+    },
     reset: { f: 'Adoptar otra perrita', m: 'Adoptar otro perrito' },
     resetConfirm: 'Tocá de nuevo para confirmar',
     storageOff: 'Este navegador no deja guardar: la mascota no recordará esta visita',
@@ -113,9 +120,9 @@ export const es = {
 export const en = {
   title: 'Paw Home',
   card: 'Original game · virtual pet · in your browser',
-  howTo: 'Your pup lives in its house and time passes for real, even while the page is closed. Feed it by tapping the bowl in the Kitchen, play with the ball in the Living room, wash it with the sponge in the Bathroom and put it to bed for a nap in the Bedroom. Pet it by dragging your finger over it. It sleeps at night. Look after your pup every day so it grows: it never gets sick, it just gets a little sad if you leave it alone for a long time. The hearts you earn by caring for it buy decor, so every room becomes yours.',
-  controls: 'Controls: ← → change room, Enter uses the bowl, the ball, the sponge or the lamp, Space pets (in the Bathroom it scrubs), S opens the hearts shop (← → choose, Enter buys, Esc closes); with the mouse, click the objects and drag over the pup to pet it, or drag the sponge to wash it. M turns the sound on or off (so does the speaker button). P pauses.',
-  controlsTouch: 'Controls: tap the room buttons, the bowl, the ball and the lamp; drag your finger over the pup to pet it and the sponge over it to wash it; tap the bag next to the hearts to decorate with them and the speaker to turn the sound on or off. Use the pause button to stop the animation (the pup’s time keeps running).',
+  howTo: 'Your pup lives in its house and time passes for real, even while the page is closed. Feed it by tapping the bowl in the Kitchen, play with the ball in the Living room, wash it with the sponge in the Bathroom and put it to bed for a nap in the Bedroom. Pet it by dragging your finger over it. It sleeps at night. Look after your pup every day so it grows: it never gets sick, it just gets a little sad if you leave it alone for a long time. The hearts you earn by caring for it buy decor, so every room becomes yours. A gift of hearts also waits for you every day: open it and keep the streak going (if you miss a day the streak only drops a little).',
+  controls: 'Controls: ← → change room, Enter uses the bowl, the ball, the sponge or the lamp, Space pets (in the Bathroom it scrubs), S opens the hearts shop (← → choose, Enter buys, Esc closes); with the mouse, click the objects and drag over the pup to pet it, or drag the sponge to wash it. M turns the sound on or off (so does the speaker button). G opens the daily gift when there is one. P pauses.',
+  controlsTouch: 'Controls: tap the room buttons, the bowl, the ball and the lamp; drag your finger over the pup to pet it and the sponge over it to wash it; tap the bag next to the hearts to decorate with them, the speaker to turn the sound on or off and the gift, when it shows up, to open it. Use the pause button to stop the animation (the pup’s time keeps running).',
   canvasLabel: 'Paw Home game',
   game: {
     title: 'Paw Home',
@@ -184,6 +191,13 @@ export const en = {
       hintTouch: 'Tap a decoration to buy it.',
       goal: 'Goal: {item}. {n} to go',
       goalReady: 'You can buy: {item}!',
+    },
+    gift: {
+      open: 'Daily gift',
+      got: '+{n}, streak {k}',
+      next: 'Tomorrow’s gift: streak {k}',
+      hint: 'G opens the daily gift',
+      hintTouch: 'Tap the gift to open it',
     },
     reset: 'Adopt another pup',
     resetConfirm: 'Tap again to confirm',

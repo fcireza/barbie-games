@@ -14,9 +14,13 @@
 // the last 400; hearts 0..99999; name via cleanName; owned (optional: absent in a v0.13.0 save -> []) keeps only known decor ids
 // (shop.js CATALOG), unique, in order, whatever else is there (non-array, numbers, objects, duplicates) is dropped. VERSION stays 1: the
 // field is additive and optional, so every older save loads as it is. reset(dog) keeps the house (`owned`) like logic.adopt.
+// gift (the daily gift, gift.js; optional like `owned`: the v0.13.0 and the shop-era shapes have none and load with no `gift` key) is kept
+// only as { day, streak }: a real 'YYYY-MM-DD' (a bad one drops the whole field), the streak floored and clamped 1..9999, and a day
+// beyond TOMORROW (a clock jump) dropped, so one wrong clock cannot block the gift for months. reset(dog) keeps the gift like logic.adopt.
 import { DOGS } from '../look.js';
 import { NEEDS, MAX, FLOOR, CARE_DAYS_KEEP, HEARTS_MAX } from './data.js';
-import { newPet, cleanName } from './logic.js';
+import { newPet, cleanName, dayKey } from './logic.js';
+import { giftOf, isDayKey } from './gift.js';
 import { ownedIds as ownedOf } from './shop.js';
 
 export const KEY = 'barbie-games-pet';
@@ -24,10 +28,12 @@ export const VERSION = 1;
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const count = (v, max = Number.MAX_SAFE_INTEGER) => (isNum(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
-const validDay = (s) => {
-  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const d = new Date(`${s}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+const validDay = isDayKey;
+const DAY_MS = 24 * 3600 * 1000;
+// the gift of the save: a real day not beyond tomorrow, a streak 1..9999 (see gift.js giftOf); null otherwise
+const giftOfSave = (value, now) => {
+  const g = giftOf(value);
+  return g && g.day <= dayKey(now + DAY_MS) ? g : null;
 };
 
 export function sanitize(data, now) {
@@ -41,6 +47,7 @@ export function sanitize(data, now) {
   const careDays = [...new Set((Array.isArray(data.careDays) ? data.careDays : []).filter(validDay))].sort().slice(-CARE_DAYS_KEEP);
   const st = data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats) ? data.stats : {};
   const asleep = data.asleep === true;
+  const gift = giftOfSave(data.gift, now);
   return {
     dog,
     name: cleanName(data.name, dog),
@@ -54,6 +61,7 @@ export function sanitize(data, now) {
     careDays,
     cooldowns: {},
     owned: ownedOf(data),
+    ...(gift ? { gift } : {}),
     stats: {
       actions: count(st.actions),
       wakes: count(st.wakes),
@@ -108,7 +116,7 @@ export function createSave(storage) {
       return write(current);
     },
     reset(dog, now) {
-      current = newPet({ dog, now, owned: ownedOf(current) });
+      current = newPet({ dog, now, owned: ownedOf(current), gift: current?.gift });
       write(current);
       return structuredClone(current);
     },

@@ -2808,3 +2808,387 @@ test('sound: M and the speaker are wired, named in the help text (es and en) and
   assert.match(readme, /barbie-games-pet-sound/);
   assert.match(readme, /Casa de Patitas[\s\S]*?\bM\b[\s\S]*?speaker|speaker[\s\S]*?\bM\b/);
 });
+
+// =====================================================================================================================
+// T39 (loop pass 4): the daily gift with a gentle streak. gift.js (pure, injected clock), the optional `gift` of the save, the gift
+// button of the layout, the wiring (G key, tap) and the strings. Written before the code.
+// =====================================================================================================================
+import {
+  giftDay, giftStatus, claimGift, giftHearts, giftOf, isDayKey, GIFT_BASE, GIFT_BONUS, GIFT_BONUS_EVERY, GIFT_EXTRA_MAX, GIFT_STREAK_MAX,
+} from '../src/game/pet-home/gift.js';
+import { HEARTS_MAX } from '../src/game/pet-home/data.js';
+
+const withGift = (s, day, streak) => ({ ...s, gift: { day, streak } });
+const dayAt = (n) => dayKey(at(n, 12), TZ); // the local key of day n after 2026-01-05
+
+test('gift: the table of hearts: 3, 3, 4, 4, 4, 4 and a 6-heart bonus on every 7th day (tuned from 3..7 + 10, see the economy test)', () => {
+  assert.deepEqual([GIFT_BASE, GIFT_EXTRA_MAX, GIFT_BONUS, GIFT_BONUS_EVERY, GIFT_STREAK_MAX], [3, 1, 6, 7, 9999]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 21, 700].map(giftHearts), [3, 3, 4, 4, 4, 4, 10, 4, 4, 4, 10, 10, 10]);
+  for (const bad of [0, -3, NaN, undefined, null, '4', Infinity]) assert.equal(giftHearts(bad), 3, `${bad} reads as day 1`);
+  assert.equal(giftHearts(2.9), giftHearts(2));
+});
+
+test('giftDay is the local day key of logic.js (the one of the care days), at midnight and one tick either side', () => {
+  assert.equal(giftDay(at(0, 23, 59) + 59999, TZ), '2026-01-05');
+  assert.equal(giftDay(at(1, 0), TZ), '2026-01-06');
+  assert.equal(giftDay(at(1, 0) - 1, TZ), '2026-01-05');
+  for (const t of [at(0, 0), at(0, 12), at(3, 23, 59), at(40, 0, 1)]) assert.equal(giftDay(t, TZ), dayKey(t, TZ));
+  assert.equal(typeof giftDay(at(0, 12)), 'string'); // the machine zone by default
+  assert.equal(giftDay(NaN, TZ), null);
+  assert.equal(giftDay('x', TZ), null);
+});
+
+test('giftDay across a daylight saving change: consecutive local days stay consecutive keys (23 h and 25 h days)', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York'; // 2026-03-08 has 23 h, 2026-11-01 has 25 h
+    const keys = [];
+    for (let d = 0; d < 4; d += 1) keys.push(giftDay(Date.UTC(2026, 2, 7 + d, 12), undefined));
+    assert.deepEqual(keys, ['2026-03-07', '2026-03-08', '2026-03-09', '2026-03-10']);
+    assert.equal(giftDay(Date.UTC(2026, 2, 8, 4, 59), undefined), '2026-03-07'); // 23:59 EST
+    assert.equal(giftDay(Date.UTC(2026, 2, 8, 5, 0), undefined), '2026-03-08'); // 00:00 EST
+    assert.equal(giftDay(Date.UTC(2026, 2, 9, 3, 59), undefined), '2026-03-08'); // 23:59 EDT: the day was only 23 h long
+    assert.equal(giftDay(Date.UTC(2026, 2, 9, 4, 0), undefined), '2026-03-09');
+    assert.equal(giftDay(Date.UTC(2026, 10, 2, 4, 59), undefined), '2026-11-01'); // the 25 h day ends at 23:59 EST
+    assert.equal(giftDay(Date.UTC(2026, 10, 2, 5, 0), undefined), '2026-11-02');
+    // a claim every local evening across the spring change is a streak without a gap
+    let s = fresh(Date.UTC(2026, 2, 7, 12));
+    const seen = [];
+    for (let d = 0; d < 4; d += 1) { const r = claimGift(s, Date.UTC(2026, 2, 8 + d - 1, 23, 30)); s = r.state; seen.push(r.streak); }
+    assert.deepEqual(seen, [1, 2, 3, 4]);
+  } finally {
+    if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  }
+});
+
+test('giftStatus: the first ever gift is ready, day 1, 3 hearts; nothing is changed or read from the clock', () => {
+  const s = deepFreeze(fresh(at(0, 12)));
+  assert.deepEqual(giftStatus(s, at(0, 12), opts), { ready: true, streak: 0, nextStreak: 1, hearts: 3 });
+  assert.deepEqual(giftStatus({}, at(0, 12), opts), { ready: true, streak: 0, nextStreak: 1, hearts: 3 }); // not even a pet
+  assert.deepEqual(giftStatus(null, at(0, 12), opts), { ready: true, streak: 0, nextStreak: 1, hearts: 3 });
+});
+
+test('claimGift: the first claim gives 3 hearts and streak 1, never mutates, and a repeat the same local day is refused as "already"', () => {
+  const s = deepFreeze({ ...fresh(at(0, 8)), hearts: 5 });
+  const r = claimGift(s, at(0, 9), opts);
+  assert.deepEqual([r.ok, r.hearts, r.streak, r.reason], [true, 3, 1, null]);
+  assert.deepEqual([r.state.hearts, r.state.gift], [8, { day: '2026-01-05', streak: 1 }]);
+  assert.equal(s.gift, undefined);
+  assert.equal(r.state.owned.length, 0);
+  const again = claimGift(r.state, at(0, 9, 1), opts);
+  assert.deepEqual([again.ok, again.hearts, again.streak, again.reason], [false, 0, 1, 'already']);
+  assert.equal(again.state, r.state, 'a refusal returns the SAME state');
+  for (let i = 0; i < 20; i += 1) assert.equal(claimGift(again.state, at(0, 10 + (i % 13), i), opts).state, r.state, 'idempotent on repeat taps');
+  assert.deepEqual(giftStatus(r.state, at(0, 23, 59), opts), { ready: false, streak: 1, nextStreak: 2, hearts: 3 });
+});
+
+test('claimGift: it can be claimed at any hour, asleep or not, and the pet is untouched', () => {
+  for (const [h, m] of [[0, 5], [3, 0], [6, 59], [12, 0], [23, 59]]) {
+    const s = fresh(at(0, h, m));
+    const r = claimGift(s, at(0, h, m), opts);
+    assert.equal(r.ok, true, `${h}:${m}`);
+    assert.deepEqual({ ...r.state, hearts: 0, gift: undefined }, { ...s, gift: undefined }, 'only the hearts and the gift change');
+  }
+  const sleeping = { ...fresh(at(0, 23)), asleep: true };
+  assert.equal(sleeping.asleep, true);
+  assert.equal(claimGift(sleeping, at(0, 23), opts).ok, true);
+});
+
+test('the streak grows one a day on consecutive local days and the hearts follow the table (3 3 4 4 4 4 10, then 4 ... 10 on day 14)', () => {
+  let s = fresh(at(0, 12));
+  const got = [];
+  const hearts = [];
+  for (let d = 0; d < 15; d += 1) {
+    const r = claimGift(s, at(d, d % 2 ? 23 : 0, d % 2 ? 59 : 1), opts); // a claim at 00:01 one day, at 23:59 the next: still one a day
+    assert.equal(r.ok, true, `day ${d}`);
+    s = r.state;
+    got.push(r.streak);
+    hearts.push(r.hearts);
+  }
+  assert.deepEqual(got, Array.from({ length: 15 }, (_, i) => i + 1));
+  assert.deepEqual(hearts, [3, 3, 4, 4, 4, 4, 10, 4, 4, 4, 4, 4, 4, 10, 4]);
+  assert.equal(s.hearts, hearts.reduce((a, b) => a + b, 0));
+  assert.equal(hearts[6], 10, 'day 7 has the bonus');
+  assert.equal(hearts[13], 10, 'day 14 has the bonus');
+});
+
+test('a missed day is soft: the streak becomes max(1, half of it); after 1, 2 and 10 missed days, and it never takes hearts or touches the pet', () => {
+  const table = [[1, 1], [2, 1], [3, 1], [4, 2], [7, 3], [10, 5], [31, 15], [9999, 4999]];
+  for (const missed of [1, 2, 10]) for (const [streak, soft] of table) {
+    const s = { ...withGift(fresh(at(0, 12)), dayAt(0), streak), hearts: 40 };
+    const day = 1 + missed; // `missed` whole days without a claim
+    const st = giftStatus(s, at(day, 12), opts);
+    assert.deepEqual([st.ready, st.streak, st.nextStreak], [true, streak, soft], `missed ${missed}, streak ${streak}`);
+    const r = claimGift(s, at(day, 12), opts);
+    assert.deepEqual([r.ok, r.streak, r.state.gift], [true, soft, { day: dayAt(day), streak: soft }]);
+    assert.ok(r.hearts >= 3 && r.state.hearts === 40 + r.hearts, 'hearts only ever go up');
+    assert.deepEqual({ ...r.state, hearts: 0, gift: 0 }, { ...s, hearts: 0, gift: 0 }, 'nothing else changes');
+  }
+  // the very next day keeps the streak (no miss)
+  assert.equal(claimGift(withGift(fresh(at(0, 12)), dayAt(0), 5), at(1, 12), opts).streak, 6);
+  // a week away and back: streak 8 halves to 4, and a day-7 bonus is earned at the new count, not at the old one
+  const back = claimGift(withGift(fresh(at(0, 12)), dayAt(0), 8), at(8, 12), opts);
+  assert.deepEqual([back.streak, back.hearts], [4, 4]);
+});
+
+test('hearts add through the cap: the number reported is what was really added, and a full counter still keeps the streak', () => {
+  const s = { ...withGift(fresh(at(0, 12)), dayAt(0), 6), hearts: HEARTS_MAX - 2 }; // day 7 would give 10
+  const r = claimGift(s, at(1, 12), opts);
+  assert.deepEqual([r.ok, r.streak, r.hearts, r.state.hearts], [true, 7, 2, HEARTS_MAX]);
+  const full = claimGift({ ...s, hearts: HEARTS_MAX }, at(1, 12), opts);
+  assert.deepEqual([full.ok, full.streak, full.hearts, full.state.hearts, full.state.gift.streak], [true, 7, 0, HEARTS_MAX, 7]);
+  assert.equal(giftStatus({ ...s, hearts: HEARTS_MAX }, at(1, 12), opts).hearts, 10, 'the status shows the table; the claim reports what was added');
+});
+
+test('a clock moved back never allows a second claim in the same day, nor a negative anything', () => {
+  const s0 = withGift(fresh(at(5, 12)), dayAt(5), 4);
+  for (const t of [at(5, 0), at(4, 12), at(0, 12), at(-30, 12), 0, -1e12]) {
+    const st = giftStatus(s0, t, opts);
+    assert.equal(st.ready, false, `a clock at ${t}`);
+    assert.ok(st.streak === 4 && st.nextStreak === 5 && st.hearts >= 0);
+    const r = claimGift(s0, t, opts);
+    assert.deepEqual([r.ok, r.hearts, r.streak, r.reason], [false, 0, 4, 'already']);
+    assert.equal(r.state, s0);
+  }
+  // claim, set the clock back a day, claim again: refused; set it forward again: the next day is the normal next day
+  const a = claimGift(fresh(at(10, 12)), at(10, 12), opts).state;
+  assert.equal(claimGift(a, at(9, 12), opts).ok, false);
+  assert.equal(claimGift(a, at(11, 12), opts).streak, 2);
+  // a clock far in the future then back: the claim of that future day blocks the real days until they catch up (nothing is ever given twice)
+  const future = claimGift(a, at(50, 12), opts).state;
+  assert.equal(claimGift(future, at(11, 12), opts).ok, false);
+  assert.equal(giftStatus(future, at(11, 12), opts).ready, false);
+});
+
+test('giftStatus after a claim: not ready, tomorrow is streak + 1 with the hearts of that day', () => {
+  const s = withGift(fresh(at(0, 12)), dayAt(0), 6);
+  assert.deepEqual(giftStatus(s, at(0, 20), opts), { ready: false, streak: 6, nextStreak: 7, hearts: 10 });
+  assert.deepEqual(giftStatus(withGift(s, dayAt(0), 1), at(0, 20), opts), { ready: false, streak: 1, nextStreak: 2, hearts: 3 });
+});
+
+test('giftOf reads only a real day with a streak 1..9999 (floor); isDayKey is a real calendar day', () => {
+  assert.deepEqual(giftOf({ day: '2026-01-05', streak: 3.9 }), { day: '2026-01-05', streak: 3 });
+  assert.deepEqual(giftOf({ day: '2026-01-05', streak: 0 }), { day: '2026-01-05', streak: 1 });
+  assert.deepEqual(giftOf({ day: '2026-01-05', streak: -4 }), { day: '2026-01-05', streak: 1 });
+  assert.deepEqual(giftOf({ day: '2026-01-05', streak: 1e9 }), { day: '2026-01-05', streak: 9999 });
+  for (const bad of [null, undefined, 3, 'x', [], {}, { day: '2026-02-30', streak: 2 }, { day: '2026-1-5', streak: 2 }, { day: 20260105, streak: 2 }, { day: '2026-01-05', streak: NaN }, { day: '2026-01-05' }, { day: '2026-01-05', streak: '3' }]) assert.equal(giftOf(bad), null, JSON.stringify(bad));
+  assert.deepEqual([isDayKey('2026-02-28'), isDayKey('2028-02-29'), isDayKey('2026-02-29'), isDayKey('2026-13-01'), isDayKey(' 2026-01-01'), isDayKey(5)], [true, true, false, false, false, false]);
+});
+
+test('save: gift round trips, an absent gift stays absent (the exact v0.13.0 shape and the shop-era shape load with none), VERSION stays 1', () => {
+  assert.equal(VERSION, 1);
+  const now = at(3, 12);
+  const st = memoryStorage();
+  const api = createSave(st);
+  const s = { ...fresh(now), hearts: 9, owned: ['sala:plant'] };
+  api.save(s);
+  assert.equal('gift' in JSON.parse(st.m.get(KEY)), false, 'no gift written until one is claimed');
+  assert.equal('gift' in createSave(st).load(now), false);
+  const claimed = claimGift(s, now, opts).state;
+  api.save(claimed);
+  const raw = JSON.parse(st.m.get(KEY));
+  assert.deepEqual([raw.v, raw.gift], [1, { day: dayAt(3), streak: 1 }]);
+  assert.deepEqual(createSave(st).load(now).gift, { day: dayAt(3), streak: 1 });
+  assert.deepEqual(parseSave(JSON.stringify(raw), now).gift, { day: dayAt(3), streak: 1 });
+  // the exact v0.13.0 save and the shop-era one (with `owned`) are loaded with no gift and nothing else different
+  const v013 = {
+    v: 1, dog: 'lula', name: 'Estrella', needs: { food: 61.5, play: 40, sleep: 88, clean: 72.25, love: 55 }, asleep: false, sleepSince: null,
+    awakeOverride: false, lastSeen: at(2, 11), bornAt: at(0, 10), hearts: 37, careDays: ['2026-01-05', '2026-01-06', '2026-01-08'], cooldowns: {},
+    stats: { actions: 41, wakes: 2, todayKey: '2026-01-10', todayCount: 6 },
+  };
+  const shopEra = { ...v013, owned: ['sala:plant', 'bano:duck'] };
+  for (const [save, owned] of [[v013, []], [shopEra, ['sala:plant', 'bano:duck']]]) {
+    const store = memoryStorage();
+    store.setItem(KEY, JSON.stringify(save));
+    const loaded = createSave(store).load(now);
+    assert.equal('gift' in loaded, false);
+    assert.deepEqual(loaded.owned, owned);
+    assert.equal(loaded.hearts, 37);
+    assert.equal(giftStatus(loaded, now, opts).ready, true, 'an old save has its first gift waiting');
+    assert.equal('gift' in parseSave(JSON.stringify(save), now), false);
+  }
+});
+
+test('save: a gift day in the future beyond tomorrow (a clock jump) is dropped; today, yesterday and tomorrow are kept', () => {
+  const now = at(20, 12);
+  const mk = (day) => sanitize({ v: 1, needs: {}, gift: { day, streak: 5 } }, now);
+  assert.ok(mk(dayKey(now)).gift && mk(dayKey(now - DAY)).gift && mk(dayKey(now + DAY)).gift);
+  assert.equal('gift' in mk(dayKey(now + 3 * DAY)), false);
+  assert.equal('gift' in mk('2999-01-01'), false);
+  assert.deepEqual(mk('2001-01-01').gift, { day: '2001-01-01', streak: 5 }, 'an old day is a missed streak, not junk');
+});
+
+test('save: gift is sanitized over a thousand random junk values (a bad day is dropped, the streak is 1..9999) and never touches the rest', () => {
+  const now = at(0, 12);
+  let seed = 98765;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const junk = () => pick([
+    () => rnd() * 1e12, () => -rnd() * 1e6, () => NaN, () => Infinity, () => null, () => undefined, () => true, () => '', () => '2026-01-05', () => '2026-02-30', () => 'x'.repeat(Math.floor(rnd() * 3000)),
+    () => ({ day: '2026-01-05' }), () => [], () => [1, 2], () => '__proto__', () => '2026-01-0' + Math.floor(rnd() * 10), () => '2026-' + Math.floor(rnd() * 20) + '-01',
+  ])();
+  for (let i = 0; i < 1000; i += 1) {
+    const value = pick([() => junk(), () => ({ day: junk(), streak: junk() }), () => ({ day: '2026-01-04', streak: junk() }), () => ({ day: junk(), streak: 4 }), () => ({ __proto__: { day: '2026-01-05', streak: 2 } })])();
+    const out = sanitize({ v: 1, needs: {}, hearts: 12, gift: value }, now);
+    assert.equal(out.hearts, 12);
+    if ('gift' in out) {
+      assert.ok(isDayKey(out.gift.day), `case ${i}: ${JSON.stringify(out.gift)}`);
+      assert.ok(Number.isInteger(out.gift.streak) && out.gift.streak >= 1 && out.gift.streak <= 9999, `case ${i}`);
+      assert.deepEqual(Object.keys(out.gift).sort(), ['day', 'streak']);
+      assert.deepEqual(sanitize({ v: 1, needs: {}, gift: out.gift }, now).gift, out.gift, 'idempotent');
+    }
+    const st = giftStatus(out, now, opts); // whatever survives, the status is sane
+    assert.ok(Number.isInteger(st.streak) && st.streak >= 0 && st.nextStreak >= 1 && st.hearts >= 3);
+  }
+});
+
+test('adopt and reset keep the gift and the streak (they are the player\'s, like the house); a plain new pet has none', () => {
+  const now = at(4, 12);
+  const s = { ...claimGift(fresh(now), now, opts).state, owned: ['sala:plant'], hearts: 20 };
+  const other = adopt(s, 'milo', now, opts);
+  assert.deepEqual(other.gift, s.gift);
+  assert.deepEqual([other.hearts, other.owned], [0, ['sala:plant']]);
+  assert.notEqual(other.gift, s.gift, 'a copy, not the same object');
+  assert.equal('gift' in adopt(fresh(now), 'lula', now, opts), false);
+  assert.equal('gift' in newPet({ now }), false);
+  const st = memoryStorage();
+  const api = createSave(st);
+  api.save(s);
+  assert.deepEqual(api.reset('lula', now).gift, s.gift);
+  assert.deepEqual(JSON.parse(st.m.get(KEY)).gift, s.gift);
+  // and the claim of the same day is still refused for the new pet
+  assert.equal(claimGift(adopt(s, 'milo', now, opts), now, opts).ok, false);
+});
+
+test('the care rules keep the gift untouched (act, advance, wake, toBed copy the state)', () => {
+  const now = at(2, 12);
+  let s = claimGift(fresh(now), now, opts).state;
+  s = advance(s, now + 3 * HOUR, opts).state;
+  s = act(withNeeds(s, { food: 20 }), 'feed', now + 3 * HOUR, opts).state;
+  s = toBed(s, now + 3 * HOUR);
+  assert.deepEqual(s.gift, { day: dayAt(2), streak: 1 });
+});
+
+test('ECONOMY: the gift is about a quarter to a third of the care hearts at streak 1-3 and never dominates, even for a streak that never breaks', () => {
+  const rows = [];
+  for (const care of [9, 11, 13]) {
+    const pct = [1, 2, 3].map((n) => Math.round((100 * giftHearts(n)) / care));
+    rows.push(`care ${care}/day: streak 1-3 = ${[1, 2, 3].map(giftHearts).join(',')} hearts = ${pct.join('%, ')}%`);
+    for (const p of pct) assert.ok(p >= 20 && p <= 45, `${care}: ${pct}`);
+  }
+  for (const [from, to, max] of [[1, 7, 0.55], [8, 14, 0.55], [1, 365, 0.55]]) {
+    let sum = 0;
+    for (let n = from; n <= to; n += 1) sum += giftHearts(n);
+    const perDay = sum / (to - from + 1);
+    rows.push(`streak ${from}-${to}: ${perDay.toFixed(2)} hearts a day = ${Math.round((100 * perDay) / 11)}% of care (11/day)`);
+    assert.ok(perDay / 9 <= max + 1e-9 && perDay >= 3, `${from}-${to}: ${perDay}`);
+  }
+  console.log('GIFT ECONOMY\n  ' + rows.join('\n  '));
+  // the shop (168 hearts for the 12 items) still needs most of two weeks of care with the gift added on a perfect streak
+  let hearts = 0;
+  let days = 0;
+  while (hearts < 168) { days += 1; hearts += 11 + giftHearts(days); }
+  assert.ok(days >= 9 && days <= 14, `${days} days to buy the whole house with a perfect streak`);
+});
+
+// ---- the gift button in the layout ----
+const GIFT_SWEEP = [];
+for (const ts of [44, 52, 60, 80, 100, 118, 132]) for (const right of [960, 940, 850, 840, 580, 576]) for (const bottom of [0, 20, 28]) for (const room of ROOMS) GIFT_SWEEP.push({ ts, right, bottom, room });
+
+test('layout: without a ready gift the layout is exactly the old one (no gift rect, no control), for every size of the sweep', () => {
+  for (const s of GIFT_SWEEP) {
+    const plain = layout(s);
+    assert.equal(plain.gift, null, tag(s));
+    assert.deepEqual(layout({ ...s, gift: false }), plain, tag(s));
+    assert.equal(controlsOf(plain).some((c) => c.id === 'gift'), false);
+  }
+});
+
+test('layout: the gift button (only when ready) is >= ts, inside the canvas, clear of every other rect and of the page buttons at every size', () => {
+  const where = new Set();
+  for (const s of GIFT_SWEEP) {
+    const l = layout({ ...s, gift: true });
+    const g = l.gift;
+    assert.ok(g && g.id === 'gift', tag(s));
+    assert.ok(g.w >= s.ts - 1e-9 && g.h >= s.ts - 1e-9, `gift ${g.w}x${g.h} at ${tag(s)}`);
+    assert.ok(inside(g, s.bottom), `gift outside at ${tag(s)}`);
+    assert.ok(g.x + g.w <= l.right + 1e-9, `gift passes the page buttons at ${tag(s)}`);
+    for (const [name, other] of [...l.rooms.map((r) => [r.id, r]), ['hearts', l.hearts], ['shop', l.shop], ['sound', l.sound], ['panel', l.panel], ['hint', l.hint], ['status', l.status], ['stage', l.stage], ['object', l.object], ['reset', l.reset], ['toast', l.toast], ['pet', l.pet.rect]]) {
+      assert.ok(!overlap(g, other), `gift overlaps ${name} at ${tag(s)}`);
+    }
+    // everything else still holds with the gift in place
+    for (const [a, b] of [[l.shop, l.sound], [l.shop, l.hearts], [l.sound, l.hearts], [l.reset, l.shop], [l.reset, l.sound], [l.toast, l.shop], [l.toast, l.sound], [l.toast, l.reset]]) assert.ok(!overlap(a, b), `${JSON.stringify(a)} ${JSON.stringify(b)} at ${tag(s)}`);
+    for (const r of [...l.rooms, l.hearts, l.shop, l.sound, l.reset, l.toast]) assert.ok(inside(r, s.bottom) && r.x + r.w <= l.right + 1e-9, `${r.id ?? ''} at ${tag(s)}`);
+    assert.ok(l.toast.w >= 0 && l.toast.w === l.toast.w, `toast width at ${tag(s)}`);
+    assert.ok(l.panel.y + l.panel.h <= l.reset.y + 8 + 1e-9 && l.hint.y + l.hint.h <= l.reset.y + 1e-9, `left column at ${tag(s)}`);
+    where.add(g.y === l.rooms[0].y ? 'bar' : g.y === l.reset.y ? 'bottom' : 'under');
+    // the controls list has it once, after the shop and the speaker, in the focus order
+    const ids = controlsOf(l).map((c) => c.id);
+    assert.equal(ids.filter((id) => id === 'gift').length, 1);
+    assert.ok(ids.indexOf('gift') > ids.indexOf('sound'), tag(s));
+    assert.equal(hitTarget(l, { x: g.x + g.w / 2, y: g.y + g.h / 2 }), 'gift', `a tap on the gift at ${tag(s)}`);
+    // the old controls are where they were without the gift (the room bar, the hearts, the shop, the reset button keep their place)
+    const old = layout(s);
+    assert.deepEqual([l.rooms, l.hearts, l.panel, l.hint, l.stage, l.status, l.object, l.pet], [old.rooms, old.hearts, old.panel, old.hint, old.stage, old.status, old.object, old.pet], `the layout moved at ${tag(s)}`);
+    if (old.shop.y !== old.reset.y) assert.deepEqual(l.shop, old.shop, `the shop button moved at ${tag(s)}`); // (in the bottom row it follows the reset button, which gives width up)
+  }
+  assert.ok(where.has('bar') && where.has('bottom'), `the sweep uses the bar and the bottom row (${[...where]})`);
+});
+
+test('layout: the gift sits next to the hearts and the shop on the bar when the room bar leaves room, else under the bar or in the bottom row', () => {
+  const wide = layout({ ts: 44, right: 960, bottom: 0, room: 'sala', gift: true });
+  assert.equal(wide.gift.y, wide.rooms[0].y);
+  assert.ok(wide.gift.x + wide.gift.w <= wide.sound.x, 'left of the speaker');
+  assert.equal(wide.sound.x, layout({ ts: 44, right: 960, bottom: 0, room: 'sala' }).sound.x, 'the speaker does not move');
+  const tight = layout({ ts: 118, right: 576, bottom: 28, room: 'sala', gift: true });
+  assert.equal(tight.gift.y, tight.reset.y, 'in the bottom row after the reset button');
+});
+
+test('strings: the gift lines exist in es and en with the same keys; the touch hint names no key; the bubble fits its box', () => {
+  for (const lang of [petStrings.es, petStrings.en]) {
+    const g = lang.game.gift;
+    for (const key of ['open', 'got', 'next', 'hint', 'hintTouch']) assert.equal(typeof g[key], 'string', key);
+    assert.match(g.got, /\{n\}/);
+    assert.match(g.got, /\{k\}/);
+    assert.match(g.next, /\{k\}/);
+    assert.doesNotMatch(g.hintTouch, /\b(G|Enter|Space|Espacio|tecla|key)\b/);
+    assert.match(g.hint, /\bG\b/);
+    assert.match(lang.controls, /\bG\b/);
+    assert.match(lang.controlsTouch, /regalo|gift/i);
+  }
+  assert.equal(petStrings.es.game.gift.got, '+{n}, racha {k}');
+  assert.equal(petStrings.en.game.gift.got, '+{n}, streak {k}');
+  const l = layout({ ts: 44, right: 576, bottom: 0, room: 'sala' });
+  for (const g of [S, SM, SEN]) {
+    const bubble = fill(g.gift.got, { n: 17, k: 9999 });
+    assert.ok(estimateTextWidth(bubble, 22) <= 300, bubble);
+    const f = fitText(fill(g.gift.next, { k: 9999 }), l.hint.w, l.hint.h, 15);
+    assert.ok(f.lines.length * f.size * 1.2 <= l.hint.h + 1e-9 && f.size >= 11, `the hint does not fit: ${g.gift.next}`);
+    for (const t of [g.gift.hint, g.gift.hintTouch]) {
+      const h = fitText(t, l.hint.w, l.hint.h, 15);
+      assert.ok(h.lines.length * h.size * 1.2 <= l.hint.h + 1e-9 && h.size >= 11, `the hint does not fit: ${t}`);
+    }
+  }
+  assert.deepEqual(Object.keys(petStrings.es.game.gift).sort(), Object.keys(petStrings.en.game.gift).sort());
+});
+
+test('gift wiring in main.js: the G key and a tap on the button claim through claimGift, reuse the existing cues, honour reduced motion, never auto-claim on load', () => {
+  const main = readFileSync(new URL('../src/game/pet-home/main.js', import.meta.url), 'utf8');
+  assert.match(main, /from '\.\/gift\.js'/);
+  assert.match(main, /k === 'g'/, 'the G key');
+  assert.match(main, /id === 'gift'/, 'the button');
+  assert.match(main, /claimGift\(/);
+  assert.match(main, /giftStatus\(/);
+  assert.match(main, /gift: ui\.giftReady|gift: giftReady/, 'the layout is asked for the button only when it is ready');
+  assert.match(main, /sound\.play\('goal'|sound\.play\('buy'/, 'an existing cue');
+  const cues = [...main.matchAll(/sound\.play\('([a-zA-Z]+)'/g)].map((m) => m[1]);
+  for (const cue of cues) assert.ok(CUE_NAMES.includes(cue), `unknown cue ${cue}`);
+  assert.equal(main.match(/claimGift\(/g).length, 1, 'one place claims: the player');
+  const loadPart = main.slice(main.indexOf('const t0 = Date.now()'), main.indexOf('const ui = {'));
+  assert.doesNotMatch(loadPart, /claimGift/, 'no claim while loading');
+  assert.match(main, /reduced/);
+  for (const lang of [petStrings.es, petStrings.en]) assert.ok(lang.game.gift.open);
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(readme, /daily gift/i);
+  assert.match(readme, /gift\.js/);
+});
