@@ -7,6 +7,8 @@ import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { easeInOutQuad, easeOutBack, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { measureReserve } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
+import { fitCanvas, createBaker, fitLabel, drawHint, drawTitle, drawPanel, drawPickCard, drawMotes, vertical, DISPLAY_FONT } from '../art.js';
+import { paintCave, paintBack } from './cave.js';
 import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst, hitCard } from './logic.js';
 
 export const W = 960;
@@ -39,25 +41,11 @@ function text(ctx, str, x, y, size, fill, align = 'center', maxWidth) {
   else ctx.fillText(str, x, y);
 }
 
-function panel(ctx, x, y, w, h, fill = 'rgba(255,255,255,0.78)') {
-  roundRect(ctx, x, y, w, h, 18);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(224,33,138,0.35)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-}
+const baker = createBaker(); // cave, card and gem sprites at the current backing scale
 
-function background(ctx, time) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  stops(g, [[0, '#c9ecff'], [0.55, '#f1ddff'], [1, '#ffe3f3']]);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 14; i += 1) {
-    const x = (i * 211) % W;
-    const y = (i * 97) % H;
-    sparkle(ctx, x, y, 5 + (i % 3) * 3 + Math.sin(time * 2 + i) * 1.5, 'rgba(255,255,255,0.7)');
-  }
+function background(ctx, time, reduced) {
+  baker.draw(ctx, 'cave', 0, 0, W, H, (g) => paintCave(g, W, H));
+  drawMotes(ctx, time, { color: '#cfe6ff', count: 26, reduced });
 }
 
 // A faceted gem (or charm) centred on (x, y), about `s` wide.
@@ -141,41 +129,35 @@ export function layout(cols, rows) {
 const isPlayer = (face) => DOGS.includes(face);
 const faceName = (face, strings) => (isPlayer(face) ? characters.get(face).name[lang] : strings[face] || face);
 
-// Card backs, card faces and gems hold gradients: paint each once into a small canvas and blit it (falls back to direct drawing without a DOM).
-const sprites = new Map();
-function blit(ctx, key, x, y, w, h, pad, paint) {
-  let c = sprites.get(key);
-  if (!c && typeof document !== 'undefined') {
-    c = document.createElement('canvas');
-    c.width = Math.ceil(w + pad * 2);
-    c.height = Math.ceil(h + pad * 2);
-    const g = c.getContext('2d');
-    g.translate(pad, pad);
-    paint(g);
-    sprites.set(key, c);
-  }
-  if (c) {
-    ctx.drawImage(c, x - pad, y - pad);
-    return;
-  }
-  ctx.save();
-  ctx.translate(x, y);
-  paint(ctx);
-  ctx.restore();
-}
-
 function paintCardBody(g, w, h, up, matched) {
+  g.save();
+  g.shadowColor = matched ? 'rgba(120,255,190,0.9)' : 'rgba(5,0,30,0.6)';
+  g.shadowBlur = matched ? 16 : 9;
+  g.shadowOffsetY = matched ? 0 : 4;
   roundRect(g, 0, 0, w, h, 14);
-  const grad = up ? g.createLinearGradient(0, 0, 0, h) : g.createLinearGradient(0, 0, w, h);
-  stops(grad, up ? [[0, '#ffffff'], [1, matched ? '#e9ffe9' : '#fff3fb']] : [[0, '#b47bff'], [1, '#ff7cc4']]);
-  g.fillStyle = grad;
+  g.fillStyle = '#ffe08a';
   g.fill();
+  g.restore();
+  g.save();
+  roundRect(g, 3, 3, w - 6, h - 6, 11);
+  g.clip();
+  if (up) {
+    g.fillStyle = vertical(g, 0, h, [[0, '#ffffff'], [1, matched ? '#c9f7dc' : '#e6dbff']]);
+    g.fillRect(0, 0, w, h);
+  } else paintBack(g, w, h);
+  g.restore();
+  roundRect(g, 1.5, 1.5, w - 3, h - 3, 13);
   g.lineWidth = 3;
-  g.strokeStyle = matched ? '#43a047' : up ? PINK : 'rgba(255,255,255,0.85)';
+  g.strokeStyle = matched ? '#1f9d5f' : '#c98a1b';
   g.stroke();
-  if (!up) {
-    sparkle(g, w / 2, h / 2, w * 0.2, 'rgba(255,255,255,0.85)');
-    sparkle(g, w / 2 + w * 0.2, h / 2 - h * 0.2, w * 0.08, 'rgba(255,255,255,0.7)');
+  if (matched) { // a tick as well as the green edge
+    circle(g, w - 16, 16, 10, '#1f9d5f');
+    g.beginPath();
+    g.moveTo(w - 21, 16);
+    g.lineTo(w - 17, 20);
+    g.lineTo(w - 11, 12);
+    g.strokeStyle = '#ffffff';
+    g.stroke();
   }
 }
 
@@ -193,21 +175,22 @@ function drawCard(ctx, rect, card, t, strings, time, looks, fx = {}) {
   ctx.translate(cx + (fx.dx || 0), cy - squash * 7 * mid);
   ctx.scale(Math.max(0.04, Math.abs(Math.cos(Math.PI * e))) * pop, (1 + squash * 0.1 * mid) * pop);
   ctx.translate(-cx, -cy);
-  blit(ctx, `card:${up}:${matched}:${rect.w}:${rect.h}`, rect.x, rect.y, rect.w, rect.h, 4, (g) => paintCardBody(g, rect.w, rect.h, up, matched));
+  baker.draw(ctx, `card:${up}:${matched}:${rect.w}:${rect.h}`, rect.x, rect.y, rect.w, rect.h, (g) => paintCardBody(g, rect.w, rect.h, up, matched), 20);
   if (up) {
     const label = faceName(card.face, strings);
     if (isPlayer(card.face)) {
       ctx.save();
       roundRect(ctx, rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6, 12);
       ctx.clip();
+      glow(ctx, cx, cy - rect.h * 0.06, rect.w * 0.6, card.face === 'lula' ? '200,170,255' : '120,70,200', 0.55);
       characters.drawFitted(ctx, card.face, cx, cy - rect.h * 0.06, rect.w * 0.34, time, looks[card.face]);
       ctx.restore();
     } else {
       const s = Math.min(rect.w * 0.72, rect.h * 0.56);
       const box = s * 1.9;
-      blit(ctx, `face:${card.face}:${s}`, cx - box / 2, cy - rect.h * 0.1 - box / 2, box, box, 0, (g) => drawFace(g, card.face, box / 2, box / 2, s));
+      baker.draw(ctx, `face:${card.face}:${s}`, cx - box / 2, cy - rect.h * 0.1 - box / 2, box, box, (g) => drawFace(g, card.face, box / 2, box / 2, s));
     }
-    text(ctx, label, cx, rect.y + rect.h - 15, 13, '#5a2a6a', 'center', rect.w - 8);
+    text(ctx, label, cx, rect.y + rect.h - 15, 13, '#3a1a5a', 'center', rect.w - 8);
   }
   ctx.restore();
   if (fx.ring > 0) {
@@ -228,7 +211,7 @@ function drawCursor(ctx, rect, time) {
   ctx.stroke();
   ctx.lineWidth = 3;
   ctx.setLineDash([9, 6]);
-  ctx.strokeStyle = '#2b1a6b';
+  ctx.strokeStyle = '#d81b7f';
   ctx.stroke();
   ctx.restore();
   const cx = rect.x + rect.w / 2;
@@ -237,7 +220,7 @@ function drawCursor(ctx, rect, time) {
   ctx.lineTo(cx - 8, rect.y - pad - 14);
   ctx.lineTo(cx + 8, rect.y - pad - 14);
   ctx.closePath();
-  ctx.fillStyle = '#2b1a6b';
+  ctx.fillStyle = '#ffd23f';
   ctx.fill();
 }
 
@@ -261,54 +244,48 @@ function drawStars(ctx, count, x, y, size) {
 
 export const SELECT_CARDS = pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h: 340, gap: 30 });
 
-function renderSelect(ctx, strings, chosen, time, looks, reserve = 0) {
-  const half = strings.title.length * 40 * 0.3; // rough half width of the title: keeps it left of the page buttons
-  const cx = W / 2 + half + 12 <= W - reserve ? W / 2 : (W - reserve) / 2;
-  text(ctx, strings.title, cx, 54, 40, PINK, 'center', W - reserve - 24);
-  text(ctx, strings.pickTitle, cx, 100, 22, '#5a2a6a');
+function renderSelect(ctx, strings, chosen, time, looks, reserve = 0, reduced = false) {
+  // the title stays centred and shrinks to clear the page buttons on both sides
+  drawTitle(ctx, strings.title, W / 2, 46, 44, { maxWidth: W - Math.max(60, reserve * 2), bottom: '#bfe6ff', rim: '#7a3cff' });
+  fitLabel(ctx, strings.pickTitle, W / 2, 92, 20, '#efe4ff', { maxWidth: W - 200 });
   SELECT_CARDS.forEach((c, i) => {
-    const kind = c.id;
-    const on = chosen === i;
-    panel(ctx, c.x, c.y, c.w, c.h, on ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.6)');
-    if (on) {
-      roundRect(ctx, c.x - 5, c.y - 5, c.w + 10, c.h + 10, 22);
-      ctx.strokeStyle = PINK;
-      ctx.lineWidth = 5;
-      ctx.stroke();
-    }
-    const def = characters.get(kind);
-    characters.draw(ctx, kind, c.cx, c.y + c.h * 0.4, on ? c.base : c.base * 0.85, time, looks[kind]);
-    text(ctx, def.name[lang], c.cx, c.y + c.h - 48, 28, on ? PINK : '#5a2a6a', 'center', c.w - 20);
-    text(ctx, def.description[lang], c.cx, c.y + c.h - 22, 14, '#5a2a6a', 'center', c.w - 20);
+    const def = characters.get(c.id);
+    drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: chosen === i, time, look: looks[c.id], reduced });
   });
-  text(ctx, strings.pickHint, W / 2, 482, 18, '#5a2a6a', 'center', W - 60);
+  drawHint(ctx, strings.pickHint, W / 2, 488);
 }
 
 function renderBoard(ctx, view, strings, time) {
   const { state, kind, looks, reserve = 0 } = view;
   const right = W - Math.max(20, reserve); // the page buttons float over the top-right: the HUD panel stops before them
-  panel(ctx, 20, 12, right - 20, 54, 'rgba(255,255,255,0.7)');
-  if (right - 370 - 65 > 40 + strings.title.length * 22 * 0.58 + 10) text(ctx, strings.title, 40, 39, 22, PINK, 'left');
-  text(ctx, `${strings.board} ${state.boardIndex + 1}/${BOARDS.length}`, right - 370, 39, 20, '#5a2a6a', 'center', 120);
-  text(ctx, `${strings.moves}: ${state.moves}`, right - 250, 39, 20, '#5a2a6a', 'center', 120);
-  text(ctx, `${strings.pairs}: ${state.cards.filter((c) => c.state === 'matched').length / 2}/${state.cards.length / 2}`, right - 120, 39, 20, '#5a2a6a', 'center', 120);
-  characters.drawFitted(ctx, kind, right - 30, 46, 20, time, looks[kind]);
+  baker.draw(ctx, `hud:${Math.round(right)}`, 20, 8, right - 20, 46, (g) => drawPanel(g, 0, 0, right - 20, 46, { r: 23, top: '#4b2f9e', bottom: '#2a1768', stroke: '#c9a6ff', sheen: 'rgba(255,255,255,0.25)' }), 20);
+  const y = 32;
+  if (right - 370 - 65 > 40 + strings.title.length * 20 * 0.62 + 10) fitLabel(ctx, strings.title, 42, y, 20, '#ffd9f0', { align: 'left', font: DISPLAY_FONT, maxWidth: right - 490 });
+  const stat = (str, x) => fitLabel(ctx, str, x, y, 18, '#ffffff', { maxWidth: 118 });
+  stat(`${strings.board} ${state.boardIndex + 1}/${BOARDS.length}`, right - 370);
+  stat(`${strings.moves}: ${state.moves}`, right - 246);
+  stat(`${strings.pairs}: ${state.cards.filter((c) => c.state === 'matched').length / 2}/${state.cards.length / 2}`, right - 122);
+  circle(ctx, right - 30, y - 1, 23, kind === 'lula' ? '#dcc6ff' : '#d63c98');
+  characters.drawFitted(ctx, kind, right - 30, y - 2, 18, view.reduced ? 0 : time, looks[kind]);
   const rects = layout(state.cols, state.rows);
   state.cards.forEach((card, i) => drawCard(ctx, rects[i], card, view.anims[i], strings, time, looks, view.cardFx?.[i]));
   if (view.showCursor && state.status === 'playing') drawCursor(ctx, rects[state.cursor], time);
 }
 
-function renderOverlay(ctx, state, strings, kind, time, looks) {
-  ctx.fillStyle = 'rgba(60,20,90,0.35)';
+function renderOverlay(ctx, state, strings) {
+  ctx.fillStyle = 'rgba(12,4,40,0.62)';
   ctx.fillRect(0, 0, W, H);
-  panel(ctx, 230, 120, 500, 300, 'rgba(255,255,255,0.95)');
+  baker.draw(ctx, 'result', 220, 112, 520, 316, (g) => {
+    drawPanel(g, 0, 0, 520, 316, { r: 26, top: '#ffffff', bottom: '#e8dcff', stroke: '#ffd23f', line: 5 });
+    glow(g, 260, 120, 170, '255,214,64', 0.45);
+  }, 24);
   const won = state.status === 'won';
-  text(ctx, won ? strings.won : strings.boardDone, W / 2, 168, 32, PINK, 'center', 460);
+  drawTitle(ctx, won ? strings.won : strings.boardDone, W / 2, 164, 36, { maxWidth: 450 });
   const last = state.stars[state.stars.length - 1];
-  drawStars(ctx, won ? Math.round(state.stars.reduce((a, b) => a + b, 0) / state.stars.length) : last, W / 2, 232, 44);
-  text(ctx, `${strings.moves}: ${state.moves}`, W / 2, 290, 22, '#5a2a6a');
-  if (won) text(ctx, state.stars.map((s, i) => `${strings.board} ${i + 1}: ${'★'.repeat(s)}`).join('   '), W / 2, 328, 18, '#5a2a6a', 'center', 460);
-  text(ctx, won ? strings.again : strings.next, W / 2, 380, 19, '#5a2a6a', 'center', 460);
+  drawStars(ctx, won ? Math.round(state.stars.reduce((a, b) => a + b, 0) / state.stars.length) : last, W / 2, 238, 54);
+  text(ctx, `${strings.moves}: ${state.moves}`, W / 2, 298, 22, '#3a1a5a');
+  if (won) fitLabel(ctx, state.stars.map((s, i) => `${strings.board} ${i + 1}: ${'★'.repeat(s)}`).join('   '), W / 2, 332, 17, '#3a1a5a', { maxWidth: 460 });
+  fitLabel(ctx, won ? strings.again : strings.next, W / 2, 384, 19, '#a3146f', { maxWidth: 460 });
 }
 
 // Sparkle bursts and floating cheers. `fx` = { particles, floats }; under reduced motion text stays put and there are no particles.
@@ -340,19 +317,19 @@ function drawFx(ctx, fx, reduced) {
     const k = f.age / f.life;
     ctx.globalAlpha = 1 - k * k;
     const rise = reduced ? 0 : easeOutBack(Math.min(1, k * 2)) * 26;
-    text(ctx, f.text, f.x, f.y - rise, 28, '#e0218a', 'center', 300);
+    fitLabel(ctx, f.text, f.x, f.y - rise, 30, '#ffffff', { maxWidth: 300, weight: 900, font: DISPLAY_FONT, outline: '#a3146f', outlineWidth: 7 });
   }
   ctx.globalAlpha = 1;
 }
 
 export function render(ctx, view, strings, time) {
-  background(ctx, time);
+  background(ctx, time, view.reduced);
   if (view.screen === 'select') {
-    renderSelect(ctx, strings, view.chosen, time, view.looks, view.reserve);
+    renderSelect(ctx, strings, view.chosen, time, view.looks, view.reserve, view.reduced);
     return;
   }
   renderBoard(ctx, view, strings, time);
-  if (view.state.status !== 'playing') renderOverlay(ctx, view.state, strings, view.kind, time, view.looks);
+  if (view.state.status !== 'playing') renderOverlay(ctx, view.state, strings);
   if (view.fx) drawFx(ctx, view.fx, view.reduced);
   if (view.state.paused) {
     drawPauseOverlay(ctx, W, H, strings.paused);
@@ -517,6 +494,7 @@ function start() {
       scale: pop[i] > 0 ? 1 + 0.12 * Math.sin(Math.PI * (1 - pop[i])) : 1,
       ring: pop[i],
     })) : null;
+    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
     reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
     render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, reserve, cardFx, fx: screen === 'game' ? fx : null, reduced }, shownStrings(strings, input, HINT_KEYS), clock);
     requestAnimationFrame(frame);

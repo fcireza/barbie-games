@@ -7,7 +7,7 @@ import { readFile, readdir } from 'node:fs/promises';
 // unit tests green). This static check catches it: every name that a sibling module or a shared helper EXPORTS and that
 // main.js uses must be imported by main.js (or declared in it).
 const GAME_DIR = new URL('../src/game/', import.meta.url);
-const SHARED = ['feel.js', 'safe-area.js', 'input-mode.js', 'pause.js', 'look.js', 'dog.js'];
+const SHARED = ['feel.js', 'safe-area.js', 'input-mode.js', 'pause.js', 'look.js', 'dog.js', 'art.js'];
 
 const exportsOf = (source) => {
   const names = new Set();

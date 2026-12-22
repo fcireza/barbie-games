@@ -31,7 +31,7 @@ export function measureReserve(container, canvas) {
     .filter((r) => overlapsCanvas(r, rect))
     .map((r) => r.left);
   return reservedRight({
-    canvasW: canvas.width,
+    canvasW: canvas.logicalWidth ?? canvas.width, // art.js fitCanvas sharpens the backing store; the HUD stays in logical units
     clientW: rect.width,
     canvasLeft: rect.left,
     buttonsLeft: lefts.length ? Math.min(...lefts) : NaN,
@@ -54,7 +54,7 @@ export function measureReserveBottom(container, canvas) {
   const rect = canvas.getBoundingClientRect();
   const strip = container.querySelector('.game-controls')?.getBoundingClientRect();
   return reservedBottom({
-    canvasH: canvas.height,
+    canvasH: canvas.logicalHeight ?? canvas.height,
     clientH: rect.height,
     canvasTop: rect.top,
     stripTop: overlapsCanvas(strip, rect) ? strip.top : NaN,
