@@ -49,3 +49,6 @@ Tests: `node --test`; build: `node scripts/build.js`.
 - L5 (2026-12-22): "si" to extending it to the single-file Flash games of up to 3 MB. 87 tried one by one in Chrome: 83 kept (median
   4.6 s to start, local engine), 4 dropped because they stay empty or loading (two Barbie.com home pages, Mash Up, Mariposa and the Fairy Princess).
   Checked by a capture of the first screen, not by playing. Pending: independent verification (Risk: items 2 and 5).
+- Independent verification of the Flash player: no blockers; script access, links and other hosts held against a crafted movie. Fixed its two
+  minor findings: a movie that never answers now goes to the Archive's player after 90 s, and one player runs at a time.
+  Not checked: Safari, Firefox, phones, data saving and slow networks in a browser, whole games.

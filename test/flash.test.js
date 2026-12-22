@@ -97,13 +97,15 @@ function flashPlayer() {
   const iframe = el({ dataset: { src: 'flash/?game=a', fallback: 'https://archive.org/embed/a' }, src: '', contentWindow: {}, removeAttribute() { this.src = ''; } });
   const found = { ':scope > .player-poster': poster, ':scope > iframe[data-src]': iframe, ':scope > .player-stop': el() };
   const observed = [];
+  const timers = [];
   const win = Object.assign(new EventTarget(), {
-    navigator: {}, location: { origin: 'https://site.test' }, setTimeout: () => 0, clearTimeout() {},
+    navigator: {}, location: { origin: 'https://site.test' }, setTimeout: (fn, ms) => timers.push({ fn, ms }), clearTimeout: (id) => { if (id) timers[id - 1].fn = null; },
     IntersectionObserver: class { observe(target) { observed.push(target); } disconnect() {} },
   });
   initGameLauncher({ defaultView: win, querySelectorAll: () => [el({ querySelector: (s) => found[s] })], getElementById: () => null });
   const say = (data, { source = iframe.contentWindow, origin = 'https://site.test' } = {}) => win.dispatchEvent(Object.assign(new Event('message'), { data, source, origin }));
-  return { poster, iframe, observed, say, play: () => parts['.poster-play'].dispatchEvent(new Event('click')) };
+  const wait = (ms) => { for (const t of timers) if (t.ms <= ms) { t.fn?.(); t.fn = null; } };
+  return { poster, iframe, observed, say, wait, play: () => parts['.poster-play'].dispatchEvent(new Event('click')) };
 }
 
 test('a Flash game waits for Play and keeps the poster until the movie is ready, not until the frame loads', () => {
@@ -127,4 +129,18 @@ test('a Flash game that fails goes to the Archive player', () => {
   assert.equal(iframe.src, 'https://archive.org/embed/a');
   iframe.dispatchEvent(new Event('load'));
   assert.equal(poster.dataset.state, 'running');
+});
+
+test('a Flash game that never answers goes to the Archive player, but one that is running stays', () => {
+  const stuck = flashPlayer();
+  stuck.play();
+  stuck.wait(60000);
+  assert.equal(stuck.iframe.src, 'flash/?game=a', 'a slow network still has time');
+  stuck.wait(90000);
+  assert.equal(stuck.iframe.src, 'https://archive.org/embed/a');
+  const running = flashPlayer();
+  running.play();
+  running.say('flash:ready');
+  running.wait(90000);
+  assert.equal(running.iframe.src, 'flash/?game=a');
 });

@@ -1,7 +1,7 @@
 // Start screen of the games: Play imports the game module (data-game-module) and the poster goes away once the
 // first frame is drawn. Thin DOM wiring with no test harness (the rules are in launcher-state.js, the markup in site.test.js).
 import { FLASH_FAILED, FLASH_READY } from './flash-messages.js';
-import { SLOW_MS, nextState, shouldPreload } from './launcher-state.js';
+import { GIVE_UP_MS, SLOW_MS, nextState, shouldPreload } from './launcher-state.js';
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -9,8 +9,9 @@ const FADE_MS = 300;
 
 // A catalog player (figure.player): start() sets the iframe src from data-src, the poster stays over it until the iframe
 // fires load, then fades out; Stop clears the src and brings the poster back. Cross-origin failures cannot be detected,
-// so there is no error path, only the slow-load hint after SLOW_MS. Returns start(byUser); only the user's own start moves the focus.
-function initPlayer(figure, win) {
+// so there is no error path, only the slow-load hint after SLOW_MS. Returns { start(byUser), halt(), active() }; only the user's own start moves
+// the focus. `players` are all the players of the page: one runs at a time.
+function initPlayer(figure, win, players) {
   const poster = figure.querySelector(':scope > .player-poster');
   const iframe = figure.querySelector(':scope > iframe[data-src]');
   const stop = figure.querySelector(':scope > .player-stop');
@@ -21,6 +22,7 @@ function initPlayer(figure, win) {
   const open = poster.querySelector('.poster-open');
   let state = 'idle';
   let slowTimer = 0;
+  let giveUpTimer = 0;
   let fadeTimer = 0;
   let started = false; // once started or stopped by hand, it never starts by itself again
   let takeFocus = false;
@@ -34,13 +36,16 @@ function initPlayer(figure, win) {
     stop.hidden = state === 'idle';
     if (state !== 'loading') {
       win.clearTimeout(slowTimer);
+      win.clearTimeout(giveUpTimer);
       slow.hidden = true;
       open.hidden = true;
     }
   };
 
   const start = (byUser) => {
-    if (state !== 'idle' || (started && !byUser)) return;
+    const others = players.filter((p) => p !== player && p.active());
+    if (state !== 'idle' || (!byUser && (started || others.length > 0))) return;
+    for (const other of others) other.halt();
     started = true;
     takeFocus = byUser;
     win.clearTimeout(fadeTimer);
@@ -52,6 +57,7 @@ function initPlayer(figure, win) {
       slow.hidden = false;
       open.hidden = false;
     }, SLOW_MS);
+    if (ownPlayer) giveUpTimer = win.setTimeout(useFallback, GIVE_UP_MS);
   };
   play.addEventListener('click', () => start(true));
 
@@ -66,45 +72,55 @@ function initPlayer(figure, win) {
   // Archive's player takes its place.
   const { fallback } = iframe.dataset;
   let ownPlayer = false;
+  const useFallback = () => {
+    ownPlayer = false;
+    iframe.src = fallback;
+  };
   iframe.addEventListener('load', () => { if (!ownPlayer) ready(); });
   if (fallback) {
     win.addEventListener('message', (event) => {
       if (!ownPlayer || state !== 'loading' || event.source !== iframe.contentWindow || event.origin !== win.location.origin) return;
       if (event.data === FLASH_READY) ready();
       else if (event.data === FLASH_FAILED) {
-        ownPlayer = false;
-        iframe.src = fallback;
+        win.clearTimeout(giveUpTimer);
+        useFallback();
       }
     });
   }
 
-  stop.addEventListener('click', () => {
+  const halt = () => {
     win.clearTimeout(fadeTimer);
     iframe.removeAttribute('src');
     send('stop');
     poster.hidden = false;
+  };
+  stop.addEventListener('click', () => {
+    halt();
     play.focus();
   });
-  return start;
+  const player = { start, halt, active: () => state !== 'idle' };
+  return player;
 }
 
 // The Archive's page takes seconds to load and then asks for a click of its own, so the first player of a page starts
 // loading when it comes near the screen: the visitor finds it ready and clicks once.
-function preloadPlayer(figure, start, win) {
-  if (!start || typeof win.IntersectionObserver !== 'function' || !shouldPreload(win.navigator.connection)) return;
+function preloadPlayer(figure, player, win) {
+  if (!player || typeof win.IntersectionObserver !== 'function' || !shouldPreload(win.navigator.connection)) return;
   const observer = new win.IntersectionObserver((entries) => {
     if (!entries.some((entry) => entry.isIntersecting)) return;
     observer.disconnect();
-    start(false);
+    player.start(false);
   }, { rootMargin: '50% 0px' });
   observer.observe(figure);
 }
 
 export function initGameLauncher(doc) {
+  const players = [];
   [...doc.querySelectorAll('figure.player')].forEach((figure, i) => {
-    const start = initPlayer(figure, doc.defaultView);
+    const player = initPlayer(figure, doc.defaultView, players);
+    if (player) players.push(player);
     // A Flash game in our own player starts at once, with sound: it waits for Play.
-    if (i === 0 && !figure.querySelector(':scope > iframe[data-src]')?.dataset.fallback) preloadPlayer(figure, start, doc.defaultView);
+    if (i === 0 && !figure.querySelector(':scope > iframe[data-src]')?.dataset.fallback) preloadPlayer(figure, player, doc.defaultView);
   });
   const frame = doc.getElementById('game');
   const poster = frame?.querySelector('.game-poster');

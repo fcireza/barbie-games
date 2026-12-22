@@ -124,6 +124,19 @@ test('Play still loads any emulator and gives it the focus, and a stopped one st
   assert.equal(first.iframe.src, '');
 });
 
+test('one emulator runs at a time: starting another stops it, and none loads by itself meanwhile', () => {
+  const page = playerPage(2);
+  const [first, second] = page.players;
+  second.play.dispatchEvent(new Event('click'));
+  page.near();
+  assert.equal(first.iframe.src, '');
+  first.play.dispatchEvent(new Event('click'));
+  assert.equal(first.iframe.src, 'https://archive.org/embed/0');
+  assert.equal(second.iframe.src, '');
+  assert.equal(second.poster.dataset.state, 'idle');
+  assert.equal(second.stop.hidden, true);
+});
+
 test('with data saving on, an emulator waits for Play', () => {
   const page = playerPage(1, { saveData: true });
   assert.deepEqual(page.observed, []);
