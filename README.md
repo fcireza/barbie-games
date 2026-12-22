@@ -189,7 +189,7 @@ gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearan
 samples collisions at least every `TILE / 2`, and grows the talk and pickup ranges by the extra radius. Color Workshop,
 Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only the visual rule.
 
-### Flash games in our own Ruffle (pilot)
+### Flash games in our own Ruffle
 
 The games listed in `src/catalog/flash.js` run in our copy of [Ruffle](https://ruffle.rs) (`@ruffle-rs/ruffle`, MIT or Apache-2.0)
 instead of the Archive's player: one click instead of two, and one engine download, cached for all of them. We host only the emulator; each movie

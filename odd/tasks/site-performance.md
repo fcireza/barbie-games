@@ -46,3 +46,6 @@ Tests: `node --test`; build: `node scripts/build.js`.
   Bakery (several files, stuck), Mash Up (its item lacks a file), Autumn Shopping and Groom and Glam (4 to 8 MB movies the Archive cuts).
   The CORS address ignores ranges and the download address has no CORS header, so a cut movie can only start again.
   Pending: independent verification (Risk: items 2 and 5) and the user's decision before more games.
+- L5 (2026-12-22): "si" to extending it to the single-file Flash games of up to 3 MB. 87 tried one by one in Chrome: 83 kept (median
+  4.6 s to start, local engine), 4 dropped because they stay empty or loading (two Barbie.com home pages, Mash Up, Mariposa and the Fairy Princess).
+  Checked by a capture of the first screen, not by playing. Pending: independent verification (Risk: items 2 and 5).

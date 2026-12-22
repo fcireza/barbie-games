@@ -1,6 +1,6 @@
 // Start screen of the games: Play imports the game module (data-game-module) and the poster goes away once the
 // first frame is drawn. Thin DOM wiring with no test harness (the rules are in launcher-state.js, the markup in site.test.js).
-import { FLASH_FAILED, FLASH_READY } from './flash.js';
+import { FLASH_FAILED, FLASH_READY } from './flash-messages.js';
 import { SLOW_MS, nextState, shouldPreload } from './launcher-state.js';
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));

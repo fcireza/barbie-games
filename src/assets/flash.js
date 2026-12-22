@@ -2,9 +2,7 @@
 // (game-launcher.js) when the movie is ready or cannot play. A movie is code from someone else, so it gets no access to
 // the page, opens no links and reaches only the addresses of the page's CSP.
 import { swfUrl } from '../catalog/flash.js';
-
-export const FLASH_READY = 'flash:ready';
-export const FLASH_FAILED = 'flash:failed';
+import { FLASH_FAILED, FLASH_READY } from './flash-messages.js';
 
 const TRIES = 3;
 
@@ -42,5 +40,4 @@ export async function playFlash(win) {
   }
 }
 
-// The launcher imports the two messages, so this file also ends up in app.js: only the Flash page itself plays.
-if (typeof document !== 'undefined' && document.documentElement.dataset.page === 'flash') playFlash(window);
+if (typeof document !== 'undefined') playFlash(window);
