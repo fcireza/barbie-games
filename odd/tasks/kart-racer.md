@@ -11,14 +11,27 @@ Slug `kart-racer`, tenth original game.
 - S6: Scope "Las tres opciones": race vs 3 AI rivals over 3 laps, full items (boxes, turbo, shells, obstacles) and a solo time trial.
 - S7: Registered as an original game (registry, strings es/en, cover, README, tests), on branch `feat/kart-racer`.
 
+- S8: Overdrive pass budget (up to 16 build-play-improve passes); local commits only, no push/PR; CC0-only external assets (credit in the repo); Chrome headless, /tmp scratch, dev deps and subagents granted.
+- S9: "quiero tener una version similar a mario kart funcional": drifting with a mini-turbo, sound, several tracks, smarter rivals with fair item odds, a results/podium screen, richer 3D look, touch/gamepad input.
+
 ## Tasks
 - [x] T1 (S2,S4,S5) vehicle + racer factories with tests. Commit: 45afa02
 - [x] T2 (S6) pure race logic: track, physics, laps, AI, items, time trial, with tests. Commit: 5bd88bc
 - [x] T3 (S3) vendor three.js and render/play slice (main.js, world.js, strings). Commit: eb11b28
 - [x] T4 (S7) register game, cover, README, site tests (cover is a placeholder until T5). Commit: 70beeec
 - [x] T5 verify build + tests + real browser launch (Chrome headless via CDP: select, countdown, race, steer, item pickup, pause; 0 page errors; found and fixed a free first lap and an overlapping HUD). Commit: ba68b61
+- [ ] T6 (S9) drift + mini-turbo in logic.js, with tests
+- [ ] T7 (S9) procedural WebAudio sound (audio.js) with tests, then hooked into main.js
+- [ ] T8 (S9) three tracks (data-driven), track select, per-track best times
+- [ ] T9 (S9) rival AI + item odds by place (rubber band kept mild)
+- [ ] T10 (S9) results/podium screen
+- [ ] T11 (S9) visuals: skid smoke, boost flames, name tags, scenery per track
+- [ ] T12 (S9) touch buttons + gamepad
+- [ ] T13 playtest passes with Chrome CDP, fixes, final verify
 
 ## Log
 - L1: usando la skill game* prepara una rama con un juego estilo mario kart con dos personaje solamente, aplica un factory para los vehiculos, y otro para los personajes
 - L2: three.js 3D real; Barbie y Ken; 3 tipos y cada personaje elige; alcance: "Las tres opciones"
 - L3: Slice note: the branch diff is ~5.6k lines because src/game/vendor/three/ holds the minified three.js r188 (~775 KB); authored code is about 1.1k lines.
+- L4: pideme todos los accesos, voy a descansar. quiero tener una version similar a mario kart funcional
+- L5: answers: local commits only; Overdrive (16 passes); CC0/public-domain assets allowed; Chrome headless+server, /tmp, pnpm dev deps, subagents granted.
