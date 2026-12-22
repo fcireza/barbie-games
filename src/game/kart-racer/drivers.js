@@ -8,6 +8,9 @@ const LOOK_FIELDS = ['bow', 'wings', 'collar', 'accessory'];
 // Cache key of a drawn driver: the pet plus every look field, in a fixed order.
 export const driverKey = (characterId, look) => [characterId, ...LOOK_FIELDS.map((f) => look?.[f] ?? '')].join('|');
 
+// Where the paws rest, as a share of the square's height from its bottom edge (they sit 1.1 radii below the centre).
+export const DRIVER_PAWS = 0.5 - 0.36 * 1.1;
+
 // A square canvas with the pet fitted inside it on a transparent background.
 export function driverCanvas(doc, characterId, look, size = 256) {
   const canvas = doc.createElement('canvas');

@@ -1,12 +1,14 @@
 // Kart Racer: input, HUD and select screen on the page's 2D canvas; the 3D view (three.js, rendered off screen
-// and copied onto it) lives in world.js and the rules in logic.js. Text comes from data-strings on #game.
-import { createGame, choose, startRace, step, isPaused, setPaused, feedbackEvents, driftLevel, formatTime, LAPS, MODES } from './logic.js';
-import { TRACKS, trackById } from './tracks.js';
+// and copied onto it) lives in world.js, the 2D screens in hud.js and the rules in logic.js. Text comes from data-strings on #game.
+import { createGame, choose, startRace, step, isPaused, setPaused, feedbackEvents, MODES } from './logic.js';
+import { TRACKS } from './tracks.js';
 import { createAudio, soundsFor, readMuted, writeMuted } from './audio.js';
 import { racers } from './racers.js';
+import { setHudScale, drawSelect, drawHud, drawPause, drawResults, drawMute, drawSpeedLines } from './hud.js';
+import { fitCanvas, drawHint } from '../art.js';
+import { measureReserveBottom } from '../safe-area.js';
 import { createWorld } from './world.js';
 import { vehicles } from './vehicles.js';
-import { characters } from '../characters/index.js';
 import { getStorage, loadLooks } from '../look.js';
 import { bindPause } from '../pause.js';
 import { addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
@@ -17,11 +19,8 @@ const W = 960;
 const H = 540;
 const MAX_DT = 0.05;
 const BEST_KEY = 'kart-racer-best';
-const INK = '#2b1b25';
-const PINK = '#e0218a';
 const HINT_KEYS = ['pickHint', 'resumeHint', 'againHint'];
 const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
-const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
 // Best times by mode and track ({race: {meadow, beach, night}, trial: {...}}, seconds); anything unreadable counts as
@@ -55,140 +54,9 @@ const TRACK_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 312, w: 270, h: 
 const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
 const START_BTN = { x: 570, y: 444, w: 330, h: 64 };
 const MUTE_BTN = { x: W - 190, y: 16, w: 44, h: 44 }; // left of the page pause/fullscreen buttons, clear of the title
-const DRIFT_COLORS = ['#ffffff', '#35c2ff', '#ff9a1f'];
 const LAYOUT = touchLayout();
+const BOXES = { racers: RACER_CARDS, vehicles: VEHICLE_CARDS, tracks: TRACK_CARDS, mode: MODE_BTN, start: START_BTN };
 const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
-
-function text(ctx, str, x, y, size, fill = INK, align = 'center', maxW = W - 80) {
-  ctx.font = `bold ${size}px system-ui, sans-serif`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = fill;
-  ctx.fillText(str, x, y, maxW);
-}
-function panel(ctx, b, fill = 'rgba(255,255,255,0.85)', stroke = null) {
-  ctx.beginPath();
-  ctx.roundRect(b.x, b.y, b.w, b.h, 18);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) { ctx.lineWidth = 5; ctx.strokeStyle = stroke; ctx.stroke(); }
-}
-const bar = (ctx, x, y, w, frac, fill) => {
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
-  ctx.fillRect(x, y, w, 8);
-  ctx.fillStyle = fill;
-  ctx.fillRect(x, y, w * Math.min(1, frac), 8);
-};
-
-// A pet drawn with the shared canvas renderer in its saved wardrobe look.
-const drawPet = (ctx, id, looks, x, y, r, time = 0) => characters.drawFitted(ctx, id, x, y, r, time, looks[id]);
-
-// A loop drawn small into a box, fitted to its bounds.
-function drawOutline(ctx, track, box, color) {
-  const xs = track.points.map((p) => p.x);
-  const zs = track.points.map((p) => p.z);
-  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  const sc = Math.min(box.w / (x1 - x0), box.h / (z1 - z0));
-  const ox = box.x + (box.w - (x1 - x0) * sc) / 2;
-  const oy = box.y + (box.h - (z1 - z0) * sc) / 2;
-  ctx.beginPath();
-  track.points.forEach((p, i) => { const x = ox + (p.x - x0) * sc; const y = oy + (p.z - z0) * sc; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-  ctx.closePath();
-  ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = color; ctx.stroke();
-}
-
-function drawSelect(ctx, s, strings, lg, looks, time) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#ffd0e6'); g.addColorStop(1, '#bfe3ff');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  text(ctx, strings.pickTitle, W / 2, 62, 40, PINK);
-  racers.list().forEach((r, i) => {
-    const b = RACER_CARDS[i];
-    const on = r.id === s.racerId;
-    panel(ctx, b, 'rgba(255,255,255,0.9)', on ? PINK : null);
-    drawPet(ctx, r.characterId, looks, b.x + 56, b.y + 56, 38, time);
-    text(ctx, r.name[lg], b.x + 112, b.y + 58, 32, INK, 'left', 148);
-    text(ctx, strings.racer, b.x + 112, b.y + 88, 18, '#7a5a6e', 'left', 148);
-  });
-  vehicles.list().forEach((v, i) => {
-    const b = VEHICLE_CARDS[i];
-    const on = v.id === s.vehicleId;
-    panel(ctx, b, 'rgba(255,255,255,0.9)', on ? PINK : null);
-    ctx.fillStyle = hex(v.model.body);
-    ctx.beginPath(); ctx.roundRect(b.x + 20, b.y + 14, 90, 40, 12); ctx.fill();
-    text(ctx, v.name[lg], b.x + 125, b.y + 44, 28, INK, 'left', 130);
-    const rows = [[v.stats.topSpeed / 40, '#ff4fa3'], [v.stats.accel / 26, '#35c2ff'], [v.stats.grip / 8, '#7bd66b']];
-    rows.forEach(([f, c], j) => bar(ctx, b.x + 20, b.y + 68 + j * 12, b.w - 40, f, c));
-  });
-  TRACKS.forEach((t, i) => {
-    const b = TRACK_CARDS[i];
-    panel(ctx, b, 'rgba(255,255,255,0.9)', t.id === s.trackId ? PINK : null);
-    drawOutline(ctx, t.track, { x: b.x + 14, y: b.y + 12, w: 104, h: 72 }, hex(t.look.curbA));
-    text(ctx, t.name[lg], b.x + 130, b.y + 52, 30, INK, 'left', 130);
-    text(ctx, strings.track, b.x + 130, b.y + 78, 18, '#7a5a6e', 'left', 130);
-  });
-  panel(ctx, MODE_BTN, 'rgba(255,255,255,0.9)');
-  text(ctx, `${strings.mode}: ${strings.modes[s.mode]}`, MODE_BTN.x + MODE_BTN.w / 2, MODE_BTN.y + 34, 24);
-  panel(ctx, START_BTN, PINK);
-  text(ctx, strings.go, START_BTN.x + START_BTN.w / 2, START_BTN.y + 44, 34, '#fff');
-  const best = s.best[s.mode][s.trackId];
-  if (best) text(ctx, `${strings.best}: ${formatTime(best)}`, 225, 530, 18, '#7a5a6e');
-  text(ctx, strings.pickHint, W / 2, 436, 20, '#7a5a6e');
-}
-
-function drawMinimap(ctx, s) {
-  const box = { x: 20, y: 96, w: 150, h: 120 };
-  const track = trackById(s.race.trackId).track;
-  const xs = track.points.map((p) => p.x);
-  const zs = track.points.map((p) => p.z);
-  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  const sc = Math.min((box.w - 16) / (x1 - x0), (box.h - 16) / (z1 - z0));
-  const at = (x, z) => [box.x + box.w / 2 + (x - (x0 + x1) / 2) * sc, box.y + box.h / 2 + (z - (z0 + z1) / 2) * sc];
-  panel(ctx, box, 'rgba(255,255,255,0.7)');
-  ctx.beginPath();
-  track.points.forEach((p, i) => { const [x, y] = at(p.x, p.z); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-  ctx.closePath();
-  ctx.lineWidth = 5; ctx.strokeStyle = '#8a8aa0'; ctx.stroke();
-  [...s.race.karts].reverse().forEach((k) => {
-    const [x, y] = at(k.x, k.z);
-    ctx.fillStyle = k.player ? '#fff' : hex(k.vehicle.model.body);
-    ctx.beginPath(); ctx.arc(x, y, k.player ? 5 : 4, 0, 7); ctx.fill();
-    if (k.player) { ctx.lineWidth = 2; ctx.strokeStyle = PINK; ctx.stroke(); }
-  });
-}
-
-function drawHud(ctx, s, strings, touch) {
-  const r = s.race;
-  const me = r.karts[0];
-  const hudPanel = { x: 20, y: 16, w: 300, h: 70 };
-  panel(ctx, hudPanel, 'rgba(255,255,255,0.8)');
-  text(ctx, `${strings.lap} ${Math.min(me.lap + 1, LAPS)}/${LAPS}`, 36, 48, 28, INK, 'left', 130);
-  if (r.karts.length > 1) text(ctx, `${strings.place} ${me.place}/${r.karts.length}`, 36, 76, 22, PINK, 'left', 150);
-  text(ctx, formatTime(r.time), 304, 58, 28, INK, 'right', 130);
-  drawMinimap(ctx, s);
-  if (me.drift) text(ctx, strings.drift, W / 2, H - 60, 30, DRIFT_COLORS[driftLevel(me)], 'center', 220);
-  bar(ctx, 20, H - 56, 180, me.speed / (me.vehicle.stats.topSpeed * 1.5), me.boost > 0 ? '#ffb000' : '#ff4fa3');
-  if (r.boxes.length) {
-    const b = touch ? LAYOUT.item : { x: W - 120, y: H - 150, w: 96, h: 96 };
-    panel(ctx, b, 'rgba(255,255,255,0.85)', me.item ? PINK : null);
-    text(ctx, me.item ? strings.items[me.item] : strings.noItem, b.x + b.w / 2, b.y + b.h / 2 + 7, me.item ? 18 : 14, INK, 'center', b.w - 8);
-  }
-  if (touch && s.status === 'racing') {
-    for (const [name, label] of [['drift', strings.touchDrift], ['brake', strings.touchBrake]]) {
-      const b = LAYOUT[name];
-      panel(ctx, b, 'rgba(255,255,255,0.45)', 'rgba(224,33,138,0.6)');
-      text(ctx, label, b.x + b.w / 2, b.y + b.h / 2 + 7, 18, INK, 'center', b.w - 8);
-    }
-  }
-  if (r.countdown > 0) text(ctx, Math.ceil(r.countdown) > 0 ? String(Math.ceil(r.countdown)) : strings.goNow, W / 2, H / 2, 120, '#fff', 'center', 300);
-  else if (r.time < 0.8) text(ctx, strings.goNow, W / 2, H / 2, 110, '#ffe14a', 'center', 500);
-}
-
-function drawMute(ctx, muted) {
-  panel(ctx, MUTE_BTN, 'rgba(255,255,255,0.8)');
-  text(ctx, muted ? '🔇' : '🔊', MUTE_BTN.x + MUTE_BTN.w / 2, MUTE_BTN.y + 31, 24, INK, 'center', 36);
-}
 
 // The karts ordered by place, as plain rows for the results table; a time only exists for karts that finished.
 export function standings(race) {
@@ -205,72 +73,12 @@ export function resultFlags(state, previousBest) {
   return { newRecord: eligible && (previousBest === null || time < previousBest), mode: state.mode, place };
 }
 
-const PODIUM = [{ place: 2, x: 650, h: 70, fill: '#c9d3e0' }, { place: 1, x: 750, h: 110, fill: '#ffd75e' }, { place: 3, x: 850, h: 50, fill: '#e0a070' }];
-
-function drawBadge(ctx, strings, x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(-0.06);
-  panel(ctx, { x: -130, y: -26, w: 260, h: 52 }, '#ffe14a', PINK);
-  text(ctx, `★ ${strings.newRecord} ★`, 0, 9, 26, INK, 'center', 240);
-  ctx.restore();
-}
-
-function drawResults(ctx, s, strings, lg, bestAtStart, looks) {
-  const r = s.race;
-  const flags = resultFlags(s, bestAtStart);
-  ctx.fillStyle = 'rgba(30,15,30,0.78)';
-  ctx.fillRect(0, 0, W, H);
-  text(ctx, strings.finished, W / 2, 56, 40, '#fff');
-  if (s.mode === 'race') {
-    const rows = standings(r);
-    text(ctx, strings.standingsTitle, 60, 100, 22, '#ffb6dc', 'left', 300);
-    rows.forEach((row, i) => {
-      const b = { x: 40, y: 114 + i * 68, w: 540, h: 58 };
-      const racer = racers.get(row.racerId);
-      panel(ctx, b, row.player ? '#ffe9f4' : 'rgba(255,255,255,0.8)', row.player ? PINK : null);
-      text(ctx, String(row.place), b.x + 30, b.y + 40, 32, row.player ? PINK : INK, 'center', 40);
-      drawPet(ctx, racer.characterId, looks, b.x + 84, b.y + 29, 22);
-      text(ctx, racer.name[lg], b.x + 112, b.y + 26, 22, INK, 'left', 170);
-      text(ctx, vehicles.get(row.vehicleType).name[lg], b.x + 112, b.y + 48, 16, '#7a5a6e', 'left', 170);
-      text(ctx, row.finished ? formatTime(row.time) : '—', b.x + b.w - 20, b.y + 38, 28, INK, 'right', 200);
-    });
-    text(ctx, strings.podiumTitle, 750, 100, 22, '#ffb6dc', 'center', 300);
-    const base = 400;
-    const top3 = Object.fromEntries(rows.slice(0, 3).map((row) => [row.place, row]));
-    for (const blk of PODIUM) {
-      ctx.fillStyle = blk.fill;
-      ctx.fillRect(blk.x - 44, base - blk.h, 88, blk.h);
-      text(ctx, String(blk.place), blk.x, base - 12, 30, INK, 'center', 60);
-      const row = top3[blk.place];
-      if (row) drawPet(ctx, racers.get(row.racerId).characterId, looks, blk.x, base - blk.h - 40, 40);
-    }
-    if (flags.newRecord) drawBadge(ctx, strings, 750, 450);
-    else if (bestAtStart !== null) text(ctx, `${strings.best}: ${formatTime(s.best.race[r.trackId])}`, 750, 460, 22, '#ffe9f4');
-  } else {
-    const best = s.best.trial[r.trackId];
-    panel(ctx, { x: 250, y: 110, w: 460, h: 250 }, 'rgba(255,255,255,0.9)', flags.newRecord ? '#ffe14a' : null);
-    text(ctx, strings.time, W / 2, 170, 24, '#7a5a6e');
-    text(ctx, formatTime(r.result.time), W / 2, 240, 64, PINK);
-    text(ctx, `${strings.best}: ${formatTime(best)}`, W / 2, 300, 30);
-    if (flags.newRecord) drawBadge(ctx, strings, W / 2, 346);
-  }
-  text(ctx, strings.againHint, W / 2, 510, 22, '#fff');
-}
-
-function overlay(ctx, title, lines, hint) {
-  ctx.fillStyle = 'rgba(30,15,30,0.55)';
-  ctx.fillRect(0, 0, W, H);
-  text(ctx, title, W / 2, 200, 54, '#fff');
-  lines.forEach((l, i) => text(ctx, l, W / 2, 260 + i * 40, 28, '#ffe9f4'));
-  text(ctx, hint, W / 2, 400, 22, '#fff');
-}
-
-function drawFrame(ctx, s, strings, lg, touch, bestAtStart, looks, time) {
-  if (s.status === 'select') return drawSelect(ctx, s, strings, lg, looks, time);
-  if (s.status !== 'finished') drawHud(ctx, s, strings, touch); // the results screen replaces the HUD
-  if (s.status === 'paused') overlay(ctx, strings.paused, [strings.pausedHint], strings.resumeHint);
-  else if (s.status === 'finished') drawResults(ctx, s, strings, lg, bestAtStart, looks);
+// Draws the screen that the state calls for over the 3D view (or the select backdrop).
+function drawFrame(ctx, s, view) {
+  if (s.status === 'select') return drawSelect(ctx, s, view);
+  if (s.status !== 'finished') drawHud(ctx, s, view); // the results screen replaces the HUD
+  if (s.status === 'paused') drawPause(ctx, view.strings);
+  else if (s.status === 'finished') drawResults(ctx, s, { ...view, rows: standings(s.race), flags: resultFlags(s, view.bestAtStart) });
 }
 
 async function start() {
@@ -316,9 +124,10 @@ async function start() {
     world = createWorld(T, off, { looks });
     world.canvas = off;
   } catch {
+    fitCanvas(canvas, ctx);
     ctx.fillStyle = '#ffd0e6';
     ctx.fillRect(0, 0, W, H);
-    text(ctx, strings.noWebgl, W / 2, H / 2, 30);
+    drawHint(ctx, strings.noWebgl, W / 2, H / 2, { size: 24 });
     return;
   }
 
@@ -439,14 +248,25 @@ async function start() {
       const { trackId } = state.race;
       if (state.best[mode][trackId] !== saved[mode][trackId]) writeBest(storage, { ...saved, [mode]: { ...saved[mode], [trackId]: state.best[mode][trackId] } });
     }
+    const scale = fitCanvas(canvas, ctx);
+    setHudScale(scale);
+    world.resize(scale);
     ctx.clearRect(0, 0, W, H);
+    const still = reduced();
     if (state.status !== 'select') {
-      world.render(state, now / 1000, dt, reduced());
+      world.render(state, now / 1000, dt, still);
       const sh = shakeOffset(trauma, now / 1000, 8);
-      ctx.drawImage(world.canvas, sh.x, sh.y);
+      const pad = trauma > 0 ? 10 : 0; // overscan so the shake never shows an edge
+      ctx.drawImage(world.canvas, sh.x - pad, sh.y - pad, W + pad * 2, H + pad * 2);
+      if (!still && state.status === 'racing' && state.race.karts[0].boost > 0) drawSpeedLines(ctx, now / 1000);
     }
-    drawFrame(ctx, state, shownStrings(strings, input, HINT_KEYS), lg, input.touch(), bestAtStart, looks, now / 1000);
-    drawMute(ctx, muted);
+    drawFrame(ctx, state, {
+      boxes: BOXES, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, time: now / 1000, reduced: still,
+      portrait: world.portrait, touch: input.touch(), layout: LAYOUT, bestAtStart,
+      floor: H - measureReserveBottom(root, canvas),
+      best: state.race ? state.best[state.mode][state.race.trackId] : null,
+    });
+    drawMute(ctx, MUTE_BTN, muted);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
