@@ -11,9 +11,9 @@ import {
 } from './logic.js';
 import { bindPause } from '../pause.js';
 import { easeOutCubic, easeOutBack, reducedMotion } from '../feel.js';
-import { measureReserve } from '../safe-area.js';
+import { createGameRuntime } from '../runtime.js';
 import { createInputMode, hintFor } from '../input-mode.js';
-import { fitCanvas, createBaker, fitLabel, drawTitle, drawHint, drawPickCard, drawMotes, paintVignette, roundRect, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawTitle, drawHint, drawPickCard, drawMotes, paintVignette, roundRect, DISPLAY_FONT } from '../art.js';
 import { drawGround, scenery, drawWater, drawAtmosphere, drawGlow, paintParchment } from './map-art.js';
 
 const W = 960;
@@ -440,14 +440,14 @@ function start() {
     } else view.path = findPath(view.gs.dog, p);
   });
 
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = Math.min(MAX_DT, (now - last) / 1000);
-    last = now;
+  let clock = performance.now() / 1000; // animation time in seconds, held while paused so waking up never jumps
+  const fadeTarget = (id) => (view.gs.quests[id] === 'done' ? 1 : 0);
+  const step = (dt, now, page) => {
+    if (!view.paused) clock += dt;
     view.touch = mode.touch();
-    scale = fitCanvas(canvas, ctx); // sharp on any screen; also puts ctx back in logical units
+    scale = page.scale;
     baker.setScale(scale);
-    reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
+    reserve = page.reserveRight;
     if (view.screen === 'play' && !view.paused) {
       for (const e of view.cele) e.age += dt;
       for (const p of view.puffs) p.age += dt;
@@ -488,14 +488,11 @@ function start() {
       seenQuests = { ...view.gs.quests };
     }
     if (flashTime > 0) { flashTime -= dt; if (flashTime <= 0) view.flash = null; }
-    for (const id of QUEST_IDS) {
-      const target = view.gs.quests[id] === 'done' ? 1 : 0;
-      view.fades[id] += (target - view.fades[id]) * Math.min(1, dt * 2.5);
-    }
-    render(ctx, view, strings, now / 1000);
-    requestAnimationFrame(frame);
+    for (const id of QUEST_IDS) view.fades[id] += (fadeTarget(id) - view.fades[id]) * Math.min(1, dt * 2.5);
   };
-  requestAnimationFrame(frame);
+  // The notice and the colour coming back to the map still finish behind the pause card.
+  const idle = () => view.paused && flashTime <= 0 && QUEST_IDS.every((id) => Math.abs(fadeTarget(id) - view.fades[id]) < 0.002);
+  createGameRuntime({ canvas, ctx, container: root, update: step, render: () => render(ctx, view, strings, clock), idle, maxDt: MAX_DT }).start();
 }
 
 if (typeof document !== 'undefined') start();

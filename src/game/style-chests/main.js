@@ -11,11 +11,11 @@ import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, saveLook, DOGS } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
-import { measureReserve, measureReserveBottom } from '../safe-area.js';
+import { createGameRuntime } from '../runtime.js';
 import { createInputMode } from '../input-mode.js';
 import { SLOTS, DEFAULTS, DEFAULT_BACKDROP, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS_PER_TICKET } from './data.js';
 import { canOpen, rollChest, tierValueHint, refill, nextFreeIn, ownedBySlot, collectionByKind, performShow, nextTheme, isComplete, breakdown, sceneFor } from './logic.js';
-import { createSceneCache } from './scenes.js';
+import { createSceneCache, SCENE_IDS } from './scenes.js';
 import { createSave } from './save.js';
 import { voicesFor, busOf, masterGain, dbToGain, canStartVoice, activeAt, resultCues, meterCross } from './sound.js';
 import {
@@ -130,7 +130,13 @@ function sprite(key, w, h, paint) {
 // The cache is rebuilt when the backing scale changes. `sceneImage` is null while a scene waits for its bake slot.
 const makeSceneCache = () => createSceneCache({ makeCanvas: () => document.createElement('canvas'), w: Math.round(W * artScale), h: Math.round(H * artScale) });
 let sceneCache = null;
-const sceneImage = (id) => (id === DEFAULT_BACKDROP ? null : sceneCache.get(id));
+let sceneWaiting = false; // a scene on screen is still waiting for its bake slot: the next frame looks different
+const getScene = (id) => {
+  const img = sceneCache.get(id);
+  if (!img && SCENE_IDS.includes(id)) sceneWaiting = true;
+  return img;
+};
+const sceneImage = (id) => (id === DEFAULT_BACKDROP ? null : getScene(id));
 function setArtScale(scale) {
   if (scale === artScale && sceneCache) return;
   artScale = scale;
@@ -147,7 +153,7 @@ function drawScenery(ctx, id) {
 }
 // A mini picture of a baked scene (cover-cropped to w x h), painted once per size.
 function sceneThumb(id, w, h) {
-  const full = sceneCache.get(id);
+  const full = getScene(id);
   if (!full) return null;
   return sprite(`scene-thumb:${id}:${Math.round(w)}x${Math.round(h)}`, w, h, (g) => {
     const srcH = Math.min(full.height, (full.width * h) / w);
@@ -1246,26 +1252,27 @@ function start() {
     }
   };
 
-  let last = performance.now();
-  const frameLoop = (now) => {
+  const update = (dt, now, page) => {
     reduced = reducedMotion();
-    setArtScale(fitCanvas(canvas, ctx)); // sharp backing store, logical 960x540 from here on
     sceneCache.beginFrame(); // at most one scene is baked per frame
-    const dt = Math.min(MAX_DT, (now - last) / 1000);
-    last = now;
-    ui.ts = controlUnits(canvas.clientWidth);
-    ui.reserveBottom = measureReserveBottom(root, canvas);
-    ui.reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
+    sceneWaiting = false;
+    ui.ts = controlUnits(page.clientWidth);
+    ui.reserveBottom = page.reserveBottom;
+    ui.reserve = page.reserveRight;
     if (!isPaused()) step(dt);
     const refilled = refill(state, Date.now());
     if (refilled !== state) { state = refilled; persist(); } // a free ticket arrived, or the timer started
     controls = buildControls({ screen: ui.screen, view: ui.view, ts: ui.ts, right: W - Math.max(20, ui.reserve), bottom: ui.reserveBottom, modal: modal(), needGo: !canOpen(state) });
     if (!controls.some((c) => c.id === ui.focus)) ui.focus = ui.screen === 'select' ? `dog:${DOGS[ui.chosen]}` : defaultFocus();
     if (ui.screen === 'select' && ui.focus?.startsWith('dog:')) ui.chosen = Math.max(0, DOGS.indexOf(ui.focus.slice(4)));
-    render();
-    requestAnimationFrame(frameLoop);
   };
-  requestAnimationFrame(frameLoop);
+  const fit = (c, context, dpr) => {
+    setArtScale(fitCanvas(c, context, dpr));
+    return artScale;
+  };
+  // Free tickets keep arriving while paused, so an idle game still looks at the wall clock once a second.
+  const idle = () => isPaused() && !sceneWaiting;
+  createGameRuntime({ canvas, ctx, container: root, update, render, idle, idleInterval: 1000, maxDt: MAX_DT, fit }).start();
 }
 
 if (typeof document !== 'undefined') start();

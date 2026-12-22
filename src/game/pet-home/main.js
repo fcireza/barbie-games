@@ -17,7 +17,7 @@ import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, loadLooks, DOGS } from '../look.js';
 import { reducedMotion } from '../feel.js';
-import { measureReserve, measureReserveBottom } from '../safe-area.js';
+import { createGameRuntime } from '../runtime.js';
 import { createInputMode } from '../input-mode.js';
 import { createSound } from './sound.js';
 import { NEEDS } from './data.js';
@@ -109,16 +109,18 @@ function drawPiece(ctx, kind, r, x, floorY) {
   ctx.restore();
 }
 // One sprite per call, drawn off the canvas so it is only baked (rooms first, then the pieces of the current pet size).
+// True when it baked one: there may be more.
 const warmed = new Set();
 function warmSprites(ctx, r) {
   const jobs = [...ROOMS.map((room) => [`room:${room}`, () => roomArt(ctx, room)]), ...PIECES.map((kind) => [`piece:${kind}:${pieceRadius(r)}`, () => drawPiece(ctx, kind, r, 0, 0)])];
   const missing = jobs.find(([key]) => !warmed.has(key));
-  if (!missing) return;
+  if (!missing) return false;
   warmed.add(missing[0]);
   ctx.save();
   ctx.translate(-4000, -4000);
   missing[1]();
   ctx.restore();
+  return true;
 }
 
 // ---- Objects and need icons ----
@@ -305,10 +307,10 @@ function start() {
   const inputMode = createInputMode(document);
   const ctx = canvas.getContext('2d');
   // The backing store follows the CSS size and the screen; drawing stays in logical 960 x 540.
-  const fit = () => {
-    const scale = fitCanvas(canvas, ctx);
-    if (scale !== artScale) { artScale = scale; baker.setScale(scale); warmed.clear(); return true; }
-    return false;
+  const fit = (c, context, dpr) => {
+    const scale = fitCanvas(c, context, dpr);
+    if (scale !== artScale) { artScale = scale; baker.setScale(scale); warmed.clear(); warming = true; }
+    return scale;
   };
   const storage = getStorage();
   const save = createSave(storage);
@@ -365,7 +367,8 @@ function start() {
   let lastSig = '';
   let strokeT = 0;
   let strokeN = 0;
-  let warming = true;
+  let warming = true; // the pet's sprites are being baked, one per frame
+  let warmingRoom = true; // then the rooms and the pieces
   let warmKey = '';
   let statusKey = '';
   let layoutKey = '';
@@ -1283,15 +1286,11 @@ function start() {
     }
   };
 
-  let last = performance.now();
-  const frameLoop = (now) => {
+  const update = (dt, now, page) => {
     reduced = reducedMotion();
-    if (fit()) warming = true;
-    const dt = Math.min(MAX_DT, (now - last) / 1000);
-    last = now;
-    ui.ts = controlUnits(canvas.clientWidth);
-    ui.reserveBottom = measureReserveBottom(root, canvas);
-    ui.reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
+    ui.ts = controlUnits(page.clientWidth);
+    ui.reserveBottom = page.reserveBottom;
+    ui.reserve = page.reserveRight;
     tick(Date.now()); // real time keeps counting during pause
     watch();
     if (!isPaused()) step(dt);
@@ -1301,14 +1300,14 @@ function start() {
       const key = `${state.dog}|${looks[state.dog]?.bow}|${stage(state)}|${Math.round(l.pet.r)}`;
       if (key !== warmKey) { warmKey = key; warming = true; }
       if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r, dpx: artScale }); // one sprite per frame
-      else warmSprites(ctx, l.pet.r); // then the rooms and the tub and bed pieces, one per frame
+      else warmingRoom = warmSprites(ctx, l.pet.r); // then the rooms and the tub and bed pieces, one per frame
       const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}. ${soundLabel()}${ui.giftReady ? `. ${strings.gift.open}` : ''}`;
       if (label !== statusKey) { statusKey = label; canvas.setAttribute('aria-label', label); }
     }
-    render();
-    requestAnimationFrame(frameLoop);
   };
-  requestAnimationFrame(frameLoop);
+  // Paused, one frame a second is enough for the real-time clock, once every sprite is baked.
+  const idle = () => isPaused() && !warming && !warmingRoom;
+  createGameRuntime({ canvas, ctx, container: root, update, render, idle, idleInterval: 1000, maxDt: MAX_DT, fit }).start();
 }
 
 if (typeof document !== 'undefined') start();

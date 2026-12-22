@@ -6,7 +6,7 @@ import { createAudio, soundsFor, readMuted, writeMuted } from './audio.js';
 import { racers } from './racers.js';
 import { setHudScale, drawSelect, drawHud, drawPause, drawResults, drawMute, drawSpeedLines } from './hud.js';
 import { fitCanvas, drawHint } from '../art.js';
-import { measureReserveBottom } from '../safe-area.js';
+import { createGameRuntime } from '../runtime.js';
 import { createWorld } from './world.js';
 import { vehicles } from './vehicles.js';
 import { getStorage, loadLooks } from '../look.js';
@@ -18,6 +18,7 @@ import { readGamepad, mergeInputs, edgePressed, touchLayout, touchAction } from 
 const W = 960;
 const H = 540;
 const MAX_DT = 0.05;
+const PAUSE_SETTLE = 2; // seconds the camera and the shake take to come to rest behind the pause card
 const BEST_KEY = 'kart-racer-best';
 const HINT_KEYS = ['pickHint', 'resumeHint', 'againHint'];
 const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
@@ -195,15 +196,14 @@ async function start() {
 
   let trauma = 0;
   const reduced = () => reducedMotion();
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = Math.min(MAX_DT, (now - last) / 1000);
-    last = now;
+  let clock = performance.now() / 1000; // animation time in seconds, held while paused so waking up never jumps
+  let pausedFor = 0;
+  const gamepad = () => [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected);
+  const frame = (dt, now, page) => {
     const held = new Set(touches.values());
     const right = keys.has('arrowright') || keys.has('d') || held.has('right');
     const left = keys.has('arrowleft') || keys.has('a') || held.has('left');
-    const pad = [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected);
-    const padNow = readGamepad(pad);
+    const padNow = readGamepad(gamepad());
     const edge = edgePressed(prevPad, padNow);
     prevPad = padNow;
     if (edge.item) itemPressed = true;
@@ -241,6 +241,8 @@ async function start() {
       lastStatus = state.status;
     }
     trauma = decayTrauma(trauma, dt, 2);
+    if (isPaused(state)) pausedFor += dt;
+    else { pausedFor = 0; clock += dt; }
     if (isPaused(state) !== reported) { reported = isPaused(state); binding.sync(); }
     if (state.status === 'finished' && state.race.result) {
       const saved = readBest(storage);
@@ -248,28 +250,28 @@ async function start() {
       const { trackId } = state.race;
       if (state.best[mode][trackId] !== saved[mode][trackId]) writeBest(storage, { ...saved, [mode]: { ...saved[mode], [trackId]: state.best[mode][trackId] } });
     }
-    const scale = fitCanvas(canvas, ctx);
-    setHudScale(scale);
-    world.resize(scale);
+    setHudScale(page.scale);
+    world.resize(page.scale);
     ctx.clearRect(0, 0, W, H);
     const still = reduced();
     if (state.status !== 'select') {
-      world.render(state, now / 1000, dt, still);
-      const sh = shakeOffset(trauma, now / 1000, 8);
+      world.render(state, clock, dt, still);
+      const sh = shakeOffset(trauma, clock, 8);
       const pad = trauma > 0 ? 10 : 0; // overscan so the shake never shows an edge
       ctx.drawImage(world.canvas, sh.x - pad, sh.y - pad, W + pad * 2, H + pad * 2);
-      if (!still && state.status === 'racing' && state.race.karts[0].boost > 0) drawSpeedLines(ctx, now / 1000);
+      if (!still && state.status === 'racing' && state.race.karts[0].boost > 0) drawSpeedLines(ctx, clock);
     }
     drawFrame(ctx, state, {
-      boxes: BOXES, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, time: now / 1000, reduced: still,
+      boxes: BOXES, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, time: clock, reduced: still,
       portrait: world.portrait, touch: input.touch(), layout: LAYOUT, bestAtStart,
-      floor: H - measureReserveBottom(root, canvas),
+      floor: H - page.reserveBottom,
       best: state.race ? state.best[state.mode][state.race.trackId] : null,
     });
     drawMute(ctx, MUTE_BTN, muted);
-    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  // A gamepad has no events for its buttons: with one connected the loop keeps polling, so a press can resume the race.
+  const idle = () => isPaused(state) && pausedFor > PAUSE_SETTLE && !gamepad();
+  createGameRuntime({ canvas, ctx, container: root, update: frame, render: () => {}, idle, maxDt: MAX_DT }).start();
 }
 
 if (typeof document !== 'undefined') start();

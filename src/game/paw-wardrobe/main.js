@@ -4,8 +4,8 @@ import { ellipse, sparkle } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
 import { getStorage, LOOK_OPTIONS, DOGS } from '../look.js';
-import { measureReserve } from '../safe-area.js';
-import { fitCanvas, createBaker, fitLabel, drawMotes } from '../art.js';
+import { createGameRuntime } from '../runtime.js';
+import { createBaker, fitLabel, drawMotes } from '../art.js';
 import { paintBoutique, drawLights, drawPopSparks, paintPlate, PODIUM_Y } from './boutique.js';
 import { createWardrobe, effectProgress, popScale, swapAlpha, burstParticle, chipLeft, captionFor, fillDog, POP_SECONDS, SWAP_SECONDS, BURST_SECONDS, BURST_COUNT } from './logic.js';
 
@@ -86,12 +86,10 @@ function start() {
   // those draw on demand, so changes simply show at once.
   const fx = { pop: null, swap: null, burst: null };
   let caption = null;
-  let reserve = 0;
-  const measure = () => { reserve = measureReserve(root, canvas); };
   const begin = (kind) => { if (!motion?.matches && !wardrobe.paused) fx[kind] = performance.now() / 1000; };
-  // With reduced motion the preview only draws on demand, so redraw it after every choice.
-  // While paused the preview is drawn on demand too.
-  const redraw = () => { if (motion?.matches || wardrobe.paused) requestAnimationFrame(frame); };
+  // With reduced motion and while paused the preview only draws on demand, so ask for a frame after every choice.
+  const idle = () => wardrobe.paused || motion?.matches === true;
+  const runtime = createGameRuntime({ canvas, ctx, container: root, render: draw, idle });
 
   function render() {
     // Rebuilding the groups must not drop a keyboard user's place: refocus the checked radio of the same group.
@@ -103,7 +101,7 @@ function start() {
       caption = captionFor(strings.groups.dog, characters.get(kind).name[lang]);
       begin('swap');
       render();
-      redraw();
+      runtime.wake();
     }));
     for (const group of Object.keys(LOOK_OPTIONS)) {
       groups.appendChild(radioGroup(strings, group, LOOK_OPTIONS[group], (id) => strings.options[group][id], wardrobe.look[group], (id) => {
@@ -111,7 +109,7 @@ function start() {
         setStatus(strings.unsaved);
         caption = captionFor(strings.groups[group], strings.options[group][id]);
         begin('pop');
-        redraw();
+        runtime.wake();
       }));
     }
     if (focused) groups.querySelector(`input[name="${focused}"]:checked`)?.focus();
@@ -124,7 +122,7 @@ function start() {
     const ok = wardrobe.save();
     setStatus(ok ? strings.saved : strings.noStorage);
     if (ok) begin('burst');
-    redraw();
+    runtime.wake();
   });
   const resetBtn = el('button', 'wardrobe-button wardrobe-button-secondary', strings.reset);
   resetBtn.type = 'button';
@@ -134,26 +132,21 @@ function start() {
     caption = null;
     begin('pop');
     render();
-    redraw();
+    runtime.wake();
   });
   actions.append(saveBtn, resetBtn);
   panel.append(actions, status);
   setStatus(strings.clean);
   render();
   root.after(panel);
-  measure();
-  window.addEventListener('resize', () => { measure(); redraw(); });
-  document.addEventListener('fullscreenchange', () => { measure(); redraw(); });
-  // the backing store follows the CSS size, also when nothing animates
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { measure(); redraw(); }).observe(canvas);
 
   // Only the preview animation pauses; the option controls stay usable. Nothing animates under reduced motion.
   const pause = () => {
-    if (!motion?.matches && wardrobe.pause()) requestAnimationFrame(frame);
+    if (!motion?.matches && wardrobe.pause()) runtime.wake();
     pauseBinding.sync();
   };
   const resume = () => {
-    if (wardrobe.resume()) requestAnimationFrame(frame);
+    if (wardrobe.resume()) runtime.wake();
     pauseBinding.sync();
   };
   const pauseBinding = bindPause({ container: root, isPaused: () => wardrobe.paused, pause, resume });
@@ -165,11 +158,11 @@ function start() {
   canvas.addEventListener('pointerdown', () => { if (wardrobe.paused) resume(); });
 
   let shown = 0; // the animation time of the last frame, held while paused
-  function frame(ms) {
+  function draw(ms, view) {
     const reduced = motion?.matches === true;
     const time = reduced ? 0 : wardrobe.paused ? shown : ms / 1000;
     shown = time;
-    baker.setScale(fitCanvas(canvas, ctx)); // sharp on any screen; also puts ctx back in logical units
+    baker.setScale(view.scale);
     baker.draw(ctx, 'boutique', 0, 0, W, H, (g) => paintBoutique(g, W, H));
     drawLights(ctx, baker, time);
     drawMotes(ctx, time, { count: 18, color: '#ffe9b8', size: 1.8, reduced });
@@ -198,7 +191,7 @@ function start() {
       }
       ctx.restore();
     }
-    if (caption) drawChip(ctx, caption, reserve);
+    if (caption) drawChip(ctx, caption, view.reserveRight);
     if (wardrobe.paused) {
       drawPauseOverlay(ctx, W, H, strings.paused);
       ctx.save();
@@ -208,12 +201,9 @@ function start() {
       ctx.textBaseline = 'middle';
       ctx.fillText(strings.resume, W / 2, H / 2 + H / 10);
       ctx.restore();
-    } else if (!motion?.matches) requestAnimationFrame(frame);
+    }
   }
-  if (motion && motion.addEventListener) {
-    motion.addEventListener('change', () => requestAnimationFrame(frame));
-  }
-  requestAnimationFrame(frame);
+  runtime.start();
 }
 
 if (typeof document !== 'undefined') start();
