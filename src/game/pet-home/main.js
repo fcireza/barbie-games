@@ -4,7 +4,9 @@
 // shop panel is a modal over the stage. Static art (the four rooms, the tub and the bed) is baked once into canvases, lazily and ONE per frame, and the pet is a baked
 // sprite: the frame loop creates no gradients. REAL TIME: the pet's clock is Date.now(). `tick` advances the rules once per second (never
 // per frame) and the pause overlay only freezes animation and input: the clock keeps running (a paused page does not silently
-// age the pet beyond real time, and does not stop it either). Nothing here is exported: the page imports the module.
+// age the pet beyond real time, and does not stop it either). SOUND (sound.js: synthesized cues, the mute in its own key): this file only
+// calls `sound.play(cue)` at the existing success and refusal points and `sound.unlock()` on every key and pointer gesture; M and the
+// speaker button toggle the mute. Nothing here is exported: the page imports the module.
 import { heart, sparkle } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { bindPause, drawPauseOverlay } from '../pause.js';
@@ -12,6 +14,7 @@ import { getStorage, loadLooks, DOGS } from '../look.js';
 import { reducedMotion } from '../feel.js';
 import { measureReserve, measureReserveBottom } from '../safe-area.js';
 import { createInputMode } from '../input-mode.js';
+import { createSound } from './sound.js';
 import { NEEDS } from './data.js';
 import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, isNight, localHour } from './logic.js';
 import { genderOf, localize } from './strings.js';
@@ -529,6 +532,45 @@ function bagIcon(ctx, cx, cy, s, color) {
   heart(ctx, cx, cy + s * 0.3, s * 0.34, color === '#ffffff' ? PINK : '#ffffff');
 }
 
+// The speaker button's icon: a speaker with sound waves, or struck through when muted (drawn, no emoji fonts).
+function drawSpeaker(ctx, r, muted) {
+  const u = Math.min(r.w, r.h) / 44;
+  ctx.save();
+  ctx.translate(r.x + r.w / 2 - 3 * u, r.y + r.h / 2);
+  ctx.scale(u, u);
+  ctx.beginPath();
+  ctx.moveTo(-11, -5);
+  ctx.lineTo(-5, -5);
+  ctx.lineTo(3, -12);
+  ctx.lineTo(3, 12);
+  ctx.lineTo(-5, 5);
+  ctx.lineTo(-11, 5);
+  ctx.closePath();
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  if (!muted) {
+    for (const rad of [7, 13]) {
+      ctx.beginPath();
+      ctx.arc(3, 0, rad, -0.85, 0.85);
+      ctx.stroke();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-14, -14);
+    ctx.lineTo(16, 14);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#b3261e';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // ---- The game ----
 function start() {
   const root = document.getElementById('game');
@@ -540,6 +582,13 @@ function start() {
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
   const save = createSave(storage);
+  // The sound: the graph is made on the first gesture (sound.unlock), the mute lives in its own key, nothing plays paused or hidden.
+  const sound = createSound({
+    createContext: () => { const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext; return Ctor ? new Ctor() : null; },
+    storage,
+    isPaused: () => isPaused(),
+    isHidden: () => document.visibilityState === 'hidden',
+  });
   let looks = loadLooks(storage); // the shared look of each dog (the one 'Use this look in all games' of Style Chests saves)
   let reduced = reducedMotion();
   const baseLabel = canvas.getAttribute('aria-label') ?? '';
@@ -584,6 +633,8 @@ function start() {
   let lastTick = t0;
   let lastSave = 0;
   let lastSig = '';
+  let strokeT = 0;
+  let strokeN = 0;
   let warming = true;
   let warmKey = '';
   let statusKey = '';
@@ -592,6 +643,25 @@ function start() {
   let goalKey = '';
   let goalText = null;
   const say = (message, seconds = 2.6) => { ui.toast = { text: message, until: ui.clock + seconds }; };
+  const soundLabel = () => (sound.muted ? strings.soundOff : strings.soundOn);
+  const toggleSound = () => { // M or the speaker: a gesture, so the graph may be made here
+    sound.toggleMute();
+    say(`${soundLabel()}. ${inputMode.hint(strings, 'soundHint')}`, 2.4);
+    sound.play('heart'); // a tiny tick, heard only when the sound is now on
+  };
+  // Moments that come from the rules (she falls asleep or wakes, grows, something becomes affordable) are noticed by comparing with the
+  // last frame; `syncWatch` re-reads them silently (a tab that was hidden, a new pet) so nothing plays late.
+  const goalReady = () => { const g = nextGoal(state); return Boolean(g) && state.hearts >= g.price; };
+  let seen = { asleep: state.asleep, stage: stage(state), ready: goalReady() };
+  const syncWatch = () => { seen = { asleep: state.asleep, stage: stage(state), ready: goalReady() }; };
+  const watch = () => {
+    if (ui.screen !== 'game') return;
+    const now = { asleep: state.asleep, stage: stage(state), ready: goalReady() };
+    if (now.asleep !== seen.asleep) sound.play(now.asleep ? 'sleep' : 'wake');
+    if (now.stage !== seen.stage) sound.play('levelUp');
+    if (now.ready && !seen.ready) sound.play('goal', { delay: 0.3 });
+    seen = now;
+  };
   const sig = () => `${NEEDS.map((n) => Math.round(state.needs[n] * 2)).join(',')}|${state.hearts}|${state.asleep}|${state.stats.actions}`;
   const persist = (now = Date.now()) => {
     if (!save.save(state) && !save.persistent) say(strings.storageOff, 5);
@@ -625,8 +695,8 @@ function start() {
     scrubAcc = { t: 0, done: false }; scrubProgress = 0; scrubbing = false; scrubChecked = false; scrubBlocked = false;
   };
   const releaseKeys = () => { keyHeld = false; pressAcc = null; };
-  const pause = () => { if (ui.screen === 'game') { ui.paused = true; releasePointer(); releaseKeys(); pauseBinding.sync(); } };
-  const resume = () => { ui.paused = false; pauseBinding.sync(); };
+  const pause = () => { if (ui.screen === 'game') { ui.paused = true; releasePointer(); releaseKeys(); sound.sync(); pauseBinding.sync(); } };
+  const resume = () => { ui.paused = false; sound.sync(); pauseBinding.sync(); };
   const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
 
   const popHearts = (x, y, n) => {
@@ -663,7 +733,7 @@ function start() {
       beh = callTo(beh, bowl, fillCtx());
     }
   };
-  const startFeed = (l) => { ui.anim = { kind: 'feed', age: 0, dur: 1.8 }; if (!reduced) spawnPellets(l); };
+  const startFeed = (l) => { ui.anim = { kind: 'feed', age: 0, dur: 1.8 }; sound.play('feed'); if (!reduced) spawnPellets(l); };
 
   // A care action: advance to now first, then act. Refusals are soft toasts; success pops a heart.
   // A sleeping pet: by day (a nap) tapping or petting her wakes her for free; at night the first tap warns and the second wakes her.
@@ -685,14 +755,17 @@ function start() {
     tick(now, true);
     if (state.asleep) {
       if (kind === 'pet' || isNight(now)) wakeUp(now);
-      else say(strings.refuse.asleep);
+      else { say(strings.refuse.asleep); sound.play('cant'); }
       return;
     }
     const r = act(state, kind, now);
-    if (!r.ok) { const msg = refuseText(strings, kind, r.reason); if (msg) say(msg, 2.2); return; }
+    if (!r.ok) { const msg = refuseText(strings, kind, r.reason); if (msg) { say(msg, 2.2); sound.play('cant'); } return; }
     state = r.state;
     persist(now);
     reward(l, kind);
+    const cue = kind === 'pet' ? 'pet' : kind === 'play' ? 'play' : kind === 'wash' ? 'eatDone' : null; // (the feed sounds when she starts to eat)
+    if (cue) sound.play(cue);
+    sound.play('heart', { delay: 0.16 });
     if (kind === 'feed') feedAtBowl(l);
     else if (kind === 'play') {
       ui.anim = { kind: 'play', age: 0, dur: reduced ? 1 : 2.6 };
@@ -704,7 +777,7 @@ function start() {
     const now = Date.now();
     tick(now, true);
     const c = canNap(state);
-    if (!c.ok) { const msg = refuseText(strings, 'nap', c.reason); if (msg) say(msg, 2.2); return; }
+    if (!c.ok) { const msg = refuseText(strings, 'nap', c.reason); if (msg) { say(msg, 2.2); sound.play('cant'); } return; }
     state = toBed(state, now);
     say(strings.napStart, 3);
     persist(now);
@@ -729,6 +802,7 @@ function start() {
     behRoom = null;
     ui.errand = null;
     for (const k of Object.keys(mem)) delete mem[k];
+    syncWatch();
     persist(now);
   };
 
@@ -759,10 +833,14 @@ function start() {
       state = r.state;
       persist(now);
       shopSays(sh.bought, 3);
+      sound.play('buy');
       const c = ui.sl.items[i];
       if (!reduced) spend.push({ x: c.x + c.w / 2, y: c.y + c.h * 0.45, age: 0, life: 1.1, text: `-${item.price}` });
-    } else if (r.reason === 'owned') shopSays(sh.ownedNote);
-    else if (r.reason === 'poor') { const n = missingFor(state, item.id); shopSays(n === 1 ? sh.poorOne : fill(sh.poorNote, { n })); }
+    } else if (r.reason === 'owned') { shopSays(sh.ownedNote); sound.play('cant'); } else if (r.reason === 'poor') {
+      const n = missingFor(state, item.id);
+      shopSays(n === 1 ? sh.poorOne : fill(sh.poorNote, { n }));
+      sound.play('cant');
+    }
   };
 
   // 'Volver' on the pick screen: back to the pet that lives here, nothing saved or changed (the clock catches up on the next tick).
@@ -775,6 +853,7 @@ function start() {
   const activate = (id) => {
     if (ui.screen === 'pick') { if (id === 'cancel') cancelPick(); else if (id) adoptDog(id); return; }
     if (id.startsWith('room:')) { ui.room = id.slice(5); if (ui.shopOpen) { ui.shopNote = null; ui.shopFocus = 0; } return; }
+    if (id === 'sound') { toggleSound(); return; }
     if (id === 'shop') { if (ui.shopOpen) closeShop(); else openShop(); return; }
     if (id === 'shop-close') { closeShop(); return; }
     if (id.startsWith('buy:')) { buyItem(Number(id.slice(4))); return; }
@@ -796,7 +875,7 @@ function start() {
     const now = Date.now();
     tick(now, true);
     const c = canAct(state, 'wash', now);
-    if (!c.ok) { const msg = refuseText(strings, 'wash', c.reason); if (msg) say(msg, 2.2); return; }
+    if (!c.ok) { const msg = refuseText(strings, 'wash', c.reason); if (msg) { say(msg, 2.2); sound.play('cant'); } return; }
     ui.lastPress = ui.clock;
     keyHeld = true;
     const r = pressStep(pressAcc, ui.clock);
@@ -825,6 +904,8 @@ function start() {
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    sound.unlock(); // a key is a gesture: the audio may start now
+    if (k === 'm') { toggleSound(); return; }
     if (k === 'p') { if (isPaused()) resume(); else pause(); return; }
     if (k === 'escape' && ui.screen === 'pick' && ui.pickBack && !isPaused()) { e.preventDefault(); cancelPick(); return; }
     if (k === 'escape') { if (ui.shopOpen && !isPaused()) { e.preventDefault(); closeShop(); } return; }
@@ -856,6 +937,7 @@ function start() {
   window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (k === 'enter' || k === ' ') keyHeld = false; });
 
   canvas.addEventListener('pointerdown', (e) => {
+    sound.unlock();
     if (isPaused()) { resume(); return; }
     if (pointer.id !== null) return; // one finger at a time
     const p = toCanvas(e);
@@ -897,7 +979,7 @@ function start() {
   canvas.addEventListener('lostpointercapture', releasePointer);
   window.addEventListener('blur', () => { releasePointer(); releaseKeys(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { releasePointer(); flush(); } else { looks = loadLooks(storage); tick(Date.now(), true); }
+    if (document.visibilityState === 'hidden') { releasePointer(); flush(); sound.sync(); } else { looks = loadLooks(storage); tick(Date.now(), true); syncWatch(); sound.sync(); }
   });
   window.addEventListener('pagehide', flush);
 
@@ -955,12 +1037,16 @@ function start() {
     if (ui.armedReset && ui.clock * 1000 > ui.armedReset) ui.armedReset = 0;
     if (ui.screen !== 'game') return;
     const l = currentLayout();
-    if (ui.anim) { ui.anim.age += dt; if (ui.anim.age >= ui.anim.dur) ui.anim = null; }
+    if (ui.anim) {
+      ui.anim.age += dt;
+      if (ui.anim.age >= ui.anim.dur) { if (ui.anim.kind === 'feed') sound.play('eatDone'); ui.anim = null; }
+    }
     // drag over the pet: 0.9 s of continuous drag is one pet
     const over = !ui.shopOpen && pointer.down && (pointer.start === null || pointer.start === 'pet') && hitTarget(l, pointer, ui.petX, ui.petY) === 'pet' && !state.asleep;
     const r = petStep(acc, { down: pointer.down, over }, dt);
     acc = r.acc;
     petProgress = r.progress;
+    if (over && !r.acc.done) sound.play('pet'); // a held drag purrs (the cue is throttled to one a second)
     if (over && !r.acc.done && !reduced) {
       heartTimer -= dt;
       if (heartTimer <= 0) { heartTimer = 0.35; popHearts(ui.petX, ui.petY - 2 * l.pet.r, 1); }
@@ -974,9 +1060,11 @@ function start() {
       scrubChecked = true; // asked once when the sponge first touches her: a clean (or sleeping) pet is refused at once, not after 1.5 s
       const c = canAct(state, 'wash', Date.now());
       scrubBlocked = !c.ok;
-      if (!c.ok) { const msg = refuseText(strings, 'wash', c.reason); if (msg) say(msg, 2.2); }
+      if (!c.ok) { const msg = refuseText(strings, 'wash', c.reason); if (msg) { say(msg, 2.2); sound.play('cant'); } }
     }
     scrubbing = wantScrub && !scrubBlocked;
+    strokeT -= dt;
+    if (scrubbing && strokeT <= 0) { sound.play('wash', { variant: strokeN % 3 }); strokeN += 1; strokeT = 0.32; } // one bubble blip per scrub stroke
     const sr = scrubStep(scrubAcc, { down: scrubbing, over: scrubbing }, dt);
     scrubAcc = sr.acc;
     scrubProgress = sr.progress;
@@ -996,6 +1084,7 @@ function start() {
     shown.pulse = Math.max(0, shown.pulse - dt * 3);
     // the pet's life: the behaviour state machine decides where she is; the floor rectangle maps it to the canvas (and she looks at the finger)
     if (behRoom !== ui.room) { // the first frame and every room change: each room remembers where she stood, and she greets
+      if (behRoom !== null && !state.asleep) sound.play('greet');
       if (beh) mem[behRoom] = { x: beh.x, y: beh.y, facing: beh.facing };
       ui.errand = null;
       beh = enterRoom(createBehavior(mem[ui.room] ?? ui.spots.home), fillCtx());
@@ -1151,6 +1240,14 @@ function start() {
     ctx.strokeStyle = ui.shopOpen ? '#a8135f' : PINK;
     ctx.stroke();
     bagIcon(ctx, sb.x + sb.w / 2, sb.y + sb.h / 2 - sb.h * 0.04, sb.h * 0.26, ui.shopOpen ? '#ffffff' : INK);
+    const sp = l.sound; // the speaker: the mute button, struck through while muted
+    roundRect(ctx, sp.x, sp.y, sp.w, sp.h, Math.min(18, sp.h / 2));
+    ctx.fillStyle = sound.muted ? '#ffe3e0' : 'rgba(255,255,255,0.92)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = sound.muted ? '#b3261e' : PINK;
+    ctx.stroke();
+    drawSpeaker(ctx, sp, sound.muted);
     const goal = nextGoal(state);
     if (!ui.shopOpen && goal && state.hearts >= goal.price) {
       ctx.beginPath();
@@ -1391,6 +1488,7 @@ function start() {
     ui.reserveBottom = measureReserveBottom(root, canvas);
     ui.reserve = measureReserve(root, canvas); // stays right on resize, rotation and fullscreen
     tick(Date.now()); // real time keeps counting during pause
+    watch();
     if (!isPaused()) step(dt);
     else if (ui.screen === 'game') currentLayout();
     if (ui.screen === 'game') {
@@ -1399,7 +1497,7 @@ function start() {
       if (key !== warmKey) { warmKey = key; warming = true; }
       if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r }); // one sprite per frame
       else warmSprites(l.pet.r); // then the rooms and the tub and bed pieces, one per frame
-      const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}`;
+      const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}. ${soundLabel()}`;
       if (label !== statusKey) { statusKey = label; canvas.setAttribute('aria-label', label); }
     }
     render();

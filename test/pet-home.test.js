@@ -842,7 +842,7 @@ test('layout: room buttons, the room object and the reset button are at least ts
   for (const s of SWEEP) {
     const l = layout(s);
     const list = controlsOf(l);
-    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'shop', ROOM_OBJECT[s.room], 'reset']);
+    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'shop', 'sound', ROOM_OBJECT[s.room], 'reset']);
     for (const c of list) assert.ok(c.w >= s.ts - 1e-9 && c.h >= s.ts - 1e-9, `${c.id} ${c.w}x${c.h} too small at ${tag(s)}`);
     list.forEach((a, i) => list.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${a.id} overlaps ${b.id} at ${tag(s)}`)));
     for (const spot of [l.pet.home, l.pet.near]) {
@@ -2377,6 +2377,7 @@ test('shopLayout: three item cells and a close button >= ts, inside a panel that
     assert.ok(p.x === l.stage.x && p.y === l.stage.y && p.w === l.stage.w && p.h >= l.stage.h - 1e-9, `panel is the stage at ${tag(s)}`);
     for (const [name, other] of [...l.rooms.map((r) => [r.id, r]), ['hearts', l.hearts], ['needs panel', l.panel], ['hint', l.hint]]) assert.ok(!overlap(p, other), `shop panel overlaps ${name} at ${tag(s)}`);
     if (l.shop.y !== l.reset.y) assert.ok(!overlap(p, l.shop), `the panel covers the shop button at ${tag(s)}`);
+    if (l.sound.y !== l.reset.y) assert.ok(!overlap(p, l.sound), `the panel covers the speaker at ${tag(s)}`);
     assert.equal(sl.items.length, 3);
     assert.deepEqual(sl.items.map((i) => i.id), ['buy:0', 'buy:1', 'buy:2']);
     const list = shopControlsOf(sl);
@@ -2529,4 +2530,281 @@ test('strings: the shop texts exist in es and en for all twelve items, the touch
       assert.ok(f.size >= 11, room);
     }
   }
+});
+
+// =====================================================================================================================
+// T38 (loop pass 3): synthesized sound with a mute. sound.js (pure data + an injected AudioContext), the speaker button, the M key.
+// =====================================================================================================================
+import { readFileSync } from 'node:fs';
+import {
+  CUES, CUE_NAMES, KEY as SOUND_KEY, MAX_VOICES, MASTER_LEVEL, MAX_CUE_S, FREQ_MIN, FREQ_MAX, MAX_VOICE_DB, MAX_TREM_HZ, WAVES,
+  voicesFor, totalDuration, peakVoices, masterGain, loadMuted, saveMuted, createSound,
+} from '../src/game/pet-home/sound.js';
+
+// A context that counts instead of sounding: every oscillator remembers when it starts and stops.
+function fakeAudio({ state = 'suspended', failCreate = false, failOsc = false, bare = false } = {}) {
+  const log = { ctxs: 0, oscs: 0, gains: [], spans: [], resumes: 0, suspends: 0, targets: [], waves: [] };
+  const param = (v = 0) => ({ value: v, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime(x) { log.targets.push(x); } });
+  const node = () => ({ connect() {}, disconnect() {} });
+  const create = () => {
+    if (failCreate) throw new Error('no audio');
+    log.ctxs += 1;
+    if (bare) return {};
+    const ctx = {
+      currentTime: 0,
+      state,
+      destination: node(),
+      createGain() { const g = { ...node(), gain: param(1) }; log.gains.push(g); return g; },
+      createDynamicsCompressor() { return { ...node(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }; },
+      createOscillator() {
+        if (failOsc) throw new Error('no oscillator');
+        log.oscs += 1;
+        const span = { start: NaN, stop: NaN };
+        log.spans.push(span);
+        const o = { ...node(), type: 'sine', frequency: param(440), start(t) { span.start = t; }, stop(t) { span.stop = t; } };
+        return new Proxy(o, { set(t, k, v) { if (k === 'type') log.waves.push(v); t[k] = v; return true; } });
+      },
+      resume() { log.resumes += 1; ctx.state = 'running'; return Promise.resolve(); },
+      suspend() { log.suspends += 1; ctx.state = 'suspended'; return Promise.resolve(); },
+    };
+    log.ctx = ctx;
+    return ctx;
+  };
+  return { create, log };
+}
+const soundWith = (extra = {}, audioOpts = {}) => {
+  const audio = fakeAudio(audioOpts);
+  const t = { now: 0 };
+  const flags = { paused: false, hidden: false };
+  const storage = extra.storage ?? memoryStorage();
+  const sound = createSound({ createContext: audio.create, storage, clock: () => t.now, isPaused: () => flags.paused, isHidden: () => flags.hidden, ...extra });
+  return { sound, audio, log: audio.log, t, flags, storage };
+};
+const maxOverlap = (spans) => Math.max(0, ...spans.map((a) => spans.filter((b) => b.start <= a.start + 1e-9 && a.start < b.stop - 1e-9).length));
+
+test('sound: the cue table is data and sane: known names, finite numbers, soft waves, each cue under 1.2 s, a throttle each', () => {
+  assert.deepEqual(CUE_NAMES, ['feed', 'eatDone', 'pet', 'play', 'wash', 'buy', 'cant', 'greet', 'sleep', 'wake', 'levelUp', 'goal', 'heart']);
+  assert.equal(SOUND_KEY, 'barbie-games-pet-sound');
+  assert.equal(MASTER_LEVEL, 0.18);
+  assert.equal(MAX_VOICES, 4);
+  for (const name of CUE_NAMES) {
+    const cue = CUES[name];
+    assert.ok(Number.isFinite(cue.throttle) && cue.throttle > 0 && cue.throttle <= 5, `${name} throttle`);
+    const voices = voicesFor(name);
+    assert.ok(voices.length >= 1, name);
+    for (const v of voices) {
+      assert.ok(WAVES.includes(v.wave), `${name}: ${v.wave} is not a soft wave`);
+      for (const k of ['freq', 'start', 'dur', 'gainDb']) assert.ok(Number.isFinite(v[k]), `${name}.${k}`);
+      assert.ok(v.freq >= FREQ_MIN && v.freq <= FREQ_MAX, `${name} freq ${v.freq}`);
+      if (v.slideTo) assert.ok(v.slideTo >= FREQ_MIN && v.slideTo <= FREQ_MAX, `${name} slideTo`);
+      assert.ok(v.dur > 0 && v.start >= 0 && v.gainDb <= MAX_VOICE_DB && v.gainDb >= -40, `${name} voice ${JSON.stringify(v)}`);
+      if (v.trem) assert.ok(v.trem.hz > 0 && v.trem.hz <= MAX_TREM_HZ && v.trem.depth >= 0 && v.trem.depth < 1, `${name} tremolo`);
+    }
+    assert.ok(totalDuration(name) > 0 && totalDuration(name) < MAX_CUE_S, `${name} lasts ${totalDuration(name)} s`);
+    assert.ok(peakVoices(name) <= MAX_VOICES, `${name} needs ${peakVoices(name)} voices at once`);
+  }
+  assert.deepEqual(voicesFor('nope'), []);
+  assert.deepEqual(voicesFor('constructor'), [], 'no prototype names');
+  assert.ok(voicesFor('wash', { variant: 2 })[0].freq > voicesFor('wash', { variant: 0 })[0].freq, 'variants shift the pitch up');
+  assert.equal(masterGain(false), 0.18);
+  assert.equal(masterGain(true), 0);
+});
+
+test('sound: nothing exists before the first gesture; the first gesture creates ONE graph at master 0.18 and resumes it', () => {
+  const { sound, log } = soundWith();
+  assert.equal(sound.play('pet'), false);
+  assert.deepEqual([log.ctxs, log.oscs, log.resumes], [0, 0, 0], 'no context, no node, before a gesture');
+  sound.unlock();
+  assert.deepEqual([log.ctxs, log.resumes, log.gains.length], [1, 1, 1]);
+  assert.equal(log.gains[0].gain.value, 0.18);
+  sound.unlock();
+  sound.unlock();
+  assert.deepEqual([log.ctxs, log.resumes], [1, 1], 'a later gesture neither rebuilds nor resumes a running graph');
+  assert.equal(sound.play('feed'), true);
+  assert.ok(log.oscs >= 1);
+});
+
+test('sound: at most 4 voices sound at once and the newest are the ones dropped', () => {
+  const { sound, log, t } = soundWith();
+  sound.unlock();
+  const asked = ['pet', 'play', 'buy', 'feed', 'eatDone', 'goal', 'greet'];
+  let total = 0;
+  asked.forEach((name, i) => { t.now = i * 0.001; total += voicesFor(name).length; sound.play(name); });
+  assert.ok(total > MAX_VOICES * 2, 'the test asks for many more voices than the cap');
+  assert.ok(maxOverlap(log.spans) <= MAX_VOICES, `${maxOverlap(log.spans)} voices at once`);
+  assert.ok(log.oscs < total, 'some voices were dropped');
+  assert.ok(log.oscs >= MAX_VOICES, 'the cap fills before dropping');
+  // the first cue asked (the purr, two voices) kept both of its voices: the newest lost, not the oldest
+  assert.equal(log.spans.slice(0, 2).every((sp) => Math.abs(sp.start - 0.01) < 1e-9 || Math.abs(sp.start - 0.03) < 1e-9), true);
+});
+
+test('sound: every cue is throttled: 1000 pet calls inside one second make at most 2 voices, then it purrs again after a second', () => {
+  const { sound, log, t } = soundWith();
+  sound.unlock();
+  for (let i = 0; i < 1000; i += 1) { t.now = i / 1000; sound.play('pet'); }
+  assert.ok(log.oscs >= 1 && log.oscs <= 2, `${log.oscs} oscillators`);
+  t.now = 1.0;
+  assert.equal(sound.play('pet'), true);
+  assert.equal(log.oscs, 4);
+  const w = soundWith();
+  w.sound.unlock();
+  for (let i = 0; i < 1000; i += 1) { w.t.now = i / 1000; w.sound.play('wash'); }
+  assert.ok(w.log.oscs <= Math.ceil(1 / CUES.wash.throttle), `wash made ${w.log.oscs} blips in a second`);
+  for (const name of CUE_NAMES) {
+    const x = soundWith();
+    x.sound.unlock();
+    for (let i = 0; i < 500; i += 1) { x.t.now = i / 500; x.sound.play(name); }
+    assert.ok(x.log.oscs <= voicesFor(name).length * Math.ceil(1 / CUES[name].throttle), `${name} is not throttled`);
+  }
+  const b = soundWith();
+  b.sound.unlock();
+  b.t.now = 5;
+  b.sound.play('feed');
+  b.t.now = 1; // a clock that goes backwards never locks a cue out forever
+  assert.equal(b.sound.play('feed'), true);
+});
+
+test('sound: muted creates no oscillator at all, even for 1000 calls of every cue, and unmuting brings it back', () => {
+  const storage = memoryStorage();
+  saveMuted(storage, true);
+  const { sound, log, t } = soundWith({ storage });
+  assert.equal(sound.muted, true);
+  sound.unlock();
+  for (let i = 0; i < 1000; i += 1) { t.now = i; for (const name of CUE_NAMES) assert.equal(sound.play(name), false); }
+  assert.deepEqual([log.oscs, log.ctxs], [0, 0]);
+  assert.equal(sound.toggleMute(), false, 'a click or key unmutes');
+  assert.equal(log.ctxs, 1, 'the graph is made by that gesture');
+  assert.equal(sound.play('buy'), true);
+  assert.ok(log.oscs > 0);
+  const before = log.oscs;
+  assert.equal(sound.toggleMute(), true);
+  assert.equal(log.targets.at(-1), 0, 'the master ramps to 0');
+  t.now += 10;
+  assert.equal(sound.play('buy'), false);
+  assert.equal(log.oscs, before);
+  sound.toggleMute();
+  assert.equal(log.targets.at(-1), 0.18, 'and back to 0.18');
+});
+
+test('sound: nothing plays while the tab is hidden or the game is paused, and the graph is suspended and resumed with them', () => {
+  const { sound, log, t, flags } = soundWith();
+  sound.unlock();
+  flags.hidden = true;
+  sound.sync();
+  assert.equal(log.suspends, 1);
+  for (let i = 0; i < 50; i += 1) { t.now += 5; assert.equal(sound.play('buy'), false); }
+  assert.equal(log.oscs, 0);
+  flags.hidden = false;
+  flags.paused = true;
+  for (let i = 0; i < 50; i += 1) { t.now += 5; assert.equal(sound.play('feed'), false); }
+  assert.equal(log.oscs, 0);
+  sound.sync();
+  assert.equal(log.suspends, 2);
+  flags.paused = false;
+  sound.sync();
+  assert.equal(log.ctx.state, 'running');
+  assert.equal(sound.play('feed'), true);
+  assert.ok(log.oscs > 0);
+});
+
+test('sound: a missing, throwing or broken AudioContext never throws and the game stays silent', () => {
+  const cases = [
+    soundWith({}, { failCreate: true }),
+    soundWith({ createContext: undefined }),
+    soundWith({ createContext: () => null }),
+    soundWith({ createContext: () => { throw new TypeError('AudioContext is not a constructor'); } }),
+    soundWith({}, { bare: true }),
+    soundWith({}, { failOsc: true }),
+    soundWith({ isPaused: () => { throw new Error('x'); }, isHidden: () => { throw new Error('y'); } }),
+    soundWith({ storage: null }),
+    soundWith({ storage: { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } } }),
+  ];
+  for (const c of cases) {
+    assert.doesNotThrow(() => {
+      c.sound.unlock();
+      for (const name of CUE_NAMES) c.sound.play(name, { variant: 1, delay: 0.1 });
+      c.sound.play('nope');
+      c.sound.play(undefined);
+      c.sound.sync();
+      c.sound.toggleMute();
+      c.sound.toggleMute();
+      c.sound.sync();
+    });
+  }
+  assert.equal(cases[0].log.oscs, 0);
+  assert.equal(cases[0].sound.play('feed'), false);
+  assert.doesNotThrow(() => createSound());
+});
+
+test('sound: the mute is saved in its OWN key as { muted }, an unreadable value means sound ON, and the pet save is never touched', () => {
+  const storage = memoryStorage();
+  const { sound } = soundWith({ storage });
+  assert.equal(sound.muted, false);
+  sound.toggleMute();
+  assert.equal(storage.getItem(SOUND_KEY), '{"muted":true}');
+  assert.deepEqual([...storage.m.keys()], [SOUND_KEY], 'only the sound key was written (the pet save and its version are untouched)');
+  assert.equal(soundWith({ storage }).sound.muted, true, 'a later visit starts muted');
+  sound.toggleMute();
+  assert.equal(storage.getItem(SOUND_KEY), '{"muted":false}');
+  assert.equal(soundWith({ storage }).sound.muted, false);
+  assert.equal(loadMuted(null), false);
+  for (const junk of [null, undefined, '', 'x', '{', '[]', 'null', '0', 'true', '"muted"', '{}', '{"muted":"true"}', '{"muted":1}', '{"muted":null}', '[true]', '{"muted":false}']) {
+    assert.equal(loadMuted({ getItem: () => junk }), false, `junk ${junk}`);
+  }
+  assert.equal(loadMuted({ getItem() { throw new Error('blocked'); } }), false);
+  assert.equal(saveMuted({ setItem() { throw new Error('full'); } }, true), false);
+  assert.equal(saveMuted(null, true), false);
+  assert.equal(saveMuted(storage, 'yes'), true);
+  assert.equal(storage.getItem(SOUND_KEY), '{"muted":false}', 'only a real true mutes');
+});
+
+test('layout: the speaker is a control >= ts with its own id, inside the canvas, clear of everything, in the same three places as the shop button', () => {
+  const seen = new Set();
+  for (const s of SHOP_SWEEP) {
+    const l = layout(s);
+    const b = l.sound;
+    assert.equal(b.id, 'sound');
+    assert.ok(b.w >= s.ts - 1e-9 && b.h >= s.ts - 1e-9, `speaker ${b.w}x${b.h} at ${tag(s)}`);
+    assert.ok(inside(b, s.bottom) && b.x + b.w <= l.right + 1e-9, `speaker outside or past the page buttons at ${tag(s)}`);
+    for (const [name, other] of [...l.rooms.map((r) => [r.id, r]), ['shop', l.shop], ['hearts', l.hearts], ['panel', l.panel], ['hint', l.hint], ['status', l.status], ['stage', l.stage], ['object', l.object], ['reset', l.reset], ['toast', l.toast], ['pet', l.pet.rect]]) {
+      assert.ok(!overlap(b, other), `speaker overlaps ${name} at ${tag(s)}`);
+    }
+    assert.ok(l.toast.w > 60 && l.reset.w >= s.ts - 1e-9 && inside(l.reset, s.bottom), `toast ${l.toast.w} or reset ${l.reset.w} at ${tag(s)}`);
+    assert.ok(l.panel.y + l.panel.h <= l.reset.y + 8 + 1e-9 && l.hint.y + l.hint.h <= l.reset.y + 1e-9, `left column at ${tag(s)}`);
+    seen.add(b.y === l.rooms[0].y ? 'bar' : b.y === l.reset.y ? 'bottom' : 'under');
+    if (b.y === l.rooms[0].y) assert.ok(Math.abs(b.x + b.w + 8 - l.shop.x) < 1e-9, `the speaker touches the shop button at ${tag(s)}`);
+    const list = controlsOf(l);
+    assert.ok(list.some((c) => c.id === 'sound'));
+    assert.equal(hitTarget(l, { x: b.x + b.w / 2, y: b.y + b.h / 2 }), 'sound', tag(s));
+  }
+  assert.ok(seen.has('bar') && seen.has('bottom'), `the sweep uses the bar and the bottom row (${[...seen]})`);
+  const wide = layout({ ts: 44, right: 960, bottom: 0, room: 'sala' });
+  assert.equal(wide.sound.y, wide.rooms[0].y, 'at the usual size the speaker is on the bar, next to the shop button');
+  assert.equal(wide.reset.w, 220, 'the reset button keeps its width when nothing is pushed down');
+  assert.equal(wide.labels, true, 'the room names still show at the usual size');
+});
+
+test('sound: M and the speaker are wired, named in the help text (es and en) and in the README, with their own strings', () => {
+  const main = readFileSync(new URL('../src/game/pet-home/main.js', import.meta.url), 'utf8');
+  assert.match(main, /k === 'm'/, 'the M key');
+  assert.match(main, /id === 'sound'/, 'the speaker button');
+  assert.match(main, /createSound\(/);
+  assert.match(main, /sound\.unlock\(\)/, 'the audio is unlocked by a gesture');
+  for (const lang of [petStrings.es, petStrings.en]) {
+    assert.match(lang.controls, /\bM\b/);
+    assert.ok(lang.game.soundOn && lang.game.soundOff && lang.game.soundHint && lang.game.soundHintTouch);
+    assert.notEqual(lang.game.soundOn, lang.game.soundOff);
+  }
+  assert.match(petStrings.es.controlsTouch, /parlante/);
+  assert.match(petStrings.en.controlsTouch, /speaker/);
+  const l = layout({ ts: 44, right: 576, bottom: 0, room: 'sala' });
+  for (const g of [S, SM, SEN]) {
+    for (const key of ['soundOn', 'soundOff']) for (const hint of [g.soundHint, g.soundHintTouch]) {
+      const f = fitText(`${g[key]}. ${hint}`, l.toast.w, l.toast.h, 18);
+      assert.ok(f.lines.length * f.size * 1.2 <= l.toast.h + 1e-9 && f.size >= 11, `sound toast does not fit: ${g[key]}. ${hint}`);
+    }
+  }
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(readme, /barbie-games-pet-sound/);
+  assert.match(readme, /Casa de Patitas[\s\S]*?\bM\b[\s\S]*?speaker|speaker[\s\S]*?\bM\b/);
 });
