@@ -13,7 +13,7 @@ export const nextState = (state, event) => NEXT[state]?.[event] ?? state;
 // A catalog emulator that has not fired load after this long gets the slow-load hint (L4).
 export const SLOW_MS = 20000;
 
-// A game in our own player that is not ready after this long goes to the Archive's player.
+// A game in our own player that is not ready goes to the Archive's player after this long with no news of its download.
 export const GIVE_UP_MS = 90000;
 
 // May an emulator (about 1 MB of archive.org page) load before the click? Not when the visitor saves data or the network

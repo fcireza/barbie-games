@@ -70,7 +70,7 @@ function initPlayer(figure, win, players) {
       open.hidden = false;
     }, SLOW_MS);
     if (frame === 'failed') useFallback();
-    else if (ownPlayer) giveUpTimer = win.setTimeout(useFallback, GIVE_UP_MS);
+    else if (ownPlayer) waitForNews();
   };
   play.addEventListener('click', () => start(true));
 
@@ -93,6 +93,10 @@ function initPlayer(figure, win, players) {
     progress = 0;
     iframe.src = iframe.dataset.src;
   };
+  const waitForNews = () => {
+    win.clearTimeout(giveUpTimer);
+    giveUpTimer = win.setTimeout(useFallback, GIVE_UP_MS);
+  };
   const tellPlay = () => iframe.contentWindow.postMessage(PLAYER_PLAY, win.location.origin);
   const useFallback = () => {
     ownPlayer = false;
@@ -101,7 +105,7 @@ function initPlayer(figure, win, players) {
   iframe.addEventListener('load', () => { if (!ownPlayer) ready(); });
   if (fallback) {
     win.addEventListener('message', (event) => {
-      if (!ownPlayer || state === 'running' || event.source !== iframe.contentWindow || event.origin !== win.location.origin) return;
+      if (!ownPlayer || !frame || state === 'running' || event.source !== iframe.contentWindow || event.origin !== win.location.origin) return;
       if (event.data === PLAYER_READY) ready();
       else if (event.data === PLAYER_HELLO) {
         frame = 'greeted';
@@ -112,6 +116,7 @@ function initPlayer(figure, win, players) {
         if (state === 'loading') useFallback();
       } else if (Number.isFinite(event.data?.progress)) {
         progress = event.data.progress;
+        if (state === 'loading') waitForNews();
         showProgress();
       }
     });

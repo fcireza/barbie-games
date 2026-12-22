@@ -105,6 +105,7 @@ function flashPlayer() {
   const poster = el({ dataset: {}, querySelector: (s) => parts[s] });
   const iframe = el({ dataset: { src: 'flash/?game=a', fallback: 'https://archive.org/embed/a' }, src: '', contentWindow: { postMessage: (data, origin) => sent.push([data, origin]) }, removeAttribute() { this.src = ''; } });
   const found = { ':scope > .player-poster': poster, ':scope > iframe[data-src]': iframe, ':scope > .player-stop': el() };
+  const stop = () => found[':scope > .player-stop'].dispatchEvent(new Event('click'));
   let near = null;
   const timers = [];
   const win = Object.assign(new EventTarget(), {
@@ -113,8 +114,8 @@ function flashPlayer() {
   });
   initGameLauncher({ defaultView: win, querySelectorAll: () => [el({ querySelector: (s) => found[s] })], getElementById: () => null });
   const say = (data, { source = iframe.contentWindow, origin = 'https://site.test' } = {}) => win.dispatchEvent(Object.assign(new Event('message'), { data, source, origin }));
-  const wait = (ms) => { for (const t of timers) if (t.ms <= ms) { t.fn?.(); t.fn = null; } };
-  return { poster, bar, status: parts['.poster-status'], iframe, sent, near: () => near(), say, wait, play: () => parts['.poster-play'].dispatchEvent(new Event('click')) };
+  const wait = (ms, last = 0) => { for (const t of timers.slice(0, timers.length - last)) if (t.ms <= ms) { t.fn?.(); t.fn = null; } };
+  return { poster, bar, status: parts['.poster-status'], iframe, stop, sent, near: () => near(), say, wait, play: () => parts['.poster-play'].dispatchEvent(new Event('click')) };
 }
 
 test('the Flash page gets the movie ready and starts it only on Play', async () => {
@@ -173,6 +174,18 @@ test('the poster shows how much of the game has arrived', () => {
   assert.equal(bar.dataset.percent, undefined);
 });
 
+test('after Stop, a late word of the old frame changes nothing', () => {
+  const { poster, iframe, stop, sent, say, play } = flashPlayer();
+  play();
+  stop();
+  for (const late of ['player:hello', { progress: 50 }, 'player:failed', 'player:ready']) say(late);
+  assert.equal(poster.dataset.state, 'idle');
+  assert.equal(iframe.src, '');
+  assert.deepEqual(sent, []);
+  play();
+  assert.equal(iframe.src, 'flash/?game=a');
+});
+
 test('a Flash game keeps the poster until the movie is ready, not until the frame loads', () => {
   const { poster, iframe, say, play } = flashPlayer();
   play();
@@ -202,6 +215,13 @@ test('a Flash game that never answers goes to the Archive player, but one that i
   assert.equal(stuck.iframe.src, 'flash/?game=a', 'a slow network still has time');
   stuck.wait(90000);
   assert.equal(stuck.iframe.src, 'https://archive.org/embed/a');
+  const slow = flashPlayer();
+  slow.play();
+  slow.say({ progress: 3 });
+  slow.wait(90000, 1);
+  assert.equal(slow.iframe.src, 'flash/?game=a', 'news of the download starts the count again');
+  slow.wait(90000);
+  assert.equal(slow.iframe.src, 'https://archive.org/embed/a');
   const running = flashPlayer();
   running.play();
   running.say('player:ready');

@@ -62,3 +62,7 @@ Tests: `node --test`; build: `node scripts/build.js`.
   rechecked in Chrome with real clicks and touches: touch controls did not show, and the keyboard was dead until a click on the game. Its minor
   finding is fixed too: an emulator error now goes to the Archive's player at once (2.5 s in the check, 90 s before).
   Not checked: Safari, a real phone, a physical gamepad, tampered IndexedDB, whole games.
+- L7 (2026-12-22): "explora un juicio para la carga de los emuladores, juego a juego, cada emulador. Veamos como mejorar los tiempos de carga", then
+  "si, con todos". Audit of 162 files: the wait is the Archive sending the game (medians 2.7 s Flash, 3 s Genesis, 7 s GBA; 15 cut), not the emulator (0.1 to 0.6 s).
+  Done: games get ready while the visitor reads, stay in the browser (last 40), show their percent, and 23 more Flash games run on our Ruffle
+  (106 in all; Snowgirl Glam Up lacks a file). After 5 s of reading, Play to game took 0.3 to 0.5 s for small games and 2.1 s for a 4 MB one.

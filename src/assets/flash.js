@@ -19,7 +19,7 @@ export async function playFlash(win) {
     win.document.body.append(player);
     // `base`: the other movies and data of a game sit next to its main movie, not next to this page.
     await player.ruffle().load({
-      data, swfFileName: url.split('/').at(-1), base: new URL('.', url).href, autoplay: 'on', unmuteOverlay: 'hidden', splashScreen: false, letterbox: 'on', backgroundColor: '#000000',
+      data, swfFileName: decodeURIComponent(url.split('/').at(-1)), base: new URL('.', url).href, autoplay: 'on', unmuteOverlay: 'hidden', splashScreen: false, letterbox: 'on', backgroundColor: '#000000',
       warnOnUnsupportedContent: false, allowScriptAccess: false, allowNetworking: 'internal', openUrlMode: 'deny',
     });
   } catch {
