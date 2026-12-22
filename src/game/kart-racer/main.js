@@ -53,7 +53,7 @@ const VEHICLE_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 192, w: 270, h
 const TRACK_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 312, w: 270, h: 96 }));
 const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
 const START_BTN = { x: 570, y: 444, w: 330, h: 64 };
-const MUTE_BTN = { x: W / 2 - 22, y: 16, w: 44, h: 44 };
+const MUTE_BTN = { x: W - 190, y: 16, w: 44, h: 44 }; // left of the page pause/fullscreen buttons, clear of the title
 const DRIFT_COLORS = ['#ffffff', '#35c2ff', '#ff9a1f'];
 const LAYOUT = touchLayout();
 const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
