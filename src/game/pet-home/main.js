@@ -1,6 +1,7 @@
 // Casa de Patitas: drawing and input. Rules live in logic.js, layout/timing in view.js, the pet's art in rig.js (the art slot);
 // strings come from data-strings on #game (Spanish phrases that change with the dog's gender are picked by strings.js `localize`).
-// Static art (the four rooms, the tub and the bed) is baked once into canvases, lazily and ONE per frame, and the pet is a baked
+// The hearts shop (shop.js) decorates the rooms: owned props are painted right after the room sprite (flat fills, no gradients) and the
+// shop panel is a modal over the stage. Static art (the four rooms, the tub and the bed) is baked once into canvases, lazily and ONE per frame, and the pet is a baked
 // sprite: the frame loop creates no gradients. REAL TIME: the pet's clock is Date.now(). `tick` advances the rules once per second (never
 // per frame) and the pause overlay only freezes animation and input: the clock keeps running (a paused page does not silently
 // age the pet beyond real time, and does not stop it either). Nothing here is exported: the page imports the module.
@@ -14,6 +15,7 @@ import { createInputMode } from '../input-mode.js';
 import { NEEDS } from './data.js';
 import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, isNight, localHour } from './logic.js';
 import { genderOf, localize } from './strings.js';
+import { CATALOG, buy, canBuy, ownedIds, decorOf, missing as missingFor, nextGoal, drawItem } from './shop.js';
 import { createSave, parseSave, KEY } from './save.js';
 import { drawPet, prewarmPet, poseFor, stageScale } from './rig.js';
 import { createBehavior, stepBehavior, callTo, placeAt, enterRoom, poseHint, isSettled } from './behavior.js';
@@ -21,6 +23,7 @@ import {
   W, H, ROOMS, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget, moveRoom, petStep,
   scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary, soonHint, roomTier, refuseText, floorRect, floorSpots, toFloor, fromFloor,
   wakeTap, tapReset, arcAt, floatAt, approach, stepCounter, fitText, pickScreen, hitPick,
+  shopLayout, shopControlsOf, hitShop, decorRects, goalHint, dropCounter,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -512,6 +515,20 @@ function needIcon(ctx, need, r, color) {
   } else heart(ctx, cx, cy, s * 0.95, color);
 }
 
+// The shop button's bag: a handle and a body with a heart.
+function bagIcon(ctx, cx, cy, s, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, s * 0.16);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy - s * 0.35, s * 0.42, Math.PI, 0);
+  ctx.stroke();
+  roundRect(ctx, cx - s * 0.85, cy - s * 0.35, s * 1.7, s * 1.3, s * 0.2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  heart(ctx, cx, cy + s * 0.3, s * 0.34, color === '#ffffff' ? PINK : '#ffffff');
+}
+
 // ---- The game ----
 function start() {
   const root = document.getElementById('game');
@@ -539,7 +556,7 @@ function start() {
   const ui = {
     screen: saved ? 'game' : 'pick', pickBack: false, room: 'sala', clock: 0, paused: false, showFocus: false, chosen: Math.max(0, DOGS.indexOf(state.dog)),
     toast: null, armedReset: 0, wakeArmed: 0, anim: null, petX: 0, petY: 0, lift: 0, f: null, spots: null, errand: null, ts: 44, reserve: 0, reserveBottom: 0, l: null, hour: localHour(t0),
-    sponge: { x: 0, y: 0 }, lastPress: -9,
+    sponge: { x: 0, y: 0 }, lastPress: -9, shopOpen: false, shopFocus: 0, shopNote: null, sl: null, decor: null,
   };
   const pointer = { id: null, x: -1, y: -1, down: false, start: null, x0: -1, y0: -1 };
   const hover = { x: -1, y: -1, on: false }; // a mouse over the canvas (no button): she looks at it
@@ -562,6 +579,7 @@ function start() {
   let keyHeld = false;
   let bubbles = { list: [], carry: 0, nextId: 0 };
   let fx = { parts: [], floats: [] };
+  let spend = []; // the floating '-6' of a purchase, drawn over the shop panel
   const shown = { needs: { ...state.needs }, hearts: state.hearts, pulse: 0 };
   let lastTick = t0;
   let lastSave = 0;
@@ -571,6 +589,8 @@ function start() {
   let statusKey = '';
   let layoutKey = '';
 
+  let goalKey = '';
+  let goalText = null;
   const say = (message, seconds = 2.6) => { ui.toast = { text: message, until: ui.clock + seconds }; };
   const sig = () => `${NEEDS.map((n) => Math.round(state.needs[n] * 2)).join(',')}|${state.hearts}|${state.asleep}|${state.stats.actions}`;
   const persist = (now = Date.now()) => {
@@ -698,6 +718,7 @@ function start() {
     ui.screen = 'game';
     ui.pickBack = false;
     ui.room = 'sala';
+    ui.shopOpen = false;
     ui.anim = null;
     lastTick = now;
     shown.needs = { ...state.needs };
@@ -711,6 +732,39 @@ function start() {
     persist(now);
   };
 
+  // ---- The hearts shop ----
+  const roomItems = () => CATALOG.filter((it) => it.room === ui.room);
+  const shopSays = (text, seconds = 2.8) => { ui.shopNote = { text, until: ui.clock + seconds }; };
+  const firstBuyable = () => Math.max(0, roomItems().findIndex((it) => canBuy(state, it.id).ok));
+  const openShop = () => {
+    if (ui.screen !== 'game') return;
+    ui.shopOpen = true;
+    ui.shopNote = null;
+    ui.shopFocus = firstBuyable();
+    ui.armedReset = 0;
+    releasePointer();
+    releaseKeys();
+  };
+  const closeShop = () => { ui.shopOpen = false; ui.shopNote = null; };
+  // A tap on a decoration: buy it (hearts never go below 0, a second tap on the same one is refused as owned), say what happened, and the
+  // prop appears in the room at once. The counter ticks down (shown.hearts, see step); reduced motion shows the new number at once.
+  const buyItem = (i) => {
+    const item = roomItems()[i];
+    if (!item) return;
+    const now = Date.now();
+    tick(now, true);
+    const sh = strings.shop;
+    const r = buy(state, item.id);
+    if (r.ok) {
+      state = r.state;
+      persist(now);
+      shopSays(sh.bought, 3);
+      const c = ui.sl.items[i];
+      if (!reduced) spend.push({ x: c.x + c.w / 2, y: c.y + c.h * 0.45, age: 0, life: 1.1, text: `-${item.price}` });
+    } else if (r.reason === 'owned') shopSays(sh.ownedNote);
+    else if (r.reason === 'poor') { const n = missingFor(state, item.id); shopSays(n === 1 ? sh.poorOne : fill(sh.poorNote, { n })); }
+  };
+
   // 'Volver' on the pick screen: back to the pet that lives here, nothing saved or changed (the clock catches up on the next tick).
   const cancelPick = () => {
     if (ui.screen !== 'pick' || !ui.pickBack) return;
@@ -720,7 +774,11 @@ function start() {
   };
   const activate = (id) => {
     if (ui.screen === 'pick') { if (id === 'cancel') cancelPick(); else if (id) adoptDog(id); return; }
-    if (id.startsWith('room:')) { ui.room = id.slice(5); return; }
+    if (id.startsWith('room:')) { ui.room = id.slice(5); if (ui.shopOpen) { ui.shopNote = null; ui.shopFocus = 0; } return; }
+    if (id === 'shop') { if (ui.shopOpen) closeShop(); else openShop(); return; }
+    if (id === 'shop-close') { closeShop(); return; }
+    if (id.startsWith('buy:')) { buyItem(Number(id.slice(4))); return; }
+    if (id === 'panel') return;
     if (id === 'bowl') doAction('feed');
     else if (id === 'ball') doAction('play');
     else if (id === 'sponge') say(strings.spongeTip, 2.4); // a tap only shows how: the sponge is dragged
@@ -728,7 +786,7 @@ function start() {
     else if (id === 'reset') {
       const r = tapReset(ui.armedReset, ui.clock * 1000);
       ui.armedReset = r.armedUntil;
-      if (r.fire) { ui.screen = 'pick'; ui.pickBack = true; ui.chosen = Math.max(0, DOGS.indexOf(state.dog)); flush(); }
+      if (r.fire) { closeShop(); ui.screen = 'pick'; ui.pickBack = true; ui.chosen = Math.max(0, DOGS.indexOf(state.dog)); flush(); }
     }
   };
 
@@ -750,15 +808,28 @@ function start() {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
   };
-  const targetAt = (p) => (ui.screen === 'pick' ? hitPick(currentPick(), p) : ui.l ? hitTarget(ui.l, p, ui.petX, ui.petY) : null);
+  // With the shop open the panel is modal: its controls and the panel itself answer first; of the rest only the room bar and the shop button
+  // stay live (the pet, the room object and the reset button sit under the panel).
+  const targetAt = (p) => {
+    if (ui.screen === 'pick') return hitPick(currentPick(), p);
+    if (!ui.l) return null;
+    if (ui.shopOpen && ui.sl) {
+      const inShop = hitShop(ui.sl, p);
+      if (inShop) return inShop;
+      const id = hitTarget(ui.l, p, ui.petX, ui.petY);
+      return id && (id === 'shop' || id.startsWith('room:')) ? id : null;
+    }
+    return hitTarget(ui.l, p, ui.petX, ui.petY);
+  };
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'p') { if (isPaused()) resume(); else pause(); return; }
     if (k === 'escape' && ui.screen === 'pick' && ui.pickBack && !isPaused()) { e.preventDefault(); cancelPick(); return; }
+    if (k === 'escape') { if (ui.shopOpen && !isPaused()) { e.preventDefault(); closeShop(); } return; }
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
-    if (!['arrowleft', 'arrowright', 'enter', ' '].includes(k)) return;
+    if (!['arrowleft', 'arrowright', 'enter', ' ', 's'].includes(k)) return;
     e.preventDefault();
     if (isPaused()) { resume(); return; }
     ui.showFocus = true;
@@ -766,6 +837,14 @@ function start() {
       if (k === 'arrowleft') ui.chosen = Math.max(0, ui.chosen - 1);
       else if (k === 'arrowright') ui.chosen = Math.min(DOGS.length - 1, ui.chosen + 1);
       else activate(DOGS[ui.chosen]);
+      return;
+    }
+    if (k === 's') { if (ui.shopOpen) closeShop(); else openShop(); return; }
+    if (ui.shopOpen) { // the shop: arrows pick an item (or the close button), Enter or Space buys it
+      const list = shopControlsOf(ui.sl);
+      if (k === 'arrowleft') ui.shopFocus = Math.max(0, ui.shopFocus - 1);
+      else if (k === 'arrowright') ui.shopFocus = Math.min(list.length - 1, ui.shopFocus + 1);
+      else activate(list[Math.min(ui.shopFocus, list.length - 1)].id);
       return;
     }
     if (k === 'arrowleft') ui.room = moveRoom(ui.room, -1);
@@ -830,6 +909,8 @@ function start() {
       ui.l = layout({ ts: ui.ts, right, bottom: ui.reserveBottom, room: ui.room });
       ui.f = floorRect(ui.l); // where her paws may stand, and the normalized places she waits at
       ui.spots = floorSpots(ui.l);
+      ui.sl = shopLayout(ui.l);
+      ui.decor = decorRects(ui.l);
     }
     return ui.l;
   };
@@ -853,7 +934,7 @@ function start() {
   // A tap on empty floor (not on a control or on her, not a drag, not while she sleeps or an animation plays): she trots there.
   const callToFloor = (p) => {
     const l = ui.l;
-    if (!l || !beh || state.asleep || ui.anim || ui.errand || isPaused()) return;
+    if (!l || !beh || state.asleep || ui.anim || ui.errand || ui.shopOpen || isPaused()) return;
     if (p.y < WALL_Y || p.x < l.stage.x || p.x > l.stage.x + l.stage.w) return;
     beh = callTo(beh, toFloor(ui.f, p), fillCtx());
   };
@@ -870,12 +951,13 @@ function start() {
   const step = (dt) => {
     ui.clock += dt;
     if (ui.toast && ui.clock > ui.toast.until) ui.toast = null;
+    if (ui.shopNote && ui.clock > ui.shopNote.until) ui.shopNote = null;
     if (ui.armedReset && ui.clock * 1000 > ui.armedReset) ui.armedReset = 0;
     if (ui.screen !== 'game') return;
     const l = currentLayout();
     if (ui.anim) { ui.anim.age += dt; if (ui.anim.age >= ui.anim.dur) ui.anim = null; }
     // drag over the pet: 0.9 s of continuous drag is one pet
-    const over = pointer.down && (pointer.start === null || pointer.start === 'pet') && hitTarget(l, pointer, ui.petX, ui.petY) === 'pet' && !state.asleep;
+    const over = !ui.shopOpen && pointer.down && (pointer.start === null || pointer.start === 'pet') && hitTarget(l, pointer, ui.petX, ui.petY) === 'pet' && !state.asleep;
     const r = petStep(acc, { down: pointer.down, over }, dt);
     acc = r.acc;
     petProgress = r.progress;
@@ -908,7 +990,9 @@ function start() {
       ui.sponge.y = approach(ui.sponge.y, hand.y, dt, dragging ? 30 : 14);
     }
     for (const n of NEEDS) shown.needs[n] = reduced ? state.needs[n] : approach(shown.needs[n], state.needs[n], dt, 5);
-    shown.hearts = reduced ? state.hearts : stepCounter(shown.hearts, state.hearts, dt, 6);
+    shown.hearts = reduced ? state.hearts : state.hearts < shown.hearts ? dropCounter(shown.hearts, state.hearts, dt, 12) : stepCounter(shown.hearts, state.hearts, dt, 6);
+    for (const f of spend) f.age += dt;
+    spend = spend.filter((f) => f.age < f.life);
     shown.pulse = Math.max(0, shown.pulse - dt * 3);
     // the pet's life: the behaviour state machine decides where she is; the floor rectangle maps it to the canvas (and she looks at the finger)
     if (behRoom !== ui.room) { // the first frame and every room change: each room remembers where she stood, and she greets
@@ -1059,6 +1143,24 @@ function start() {
         ctx.stroke();
       }
     }
+    const sb = l.shop; // the shop: a bag beside the hearts; a green dot when she could already buy something
+    roundRect(ctx, sb.x, sb.y, sb.w, sb.h, Math.min(18, sb.h / 2));
+    ctx.fillStyle = ui.shopOpen ? PINK : 'rgba(255,255,255,0.92)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = ui.shopOpen ? '#a8135f' : PINK;
+    ctx.stroke();
+    bagIcon(ctx, sb.x + sb.w / 2, sb.y + sb.h / 2 - sb.h * 0.04, sb.h * 0.26, ui.shopOpen ? '#ffffff' : INK);
+    const goal = nextGoal(state);
+    if (!ui.shopOpen && goal && state.hearts >= goal.price) {
+      ctx.beginPath();
+      ctx.arc(sb.x + sb.w - 10, sb.y + 10, 8, 0, Math.PI * 2);
+      ctx.fillStyle = TIER_COLOR.ok;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
     const h = l.hearts;
     plate(ctx, h, 0.92, 22);
     const sc = 1 + 0.2 * shown.pulse;
@@ -1103,7 +1205,9 @@ function start() {
     const roomHint = inputMode.hint(strings, HINT_KEY[ui.room] ?? 'hintSala');
     const napLine = state.asleep ? sleepLine(wakesIn(state, Date.now()), strings) : null;
     // asleep: how long until she wakes (in the Dormitorio it alternates with how to wake her); awake: the need she asks for, or the room's hint
-    const hintText = state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? roomHint;
+    const gk = `${state.hearts}|${state.owned?.length ?? 0}|${state.dog}`;
+    if (gk !== goalKey) { goalKey = gk; goalText = goalHint(state, strings); }
+    const hintText = state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? goalText ?? roomHint;
     textBox(ctx, hintText, l.hint, hint?.tier === 'warn' ? '#b85a00' : INK, 15);
     const st = fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] });
     plate(ctx, l.status, 0.8, 14);
@@ -1119,9 +1223,100 @@ function start() {
     if (ui.toast) { plate(ctx, l.toast, 0.92, 14); textBox(ctx, ui.toast.text, l.toast, '#7a2a6a', 18); }
   };
 
+  // The shop panel: three cells (preview, name, price badge, state) and a close button over the stage, a bubble with the last answer.
+  const drawShop = () => {
+    const sl = ui.sl;
+    const sh = strings.shop;
+    const items = roomItems();
+    const controls = shopControlsOf(sl);
+    plate(ctx, sl.panel, 0.96, 18);
+    if (sl.title) textBox(ctx, fill(sh.title, { room: strings.rooms[ui.room] }), sl.title, INK, 22);
+    sl.items.forEach((c, i) => {
+      const it = items[i];
+      const isOwned = ownedIds(state).includes(it.id);
+      const ok = canBuy(state, it.id).ok;
+      roundRect(ctx, c.x, c.y, c.w, c.h, 14);
+      ctx.fillStyle = isOwned ? '#e3f7ea' : ok ? '#ffffff' : 'rgba(240,232,250,0.9)';
+      ctx.fill();
+      ctx.lineWidth = ok ? 4 : 2;
+      ctx.strokeStyle = isOwned ? '#3bb273' : ok ? PINK : 'rgba(120,90,160,0.45)';
+      ctx.stroke();
+      const a = c.art;
+      const size = Math.min(a.w, a.h);
+      const box = it.kind === 'flat' ? { x: a.x + a.w * 0.05, y: a.y + (a.h - size * 0.5) / 2, w: a.w * 0.9, h: size * 0.5 } : { x: a.x + (a.w - size * 0.9) / 2, y: a.y + (a.h - size * 0.9) / 2, w: size * 0.9, h: size * 0.9 };
+      ctx.globalAlpha = isOwned || ok ? 1 : 0.6;
+      drawItem(ctx, it.id, box);
+      ctx.globalAlpha = 1;
+      text(ctx, sh.items[it.id], c.label.x + c.label.w / 2, c.label.y + c.label.h / 2, 15, INK, 'center', c.label.w - 6);
+      const st = c.status;
+      const cy = st.y + st.h / 2;
+      if (isOwned) {
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#1f8f4e';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(st.x + st.w / 2 - 38, cy);
+        ctx.lineTo(st.x + st.w / 2 - 31, cy + 6);
+        ctx.lineTo(st.x + st.w / 2 - 20, cy - 6);
+        ctx.stroke();
+        text(ctx, sh.owned, st.x + st.w / 2 + 12, cy, 15, '#1f8f4e', 'center', st.w / 2 - 6);
+      } else {
+        heart(ctx, st.x + 16, cy, 10, PINK);
+        text(ctx, `${it.price}`, st.x + 30, cy, 16, INK, 'left', 36);
+        const lack = missingFor(state, it.id);
+        text(ctx, ok ? sh.buy : fill(sh.poor, { n: lack }), st.x + st.w - 6, cy, 13, ok ? '#1f8f4e' : '#b85a00', 'right', st.w - 72);
+      }
+      if (ui.showFocus && controls[ui.shopFocus]?.id === c.id) {
+        roundRect(ctx, c.x - 3, c.y - 3, c.w + 6, c.h + 6, 17);
+        ctx.lineWidth = 4;
+        ctx.setLineDash([9, 6]);
+        ctx.strokeStyle = '#2b1a6b';
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    });
+    const cl = sl.close;
+    roundRect(ctx, cl.x, cl.y, cl.w, cl.h, Math.min(16, cl.h / 2));
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = PINK;
+    ctx.stroke();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    const xs = Math.min(cl.h, cl.w) * 0.16;
+    const wide = cl.w >= 100;
+    const ix = wide ? cl.x + cl.h * 0.45 : cl.x + cl.w / 2;
+    ctx.beginPath();
+    ctx.moveTo(ix - xs, cl.y + cl.h / 2 - xs);
+    ctx.lineTo(ix + xs, cl.y + cl.h / 2 + xs);
+    ctx.moveTo(ix + xs, cl.y + cl.h / 2 - xs);
+    ctx.lineTo(ix - xs, cl.y + cl.h / 2 + xs);
+    ctx.stroke();
+    if (wide) text(ctx, sh.close, cl.x + cl.h * 0.45 + (cl.w - cl.h * 0.45) / 2 + 2, cl.y + cl.h / 2, 16, INK, 'center', cl.w - cl.h * 0.45 - 12);
+    if (ui.showFocus && controls[ui.shopFocus]?.id === cl.id) {
+      roundRect(ctx, cl.x - 3, cl.y - 3, cl.w + 6, cl.h + 6, 17);
+      ctx.lineWidth = 4;
+      ctx.setLineDash([9, 6]);
+      ctx.strokeStyle = '#2b1a6b';
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const all = items.every((it) => ownedIds(state).includes(it.id));
+    if (ui.shopNote) { plate(ctx, sl.note, 0.98, 12); textBox(ctx, ui.shopNote.text, sl.note, '#7a2a6a', 16); } else textBox(ctx, all ? sh.roomDone : inputMode.hint(sh, 'hint'), sl.note, INK, 14);
+    for (const f of spend) {
+      const { alpha, rise } = floatAt(f.age, f.life, reduced);
+      ctx.globalAlpha = alpha;
+      text(ctx, f.text, f.x, f.y - rise, 26, PINK);
+    }
+    ctx.globalAlpha = 1;
+  };
+
   const drawGame = () => {
     const l = currentLayout();
     ctx.drawImage(roomSprite(ui.room), 0, 0);
+    for (const it of decorOf(state, ui.room)) drawItem(ctx, it.id, ui.decor[it.id]); // what she bought, behind her and the objects
     const o = l.object;
     if (o.id === 'bowl') drawBowl(ctx, o, Math.ceil(state.needs.food / 14));
     else if (o.id === 'sponge') drawShelf(ctx, o, !spongeOut(l).out);
@@ -1145,6 +1340,7 @@ function start() {
     const dark = roomDark(ui.room, ui.hour, state.asleep, reduced);
     if (dark > 0) { ctx.fillStyle = `rgba(15,10,70,${dark})`; ctx.fillRect(0, 0, W, H); }
     drawHud(l);
+    if (ui.shopOpen) drawShop(l);
   };
 
   const drawPick = () => {

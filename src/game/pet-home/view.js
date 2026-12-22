@@ -10,6 +10,18 @@
 //       bar), hint (the line under the panel), status (name, stage, mood), stage, floorY, object (the room's ball, bowl, sponge or
 //       lamp, a control), pet { r, home, near, feetY, rect } (home = where it stands, near = next to the object, rect = its hit
 //       box at home), reset ('Adoptar otra perrita'), toast (the message line beside it)
+//   (the shop button 'shop': a bag icon, ts x ts, next to the hearts counter: left of it on the bar row; when the hearts sit under the bar,
+//       right of them when the left column still fits, else in the bottom row after the reset button)
+//   shopLayout(layout, count = 3) -> the hearts shop panel: { panel (the stage, taller only when the touch targets need it), cols (3, or
+//       2 with a 2 x 2 grid), title (null in the grid), close, items [{ id 'buy:<i>', i, x, y, w, h, art, label, status }], note }; every
+//       control is >= ts and inside the panel, which never touches the room bar, the shop button (except the one pushed into the bottom row),
+//       the hearts, the needs panel or the hint. shopControlsOf(sl) -> the controls in focus order (the items, then 'shop-close');
+//       hitShop(sl, point) -> a control id | 'panel' | null
+//   decorRects(layout) -> { [id]: rect } where each of the room's three props is drawn: 'wall' ones on the wall above her floor (two
+//       slots, clear of the room object), the 'floor' one in the margin beside her walking area, the 'flat' rug on it; never over a control,
+//       the status plate, or (the wall and floor ones) floorRect
+//   goalHint(state, strings, reach = GOAL_REACH) -> the line for the closed shop: 'Meta: Planta (te faltan 3)' | null (nothing within reach)
+//   dropCounter(shown, target, dt, rate) -> the hearts counter ticking DOWN after a purchase (a higher target shows at once)
 //   controlsOf(layout) -> [{ id, x, y, w, h }] every tappable control in focus order; hitTarget(layout, point, petX, petY) -> id | 'pet' |
 //       null (petX, petY: where her paws are NOW: she walks, so the hit box follows her; both default to her home)
 //   petRect(layout, x, feetY) -> the pet's hit box when her paws are at (x, feetY)
@@ -44,6 +56,7 @@ import { pickLayout } from '../characters/pick.js';
 import { characters } from '../characters/index.js';
 import { easeOutBack } from '../feel.js';
 import { NEEDS, WARN_AT, MOOD_HAPPY_AT } from './data.js';
+import { CATALOG, nextGoal, missing } from './shop.js';
 
 export const W = 960;
 export const H = 540;
@@ -59,6 +72,7 @@ export const WAKE_WINDOW_S = 4; // a second tap this soon wakes a pet that sleep
 export const NIGHT_DARK = 0.45;
 export const SHOW_AWAY_MS = 10 * 60 * 1000; // a shorter absence is a reload: no toast
 export const PULSE_HZ = 1.2; // the warn pulse: well under 3 per second
+export const GOAL_REACH = 5; // the hint shows the next item once it is this many hearts away (about half a day) or already affordable
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
@@ -70,6 +84,7 @@ export const ROOM_LABEL_W = 150; // a room button this wide or more shows its na
 const ROOM_LABEL_EXTRA = ROOM_LABEL_W - 44;
 const HEARTS_W = 150;
 const RESET_W = 220;
+const NEED_LEFT = 5 * 22 + 12 + 6 + HINT_H; // the least height the needs panel and the hint need under the hearts row
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const finite = (v, d) => (Number.isFinite(v) ? v : d);
@@ -168,16 +183,38 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   // counter takes the right end of the same row; when the four buttons leave no room for it, it sits under the bar instead.
   const n = ROOMS.length;
   const iconsW = n * u + (n - 1) * GAP;
-  const sameRowAvail = R - HEARTS_W - 2 * GAP - PAD;
+  const sameRowAvail = R - HEARTS_W - u - 3 * GAP - PAD; // the shop button sits between the room buttons and the hearts
   const heartsOnRow = iconsW <= sameRowAvail;
   const labelW = u + ROOM_LABEL_EXTRA;
   const labels = n * labelW + (n - 1) * GAP <= (heartsOnRow ? sameRowAvail : R - PAD);
   const roomW = labels ? labelW : u;
   const rooms = ROOMS.map((id, i) => ({ id: `room:${id}`, room: id, x: PAD + i * (roomW + GAP), y: rowY, w: roomW, h: u }));
-  const hearts = heartsOnRow ? { x: R - HEARTS_W, y: rowY + (u - 44) / 2, w: HEARTS_W, h: 44 } : { x: PAD, y: rowY + u + GAP, w: HEARTS_W, h: 44 };
   const stageTop = rowY + u + 10;
-  const top = heartsOnRow ? stageTop : hearts.y + hearts.h + 10; // where the left column (panel, hint) starts
-  const yD = H - 10 - B - u; // the bottom row: reset button and toast
+  const yD = H - 10 - B - u; // the bottom row: reset button, the shop button when it has no place above, and the toast
+  const sx = PAD + PANEL_W + 20;
+  let hearts;
+  let shop;
+  let top; // where the left column (panel, hint) starts
+  let toastX = PAD + RESET_W + 12;
+  if (heartsOnRow) {
+    hearts = { x: R - HEARTS_W, y: rowY + (u - 44) / 2, w: HEARTS_W, h: 44 };
+    shop = { id: 'shop', x: hearts.x - GAP - u, y: rowY, w: u, h: u };
+    top = stageTop;
+  } else {
+    const row2 = rowY + u + GAP;
+    const rowH = Math.max(44, u);
+    const beside = PAD + HEARTS_W + GAP;
+    if (row2 + rowH + 10 + NEED_LEFT <= yD - GAP && beside + u <= sx - GAP) { // the shop button beside the hearts, under the bar
+      hearts = { x: PAD, y: row2 + (rowH - 44) / 2, w: HEARTS_W, h: 44 };
+      shop = { id: 'shop', x: beside, y: row2, w: u, h: u };
+      top = row2 + rowH + 10;
+    } else { // too tall for that (a big ts): the button joins the bottom row, after the reset button
+      hearts = { x: PAD, y: row2, w: HEARTS_W, h: 44 };
+      shop = { id: 'shop', x: toastX, y: yD, w: u, h: u };
+      top = hearts.y + hearts.h + 10;
+      toastX = shop.x + u + 12;
+    }
+  }
   const avail = yD - GAP - top;
   const rowH = clamp((avail - 12 - 6 - HINT_H) / NEEDS.length, 22, 34);
   const panel = { x: PAD, y: top, w: PANEL_W, h: NEEDS.length * rowH + 12 };
@@ -192,7 +229,6 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
     return { need, x, y, w: PANEL_W - 16, h: rowH, icon: iconRect, label, bar: { x: barX, y: y + (rowH - barH) / 2, w: panel.x + PANEL_W - 8 - barX, h: barH } };
   });
   const hint = { x: PAD, y: panel.y + panel.h + 6, w: PANEL_W, h: HINT_H };
-  const sx = PAD + PANEL_W + 20;
   const stage = { x: sx, y: stageTop, w: R - sx, h: yD - GAP - stageTop };
   const status = { x: stage.x, y: stage.y, w: stage.w, h: 28 };
   const floorY = stage.y + stage.h - 8;
@@ -209,13 +245,12 @@ export function layout({ ts, right, bottom = 0, room = 'sala' } = {}) {
   const near = kitchen ? restX0 + half : restX1 - half;
   const pet = { r, home, near, feetY, walk: [restX0 + half, restX1 - half], rect: { x: home - half, y: feetY - 2.3 * r, w: 2 * half, h: 2.35 * r } };
   const reset = { id: 'reset', x: PAD, y: yD, w: RESET_W, h: u };
-  const toastX = PAD + RESET_W + 12;
   const toast = { x: toastX, y: yD, w: R - toastX, h: u };
-  return { ts: u, right: R, bottom: B, room: where, rooms, labels, hearts, panel, rows, hint, status, stage, floorY, object, pet, reset, toast };
+  return { ts: u, right: R, bottom: B, room: where, rooms, labels, hearts, shop, panel, rows, hint, status, stage, floorY, object, pet, reset, toast };
 }
 
 const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
-export const controlsOf = (l) => [...l.rooms.map(rect), rect(l.object), rect(l.reset)];
+export const controlsOf = (l) => [...l.rooms.map(rect), rect(l.shop), rect(l.object), rect(l.reset)];
 export const petRect = (l, x = l.pet.home, feetY = l.pet.feetY) => ({ ...l.pet.rect, x: x - l.pet.rect.w / 2, y: l.pet.rect.y + (feetY - l.pet.feetY) });
 
 // Where her paws may stand (see the header): normalized x 0..1 spans `pet.walk`, y 1 is the front line (feetY), y 0 the back.
@@ -250,6 +285,115 @@ export function hitTarget(l, point, petX = l.pet.home, petY = l.pet.feetY) {
   for (let i = list.length - 1; i >= 0; i -= 1) if (within(list[i], point)) return list[i].id;
   return within(petRect(l, finite(petX, l.pet.home), finite(petY, l.pet.feetY)), point) ? 'pet' : null;
 }
+
+// ---- The hearts shop panel (modal, over the stage) ----
+// Three item cells in a row under a header (title and close), or, when the stage is too narrow for three cells, a 2 x 2 grid (the fourth
+// cell is the close button). Every control is >= ts; the panel is the stage, and grows downward only as far as the touch targets need.
+const SHOP_PAD = 10;
+const SHOP_GAP = 8;
+const SHOP_NOTE_H = 24;
+export function shopLayout(l, count = 3) {
+  const u = l.ts;
+  const s = l.stage;
+  const n = Math.max(1, Math.min(3, Math.floor(finite(count, 3))));
+  const cellMinW = Math.max(u, 100);
+  const cellMinH = Math.max(u, 110);
+  const cols3 = s.w - 2 * SHOP_PAD >= n * cellMinW + (n - 1) * SHOP_GAP;
+  const pad = cols3 ? SHOP_PAD : 6; // the grid is tight on a phone: its margins shrink so that two cells of ts fit
+  const gap = cols3 ? SHOP_GAP : 6;
+  const innerW = s.w - 2 * pad;
+  const cols = cols3 ? n : 2;
+  const grid = cols3 ? 1 : Math.ceil((n + 1) / 2); // the grid also holds the close button
+  const header = cols3 ? u + gap : 0;
+  const chrome = 2 * pad + header + (grid - 1) * gap + gap + SHOP_NOTE_H;
+  const h = Math.min(Math.max(s.h, chrome + grid * cellMinH), H - l.bottom - s.y);
+  const panel = { x: s.x, y: s.y, w: s.w, h };
+  const cellH = Math.min(190, Math.floor((h - chrome) / grid));
+  const cellW = (innerW - (cols - 1) * gap) / cols;
+  const x0 = panel.x + pad;
+  const y0 = panel.y + pad + header;
+  const cell = (k) => ({ x: x0 + (k % cols) * (cellW + gap), y: y0 + Math.floor(k / cols) * (cellH + gap), w: cellW, h: cellH });
+  const items = Array.from({ length: n }, (_, i) => {
+    const c = cell(i);
+    const labelH = 22;
+    const statusH = 26;
+    const art = { x: c.x + 6, y: c.y + 6, w: c.w - 12, h: c.h - 6 - labelH - statusH - 4 };
+    return { id: `buy:${i}`, i, ...c, art, label: { x: c.x + 2, y: art.y + art.h, w: c.w - 4, h: labelH }, status: { x: c.x + 2, y: art.y + art.h + labelH, w: c.w - 4, h: statusH } };
+  });
+  let title = null;
+  let close;
+  if (cols3) {
+    close = { id: 'shop-close', x: panel.x + panel.w - pad - u, y: panel.y + pad, w: u, h: u };
+    title = { x: x0, y: panel.y + pad, w: innerW - u - gap, h: u };
+  } else {
+    const c = cell(n);
+    close = { id: 'shop-close', x: c.x, y: c.y, w: Math.min(c.w, Math.max(u, 120)), h: Math.min(c.h, Math.max(u, 56)) };
+  }
+  const note = { x: x0, y: panel.y + h - pad - SHOP_NOTE_H, w: innerW, h: SHOP_NOTE_H };
+  return { panel, cols, title, close, items, note };
+}
+export const shopControlsOf = (sl) => [...sl.items.map(rect), rect(sl.close)];
+export function hitShop(sl, point) {
+  if (!sl || !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  const list = shopControlsOf(sl);
+  for (let i = list.length - 1; i >= 0; i -= 1) if (within(list[i], point)) return list[i].id;
+  return within(sl.panel, point) ? 'panel' : null;
+}
+
+// ---- Decor: where each prop of the room is drawn (see the header) ----
+export function decorRects(l) {
+  const items = CATALOG.filter((it) => it.room === l.room);
+  const f = floorRect(l);
+  const { r, feetY } = l.pet;
+  const S = l.stage;
+  const kitchen = l.room === 'cocina';
+  const side = l.object.w + GAP; // the room object lives at the bottom of one side: wall props keep out of its column
+  const wx0 = S.x + (kitchen ? side : 0) + 4;
+  const wx1 = S.x + S.w - (kitchen ? 0 : side) - 4;
+  const wy0 = l.status.y + l.status.h + 6;
+  const wy1 = f.y - 6;
+  const slotW = Math.max(0, (wx1 - wx0 - GAP) / 2);
+  const out = {};
+  const stands = items.find((it) => it.kind === 'floor');
+  if (stands) { // the one prop that stands on the floor, in the margin beside her walking area
+    const m0 = kitchen ? f.x + f.w + 4 : S.x + 4;
+    const m1 = kitchen ? S.x + S.w - 4 : f.x - 4;
+    const w = Math.max(0, Math.min(m1 - m0, 0.9 * r));
+    const h = w * 1.15;
+    out[stands.id] = { x: m0 + (m1 - m0 - w) / 2, y: feetY + 4 - h, w, h };
+  }
+  let wall = 0;
+  for (const it of items) {
+    if (it.kind === 'wall') {
+      const w = Math.min(slotW, 150);
+      const x = wx0 + wall * (slotW + GAP) + (slotW - w) / 2;
+      let bottom = wy1;
+      const st = stands && out[stands.id];
+      if (st && x < st.x + st.w + 4 && st.x < x + w + 4) bottom = Math.min(bottom, st.y - 4); // above the prop that stands under it
+      const h = Math.max(0, Math.min(bottom - wy0, w * 0.95, 130));
+      out[it.id] = { x, y: wy0 + Math.min(10, (bottom - wy0 - h) / 2), w, h };
+      wall += 1;
+    } else if (it.kind === 'flat') {
+      const h = f.h + 10;
+      out[it.id] = { x: f.x, y: feetY + 6 - h, w: f.w, h };
+    }
+  }
+  return out;
+}
+
+// The line of the closed shop: the cheapest unowned item once it is affordable or at most `reach` hearts away; null otherwise.
+export function goalHint(state, strings, reach = GOAL_REACH) {
+  const goal = nextGoal(state);
+  const sh = strings?.shop;
+  if (!goal || !sh) return null;
+  const lack = missing(state, goal.id);
+  const name = sh.items?.[goal.id];
+  if (!name || lack > reach) return null;
+  return fill(lack > 0 ? sh.goal : sh.goalReady, { item: name, price: goal.price, n: lack });
+}
+
+// The hearts counter after a purchase: counts down at `rate` per second; a higher target is shown at once (stepCounter counts up).
+export const dropCounter = (shown, target, dt, rate) => (target >= shown ? target : Math.max(target, shown - rate * (Number.isFinite(dt) ? Math.max(0, dt) : 0)));
 
 export function moveRoom(room, dir) {
   const i = Math.max(0, ROOMS.indexOf(room));

@@ -842,7 +842,7 @@ test('layout: room buttons, the room object and the reset button are at least ts
   for (const s of SWEEP) {
     const l = layout(s);
     const list = controlsOf(l);
-    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', ROOM_OBJECT[s.room], 'reset']);
+    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'shop', ROOM_OBJECT[s.room], 'reset']);
     for (const c of list) assert.ok(c.w >= s.ts - 1e-9 && c.h >= s.ts - 1e-9, `${c.id} ${c.w}x${c.h} too small at ${tag(s)}`);
     list.forEach((a, i) => list.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${a.id} overlaps ${b.id} at ${tag(s)}`)));
     for (const spot of [l.pet.home, l.pet.near]) {
@@ -2109,4 +2109,424 @@ test('rig: facing -1 mirrors the sprite with a canvas scale (no new bake), the Z
   for (let i = 0; i < 60; i += 1) rig.drawPet(ctx, { dog: 'milo', look: {}, pose: ['walk', 'beg', 'rest', 'idle'][i % 4], gaze: Math.sin(i), facing: i % 2 ? 1 : -1, t: i / 30 }, 300, 400, 90);
   assert.equal(stats.gradients, g, 'no gradient per frame with the new poses');
   assert.ok(made.length <= bakes + 2, `a handful of bakes (open and closed eyes), not one per pose or facing: ${made.length}`);
+});
+
+// =====================================================================================================================
+// Pass 2 of the game loop: the hearts shop. shop.js (pure rules), the optional `owned` of the save, the shop button and panel in the
+// layout, the decor placement and its painters. Tests first for every pure piece.
+// =====================================================================================================================
+import {
+  CATALOG, PRICES, itemOf, ownedIds as ownedOf, decorOf, canBuy, buy, nextGoal, missing as missingFor, drawItem,
+} from '../src/game/pet-home/shop.js';
+import { VERSION } from '../src/game/pet-home/save.js';
+import { shopLayout, shopControlsOf, hitShop, decorRects, goalHint, dropCounter, GOAL_REACH, floorRect as floorOf } from '../src/game/pet-home/view.js';
+
+const IDS = CATALOG.map((i) => i.id);
+const rich = (hearts, extra = {}) => ({ ...fresh(at(0, 12)), hearts, ...extra });
+const SHOP_SWEEP = [];
+for (const ts of [44, 52, 60, 80, 100, 118, 132]) for (const right of [960, 940, 850, 840, 580, 576]) for (const bottom of [0, 20, 28]) for (const room of ROOMS) SHOP_SWEEP.push({ ts, right, bottom, room });
+
+test('shop: the catalog has 12 items, 3 per room, prices 6, 12 and 24 hearts, unique ids and a kind each', () => {
+  assert.equal(CATALOG.length, 12);
+  assert.deepEqual(PRICES, [6, 12, 24]);
+  assert.equal(new Set(IDS).size, 12);
+  for (const room of ROOMS) {
+    const list = CATALOG.filter((i) => i.room === room);
+    assert.deepEqual(list.map((i) => i.price), PRICES, room);
+    assert.ok(list.every((i) => i.id.startsWith(`${room}:`)), room);
+    assert.ok(list.filter((i) => i.kind === 'flat').length <= 1 && list.filter((i) => i.kind === 'floor').length <= 1 && list.filter((i) => i.kind === 'wall').length <= 2, room);
+  }
+  for (const it of CATALOG) { assert.deepEqual(Object.keys(it).sort(), ['id', 'kind', 'price', 'room']); assert.ok(['wall', 'floor', 'flat'].includes(it.kind), it.id); }
+  assert.deepEqual(CATALOG.filter((i) => i.room === 'sala').map((i) => i.id), ['sala:plant', 'sala:picture', 'sala:rug']);
+  assert.deepEqual(CATALOG.filter((i) => i.room === 'cocina').map((i) => i.id), ['cocina:curtains', 'cocina:basket', 'cocina:cake']);
+  assert.deepEqual(CATALOG.filter((i) => i.room === 'bano').map((i) => i.id), ['bano:duck', 'bano:plant', 'bano:mat']);
+  assert.deepEqual(CATALOG.filter((i) => i.room === 'dormitorio').map((i) => i.id), ['dormitorio:light', 'dormitorio:teddy', 'dormitorio:garland']);
+});
+
+test('shop: itemOf knows the twelve ids and nothing else (no prototype names, no non-strings)', () => {
+  for (const id of IDS) assert.equal(itemOf(id).id, id);
+  for (const bad of ['', 'sala', 'sala:ghost', 'toString', '__proto__', 'constructor', 'hasOwnProperty', 42, null, undefined, {}, [], ['sala:plant'], true]) assert.equal(itemOf(bad), null, String(bad));
+});
+
+test('shop: canBuy says ok, unknown, owned or poor (with the hearts missing) and changes nothing', () => {
+  const s = deepFreeze(rich(10));
+  assert.deepEqual(canBuy(s, 'sala:plant'), { ok: true, reason: null, missing: 0 });
+  assert.deepEqual(canBuy(s, 'sala:picture'), { ok: false, reason: 'poor', missing: 2 });
+  assert.deepEqual(canBuy(s, 'nope'), { ok: false, reason: 'unknown', missing: 0 });
+  assert.deepEqual(canBuy(deepFreeze(rich(99, { owned: ['sala:rug'] })), 'sala:rug'), { ok: false, reason: 'owned', missing: 0 });
+  assert.deepEqual(canBuy(rich(6), 'sala:plant'), { ok: true, reason: null, missing: 0 }, 'exactly the price is enough');
+  assert.deepEqual(canBuy(rich(5), 'sala:plant'), { ok: false, reason: 'poor', missing: 1 });
+  assert.equal(missingFor(rich(2), 'sala:picture'), 10);
+  assert.equal(missingFor(rich(99), 'sala:picture'), 0);
+  assert.equal(missingFor(rich(99), 'zzz'), 0);
+});
+
+test('shop: buy spends the price, adds the id, keeps everything else and never mutates the input', () => {
+  const s = deepFreeze(rich(20, { careDays: ['2026-01-01'] }));
+  const r = buy(s, 'sala:picture');
+  assert.equal(r.ok, true);
+  assert.equal(r.reason, null);
+  assert.equal(r.state.hearts, 8);
+  assert.deepEqual(r.state.owned, ['sala:picture']);
+  assert.deepEqual({ ...r.state, hearts: 20, owned: [] }, { ...s, owned: [] }, 'nothing else of the pet changes');
+  assert.equal(s.hearts, 20);
+  assert.deepEqual(s.owned, []);
+  const r2 = buy(r.state, 'sala:plant');
+  assert.deepEqual([r2.ok, r2.state.hearts, r2.state.owned], [true, 2, ['sala:picture', 'sala:plant']]);
+  const exact = buy(rich(6), 'sala:plant');
+  assert.deepEqual([exact.ok, exact.state.hearts], [true, 0], 'hearts may reach exactly 0');
+});
+
+test('shop: poor, owned and unknown refuse with the SAME state object, hearts never go negative', () => {
+  const s = rich(5);
+  for (const [id, reason] of [['sala:plant', 'poor'], ['cocina:cake', 'poor'], ['ghost', 'unknown'], [undefined, 'unknown'], [null, 'unknown'], [7, 'unknown'], ['__proto__', 'unknown']]) {
+    const r = buy(s, id); // 5 hearts: even the cheapest item (6) is out of reach
+    assert.deepEqual([r.ok, r.reason], [false, reason], String(id));
+    assert.equal(r.state, s, `${id} returns the same state`);
+  }
+  const mine = rich(99, { owned: ['sala:rug'] });
+  assert.deepEqual([buy(mine, 'sala:rug').ok, buy(mine, 'sala:rug').reason, buy(mine, 'sala:rug').state === mine], [false, 'owned', true]);
+  const poor = buy(rich(0), 'sala:plant');
+  assert.deepEqual([poor.ok, poor.reason, poor.state.hearts], [false, 'poor', 0]);
+  for (const hearts of [-5, NaN, undefined, '9', null]) { // a damaged heart count buys nothing and is never made worse
+    const bad = { ...fresh(at(0, 12)), hearts };
+    const r = buy(bad, 'sala:plant');
+    assert.equal(r.ok, false, String(hearts));
+    assert.equal(r.state, bad, String(hearts));
+  }
+});
+
+test('shop: a double tap never spends twice (the second answers owned and changes nothing)', () => {
+  const s = rich(30);
+  const first = buy(s, 'sala:plant');
+  const second = buy(first.state, 'sala:plant');
+  assert.deepEqual([first.ok, second.ok, second.reason], [true, false, 'owned']);
+  assert.equal(second.state, first.state);
+  assert.deepEqual([second.state.hearts, second.state.owned], [24, ['sala:plant']]);
+  // ten rapid taps on every item with plenty of hearts: each id is owned once and the total spent is the sum of the prices
+  let st = rich(500);
+  for (let i = 0; i < 10; i += 1) for (const id of IDS) st = buy(st, id).state;
+  assert.equal(st.hearts, 500 - CATALOG.reduce((a, b) => a + b.price, 0));
+  assert.deepEqual([...st.owned].sort(), [...IDS].sort());
+});
+
+test('shop: owned and decorOf read a state without the field (a v0.13.0 pet) as empty and ignore junk', () => {
+  const old = fresh(at(0, 12));
+  delete old.owned;
+  assert.deepEqual(ownedOf(old), []);
+  assert.deepEqual(ownedOf(null), []);
+  assert.deepEqual(decorOf(old, 'sala'), []);
+  assert.equal(buy({ ...old, hearts: 6 }, 'sala:plant').state.owned.length, 1, 'buying on an old shape works');
+  assert.deepEqual(ownedOf({ owned: ['sala:rug', 'x', 3, 'sala:rug', null, 'cocina:cake', {}] }), ['sala:rug', 'cocina:cake']);
+  assert.deepEqual(ownedOf({ owned: 'sala:rug' }), []);
+  const mine = { owned: ['dormitorio:teddy', 'sala:rug', 'sala:plant'] };
+  assert.deepEqual(decorOf(mine, 'sala').map((i) => i.id), ['sala:plant', 'sala:rug'], 'catalog order');
+  assert.deepEqual(decorOf(mine, 'dormitorio').map((i) => i.id), ['dormitorio:teddy']);
+  assert.deepEqual(decorOf(mine, 'cocina'), []);
+  assert.deepEqual(decorOf(mine, 'attic'), []);
+});
+
+test('shop: nextGoal is the cheapest unowned item (ties by catalog order) and null when the house is complete', () => {
+  assert.equal(nextGoal(rich(0)).id, 'sala:plant');
+  assert.equal(nextGoal({ ...rich(0), owned: ['sala:plant'] }).id, 'cocina:curtains');
+  assert.equal(nextGoal({ ...rich(0), owned: ['sala:plant', 'cocina:curtains', 'bano:duck', 'dormitorio:light'] }).id, 'sala:picture');
+  const allBut = { ...rich(0), owned: IDS.filter((id) => id !== 'bano:mat') };
+  assert.deepEqual([nextGoal(allBut).id, nextGoal(allBut).price], ['bano:mat', 24]);
+  assert.equal(nextGoal({ ...rich(0), owned: IDS }), null);
+  assert.equal(nextGoal({ ...rich(0), owned: ['junk'] }).id, 'sala:plant');
+});
+
+test('save: owned round trips, an absent owned reads as [], and VERSION stays 1', () => {
+  assert.equal(VERSION, 1);
+  const st = memoryStorage();
+  const api = createSave(st);
+  const now = at(0, 12);
+  const s = { ...fresh(now), hearts: 9, owned: ['sala:plant', 'bano:duck'] };
+  assert.equal(api.save(s), true);
+  const raw = JSON.parse(st.m.get(KEY));
+  assert.equal(raw.v, 1);
+  assert.deepEqual(raw.owned, ['sala:plant', 'bano:duck']);
+  assert.deepEqual(createSave(st).load(now).owned, ['sala:plant', 'bano:duck']);
+  assert.deepEqual(parseSave(JSON.stringify(raw), now).owned, ['sala:plant', 'bano:duck']);
+  // without the field
+  const noOwned = { ...fresh(now) };
+  delete noOwned.owned;
+  const st2 = memoryStorage();
+  createSave(st2).save(noOwned);
+  assert.deepEqual(createSave(st2).load(now).owned, []);
+  assert.deepEqual(parseSave(JSON.stringify({ v: 1, ...noOwned }), now).owned, []);
+  assert.deepEqual(sanitize({ v: 1, ...noOwned, owned: undefined }, now).owned, []);
+});
+
+test('save: the exact v0.13.0 save shape keeps loading (needs, hearts, care days, stats) with owned []', () => {
+  const now = at(5, 12);
+  const v013 = {
+    v: 1, dog: 'lula', name: 'Estrella', needs: { food: 61.5, play: 40, sleep: 88, clean: 72.25, love: 55 }, asleep: false, sleepSince: null,
+    awakeOverride: false, lastSeen: at(5, 11), bornAt: at(0, 10), hearts: 37, careDays: ['2026-01-05', '2026-01-06', '2026-01-08'], cooldowns: {},
+    stats: { actions: 41, wakes: 2, todayKey: '2026-01-10', todayCount: 6 },
+  };
+  const st = memoryStorage();
+  st.setItem(KEY, JSON.stringify(v013));
+  const loaded = createSave(st).load(now);
+  assert.deepEqual(loaded, { dog: 'lula', name: 'Estrella', needs: v013.needs, asleep: false, sleepSince: null, awakeOverride: false, lastSeen: at(5, 11), bornAt: at(0, 10), hearts: 37, careDays: v013.careDays, cooldowns: {}, owned: [], stats: v013.stats });
+  assert.deepEqual(parseSave(JSON.stringify(v013), now).owned, []);
+  // a pet that has slept ten hours since the save still catches up and keeps its hearts
+  const back = advance(loaded, now + 10 * HOUR, opts).state;
+  assert.equal(back.hearts, 37);
+  assert.deepEqual(back.owned, []);
+});
+
+test('save: owned is sanitized (unknown ids, duplicates, non-strings dropped, order kept) over a thousand random junk values', () => {
+  const now = at(0, 12);
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const junk = () => pick([
+    () => rnd() * 1e9, () => -rnd(), () => NaN, () => Infinity, () => null, () => undefined, () => true, () => '', () => 'sala:plant', () => 'SALA:PLANT', () => ' sala:plant',
+    () => 'x'.repeat(Math.floor(rnd() * 5000)), () => ({ id: 'sala:plant' }), () => [], () => [['sala:plant']], () => 'toString', () => '__proto__', () => Symbol.iterator.toString(),
+    () => pick(IDS), () => pick(IDS), () => `${pick(ROOMS)}:${pick(['plant', 'teddy', 'zz'])}`,
+  ])();
+  for (let i = 0; i < 1000; i += 1) {
+    const value = pick([
+      () => junk(),
+      () => Array.from({ length: Math.floor(rnd() * 30) }, junk),
+      () => ({ length: 3, 0: 'sala:plant' }),
+      () => Array.from({ length: 200 }, () => pick(IDS)),
+    ])();
+    const out = sanitize({ v: 1, needs: {}, owned: value }, now);
+    assert.ok(Array.isArray(out.owned), `case ${i}`);
+    assert.ok(out.owned.every((id) => typeof id === 'string' && IDS.includes(id)), `case ${i}: ${JSON.stringify(out.owned)}`);
+    assert.equal(new Set(out.owned).size, out.owned.length, `case ${i} has duplicates`);
+    assert.ok(out.owned.length <= 12);
+    if (Array.isArray(value)) assert.deepEqual(out.owned, [...new Set(value.filter((v) => IDS.includes(v)))], `case ${i} keeps first-seen order`);
+    else assert.deepEqual(out.owned, [], `case ${i}`);
+    assert.equal(sanitize({ v: 1, needs: {}, owned: out.owned }, now).owned.join(), out.owned.join(), 'idempotent');
+  }
+  // the junk must not touch the rest of the pet
+  const out = sanitize({ v: 1, needs: {}, hearts: 12, owned: [1, 2] }, now);
+  assert.deepEqual([out.hearts, out.owned], [12, []]);
+});
+
+test('adopt and reset keep the house but not the hearts (the hearts were never kept: only the decor now is)', () => {
+  const old = { ...fresh(at(0, 12)), hearts: 50, careDays: ['2026-01-01'], name: 'Vieja', owned: ['sala:rug', 'bano:duck'] };
+  const p = adopt(old, 'milo', at(3, 12), opts);
+  assert.deepEqual(p, { ...newPet({ dog: 'milo', now: at(3, 12), tzMin: TZ }), owned: ['sala:rug', 'bano:duck'] });
+  assert.equal(p.hearts, 0);
+  assert.deepEqual(old.owned, ['sala:rug', 'bano:duck'], 'the old state is untouched');
+  assert.deepEqual(adopt({ ...old, owned: 'junk' }, 'lula', 1, opts).owned, []);
+  assert.deepEqual(newPet({ now: 5, tzMin: TZ }).owned, []);
+  assert.deepEqual(newPet({ now: 5, tzMin: TZ, owned: ['sala:plant', 'zzz'] }).owned, ['sala:plant']);
+  // the save: reset keeps what was stored
+  const st = memoryStorage();
+  const api = createSave(st);
+  api.save({ ...fresh(at(0, 12)), hearts: 40, owned: ['cocina:cake'] });
+  const r = api.reset('lula', at(1, 12));
+  assert.deepEqual([r.dog, r.hearts, r.owned], ['lula', 0, ['cocina:cake']]);
+  assert.deepEqual(JSON.parse(st.m.get(KEY)).owned, ['cocina:cake']);
+  assert.deepEqual(createSave(null).reset('milo', 1).owned, []);
+});
+
+test('the care actions keep owned untouched (a heart per success, the house stays)', () => {
+  const s = { ...withNeeds(fresh(at(0, 12)), { food: 30 }), owned: ['sala:plant'] };
+  const r = act(s, 'feed', at(0, 12, 1), opts);
+  assert.equal(r.ok, true);
+  assert.deepEqual([r.state.hearts, r.state.owned], [1, ['sala:plant']]);
+  assert.deepEqual(advance(r.state, at(0, 15), opts).state.owned, ['sala:plant']);
+  const copy = act({ ...withNeeds(fresh(at(0, 12)), { food: 30 }) }, 'feed', at(0, 12, 1), opts);
+  assert.equal(copy.ok, true);
+});
+
+// ---- layout: the shop button, the panel, the decor ----
+test('layout: the shop button is a control >= ts next to the hearts, inside the canvas, clear of everything and of the page buttons', () => {
+  const seen = new Set();
+  for (const s of SHOP_SWEEP) {
+    const l = layout(s);
+    const b = l.shop;
+    assert.equal(b.id, 'shop');
+    assert.ok(b.w >= s.ts - 1e-9 && b.h >= s.ts - 1e-9, `shop ${b.w}x${b.h} at ${tag(s)}`);
+    assert.ok(inside(b, s.bottom), `shop outside at ${tag(s)}`);
+    assert.ok(b.x + b.w <= l.right + 1e-9, `shop passes the page buttons at ${tag(s)}`);
+    for (const [name, other] of [...l.rooms.map((r) => [r.id, r]), ['hearts', l.hearts], ['panel', l.panel], ['hint', l.hint], ['status', l.status], ['stage', l.stage], ['object', l.object], ['reset', l.reset], ['toast', l.toast], ['pet', l.pet.rect]]) {
+      assert.ok(!overlap(b, other), `shop overlaps ${name} at ${tag(s)}`);
+    }
+    for (const [name, other] of [...l.rooms.map((r) => [r.id, r]), ['panel', l.panel], ['hint', l.hint], ['reset', l.reset], ['toast', l.toast]]) assert.ok(!overlap(l.hearts, other), `hearts overlap ${name} at ${tag(s)}`);
+    assert.ok(inside(l.hearts, s.bottom) && l.hearts.x + l.hearts.w <= l.right + 1e-9, `hearts at ${tag(s)}`);
+    assert.ok(l.panel.y + l.panel.h <= l.reset.y + 8 + 1e-9 && l.hint.y + l.hint.h <= l.reset.y + 1e-9, `left column reaches the reset row at ${tag(s)}`);
+    assert.ok(l.toast.w > 60 && inside(l.toast, s.bottom), `toast at ${tag(s)}`);
+    const where = l.shop.y === l.rooms[0].y ? 'bar' : l.shop.y === l.reset.y ? 'bottom' : 'under';
+    seen.add(where);
+    if (where === 'bar') assert.ok(Math.abs(b.x + b.w + 8 - l.hearts.x) < 1e-9, `the button touches the hearts at ${tag(s)}`);
+    if (where === 'under') assert.ok(Math.abs(b.x - (l.hearts.x + l.hearts.w + 8)) < 1e-9 && b.y <= l.hearts.y + 1e-9, tag(s));
+  }
+  assert.deepEqual([...seen].sort(), ['bar', 'bottom', 'under'], 'the sweep uses the three places');
+  assert.equal(controlsOf(layout({ ts: 44, right: 960, bottom: 0, room: 'sala' })).some((c) => c.id === 'shop'), true);
+  const wide = layout({ ts: 44, right: 960, bottom: 0, room: 'sala' });
+  assert.equal(hitTarget(wide, { x: wide.shop.x + wide.shop.w / 2, y: wide.shop.y + wide.shop.h / 2 }), 'shop');
+  assert.equal(layout({ ts: 44, right: 960, bottom: 0, room: 'sala' }).labels, true);
+  assert.equal(layout({ ts: 44, right: 580, bottom: 0, room: 'sala' }).labels, false);
+});
+
+test('shopLayout: three item cells and a close button >= ts, inside a panel that sits on the stage, never over the bar, hearts, needs panel or hint', () => {
+  let grid = 0;
+  let row = 0;
+  for (const s of SHOP_SWEEP) {
+    const l = layout(s);
+    const sl = shopLayout(l);
+    const p = sl.panel;
+    assert.ok(inside(p, s.bottom) && p.x + p.w <= l.right + 1e-9, `panel outside at ${tag(s)}`);
+    assert.ok(p.x === l.stage.x && p.y === l.stage.y && p.w === l.stage.w && p.h >= l.stage.h - 1e-9, `panel is the stage at ${tag(s)}`);
+    for (const [name, other] of [...l.rooms.map((r) => [r.id, r]), ['hearts', l.hearts], ['needs panel', l.panel], ['hint', l.hint]]) assert.ok(!overlap(p, other), `shop panel overlaps ${name} at ${tag(s)}`);
+    if (l.shop.y !== l.reset.y) assert.ok(!overlap(p, l.shop), `the panel covers the shop button at ${tag(s)}`);
+    assert.equal(sl.items.length, 3);
+    assert.deepEqual(sl.items.map((i) => i.id), ['buy:0', 'buy:1', 'buy:2']);
+    const list = shopControlsOf(sl);
+    assert.deepEqual(list.map((c) => c.id), ['buy:0', 'buy:1', 'buy:2', 'shop-close']);
+    for (const c of list) {
+      assert.ok(c.w >= s.ts - 1e-9 && c.h >= s.ts - 1e-9, `${c.id} ${c.w}x${c.h} too small at ${tag(s)}`);
+      assert.ok(c.x >= p.x - 1e-9 && c.y >= p.y - 1e-9 && c.x + c.w <= p.x + p.w + 1e-9 && c.y + c.h <= p.y + p.h + 1e-9, `${c.id} leaves the panel at ${tag(s)}`);
+    }
+    list.forEach((a, i) => list.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${a.id} overlaps ${b.id} at ${tag(s)}`)));
+    assert.ok(inside(sl.note, s.bottom) && sl.note.w > 100 && sl.note.h >= 20, tag(s));
+    for (const c of list) assert.ok(!overlap(sl.note, c), `${c.id} overlaps the note at ${tag(s)}`);
+    if (sl.title) assert.ok(!overlap(sl.title, sl.close) && sl.title.w > 40, tag(s));
+    for (const it of sl.items) {
+      for (const part of [it.art, it.label, it.status]) assert.ok(part.x >= it.x - 1e-9 && part.x + part.w <= it.x + it.w + 1e-9 && part.y >= it.y - 1e-9 && part.y + part.h <= it.y + it.h + 1e-9, `${it.id} part outside at ${tag(s)}`);
+      assert.ok(it.art.w >= 24 && it.art.h >= 24, `${it.id} art ${it.art.w}x${it.art.h} at ${tag(s)}`);
+      assert.ok(!overlap(it.art, it.label) && !overlap(it.label, it.status) && !overlap(it.art, it.status), tag(s));
+    }
+    if (sl.cols === 3) row += 1; else { grid += 1; assert.equal(sl.cols, 2); assert.equal(sl.title, null); }
+  }
+  assert.ok(row > 0 && grid > 0, `both arrangements are used (${row} rows, ${grid} grids)`);
+  const l = layout({ ts: 44, right: 960, bottom: 0, room: 'sala' });
+  const sl = shopLayout(l);
+  assert.equal(sl.panel.h, l.stage.h, 'at the usual size the panel is exactly the stage');
+  assert.equal(sl.cols, 3);
+});
+
+test('hitShop: a control wins over the panel, the panel swallows the rest, outside is null', () => {
+  const l = layout({ ts: 44, right: 960, bottom: 0, room: 'cocina' });
+  const sl = shopLayout(l);
+  for (const c of shopControlsOf(sl)) assert.equal(hitShop(sl, { x: c.x + c.w / 2, y: c.y + c.h / 2 }), c.id);
+  assert.equal(hitShop(sl, { x: sl.panel.x + 1, y: sl.panel.y + sl.panel.h - 1 }), 'panel');
+  assert.equal(hitShop(sl, { x: 5, y: 5 }), null);
+  for (const bad of [null, undefined, {}, { x: NaN, y: 1 }]) assert.equal(hitShop(sl, bad), null);
+  assert.equal(hitShop(null, { x: 1, y: 1 }), null);
+});
+
+test('decorRects: the three props of a room sit on the stage, clear of every control, the status plate, and (wall and floor ones) the floor rectangle', () => {
+  for (const s of SHOP_SWEEP) {
+    const l = layout(s);
+    const rects = decorRects(l);
+    const here = CATALOG.filter((i) => i.room === s.room);
+    assert.deepEqual(Object.keys(rects).sort(), here.map((i) => i.id).sort(), tag(s));
+    const f = floorOf(l);
+    const controls = controlsOf(l);
+    for (const it of here) {
+      const r = rects[it.id];
+      assert.ok(r.w >= 12 && r.h >= 8, `${it.id} too small ${r.w}x${r.h} at ${tag(s)}`);
+      assert.ok(inside(r, s.bottom) && r.x >= l.stage.x - 1e-9 && r.x + r.w <= l.stage.x + l.stage.w + 1e-9 && r.y >= l.stage.y - 1e-9 && r.y + r.h <= l.stage.y + l.stage.h + 1e-9, `${it.id} leaves the stage at ${tag(s)}`);
+      for (const c of controls) assert.ok(!overlap(r, c), `${it.id} covers ${c.id} at ${tag(s)}`);
+      for (const [name, other] of [['status', l.status], ['hearts', l.hearts], ['needs panel', l.panel], ['hint', l.hint], ['toast', l.toast]]) assert.ok(!overlap(r, other), `${it.id} covers ${name} at ${tag(s)}`);
+      if (it.kind !== 'flat') assert.ok(!overlap(r, f), `${it.id} covers the floor rectangle at ${tag(s)}`);
+      else assert.ok(r.x >= f.x - 1e-9 && r.x + r.w <= f.x + f.w + 1e-9, `the rug stays inside the floor at ${tag(s)}`);
+    }
+    const wall = here.filter((i) => i.kind === 'wall').map((i) => rects[i.id]);
+    if (wall.length === 2) assert.ok(!overlap(wall[0], wall[1]), `wall props overlap at ${tag(s)}`);
+    for (const a of here) for (const b of here) if (a.id < b.id && a.kind !== 'flat' && b.kind !== 'flat') assert.ok(!overlap(rects[a.id], rects[b.id]), `${a.id} and ${b.id} overlap at ${tag(s)}`);
+  }
+});
+
+test('drawItem: every item is drawn at its place in every layout and in its shop preview, without throwing and without a gradient or an image', () => {
+  const stats = newStats();
+  const ctx = fakeCtx(stats);
+  const seen = new Set();
+  for (const s of SWEEP) {
+    const l = layout(s);
+    const rects = decorRects(l);
+    for (const [id, r] of Object.entries(rects)) { drawItem(ctx, id, r); seen.add(id); }
+    for (const it of shopLayout(l).items) drawItem(ctx, IDS[it.i], it.art);
+  }
+  assert.deepEqual([...seen].sort(), [...IDS].sort());
+  assert.equal(stats.gradients, 0, 'no gradient in a frame');
+  assert.ok(stats.calls.length > 1000);
+  assert.equal(stats.calls.some((c) => c[0] === 'drawImage' || c[0] === 'createPattern'), false);
+  // unknown ids and empty rectangles draw nothing and do not throw
+  const before = stats.calls.length;
+  for (const bad of ['zzz', null, 5, '__proto__', 'toString']) drawItem(ctx, bad, { x: 0, y: 0, w: 50, h: 50 });
+  for (const r of [null, undefined, { x: 0, y: 0, w: 0, h: 10 }, { x: 0, y: 0, w: NaN, h: 5 }, { x: 0, y: 0, w: 10, h: -2 }]) drawItem(ctx, 'sala:rug', r);
+  assert.equal(stats.calls.length, before);
+  // the painters stay inside the rectangle they are given (a flat fill every time: coordinates are numbers)
+  for (const id of IDS) {
+    const st = newStats();
+    drawItem(fakeCtx(st), id, { x: 100, y: 100, w: 80, h: 80 });
+    for (const c of st.calls) for (const a of c.slice(1)) if (typeof a === 'number') assert.ok(Number.isFinite(a), `${id} ${c[0]} ${a}`);
+    const xs = st.calls.filter((c) => c[0] === 'fillRect' || c[0] === 'strokeRect' || c[0] === 'moveTo' || c[0] === 'lineTo').map((c) => c[1]);
+    assert.ok(xs.every((x) => x >= 90 && x <= 190), `${id} paints outside its box`);
+  }
+});
+
+test('goalHint: the cheapest unowned item once it is within reach, nothing when it is far or the house is done', () => {
+  const S2 = petStrings.localize(petStrings.es.game, 'f');
+  const E2 = petStrings.localize(petStrings.en.game, 'f');
+  assert.equal(GOAL_REACH, 5);
+  assert.equal(goalHint(rich(0), S2), null, 'six hearts away: out of reach');
+  assert.equal(goalHint(rich(1), S2), 'Meta: Planta. Te faltan 5');
+  assert.equal(goalHint(rich(5), E2), 'Goal: Plant. 1 to go');
+  assert.equal(goalHint(rich(6), S2), '¡Ya podés comprar: Planta!');
+  assert.equal(goalHint(rich(40), E2), 'You can buy: Plant!');
+  assert.equal(goalHint({ ...rich(40), owned: ['sala:plant'] }, S2), '¡Ya podés comprar: Cortinas!');
+  assert.equal(goalHint({ ...rich(500), owned: IDS }, S2), null);
+  assert.equal(goalHint(rich(10), {}), null);
+  assert.equal(goalHint(rich(10), null), null);
+  assert.equal(goalHint(rich(3), S2, 3), 'Meta: Planta. Te faltan 3');
+  assert.equal(goalHint(rich(2), S2, 3), null, 'a smaller reach is honoured');
+});
+
+test('dropCounter: the hearts counter ticks down after a purchase, a higher target shows at once, bad steps do not move it', () => {
+  assert.equal(dropCounter(20, 14, 0.5, 8), 16);
+  assert.equal(dropCounter(20, 14, 10, 8), 14);
+  assert.equal(dropCounter(14, 14, 1, 8), 14);
+  assert.equal(dropCounter(10, 15, 0.01, 8), 15);
+  assert.equal(dropCounter(20, 14, -1, 8), 20);
+  assert.equal(dropCounter(20, 14, NaN, 8), 20);
+});
+
+test('strings: the shop texts exist in es and en for all twelve items, the touch hint names no key, and every line fits its box', () => {
+  for (const lang of [petStrings.es, petStrings.en]) {
+    const sh = lang.game.shop;
+    assert.deepEqual(Object.keys(sh.items).sort(), [...IDS].sort());
+    for (const key of ['open', 'title', 'close', 'buy', 'owned', 'poor', 'bought', 'ownedNote', 'poorNote', 'poorOne', 'roomDone', 'pick', 'hint', 'hintTouch', 'goal', 'goalReady']) assert.ok(sh[key], key);
+    assert.match(sh.title, /\{room\}/);
+    assert.match(sh.poor, /\{n\}/);
+    assert.match(sh.goal, /\{item\}.*\{n\}|\{n\}.*\{item\}/);
+  }
+  assert.match(petStrings.es.controls, /tienda/);
+  assert.match(petStrings.en.controls, /shop/);
+  assert.match(petStrings.es.controlsTouch, /bolsa/);
+  assert.match(petStrings.en.controlsTouch, /bag/);
+  // the gendered confirmation exists for both dogs
+  assert.match(petStrings.localize(petStrings.es.game, 'f').shop.bought, /ella/);
+  assert.match(petStrings.localize(petStrings.es.game, 'm').shop.bought, /él/);
+  // fit: the hint box (250 x 34), the note (24 high) and a cell label at the smallest layout
+  const l = layout({ ts: 44, right: 576, bottom: 0, room: 'sala' });
+  const sl = shopLayout(l);
+  for (const g of [S, SM, SEN]) {
+    const sh = g.shop;
+    for (const room of ROOMS) for (const t of [goalHint(rich(2), g), goalHint(rich(40), g)]) {
+      const f = fitText(t, l.hint.w, l.hint.h, 15);
+      assert.ok(f.lines.length * f.size * 1.2 <= l.hint.h + 1e-9 && f.size >= 11, `hint does not fit: ${t} ${room}`);
+    }
+    for (const t of [sh.bought, sh.ownedNote, sh.poorNote.replace('{n}', '28'), sh.poorOne, sh.roomDone, sh.pick]) {
+      const f = fitText(t, sl.note.w, sl.note.h, 16);
+      assert.ok(f.lines.length * f.size * 1.2 <= sl.note.h + 1e-9 && f.size >= 11, `note does not fit: ${t} ${JSON.stringify(f)}`);
+    }
+    for (const t of Object.values(sh.items)) {
+      const f = fitText(t, sl.items[0].label.w, sl.items[0].label.h, 16);
+      assert.ok(f.lines.length * f.size * 1.2 <= sl.items[0].label.h + 1e-9 && f.size >= 11, `item name does not fit: ${t} ${JSON.stringify(f)}`);
+    }
+    for (const room of ROOMS) {
+      const f = fitText(fill(sh.title, { room: g.rooms[room] }), sl.title?.w ?? 160, 44, 20);
+      assert.ok(f.size >= 11, room);
+    }
+  }
 });

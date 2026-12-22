@@ -11,10 +11,13 @@
 //   parseSave(raw, now) -> validated state or null (not JSON, wrong shape or version)
 // Validation: unknown dog -> 'barbie'; needs clamped to FLOOR..MAX (missing -> MAX); lastSeen in the future (or not a number)
 // -> now; bornAt not a sane time (<= lastSeen) -> lastSeen; cooldowns dropped; careDays only real 'YYYY-MM-DD', unique, ascending,
-// the last 400; hearts 0..99999; name via cleanName.
+// the last 400; hearts 0..99999; name via cleanName; owned (optional: absent in a v0.13.0 save -> []) keeps only known decor ids
+// (shop.js CATALOG), unique, in order, whatever else is there (non-array, numbers, objects, duplicates) is dropped. VERSION stays 1: the
+// field is additive and optional, so every older save loads as it is. reset(dog) keeps the house (`owned`) like logic.adopt.
 import { DOGS } from '../look.js';
 import { NEEDS, MAX, FLOOR, CARE_DAYS_KEEP, HEARTS_MAX } from './data.js';
 import { newPet, cleanName } from './logic.js';
+import { ownedIds as ownedOf } from './shop.js';
 
 export const KEY = 'barbie-games-pet';
 export const VERSION = 1;
@@ -50,6 +53,7 @@ export function sanitize(data, now) {
     hearts: count(data.hearts, HEARTS_MAX),
     careDays,
     cooldowns: {},
+    owned: ownedOf(data),
     stats: {
       actions: count(st.actions),
       wakes: count(st.wakes),
@@ -104,7 +108,7 @@ export function createSave(storage) {
       return write(current);
     },
     reset(dog, now) {
-      current = newPet({ dog, now });
+      current = newPet({ dog, now, owned: ownedOf(current) });
       write(current);
       return structuredClone(current);
     },

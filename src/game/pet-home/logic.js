@@ -6,11 +6,13 @@
 //   { dog, name, needs: { food, play, sleep, clean, love } (each FLOOR..MAX), asleep: boolean, sleepSince: ms|null,
 //     awakeOverride: boolean (set by `wake` at night: stays awake until 07:00 or `toBed`), lastSeen: ms, bornAt: ms,
 //     hearts, careDays: ['YYYY-MM-DD', ...] (ascending, unique), cooldowns: { feed|play|pet|wash: ms of the last success },
-//     stats: { actions, wakes, todayKey: 'YYYY-MM-DD'|null, todayCount } }
+//     stats: { actions, wakes, todayKey: 'YYYY-MM-DD'|null, todayCount },
+//     owned: string[] (decor ids bought with hearts, see shop.js; optional: a v0.13.0 save has none and reads as []) }
 //
 // API
-//   newPet({ dog, name, now, tzMin }) -> state (unknown dog -> 'barbie'; all needs 100; awake unless it is night)
-//   adopt(state, dog, now, { tzMin }) -> a brand new pet; keeps nothing of `state`
+//   newPet({ dog, name, now, tzMin, owned }) -> state (unknown dog -> 'barbie'; all needs 100; awake unless it is night; owned [] by default)
+//   adopt(state, dog, now, { tzMin }) -> a brand new pet that keeps ONLY the house (`owned`: the decor stays, the hearts do not, as the
+//       hearts never did); everything else of `state` is dropped
 //   localHour(now, tzMin) -> 0 <= hours < 24 (fractional), isNight(now, tzMin) -> 22:00 <= t < 07:00, dayKey(now, tzMin) -> 'YYYY-MM-DD'
 //   advance(state, now, { tzMin }) -> { state, summary }. Applies the time from lastSeen to now in segments (<= 15 min, split at
 //       22:00 and 07:00 local). At most CATCHUP_CAP_MS is applied: when more passed, the LAST 24 h before `now` are simulated (so the
@@ -42,6 +44,7 @@
 //       or null when one already is, the pet is asleep, or none does within 72 h
 //   cleanName(name, dog) -> a name of <= NAME_MAX chars without control characters (default per dog when empty/not a string)
 import { DOGS } from '../look.js';
+import { ownedIds as ownedOf } from './shop.js';
 import {
   NEEDS, MAX, FLOOR, WARN_AT, REFUSE_ABOVE, DECAY_PER_HOUR, ASLEEP_DECAY_FACTOR, SLEEP_REFILL_PER_HOUR, CATCHUP_CAP_MS,
   SEGMENT_MS, NIGHT_START, NIGHT_END, ACTIONS, WAKE_COST_LOVE, CARE_DAY_ACTIONS, STAGES, MOOD_SAD_AT, MOOD_HAPPY_AT,
@@ -76,7 +79,7 @@ export function cleanName(name, dog) {
   return clean || fallback;
 }
 
-export function newPet({ dog, name, now, tzMin } = {}) {
+export function newPet({ dog, name, now, tzMin, owned } = {}) {
   const kind = DOGS.includes(dog) ? dog : 'barbie';
   const asleep = isNight(now, offsetOf(now, { tzMin }));
   return {
@@ -92,14 +95,15 @@ export function newPet({ dog, name, now, tzMin } = {}) {
     careDays: [],
     cooldowns: {},
     stats: { actions: 0, wakes: 0, todayKey: null, todayCount: 0 },
+    owned: ownedOf({ owned }),
   };
 }
 
 export function adopt(state, dog, now, opts) {
-  return newPet({ dog, now, tzMin: opts?.tzMin });
+  return newPet({ dog, now, tzMin: opts?.tzMin, owned: ownedOf(state) });
 }
 
-const copy = (s) => ({ ...s, needs: { ...s.needs }, careDays: [...s.careDays], cooldowns: { ...s.cooldowns }, stats: { ...s.stats } });
+const copy = (s) => ({ ...s, needs: { ...s.needs }, careDays: [...s.careDays], cooldowns: { ...s.cooldowns }, stats: { ...s.stats }, ...(Array.isArray(s.owned) ? { owned: [...s.owned] } : {}) });
 const clampNeed = (v) => Math.min(MAX, Math.max(FLOOR, v));
 
 export const careDaysCount = (state) => state.careDays.length;
