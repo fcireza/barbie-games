@@ -12,8 +12,8 @@ Slug `kart-racer`, tenth original game.
 - S7: Registered as an original game (registry, strings es/en, cover, README, tests), on branch `feat/kart-racer`.
 
 ## Tasks
-- [x] T1 (S2,S4,S5) vehicle + racer factories with tests. Commit: pending
-- [ ] T2 (S6) pure race logic: track, physics, laps, AI, items, time trial, with tests
+- [x] T1 (S2,S4,S5) vehicle + racer factories with tests. Commit: 45afa02
+- [x] T2 (S6) pure race logic: track, physics, laps, AI, items, time trial, with tests. Commit: pending
 - [ ] T3 (S3) vendor three.js and render/play slice (main.js, strings)
 - [ ] T4 (S7) register game, cover, README, site tests
 - [ ] T5 verify build + tests + real browser launch
