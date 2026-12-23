@@ -50,7 +50,7 @@ import { ownedIds as ownedOf } from './shop.js';
 import {
   NEEDS, MAX, FLOOR, WARN_AT, REFUSE_ABOVE, DECAY_PER_HOUR, ASLEEP_DECAY_FACTOR, SLEEP_REFILL_PER_HOUR, CATCHUP_CAP_MS,
   SEGMENT_MS, NIGHT_START, NIGHT_END, ACTIONS, WAKE_COST_LOVE, CARE_DAY_ACTIONS, STAGES, MOOD_SAD_AT, MOOD_HAPPY_AT,
-  DEFAULT_NAMES, NAME_MAX,
+  DEFAULT_NAMES, NAME_MAX, ARRIVAL_NEEDS,
 } from './data.js';
 
 const HOUR = 3600 * 1000;
@@ -103,7 +103,9 @@ export function newPet({ dog, name, now, tzMin, owned, gift } = {}) {
 }
 
 export function adopt(state, dog, now, opts) {
-  return newPet({ dog, now, tzMin: opts?.tzMin, owned: ownedOf(state), gift: state?.gift });
+  const pet = newPet({ dog, now, tzMin: opts?.tzMin, owned: ownedOf(state), gift: state?.gift });
+  // She arrives wanting every care, and at night she stays up to meet her family (until 07:00, like a pet that was woken).
+  return { ...pet, needs: { ...ARRIVAL_NEEDS }, asleep: false, sleepSince: null, awakeOverride: isNight(now, offsetOf(now, opts)) };
 }
 
 const copy = (s) => ({ ...s, needs: { ...s.needs }, careDays: [...s.careDays], cooldowns: { ...s.cooldowns }, stats: { ...s.stats }, ...(Array.isArray(s.owned) ? { owned: [...s.owned] } : {}) });

@@ -18,6 +18,8 @@
 //   STAGES                [{ id, below }] in order; the last has below Infinity
 //   MOOD_SAD_AT 30, MOOD_HAPPY_AT 60
 //   DEFAULT_NAMES         { barbie, lula, milo }: the pet name when none is given
+//   ARRIVAL_NEEDS         the needs of a pet that was just adopted: under REFUSE_ABOVE, so every care works in the first session, and
+//                         above WARN_AT, so she is not suffering. Sleep stays full.
 //   NAME_MAX 16, CARE_DAYS_KEEP 400, HEARTS_MAX 99999
 export const NEEDS = ['food', 'play', 'sleep', 'clean', 'love'];
 export const MAX = 100;
@@ -49,6 +51,8 @@ export const STAGES = [
 ];
 export const MOOD_SAD_AT = 30;
 export const MOOD_HAPPY_AT = 60;
+
+export const ARRIVAL_NEEDS = { food: 45, play: 50, sleep: 100, clean: 60, love: 60 };
 
 export const DEFAULT_NAMES = { barbie: 'Barbie', lula: 'Lula', milo: 'Milo' };
 export const NAME_MAX = 16;

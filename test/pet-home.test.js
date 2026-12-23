@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NEEDS, MAX, FLOOR, WARN_AT, REFUSE_ABOVE, DECAY_PER_HOUR, ASLEEP_DECAY_FACTOR, SLEEP_REFILL_PER_HOUR, CATCHUP_CAP_MS,
-  ACTIONS, WAKE_COST_LOVE, STAGES, DEFAULT_NAMES,
+  ACTIONS, WAKE_COST_LOVE, STAGES, DEFAULT_NAMES, ARRIVAL_NEEDS,
 } from '../src/game/pet-home/data.js';
 import {
   newPet, adopt, localHour, isNight, dayKey, advance, act, toBed, wake, mood, stage, warnings, intent, cooldownLeft,
@@ -64,7 +64,7 @@ test('newPet: all needs 100, awake by day, asleep at night, unknown dog -> barbi
 test('adopt keeps nothing of the old pet', () => {
   const old = { ...fresh(at(0, 12)), hearts: 50, careDays: ['2026-01-01'], name: 'Vieja' };
   const p = adopt(old, 'lula', at(3, 12), opts);
-  assert.deepEqual(p, newPet({ dog: 'lula', now: at(3, 12), tzMin: TZ }));
+  assert.deepEqual(p, { ...newPet({ dog: 'lula', now: at(3, 12), tzMin: TZ }), needs: ARRIVAL_NEEDS });
   assert.equal(adopt(old, 'zzz', 0, opts).dog, 'barbie');
 });
 
@@ -2307,10 +2307,33 @@ test('save: owned is sanitized (unknown ids, duplicates, non-strings dropped, or
   assert.deepEqual([out.hearts, out.owned], [12, []]);
 });
 
+test('a pet that just arrived wants every care, so the first session has something to do, day or night', () => {
+  for (const hour of [12, 23, 3]) {
+    let p = adopt(null, 'lula', at(0, hour), opts);
+    assert.equal(p.asleep, false, `awake at ${hour}`);
+    assert.deepEqual(warnings(p), [], 'she arrives wanting, not suffering');
+    for (const [i, action] of ['feed', 'play', 'wash', 'pet'].entries()) {
+      const r = act(p, action, at(0, hour, i), opts);
+      assert.equal(r.ok, true, `${action} at ${hour}: ${r.reason}`);
+      p = r.state;
+    }
+    assert.equal(careDaysCount(p), 1, 'the four cares make her first care day');
+  }
+});
+
+test('a pet adopted at night stays up until morning, then follows the usual hours', () => {
+  const p = adopt(null, 'barbie', at(0, 23), opts);
+  assert.equal(p.awakeOverride, true);
+  assert.equal(advance(p, at(1, 2), opts).state.asleep, false);
+  assert.equal(advance(p, at(1, 23), opts).state.asleep, true, 'the next night she sleeps');
+  assert.equal(adopt(null, 'barbie', at(0, 12), opts).awakeOverride, false, 'by day there is nothing to override');
+  assert.equal(toBed(p, at(0, 23, 5)).asleep, true, 'the lamp still puts her to bed');
+});
+
 test('adopt and reset keep the house but not the hearts (the hearts were never kept: only the decor now is)', () => {
   const old = { ...fresh(at(0, 12)), hearts: 50, careDays: ['2026-01-01'], name: 'Vieja', owned: ['sala:rug', 'bano:duck'] };
   const p = adopt(old, 'milo', at(3, 12), opts);
-  assert.deepEqual(p, { ...newPet({ dog: 'milo', now: at(3, 12), tzMin: TZ }), owned: ['sala:rug', 'bano:duck'] });
+  assert.deepEqual(p, { ...newPet({ dog: 'milo', now: at(3, 12), tzMin: TZ }), needs: ARRIVAL_NEEDS, owned: ['sala:rug', 'bano:duck'] });
   assert.equal(p.hearts, 0);
   assert.deepEqual(old.owned, ['sala:rug', 'bano:duck'], 'the old state is untouched');
   assert.deepEqual(adopt({ ...old, owned: 'junk' }, 'lula', 1, opts).owned, []);
