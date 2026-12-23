@@ -285,6 +285,9 @@ const DIORAMA = {
   snow: { sky: '#a8d8ff', ground: '#eef6ff', road: '#8fb6da', tree: '#3f8f86' },
   candy: { sky: '#ffc4ea', ground: '#ff9fd0', road: '#8a5138', tree: '#ff4fa3' },
   stars: { sky: '#120a3a', ground: '#1c1150', road: 'rainbow', tree: '#ffd23f', night: true },
+  desert: { sky: '#8fd4f4', ground: '#f0c070', road: '#a8603c', tree: '#3f9a50' },
+  lava: { sky: '#3a1238', ground: '#4a3040', road: '#8a7a94', tree: '#ff7a1f', night: true },
+  reef: { sky: '#1690cc', ground: '#4fc4d8', road: '#f4e6b4', tree: '#ff6fa8' },
 };
 
 function paintTrackArt(g, def, w, h) {
@@ -328,15 +331,18 @@ function paintTrackArt(g, def, w, h) {
   g.restore();
 }
 
-// A card for a track: its map, its name and the best time of the mode in force.
+// A card for a track: its map on the left; its name and the best time of the mode in force on the right.
 function trackCard(ctx, b, def, { on, name, best }) {
   baker.draw(ctx, `tcard:${def.id}`, b.x, b.y, b.w, b.h, (g) => {
     drawPanel(g, 0, 0, b.w, b.h, { top: '#ffffff', bottom: '#eadcff' });
-    g.translate(8, 8);
-    paintTrackArt(g, def, b.w - 16, b.h - 54);
+    g.translate(6, 6);
+    paintTrackArt(g, def, 132, b.h - 12);
   }, 22);
-  fitLabel(ctx, name, b.x + (best ? 84 : b.w / 2), b.y + b.h - 22, 27, INK, { maxWidth: best ? 140 : b.w - 20, weight: 900, font: DISPLAY_FONT });
-  if (best) fitLabel(ctx, `★ ${formatTime(best)}`, b.x + b.w - 58, b.y + b.h - 22, 18, '#8a3f00', { maxWidth: 100, weight: 800 });
+  const x = b.x + 206;
+  const words = name.length > 9 && name.includes(' ') ? [name.slice(0, name.lastIndexOf(' ')), name.slice(name.lastIndexOf(' ') + 1)] : [name];
+  const mid = b.y + b.h / 2 - (best ? 12 : 0);
+  words.forEach((word, i) => fitLabel(ctx, word, x, mid + (i - (words.length - 1) / 2) * 25, words.length > 1 ? 22 : 25, INK, { maxWidth: 118, weight: 900, font: DISPLAY_FONT }));
+  if (best) fitLabel(ctx, `★ ${formatTime(best)}`, x, b.y + b.h - 18, 17, '#8a3f00', { maxWidth: 116, weight: 800 });
   selectFrame(ctx, b, on);
 }
 

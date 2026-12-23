@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BAND, CARDS, STEPS, boxesOf, hitSelect, moveCard } from '../src/game/kart-racer/select.js';
+import { BAND, CARS, COURSES, STEPS, boxesOf, hitSelect, moveCard } from '../src/game/kart-racer/select.js';
 import { vehicles } from '../src/game/kart-racer/vehicles.js';
 import { TRACKS } from '../src/game/kart-racer/tracks.js';
 import { readMenu } from '../src/game/kart-racer/input.js';
@@ -9,8 +9,8 @@ const middle = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 test('the choices come one at a time: driver, car, track', () => {
   assert.deepEqual(STEPS, ['racer', 'vehicle', 'track']);
-  assert.equal(vehicles.list().length, CARDS);
-  assert.equal(TRACKS.length, CARDS);
+  assert.equal(vehicles.list().length, CARS);
+  assert.equal(TRACKS.length, COURSES);
   assert.equal(boxesOf('racer').cards, null, 'the shared picker shows the driver');
   assert.equal(boxesOf('vehicle').mode, null);
   assert.ok(boxesOf('track').mode);
@@ -31,13 +31,9 @@ test('every box is on the canvas, none covers another and the taps find them', (
   assert.equal(hitSelect('racer', middle(boxesOf('track').next)), null, 'a hidden button answers nothing');
 });
 
-test('the arrows go through the six cards', () => {
-  assert.equal(moveCard(0, 'arrowright'), 1);
-  assert.equal(moveCard(0, 'arrowleft'), 5);
-  assert.equal(moveCard(5, 'arrowright'), 0);
-  assert.equal(moveCard(1, 'arrowdown'), 4);
-  assert.equal(moveCard(4, 'arrowup'), 1);
-  assert.equal(moveCard(2, 'm'), 2);
+test('the arrows go through the cards and wrap in both grids', () => {
+  for (const [from, key, count, to] of [[0, 'arrowright', 6, 1], [0, 'arrowleft', 6, 5], [5, 'arrowright', 6, 0], [1, 'arrowdown', 6, 4], [4, 'arrowup', 6, 1], [2, 'm', 6, 2],
+    [0, 'arrowleft', 9, 8], [1, 'arrowdown', 9, 4], [7, 'arrowdown', 9, 1], [1, 'arrowup', 9, 7]]) assert.equal(moveCard(from, key, count), to, `${from} ${key} of ${count}`);
 });
 
 test('B on a gamepad goes one step back', () => {

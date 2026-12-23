@@ -353,7 +353,7 @@ const store = (value) => {
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), data };
 };
 const best = (raceTimes = {}, trial = {}) => {
-  const none = Object.fromEntries(['meadow', 'beach', 'night', 'snow', 'candy', 'rainbow'].map((id) => [id, null]));
+  const none = Object.fromEntries(['meadow', 'beach', 'night', 'snow', 'candy', 'rainbow', 'desert', 'volcano', 'reef'].map((id) => [id, null]));
   return { race: { ...none, ...raceTimes }, trial: { ...none, ...trial } };
 };
 const NONE = best();

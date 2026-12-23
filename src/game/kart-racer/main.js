@@ -166,7 +166,7 @@ async function start() {
     else if (STEPS[selectStep] === 'racer') {
       if (k === 'arrowleft') state = choose(state, { racerId: cycle(ids.racer, state.racerId, -1) });
       else if (k === 'arrowright') state = choose(state, { racerId: cycle(ids.racer, state.racerId, 1) });
-    } else if (k === 'm') { if (STEPS[selectStep] === 'track') state = choose(state, { mode: cycle(MODES, state.mode, 1) }); } else setCard(moveCard(cardNow(), k));
+    } else if (k === 'm') { if (STEPS[selectStep] === 'track') state = choose(state, { mode: cycle(MODES, state.mode, 1) }); } else setCard(moveCard(cardNow(), k, STEPS[selectStep] === 'vehicle' ? ids.vehicle.length : ids.track.length));
   };
 
   window.addEventListener('keydown', (e) => {

@@ -93,6 +93,35 @@ const defs = [
     look: { sky: 0x120a3a, fog: 0x2a1a6a, ground: 0x1a1048, road: 0xff8ad0, curbA: 0xffd23f, curbB: 0xffffff, sun: 0xd8ccff, ambient: 0x8a7ae0 },
     scenery: 'stars',
   },
+  {
+    id: 'desert',
+    name: { es: 'Desierto', en: 'Desert' },
+    control: [[0, -90], [70, -100], [130, -70], [140, -10], [95, 25], [110, 80], [55, 110], [0, 80], [-40, 110], [-100, 90], [-125, 30], [-80, -5], [-115, -55], [-60, -85]],
+    width: 24,
+    pads: [{ at: 0.2, lat: 0 }, { at: 0.5, lat: 4 }, { at: 0.5, lat: -4 }],
+    look: { sky: 0x7cc8f0, fog: 0xffe6bc, ground: 0xf0c070, road: 0xb06a44, curbA: 0xe8502e, curbB: 0xffffff, sun: 0xfff0c8, ambient: 0xe8b878 },
+    scenery: 'desert',
+  },
+  {
+    id: 'volcano',
+    name: { es: 'Volcán', en: 'Volcano' },
+    control: [[0, -70], [60, -85], [105, -50], [70, -10], [105, 35], [75, 85], [20, 70], [10, 20], [-35, 25], [-40, 80], [-95, 75], [-110, 15], [-65, -20], [-95, -70], [-45, -85]],
+    width: 19,
+    pads: [{ at: 0.12, lat: 0 }, { at: 0.46, lat: -3 }, { at: 0.8, lat: 3 }],
+    look: { sky: 0x2a0f2e, fog: 0x4a1a34, ground: 0x3a2836, road: 0x56485e, curbA: 0xff7a1f, curbB: 0xffe14a, sun: 0xffb890, ambient: 0xb06a80 },
+    scenery: 'lava',
+  },
+  {
+    id: 'reef',
+    name: { es: 'Fondo del mar', en: 'Under the sea' },
+    control: [[0, -76], [52, -90], [114, -71], [119, -14], [67, 0], [62, 48], [108, 86], [57, 119], [0, 90], [-24, 43], [-71, 57], [-114, 19], [-86, -28], [-114, -71], [-57, -90]],
+    width: 21,
+    grip: 0.93,
+    charge: 1.25,
+    pads: [{ at: 0.26, lat: 3 }, { at: 0.55, lat: 0 }, { at: 0.82, lat: -3 }],
+    look: { sky: 0x1690cc, fog: 0x3cbcd8, ground: 0xe8dcae, road: 0x5a86b0, curbA: 0xff6fa8, curbB: 0xffffff, sun: 0xe0fbff, ambient: 0x7ad0e0 },
+    scenery: 'reef',
+  },
 ];
 
 export const TRACKS = defs.map((d) => {

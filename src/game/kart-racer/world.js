@@ -7,7 +7,7 @@ import { createParticles, driftSparkColor } from './effects.js';
 import { driverCanvas, driverKey, DRIVER_PAWS } from './drivers.js';
 import { buildScenery, HORIZON } from './scenery.js';
 import { createGarage, createKit, blob, limb, ring } from './vehicle-models.js';
-import { toTexture, roadCanvas, grassCanvas, sandCanvas, seaCanvas, glintCanvas, kerbCanvas, checkerCanvas, dotCanvas, boxCanvas, skyCanvas, snowCanvas, rainbowCanvas, padCanvas } from './textures.js';
+import { toTexture, roadCanvas, grassCanvas, sandCanvas, seaCanvas, glintCanvas, kerbCanvas, checkerCanvas, dotCanvas, boxCanvas, skyCanvas, snowCanvas, lavaCanvas, rainbowCanvas, padCanvas } from './textures.js';
 
 const hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -68,15 +68,18 @@ function lawn(T, map) {
   return mesh;
 }
 
-// The colours of the ground, the road and the light of each kind of scenery. `ground`: grass colour, or null when the
+// The colours of the ground, the road and the light of each kind of scenery. `ground`: its colour (grass unless `surface` paints another), or null when the
 // kind has its own (the sea) or none (space). `edge`: the band beside the kerbs, or a pair of neon lines.
 const THEMES = {
   trees: { ground: 0x66c24e, road: 0x6a6a80, edge: 0x4b9e3c, fog: [110, 390], hemi: [0xd4ecff, 0x78a860, 1.35], sun: [0xfff2d6, 2.2], shine: 0.75 },
   palms: { ground: null, road: 0xc9a873, sand: true, edge: 0xd9b877, fog: [110, 390], hemi: [0xd4ecff, 0xd8b478, 1.35], sun: [0xffedc8, 2.2], shine: 0.75 },
   lamps: { ground: 0x2c6a66, road: 0x4c4a74, line: '#cfd4ff', edge: [0x45e6ff, 0xff5fc8], fog: [60, 270], hemi: [0x93a4ff, 0x5a3c8a, 1.75], sun: [0xb8c4ff, 1.25], shine: 1.3, dark: true },
-  snow: { ground: 0xf4f9ff, road: 0x86abcc, edge: 0xffffff, fog: [90, 340], hemi: [0xdcecff, 0xa8c4e8, 1.2], sun: [0xfff4e6, 1.7], shine: 0.9 },
+  snow: { ground: 0xf4f9ff, surface: snowCanvas, road: 0x86abcc, edge: 0xffffff, fog: [90, 340], hemi: [0xdcecff, 0xa8c4e8, 1.2], sun: [0xfff4e6, 1.7], shine: 0.9 },
   candy: { ground: 0xf79ccb, road: 0x8a5a48, line: '#fff0fa', edge: 0xfff2dc, fog: [110, 390], hemi: [0xffe4f6, 0xe89ac8, 1.3], sun: [0xfff0dc, 1.9], shine: 0.75 },
   stars: { ground: null, road: 'rainbow', edge: [0xffe14a, 0x6ff0ff], fog: [140, 460], hemi: [0xb8a8ff, 0x7a4ac8, 1.9], sun: [0xf0e6ff, 1.6], shine: 1.3, dark: true },
+  desert: { ground: 0xf0c274, surface: sandCanvas, road: 0xa8684a, edge: 0xd9a05c, fog: [120, 400], hemi: [0xfff0d4, 0xe0a868, 1.3], sun: [0xffe8bc, 2.3], shine: 0.75 },
+  lava: { ground: 0x43303f, surface: lavaCanvas, road: 0x7a6a88, line: '#ffd8a0', edge: [0xff8a2a, 0xffe14a], fog: [80, 330], hemi: [0xffb8a0, 0xa04a50, 1.7], sun: [0xffc8a0, 1.5], shine: 1.2, dark: true },
+  reef: { ground: 0xeadfae, surface: sandCanvas, road: 0x5f8cb4, line: '#f4fffb', edge: 0xbfe0c8, fog: [55, 290], hemi: [0xe0fbff, 0x9ac0b8, 1.9], sun: [0xfff8e8, 1.9], shine: 0.9 },
 };
 
 // The ground, road and start line of one track.
@@ -119,7 +122,7 @@ function buildTrack(T, def, doc) {
       glints.material.opacity = 0.6 + Math.sin(time * 1.7) * 0.18;
     };
   } else if (theme.ground !== null) {
-    group.add(lawn(T, tex((def.scenery === 'snow' ? snowCanvas : grassCanvas)(doc, { base: theme.ground }))));
+    group.add(lawn(T, tex((theme.surface ?? grassCanvas)(doc, { base: theme.ground }))));
   } else {
     // space: a glassy shoulder is all there is beside the road
     for (const side of [-1, 1]) {

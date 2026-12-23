@@ -96,7 +96,7 @@ Spanish page and an English page under `en/`.
 ### Dream Karts (`src/game/kart-racer/`)
 
 A three-lap kart race against three rivals (or a solo time trial) driven by the three pets Barbie, Lula and Milo, and
-six vehicle types, on six tracks (Meadow, Beach, Night, Snow, Candy, Rainbow). Two small factories keep what is chosen apart from how it is built:
+six vehicle types, on nine tracks (Meadow, Beach, Night, Snow, Candy, Rainbow, Desert, Volcano, Under the sea). Two small factories keep what is chosen apart from how it is built:
 
 - `vehicles.js`: `createVehicleFactory()` registers vehicles made with `vehicleBuilder(id)` (kart, bike, float, buggy, unicorn, rocket, each
   with `topSpeed`, `accel`, `grip`, `weight` and an optional `offroad`); `create(id)` returns a fresh instance, so a boost never edits the type.

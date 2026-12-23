@@ -25,6 +25,8 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 
 - [x] T9 (L19) Kart Racer chooses one thing at a time (`select.js`): driver on the shared picker, car, track. Route: inline
 
+- [x] T10 (L21) Kart Racer: Desert, Volcano and Under the sea, and nine track cards. Route: inline
+
 ## Log
 
 - L1 (request, verbatim): "Ella es Barbie mejoremos lo hablado en emgram, mejorar su design más realista 2d/3d. Genera los modelos primero" (nine photos)
@@ -65,3 +67,7 @@ Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and 
 - L20 (evidence): 1051 tests. Chrome at 1200x800 and 844x390, es and en: the three steps with taps and keys, back, Escape, the step bar, the mode
   and the race that starts. Changed keys: arrows move in the step, Enter goes on, Escape goes back; T is gone and M works on the track step.
   Gamepad: B goes back (unit test only).
+- L21 (request, verbatim): "Bien, agrega 3 pistas más a es juego" (Kart Racer).
+- L22 (evidence): RED first in the track, select and best-time tests; then 1057 tests, with a bot that finishes the three laps of each new track in every
+  vehicle. Chrome at 1200x800: the three new tracks at 55-57, 57 and 50 frames a second (Meadow 50 in the same run), no page errors. Only the first
+  half minute of each was seen. Saved best times keep working. Not checked: a real phone.

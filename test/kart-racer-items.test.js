@@ -100,7 +100,7 @@ test('paint: covers only the karts ahead, and a painted rival sways', () => {
 });
 
 test('winged shell: passes everybody, spins the leader and whoever is next to it, on every track', () => {
-  for (const trackId of ['meadow', 'beach', 'night', 'snow', 'candy', 'rainbow']) {
+  for (const trackId of ['meadow', 'beach', 'night', 'snow', 'candy', 'rainbow', 'desert', 'volcano', 'reef']) {
     let s = give(race({ trackId, rivals: [110, 300, 303] }), 'winged');
     s.race.karts.slice(1).forEach((k) => { k.skill = 0.001; });
     s = use(s);

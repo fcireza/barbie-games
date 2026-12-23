@@ -99,9 +99,9 @@ export const grassCanvas = (doc, { base }) => paint(doc, 512, 512, (g, w, h) => 
 });
 
 // Sand: grain and wind ripples.
-export const sandCanvas = (doc) => paint(doc, 512, 512, (g, w, h) => {
+export const sandCanvas = (doc, { base = 0xf2d999 } = {}) => paint(doc, 512, 512, (g, w, h) => {
   const rand = seeded(41);
-  g.fillStyle = '#f2d999';
+  g.fillStyle = css(base);
   g.fillRect(0, 0, w, h);
   speckle(g, w, h, rand, 4200, ['rgba(255,252,230,0.6)', 'rgba(180,135,70,0.28)', 'rgba(255,190,120,0.25)'], 2.6);
   g.lineWidth = 5;
@@ -364,6 +364,30 @@ export const snowCanvas = (doc, { base }) => paint(doc, 512, 512, (g, w, h) => {
   }
   g.fillStyle = '#ffffff';
   for (let i = 0; i < 160; i += 1) g.fillRect(rand() * w, rand() * h, 2, 2);
+});
+
+// Cooled lava: dark plates with glowing cracks between them.
+export const lavaCanvas = (doc, { base }) => paint(doc, 512, 512, (g, w, h) => {
+  const rand = seeded(83);
+  g.fillStyle = css(base);
+  g.fillRect(0, 0, w, h);
+  speckle(g, w, h, rand, 2600, ['rgba(255,190,190,0.07)', 'rgba(0,0,0,0.22)', 'rgba(150,90,120,0.16)'], 4);
+  const cell = w / 4;
+  const at = (i, j) => { // the corner (i, j) of the plates, the same across the seams
+    const r = seeded(((i + 4) % 4) * 17 + ((j + 4) % 4) * 71);
+    return [i * cell + (r() - 0.5) * cell * 0.6, j * cell + (r() - 0.5) * cell * 0.6];
+  };
+  g.lineCap = 'round';
+  for (const [color, width] of [['rgba(255,80,20,0.28)', 17], ['#e8481a', 6], ['#ffd05a', 2]]) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.beginPath();
+    for (let i = -1; i <= 4; i += 1) for (let j = -1; j <= 4; j += 1) {
+      if ((i + 4) % 4 !== 1 || (j + 4) % 4 !== 2) { g.moveTo(...at(i, j)); g.lineTo(...at(i + 1, j)); }
+      if ((i + 4) % 4 !== 3 || (j + 4) % 4 !== 0) { g.moveTo(...at(i, j)); g.lineTo(...at(i, j + 1)); }
+    }
+    g.stroke();
+  }
 });
 
 // Seven stripes across the road with a glitter of small stars.

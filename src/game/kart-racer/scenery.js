@@ -330,6 +330,162 @@ const MODELS = {
     for (const [y, w] of [[0.35, 0.1], [-0.1, 0.16], [-0.5, 0.08]]) k.add(ring(Math.sqrt(1 - y * y) * 0.985, w * 0.35, 36, 6), band, [0, y, 0], [0, 0, 0], [1, 2.2, 1]);
     if (hoop) for (const [r, c] of [[1.45, hoop], [1.65, 0xffffff], [1.82, hoop]]) k.add(ring(r, 0.07, 48, 5), c, [0, 0, 0], [0.4, 0, 0.25], [1, 0.3, 1]);
   },
+  cactus(k) {
+    k.add(limb([0, 0, 0], [0, 4.6, 0], 0.62, 0.55, 9), 0x3f9a50);
+    k.add(blob(0.56, 0.5, 0.56, 1, 9, 6), 0x55b45e, [0, 4.6, 0]);
+    for (const [s, y, up] of [[-1, 1.7, 1.9], [1, 2.4, 1.6]]) {
+      k.add(limb([0, y, 0], [s * 1.35, y + 0.25, 0], 0.36, 0.38, 8), 0x3f9a50);
+      k.add(limb([s * 1.35, y + 0.2, 0], [s * 1.4, y + up, 0], 0.38, 0.32, 8), 0x4aa858);
+      k.add(blob(0.33, 0.3, 0.33, 1, 8, 5), 0x55b45e, [s * 1.4, y + up, 0]);
+    }
+    for (const [x, y, z] of [[0, 5.1, 0], [-1.4, 3.9, 0], [0.3, 4.2, 0.5]]) k.add(blob(0.24, 0.2, 0.24, 1, 7, 5), 0xff6fa8, [x, y, z]);
+  },
+  mesa(k) {
+    [[7, 0, 3, 0xc8663e], [6.4, 3, 5, 0xe08a52], [5.9, 5, 7.6, 0xc8663e], [5.3, 7.6, 9.4, 0xeaa468], [4.9, 9.4, 11, 0xd0734a]].forEach(([r, y0, y1, c]) => k.add(limb([0, y0, 0], [0, y1, 0], r, r * 0.93, 11), c));
+    k.add(blob(3.4, 2.2, 3, 0.5, 10, 7), 0xd98452, [7, 0.4, 2]);
+  },
+  pyramid(k) {
+    k.add(limb([0, 0, 0], [0, 12, 0], 11, 0.05, 4), 0xf0c878);
+    k.add(limb([0, 9.4, 0], [0, 12.1, 0], 2.45, 0.05, 4), 0xffe9a8);
+    for (const y of [2.4, 4.8, 7.2]) k.add(limb([0, y, 0], [0, y + 0.16, 0], 11 * (1 - y / 12) + 0.14, 11 * (1 - y / 12), 4), 0xd8a452);
+  },
+  tent(k, [a, b]) {
+    for (let i = 0; i < 12; i += 1) {
+      const p = (i / 12) * TAU;
+      const q = ((i + 1) / 12) * TAU;
+      const c = i % 2 ? a : b;
+      k.add(tri([0, 5, 0], [Math.cos(q) * 3.1, 2.3, Math.sin(q) * 3.1], [Math.cos(p) * 3.1, 2.3, Math.sin(p) * 3.1]), c);
+      k.add(limb([Math.cos((p + q) / 2) * 2.75, 0, Math.sin((p + q) / 2) * 2.75], [Math.cos((p + q) / 2) * 2.75, 2.4, Math.sin((p + q) / 2) * 2.75], 0.76, 0.76, 6), c);
+    }
+    k.add(blob(0.8, 1.25, 0.2, 0.5, 9, 6), 0x5a3a5a, [0, 1, 3.42]);
+    k.add(blob(0.3, 0.3, 0.3, 1, 8, 6), 0xffd23f, [0, 5.15, 0]);
+  },
+  camel(k) { // it looks along +x
+    const fur = 0xd9a05c;
+    for (const x of [-1.1, 1.1]) for (const z of [-0.42, 0.42]) {
+      k.add(limb([x, 0, z], [x, 2, z], 0.17, 0.25, 7), fur);
+      k.add(blob(0.27, 0.13, 0.22, 1, 7, 4), 0x8a5a34, [x + 0.06, 0.1, z]);
+    }
+    k.add(blob(1.75, 0.85, 0.78, 1, 14, 9), fur, [0, 2.4, 0]);
+    for (const x of [-0.65, 0.65]) k.add(blob(0.62, 0.72, 0.52, 1, 10, 7), 0xc88a48, [x, 3.15, 0]);
+    k.add(blob(0.36, 0.62, 0.86, 0.6, 9, 6), 0xff4f8a, [0, 2.75, 0]);
+    k.add(limb([1.4, 2.5, 0], [2.4, 4.2, 0], 0.4, 0.28, 8), fur);
+    k.add(blob(0.62, 0.4, 0.38, 1, 10, 7), fur, [2.75, 4.4, 0]);
+    k.add(blob(0.3, 0.26, 0.3, 1, 8, 6), 0xf0cf98, [3.2, 4.28, 0]);
+    for (const s of [-1, 1]) {
+      k.add(blob(0.09, 0.11, 0.05, 1, 6, 5), 0x2b1b25, [2.86, 4.56, s * 0.34]);
+      k.add(blob(0.1, 0.2, 0.08, 1, 6, 5), 0xc88a48, [2.4, 4.8, s * 0.24]);
+    }
+    k.add(limb([-1.65, 2.6, 0], [-2.1, 1.7, 0], 0.09, 0.05, 5), fur);
+  },
+  pool(k, [rim, water]) {
+    k.add(blob(4.2, 0.32, 3.3, 1, 20, 6), rim, [0, 0, 0]);
+    k.add(blob(3.6, 0.36, 2.75, 1, 20, 6), water, [0, 0.04, 0]);
+  },
+  spire(k) {
+    for (const [x, z, h, r, c] of [[0, 0, 5.4, 1.1, 0x5c4458], [1.1, 0.5, 3.4, 0.8, 0x74566c], [-1, 0.4, 2.7, 0.75, 0x4c384a], [0.2, -1, 2.2, 0.7, 0x74566c]]) k.add(limb([x, 0, z], [x * 1.3, h, z * 1.3], r, 0.08, 6), c);
+  },
+  volcano(k) {
+    k.add(limb([0, 0, 0], [0, 0.55, 0], 1.45, 0.86, 18), 0x4e3448);
+    k.add(limb([0, 0.55, 0], [0, 1, 0], 0.86, 0.4, 18), 0x6a4458);
+    k.add(limb([0, 0.98, 0], [0, 1.03, 0], 0.43, 0.4, 18), 0x7a5266);
+    k.add(blob(0.34, 0.06, 0.34, 1, 14, 6), 0xffc83a, [0, 1.03, 0]);
+    for (const [a, end] of [[-1.9, 0.3], [-1.2, 0.05], [-2.6, 0.5], [0.4, 0.2], [2.2, 0.15]]) {
+      let prev = null;
+      for (let i = 0; i <= 5; i += 1) {
+        const y = 1.02 - (1.02 - end) * (i / 5);
+        const r = (y > 0.55 ? 0.4 + ((1 - y) / 0.45) * 0.46 : 0.86 + ((0.55 - y) / 0.55) * 0.59) + 0.01;
+        const t = a + Math.sin(i * 1.7) * 0.07;
+        const p = [Math.cos(t) * r, y, Math.sin(t) * r];
+        if (prev) k.add(limb(prev, p, 0.065, 0.06, 6), i % 2 ? 0xff6a1f : 0xffa02e);
+        prev = p;
+      }
+    }
+  },
+  dragon(k, [skin, belly]) { // a round little one, sitting
+    k.add(blob(0.95, 1.05, 0.9, 1, 14, 10), skin, [0, 1.05, 0]);
+    k.add(blob(0.66, 0.8, 0.4, 1, 12, 8), belly, [0, 0.95, 0.6]);
+    k.add(blob(0.88, 0.78, 0.8, 1, 14, 10), skin, [0, 2.55, 0.1]);
+    k.add(blob(0.5, 0.34, 0.42, 1, 10, 7), belly, [0, 2.32, 0.74]);
+    for (const s of [-1, 1]) {
+      k.add(blob(0.17, 0.22, 0.09, 1, 8, 6), 0x231528, [s * 0.36, 2.75, 0.8]);
+      k.add(blob(0.06, 0.07, 0.04, 1, 6, 4), 0xffffff, [s * 0.32, 2.83, 0.89]);
+      k.add(limb([s * 0.4, 3.1, -0.05], [s * 0.62, 3.75, -0.2], 0.17, 0.03, 7), 0xffe9a8);
+      k.add(blob(0.36, 0.22, 0.5, 1, 9, 6), skin, [s * 0.6, 0.2, 0.62]);
+      k.add(limb([s * 0.75, 1.5, 0.3], [s * 1, 1, 0.75], 0.2, 0.15, 7), skin);
+      for (const [a, b, c] of [[[0.5, 1.7, -0.5], [1.7, 3, -0.7], [2.2, 1.9, -0.7]], [[0.5, 1.7, -0.5], [2.2, 1.9, -0.7], [1.4, 1.2, -0.6]]]) {
+        const m = (p) => [p[0] * s, p[1], p[2]];
+        k.add(tri(m(a), m(b), m(c)), belly);
+        k.add(tri(m(a), m(c), m(b)), belly);
+      }
+    }
+    for (let i = 0; i < 4; i += 1) k.add(limb([0, 3.2 - i * 0.62, -0.62 - (i % 3) * 0.1], [0, 3.55 - i * 0.62, -1.05], 0.19, 0.02, 5), 0xffe9a8);
+    k.add(limb([0, 0.5, -0.7], [0.9, 0.3, -1.6], 0.36, 0.2, 8), skin);
+    k.add(limb([0.9, 0.3, -1.6], [1.7, 0.7, -1.5], 0.2, 0.06, 8), skin);
+  },
+  coral(k) { // takes the instance colour
+    const grow = (x, y, z, a, tilt, len, r, left) => {
+      const p = [x + Math.cos(a) * Math.sin(tilt) * len, y + Math.cos(tilt) * len, z + Math.sin(a) * Math.sin(tilt) * len];
+      k.add(limb([x, y, z], p, r, r * 0.75, 5, false), 0xffffff);
+      if (!left) { k.add(blob(r * 1.15, r * 1.15, r * 1.15, 1, 6, 4), 0xffffff, p); return; }
+      for (const d of [-1, 1]) grow(...p, a + d * 1.1 + left, Math.min(1.1, tilt * 0.6 + 0.5), len * 0.72, r * 0.72, left - 1);
+    };
+    for (let i = 0; i < 3; i += 1) grow(0, 0, 0, i * 2.1, 0.45, 1.5, 0.3, 2);
+  },
+  sponge(k) { // tubes; takes the instance colour
+    for (const [x, z, h, r] of [[0, 0, 3.2, 0.55], [0.95, 0.3, 2.2, 0.5], [-0.85, 0.4, 2.6, 0.45], [0.1, -0.9, 1.7, 0.5]]) {
+      k.add(limb([x, 0, z], [x * 1.25, h, z * 1.25], r * 0.75, r, 10), 0xffffff);
+      k.add(ring(r * 0.86, r * 0.24, 12, 6), 0xffffff, [x * 1.25, h, z * 1.25]);
+      k.add(blob(r * 0.72, 0.06, r * 0.72, 1, 10, 4), 0x5a3a6a, [x * 1.25, h + 0.02, z * 1.25]);
+    }
+  },
+  kelp(k) {
+    for (const [x, z, h, s] of [[0, 0, 9, 0], [0.8, 0.4, 7, 1.6], [-0.7, 0.5, 6, 3.1]]) {
+      const at = (i) => [x + Math.sin(i * 0.75 + s) * 0.42, (i / 9) * h, z + Math.cos(i * 0.6 + s) * 0.25];
+      for (let i = 0; i < 9; i += 1) {
+        k.add(limb(at(i), at(i + 1), 0.13, 0.11, 4, false), 0x2f9a6a);
+        const p = at(i + 1);
+        const d = i % 2 ? 1 : -1;
+        k.add(blob(0.72, 0.2, 0.1, 1, 6, 3), i % 3 ? 0x3fb878 : 0x7ad06a, [p[0] + d * 0.6, p[1] + 0.12, p[2]], [0, 0, d * 0.5]);
+      }
+    }
+  },
+  fish(k) { // it swims along +x; body and fins take the instance colour
+    k.add(blob(0.95, 0.62, 0.34, 1, 14, 9), 0xffffff);
+    for (const x of [-0.25, 0.3]) k.add(blob(0.1, 0.6 - Math.abs(x) * 0.25, 0.35, 1, 8, 8), 0xfff6e0, [x, 0, 0]);
+    for (const [a, b, c] of [[[-0.8, 0, 0], [-1.6, 0.62, 0], [-1.35, 0, 0]], [[-0.8, 0, 0], [-1.35, 0, 0], [-1.6, -0.62, 0]], [[0.25, 0.5, 0], [-0.5, 0.98, 0], [-0.55, 0.42, 0]], [[0.1, -0.5, 0], [-0.5, -0.42, 0], [-0.45, -0.86, 0]]]) {
+      k.add(tri(a, b, c), 0xffffff);
+      k.add(tri(a, c, b), 0xffffff);
+    }
+    for (const s of [-1, 1]) {
+      k.add(blob(0.15, 0.17, 0.06, 1, 8, 6), 0xffffff, [0.55, 0.14, s * 0.27]);
+      k.add(blob(0.08, 0.1, 0.05, 1, 7, 5), 0x1b1630, [0.59, 0.14, s * 0.32]);
+    }
+  },
+  jelly(k, [cap, frill]) {
+    k.add(blob(1.3, 1.05, 1.3, 1, 18, 10), cap, [0, 0.2, 0]);
+    k.add(ring(1.2, 0.17, 24, 6), frill, [0, 0, 0]);
+    for (const s of [-1, 1]) k.add(blob(0.13, 0.17, 0.07, 1, 7, 5), 0x3a1b4a, [s * 0.36, 0.35, 1.22]);
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * TAU;
+      const at = (t) => [Math.cos(a) * 0.8 + Math.sin(t * 1.6 + i) * 0.16, -t * 0.62, Math.sin(a) * 0.8];
+      for (let t = 0; t < 4; t += 1) k.add(limb(at(t), at(t + 1), 0.09, 0.07, 5, false), i % 2 ? cap : frill);
+    }
+  },
+  clam(k) {
+    for (const [tilt, y] of [[0, 0.25], [-0.95, 0.85]]) for (let i = -3; i <= 3; i += 1) {
+      const a = Math.PI / 2 + i * 0.36;
+      k.add(limb([0, y, -1.1], [Math.cos(a) * 2.2, y + (tilt ? 1.75 : 0.12), -1.1 + Math.sin(a) * (tilt ? 1.5 : 2.4)], 0.2, 0.48, 7), i % 2 ? 0xffc4dc : 0xff9ac4);
+    }
+    k.add(blob(0.62, 0.62, 0.62, 1, 14, 10), 0xfffaf4, [0, 1.05, 0.25]);
+  },
+  chest(k) {
+    k.add(blob(1.7, 0.85, 1.1, 0.15, 12, 8), 0x9a5a34, [0, 0.85, 0]);
+    k.add(blob(1.5, 0.3, 0.9, 0.6, 12, 6), 0xffd23f, [0, 1.75, 0]);
+    k.add(blob(1.7, 0.6, 1.1, 0.5, 12, 8), 0xb87040, [0, 2.55, -1.05], [-0.9, 0, 0]);
+    for (const x of [-1.2, 0, 1.2]) k.add(blob(0.14, 0.9, 1.16, 0.15, 6, 6), 0xffc02e, [x, 0.85, 0]);
+    for (const [x, z, c] of [[-0.8, 0.3, 0xff4f8a], [0.6, 0.4, 0x4fd0ff], [0.1, -0.2, 0x6ee07a]]) k.add(blob(0.26, 0.26, 0.26, 1, 7, 5), c, [x, 2.05, z]);
+  },
   tyres(k, color) {
     for (const x of [-0.95, 0.95]) {
       for (let i = 0; i < 3; i += 1) k.add(ring(0.6, 0.27, 12, 6), i === 1 ? color : 0x2a2738, [x, 0.3 + i * 0.52, 0]);
@@ -444,6 +600,30 @@ export const HORIZON = {
       { radius: 300, height: 22, base: 4, rough: 0.05, seed: 4.4, top: 0xff9ac8, foot: 0xffd6ea },
     ],
   },
+  desert: {
+    sky: { zenith: 0x3f9ce0, mid: 0x9ad8f4, horizon: 0xffe8c4, glow: 0xffd08a },
+    ridges: [
+      { radius: 390, height: 54, base: 10, rough: 0.95, seed: 2.7, top: 0xc88a78, cap: 0xe0a88a, foot: 0xffe2bc },
+      { radius: 345, height: 34, base: 7, rough: 0.5, seed: 0.9, top: 0xd98a58, foot: 0xffdca8 },
+      { radius: 300, height: 18, base: 4, rough: 0.05, seed: 3.8, top: 0xf0b868, foot: 0xffdca0 },
+    ],
+  },
+  lava: {
+    sky: { zenith: 0x14061e, mid: 0x4a1840, horizon: 0xc04a3a, glow: 0xffa04a, stars: true },
+    ridges: [
+      { radius: 390, height: 74, base: 14, rough: 0.95, seed: 1.1, top: 0x4a2440, cap: 0xff8a3a, foot: 0xa84038 },
+      { radius: 345, height: 40, base: 7, rough: 0.8, seed: 4.6, top: 0x361a32, foot: 0x7a2c34 },
+      { radius: 300, height: 16, base: 3, rough: 0.5, seed: 2.5, top: 0x281426, foot: 0x5a2230 },
+    ],
+  },
+  reef: {
+    sky: { zenith: 0xb8f8ff, mid: 0x2aa8dc, horizon: 0x2f9fc8, glow: 0x7af0e0 },
+    ridges: [
+      { radius: 390, height: 70, base: 12, rough: 0.35, seed: 5.2, top: 0x2484b8, foot: 0x2f9fc8 },
+      { radius: 345, height: 40, base: 8, rough: 0.2, seed: 1.7, top: 0x2a98bc, foot: 0x34a8cc },
+      { radius: 300, height: 20, base: 4, rough: 0.1, seed: 3.4, top: 0x46b4c0, foot: 0x3cb0cc },
+    ],
+  },
   stars: { sky: { zenith: 0x04021a, mid: 0x120a42, horizon: 0x2c1870, glow: 0xff8ae0, stars: true }, ridges: [] },
 };
 
@@ -453,6 +633,11 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
   const snow = look.kind === 'snow';
   const candy = look.kind === 'candy';
   const space = look.kind === 'stars';
+  const desert = look.kind === 'desert';
+  const lava = look.kind === 'lava';
+  const reef = look.kind === 'reef';
+  const day = !night && !space && !lava && !reef; // an open sky, with clouds and airships
+  const swimming = []; // schools of fish that go around a point: { group, speed }
   const spinning = []; // groups that turn on their own: { group, speed }
   const horizon = HORIZON[look.kind] ?? HORIZON.trees;
   const pts = track.points;
@@ -518,8 +703,8 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
   root.add(far);
 
   const clouds = new T.Group();
-  if (!night && !space) {
-    const mat = own(new T.SpriteMaterial({ map: texture(cloudCanvas(doc)), fog: false, depthWrite: false, transparent: true, opacity: 0.95, toneMapped: false }));
+  if (day || lava) {
+    const mat = own(new T.SpriteMaterial({ ...(lava ? { color: 0x8a4a5c } : {}), map: texture(cloudCanvas(doc)), fog: false, depthWrite: false, transparent: true, opacity: 0.95, toneMapped: false }));
     const rr = rng(9);
     for (let i = 0; i < 11; i += 1) {
       const a = (i / 11) * TAU + rr() * 0.4;
@@ -686,6 +871,8 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
 
   // --- the world around the road ---
   const glows = [];
+  const floats = new T.Group(); // jellyfish and bubbles, which rise and fall
+  root.add(floats);
   if (beach) {
     const huts = [[0xff7aa8, 0x3fb8ff], [0x4fd0c8, 0xff8a3d]];
     huts.forEach((arg, n) => {
@@ -766,6 +953,88 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
     });
     solid('gumdrop', undefined, colored(scatter(130, 8.2, 44, 27, 1.3), [0xff5f8f, 0x6ee07a, 0xffd23f, 0x5fc4ff, 0xc08aff]), { cast: true });
     solid('shell', undefined, colored(scatter(500, 2.3, 26, 13), [0xffffff, 0xff5fa8, 0x3fb8ff, 0xffe14a, 0x8a5ad0]).map((it) => ({ ...it, s: it.s * 0.75, ry: it.pick * 9 })));
+  } else if (desert) {
+    const big = (name, arg, count, min, max, seed, r, s = 1) => {
+      const list = scatter(count, min, max, seed, r * s).map((it) => ({ ...it, s }));
+      list.forEach((it) => claim(it.x, it.z, r * s));
+      solid(name, arg, list, { cast: true });
+      return list;
+    };
+    big('pyramid', undefined, 3, 30, 80, 61, 9, 1.35).forEach((it) => claim(it.x, it.z, 13));
+    big('mesa', undefined, 7, 24, 80, 63, 9, 1.15);
+    const water = big('pool', [0xd8b468, 0x3fc4e0], 5, 14, 34, 65, 4.6, 1.2);
+    const shade = water.flatMap((it, n) => [0, 1, 2, 3].map((i) => ({ x: it.x + Math.cos(i * 1.7 + n) * 5.6, z: it.z + Math.sin(i * 1.7 + n) * 4.8, s: 0.75 + (i % 3) * 0.12, ry: i * 2 + n }))).filter((it) => placementsClear(pts, [it], w + 8));
+    solid('palm', undefined, shade, { cast: true });
+    [[0xff4f8a, 0xffffff], [0x37a8e8, 0xfff0c8], [0x8a5ad0, 0xffe066]].forEach((arg, n) => big('tent', arg, 3, 13, 30, 71 + n, 4));
+    big('camel', undefined, 13, 9.5, 24, 81, 2.6, 1.1);
+    const plants = scatter(95, 8.6, 62, 91, 1.5);
+    plants.forEach((it) => claim(it.x, it.z, 1.4));
+    solid('cactus', undefined, plants, { cast: true });
+    solid('rock', undefined, colored(scatter(70, 8.5, 50, 37, 1), [0xf0b080, 0xe09468, 0xffd0a0]), { cast: true });
+    instanced(model('tuft', [0xb8a04a, 0xd8c468]), leaf, scatter(800, 2.4, 36, 5));
+    solid('hill', 0xf4cc84, scatter(46, 12, 70, 27, 5).map((it) => ({ ...it, sx: 5 + it.pick * 6, sy: 0.9 + it.pick * 1.5, sz: 4 + it.pick * 3 })));
+  } else if (lava) {
+    const mountain = new T.Group();
+    mountain.position.set(-90, -4, 340); // whole in the view, behind the first ridge
+    mountain.scale.set(82, 88, 82);
+    mountain.add(new T.Mesh(model('volcano'), planetMat()));
+    far.add(mountain);
+    const pools = scatter(16, 13, 46, 61, 5);
+    pools.forEach((it) => claim(it.x, it.z, 5));
+    instanced(model('pool', [0xc8381a, 0xffa42e]), unlit, pools.map((it) => ({ ...it, s: 0.8 + it.pick * 0.5 })));
+    for (const p of pools) glows.push(p.x, 0.9, p.z);
+    [[0x7ad06a, 0xf4ffb0], [0xb87af0, 0xffe0f4], [0x4fc0e8, 0xe4fff4]].forEach((arg, n) => {
+      const list = scatter(6, 9, 17, 71 + n, 2.4).map((it) => ({ ...it, s: 1.1 }));
+      list.forEach((it) => claim(it.x, it.z, 2.4));
+      solid('dragon', arg, list, { cast: true });
+    });
+    const gems = scatter(56, 8.6, 34, 81, 1.6);
+    gems.forEach((it) => claim(it.x, it.z, 1.7));
+    instanced(model('crystal'), unlit, colored(gems, [0xffa040, 0xff6a5a, 0xffd860, 0xff8ab0]));
+    const spires = scatter(95, 9.5, 70, 91, 2.2);
+    spires.forEach((it) => claim(it.x, it.z, 2));
+    solid('spire', undefined, spires.map((it) => ({ ...it, s: it.s * (1 + it.pick) })), { cast: true });
+    solid('rock', undefined, colored(scatter(110, 8.4, 50, 37, 1), [0x7a6070, 0x947488, 0x64505e]), { cast: true });
+    instanced(model('spaceStar'), unlit, scatter(170, 5, 55, 7, 0.5).map((it) => ({ ...it, y: 1.5 + it.pick * 15, s: 0.12 + it.pick * 0.14, color: it.pick > 0.5 ? 0xffb040 : 0xff7a3a }))); // embers
+  } else if (reef) {
+    const big = (name, arg, count, min, max, seed, r, s = 1) => {
+      const list = scatter(count, min, max, seed, r * s).map((it) => ({ ...it, s }));
+      list.forEach((it) => claim(it.x, it.z, r * s));
+      solid(name, arg, list, { cast: true });
+    };
+    big('clam', undefined, 9, 9.5, 22, 61, 2.6, 1.15);
+    big('chest', undefined, 7, 9, 20, 63, 2.4, 1.1);
+    const hues = [0xff6f8f, 0xff9a4a, 0xffd04a, 0xc87af0, 0xff8ad0, 0x5ad8c0];
+    const corals = scatter(105, 8.5, 40, 71, 1.7).map((it) => ({ ...it, s: it.s * 1.3 }));
+    corals.forEach((it) => claim(it.x, it.z, 1.7));
+    solid('coral', undefined, colored(corals, hues));
+    const tubes = scatter(60, 8.5, 40, 73, 1.6);
+    tubes.forEach((it) => claim(it.x, it.z, 1.6));
+    solid('sponge', undefined, colored(tubes, [0xffb04a, 0xb88af8, 0xff7ab0, 0x6ad0f0]), { cast: true });
+    solid('kelp', undefined, scatter(70, 10, 60, 75, 1.4));
+    solid('rock', undefined, colored(scatter(70, 8.4, 50, 37, 1), [0x8ac4d8, 0xa8d8e0, 0x78a8c8]), { cast: true });
+    solid('shell', undefined, colored(scatter(320, 2.3, 24, 13), [0xff8a5a, 0xffffff, 0xffb8d8, 0xffd860]).map((it) => ({ ...it, s: it.s * 0.8, ry: it.pick * 9 })));
+    [[0xffb0dc, 0xff6fb8], [0xc4b0ff, 0x8a6af0]].forEach((arg, n) => instanced(model('jelly', arg), unlit, scatter(12, 8, 40, 81 + n, 2).map((it) => ({ ...it, y: 6 + it.pick * 9 })), { parent: floats }));
+    const bubbles = scatter(240, 3, 44, 91, 0.3).map((it) => ({ ...it, y: 0.6 + ((it.pick * 7919) % 1) * 18, s: 0.12 + it.pick * 0.3 }));
+    const film = own(new T.MeshBasicMaterial({ color: 0xe8ffff, transparent: true, opacity: 0.5, depthWrite: false }));
+    instanced(own(new T.IcosahedronGeometry(1, 1)), film, bubbles, { parent: floats });
+    const shape = model('fish');
+    const rand = rng(95);
+    scatter(11, 13, 48, 93, 4).forEach((at, n) => { // each school goes around its own point, over the road at times
+      const group = new T.Group();
+      const reach = 7 + at.pick * 7;
+      const color = [0xff8a2a, 0xffd23f, 0x4fb8ff, 0xff6fb0, 0x9a7aff, 0x5ae0a0][n % 6];
+      group.position.set(at.x, 6.5 + rand() * 7, at.z);
+      const dir = n % 2 ? 1 : -1;
+      instanced(shape, lit, Array.from({ length: 9 }, (_, i) => {
+        const a = i * 0.2 * dir + rand() * 0.12;
+        const r = reach + (rand() - 0.5) * 3;
+        // rotating the group by +y moves a point at angle a toward -a, so a fish faces that way
+        return { x: Math.cos(a) * r, y: (rand() - 0.5) * 2.2, z: Math.sin(a) * r, ry: dir > 0 ? -a + Math.PI / 2 : -a - Math.PI / 2, s: 0.75 + rand() * 0.45, color };
+      }), { parent: group });
+      root.add(group);
+      swimming.push({ group, speed: dir * (0.32 + rand() * 0.2) });
+    });
   } else {
     if (night) {
       const posts = [];
@@ -871,9 +1140,9 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
     if (!beach && !space) {
       const hills = ringPositions(22, reach + 75, 8).map((p) => ({ x: cx + p.x, z: cz + p.z, y: -1, ry: p.angle, sx: 30 + p.size * 26, sy: 6 + p.size * 11, sz: 26 + p.size * 16 }))
         .filter((h) => free(h.x, h.z, Math.max(h.sx, h.sz), CLEAR));
-      solid('hill', night ? 0x243f66 : snow ? 0xeaf4ff : candy ? 0xffa8d4 : 0x5fb254, hills);
+      solid('hill', { lamps: 0x243f66, snow: 0xeaf4ff, candy: 0xffa8d4, desert: 0xe8b068, lava: 0x36222f, reef: 0x3a9cb4 }[look.kind] ?? 0x5fb254, hills);
     }
-    if (!night && !space) {
+    if (day) {
       [[[0xff5f8f, 0xfff0d0], 0.9, 105], [[0x4fb8ff, 0xffe066], 3.6, 135]].forEach(([arg, a, d]) => {
         solid('airship', arg, [{ x: cx + Math.cos(a) * (reach + d), y: 36 + a * 3, z: cz + Math.sin(a) * (reach + d), s: 1.25 }]);
       });
@@ -903,6 +1172,8 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
       if (reduced) return;
       clouds.rotation.set(0, time * 0.008, 0);
       for (const { group, speed } of spinning) group.rotation.set(0.2, time * speed, 0.15);
+      for (const { group, speed } of swimming) group.rotation.set(0, time * speed, 0);
+      floats.position.set(0, Math.sin(time * 0.8) * 0.7, 0);
       floating.position.set(0, Math.sin(time * 1.3) * 0.22, 0);
       crowd.position.set(0, Math.max(0, Math.sin(time * 7)) * 0.08, 0);
     },
