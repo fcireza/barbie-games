@@ -25,6 +25,11 @@ async function keep(store, url, bytes) {
   await Promise.all(urls.slice(0, Math.max(0, urls.length - KEPT)).map((old) => store.delete(old)));
 }
 
+// Drops the kept copy of a file that arrived whole but did not play, so the next try asks the Archive again.
+export async function forget(url, win) {
+  await win.caches?.open(STORE).then((store) => store.delete(url)).catch(() => {});
+}
+
 // Reads a whole game file, from the browser when it is there. The Archive often cuts a transfer half way and its CORS
 // address ignores ranges, so a cut file starts again.
 export async function download(url, win, onProgress = () => {}) {

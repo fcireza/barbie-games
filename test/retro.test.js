@@ -48,6 +48,7 @@ async function run(search, { movie = async () => new Response('ROM'), touch = fa
     matchMedia: (query) => ({ matches: touch && query === '(pointer: coarse)' }),
     MutationObserver: class { constructor(fn) { out.change = fn; } observe(target) { assert.equal(target, game); } disconnect() { out.change = () => {}; } },
     location: { search, origin: 'https://site.test' },
+    setInterval: (fn) => { out.every = fn; },
     fetch: (url) => { out.asked.push(url); return movie(url); },
     File,
     parent: { postMessage: (data, origin) => {
@@ -67,7 +68,8 @@ async function run(search, { movie = async () => new Response('ROM'), touch = fa
 }
 
 test('the console page hands the cartridge to EmulatorJS and reports when the game starts', async () => {
-  const { win, asked, script, sent } = await run('?game=barbie_groovy-games&lang=es');
+  const page = await run('?game=barbie_groovy-games&lang=es');
+  const { win, asked, script, sent } = page;
   for (const url of ['https://site.test/emulatorjs/1.0.0/cores/mgba-wasm.data', 'https://site.test/emulatorjs/1.0.0/emulator.min.js', cartridge('barbie_groovy-games').url]) assert.equal(asked.filter((u) => u === url).length, 1, url);
   assert.equal(script.src, 'https://site.test/emulatorjs/1.0.0/loader.js');
   assert.equal(win.EJS_core, 'mgba');
@@ -76,8 +78,12 @@ test('the console page hands the cartridge to EmulatorJS and reports when the ga
   assert.equal(await win.EJS_gameUrl.text(), 'ROM');
   assert.equal(win.EJS_language, 'es-ES');
   assert.deepEqual(sent, []);
+  let saves = 0;
+  win.EJS_emulator = { gameManager: { saveSaveFiles: () => { saves += 1; } } };
   win.EJS_onGameStart();
   assert.deepEqual(sent, [['player:ready', 'https://site.test']]);
+  page.every();
+  assert.equal(saves, 1, 'the battery save is written while playing, not only on exit');
 });
 
 test('the console page reports a failure when the game is not listed, its cartridge does not arrive or the emulator is missing', async () => {

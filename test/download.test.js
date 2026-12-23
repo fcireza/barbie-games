@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEPT, download } from '../src/assets/download.js';
+import { KEPT, download, forget } from '../src/assets/download.js';
 
 // A browser cache that keeps what it is given; `full` refuses everything, as a full disk does.
 function cacheStorage({ full = false } = {}) {
@@ -61,4 +61,16 @@ test('the progress goes up in whole percents, and says nothing when the size is 
   await download('a', { fetch: async () => new Response(chunks(), { headers: { 'content-length': '8' } }) }, (n) => seen.push(n));
   assert.deepEqual(seen, [25, 50, 75, 100]);
   await download('a', { fetch: async () => new Response(chunks()) }, () => assert.fail('unknown size'));
+});
+
+test('a file that did not play is forgotten and asked for again', async () => {
+  const caches = cacheStorage();
+  let body = 'BROKEN';
+  const win = { caches, fetch: async () => new Response(body) };
+  await download('a', win);
+  await settled();
+  body = 'GAME';
+  await forget('a', win);
+  assert.equal(text(await download('a', win)), 'GAME');
+  await forget('a', {}); // no browser cache
 });

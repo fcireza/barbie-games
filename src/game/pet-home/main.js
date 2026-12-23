@@ -414,10 +414,32 @@ function start() {
     if (msg) say(msg, 6);
   }
 
+  // Another pet, or the same one after another tab changed it: she is drawn and she walks from scratch.
+  const freshBody = () => {
+    dressStrings();
+    statusKey = '';
+    warming = true;
+    ui.petX = 0;
+    beh = null;
+    behRoom = null;
+    ui.errand = null;
+    for (const k of Object.keys(mem)) delete mem[k];
+  };
+  // The house may be open in another tab: its newer save replaces this copy before anything is done or written here.
+  const takeNewer = (now) => {
+    if (!save.changed(now)) return;
+    const { dog } = state;
+    state = save.load(now);
+    lastSave = now;
+    lastSig = sig();
+    if (state.dog !== dog) freshBody();
+    if (ui.screen === 'pick') ui.pickBack = true; // a pet lives here now
+  };
   // The rules advance once per second of REAL time, whether or not the page is paused or was hidden (then the whole gap is applied).
   const tick = (now, force = false) => {
     if (ui.screen !== 'game') return;
     if (!force && now >= lastTick && now - lastTick < 1000) return;
+    takeNewer(now);
     const r = advance(state, now);
     state = r.state;
     lastTick = now;
@@ -553,9 +575,9 @@ function start() {
 
   const adoptDog = (dog) => {
     const now = Date.now();
+    takeNewer(now);
     state = adopt(state, dog, now);
-    dressStrings();
-    statusKey = '';
+    freshBody();
     ui.screen = 'game';
     ui.pickBack = false;
     ui.room = 'sala';
@@ -565,12 +587,6 @@ function start() {
     shown.needs = { ...state.needs };
     shown.hearts = state.hearts;
     refreshGift(now);
-    warming = true;
-    ui.petX = 0;
-    beh = null;
-    behRoom = null;
-    ui.errand = null;
-    for (const k of Object.keys(mem)) delete mem[k];
     syncWatch();
     persist(now);
   };
@@ -680,15 +696,16 @@ function start() {
     if (k === 'escape' && ui.screen === 'pick' && ui.pickBack && !isPaused()) { e.preventDefault(); cancelPick(); return; }
     if (k === 'escape') { if (ui.shopOpen && !isPaused()) { e.preventDefault(); closeShop(); } return; }
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
-    if (!['arrowleft', 'arrowright', 'enter', ' ', 's', 'g'].includes(k)) return;
+    if (!['arrowleft', 'arrowright', 'enter', ' ', 's', 'g', 'c'].includes(k)) return;
     e.preventDefault();
     if (isPaused()) { resume(); return; }
     ui.showFocus = true;
     if (k === 'g') { if (ui.screen === 'game') openGift(); return; } // G: the daily gift (nothing on the pick screen)
+    if (k === 'c') { if (ui.screen === 'game') activate('reset'); return; } // C: another pet, twice to confirm like the button
     if (ui.screen === 'pick') {
       if (k === 'arrowleft') ui.chosen = Math.max(0, ui.chosen - 1);
       else if (k === 'arrowright') ui.chosen = Math.min(DOGS.length - 1, ui.chosen + 1);
-      else activate(DOGS[ui.chosen]);
+      else if (k !== 's') activate(DOGS[ui.chosen]);
       return;
     }
     if (k === 's') { if (ui.shopOpen) closeShop(); else openShop(); return; }

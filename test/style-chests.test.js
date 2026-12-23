@@ -2115,3 +2115,20 @@ test('two lines for a long name, split near the middle; one for a short name', (
   assert.deepEqual(nameLines('Collar de estrellas', 120, measure), ['Collar de', 'estrellas']);
   assert.deepEqual(nameLines('Supercalifragilistico', 120, measure), ['Supercalifragilistico']);
 });
+
+test('a tab knows when another one saved, and nothing else counts as a change', () => {
+  const m = new Map();
+  const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  const a = createSave(st);
+  const b = createSave(st);
+  const mine = a.load();
+  assert.equal(a.changed(), false, 'nothing stored');
+  b.save({ ...mine, brillos: 9 });
+  assert.equal(a.changed(), true);
+  assert.equal(b.changed(), false, 'its own write');
+  assert.equal(a.load().brillos, 9);
+  assert.equal(a.changed(), false);
+  m.set(KEY, '{broken');
+  assert.equal(a.changed(), false, 'a damaged save never replaces the one in memory');
+  assert.equal(createSave(null).changed(), false);
+});

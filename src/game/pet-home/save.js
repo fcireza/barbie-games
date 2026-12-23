@@ -1,9 +1,10 @@
 // Casa de Patitas save (S7). Pure: storage is injected ({ getItem, setItem }; may be null or throw). Key 'barbie-games-pet',
 // JSON { v: 1, ...state } (state shape: see logic.js). `now` (ms) is always injected.
 //
-//   createSave(storage) -> { load(now), save(state), reset(dog, now), persistent }
+//   createSave(storage) -> { load(now), changed(now), save(state), reset(dog, now), persistent }
 //     load(now)       -> a validated state; never throws. Wrong shape/version or nothing stored -> a fresh pet (newPet).
 //                        The caller then runs `advance(state, now)` to catch up.
+//     changed(now)    -> boolean: another tab saved a valid pet since this one last read or wrote
 //     save(state)     -> boolean: whether it reached storage (the memory copy is always updated)
 //     reset(dog, now) -> a fresh pet of that dog (unknown -> 'barbie'), saved; returns it
 //     persistent      -> getter, false once storage is missing or has failed (memory fallback)
@@ -82,10 +83,13 @@ export function parseSave(raw, now) {
 export function createSave(storage) {
   let persistent = Boolean(storage);
   let current = null; // memory copy (also the fallback)
+  let known = null; // the stored text this tab last read or wrote
   const write = (state) => {
     if (!persistent) return false;
     try {
-      storage.setItem(KEY, JSON.stringify({ v: VERSION, ...state }));
+      const raw = JSON.stringify({ v: VERSION, ...state });
+      storage.setItem(KEY, raw);
+      known = raw;
       return true;
     } catch {
       persistent = false;
@@ -99,7 +103,8 @@ export function createSave(storage) {
     load(now) {
       if (persistent) {
         try {
-          current = parseSave(storage.getItem(KEY), now) ?? newPet({ now });
+          known = storage.getItem(KEY);
+          current = parseSave(known, now) ?? newPet({ now });
         } catch {
           persistent = false;
         }
@@ -107,6 +112,15 @@ export function createSave(storage) {
       if (!current) current = newPet({ now });
       else current = sanitize({ v: VERSION, ...current }, now) ?? newPet({ now });
       return structuredClone(current);
+    },
+    changed(now) {
+      if (!persistent) return false;
+      try {
+        const raw = storage.getItem(KEY);
+        return raw !== known && parseSave(raw, now) !== null;
+      } catch {
+        return false;
+      }
     },
     save(state) {
       const ref = isNum(state?.lastSeen) ? state.lastSeen : 0;

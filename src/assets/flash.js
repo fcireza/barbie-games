@@ -2,7 +2,7 @@
 // (game-launcher.js) when the movie is ready or cannot play. A movie is code from someone else, so it gets no access to
 // the page, opens no links and reaches only the addresses of the page's CSP.
 import { swfUrl } from '../catalog/flash.js';
-import { download } from './download.js';
+import { download, forget } from './download.js';
 import { PLAYER_FAILED, PLAYER_READY, connect } from './player-messages.js';
 
 export async function playFlash(win) {
@@ -23,6 +23,7 @@ export async function playFlash(win) {
       warnOnUnsupportedContent: false, allowScriptAccess: false, allowNetworking: 'internal', openUrlMode: 'deny',
     });
   } catch {
+    forget(url, win);
     tell(PLAYER_FAILED);
   }
 }

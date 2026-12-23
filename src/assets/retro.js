@@ -1,8 +1,10 @@
 // The console page inside a player frame: plays the cartridge of ?game=<Archive item> with EmulatorJS and tells the page
 // around it (game-launcher.js) when the game starts or cannot play. EmulatorJS reads its options from window.EJS_*.
 import { cartridge } from '../catalog/retro.js';
-import { download } from './download.js';
+import { download, forget } from './download.js';
 import { PLAYER_FAILED, PLAYER_READY, connect } from './player-messages.js';
+
+const SAVE_EVERY_MS = 5000; // the emulator alone writes the battery save every five minutes, and Stop would lose it
 
 export async function playRetro(win) {
   const { tell, play } = connect(win);
@@ -23,6 +25,7 @@ export async function playRetro(win) {
     const errors = new win.MutationObserver(() => {
       if (!doc.querySelector('#game .ejs_error_text')) return;
       errors.disconnect();
+      forget(game.url, win);
       tell(PLAYER_FAILED);
     });
     errors.observe(doc.querySelector('#game'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
@@ -45,6 +48,7 @@ export async function playRetro(win) {
         const emulator = win.EJS_emulator;
         if (win.matchMedia('(pointer: coarse)').matches && emulator?.getSettingValue('virtual-gamepad') !== 'disabled') emulator?.toggleVirtualGamepad(true);
         setTimeout(() => emulator?.menu?.close()); // it opens over the game and its controls at the start
+        win.setInterval(() => emulator?.gameManager?.saveSaveFiles(), SAVE_EVERY_MS);
         tell(PLAYER_READY);
       },
     });

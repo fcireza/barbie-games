@@ -3215,3 +3215,22 @@ test('gift wiring in main.js: the G key and a tap on the button claim through cl
   assert.match(readme, /daily gift/i);
   assert.match(readme, /gift\.js/);
 });
+
+test('a tab knows when another one saved the pet, and nothing else counts as a change', () => {
+  const st = memoryStorage();
+  const now = 1_700_000_000_000;
+  const a = createSave(st);
+  const b = createSave(st);
+  a.load(now);
+  assert.equal(a.changed(now), false, 'nothing stored');
+  b.save({ ...fresh(now), hearts: 7 });
+  assert.equal(a.changed(now), true);
+  assert.equal(b.changed(now), false, 'its own write');
+  assert.equal(a.load(now).hearts, 7);
+  assert.equal(a.changed(now), false);
+  st.setItem(KEY, '{broken');
+  assert.equal(a.changed(now), false, 'a damaged save never replaces the pet in memory');
+  st.m.delete(KEY);
+  assert.equal(a.changed(now), false, 'nor does an erased one');
+  assert.equal(createSave(null).changed(now), false);
+});

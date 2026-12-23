@@ -1,8 +1,9 @@
 // Style Chests save (S6). Pure: storage is injected ({ getItem, setItem }; may be null or throw).
 // Key 'barbie-games-closet', JSON { v: 1, ...state } (state shape: see logic.js).
 //
-//   createSave(storage) -> { load(), save(state), reset(), persistent }
+//   createSave(storage) -> { load(), changed(), save(state), reset(), persistent }
 //     load()   -> a validated state (wrong shape or version -> fresh state); never throws
+//     changed() -> boolean: another tab saved a valid state since this one last read or wrote
 //     save(s)  -> boolean: whether it reached storage (the memory copy is always updated)
 //     reset()  -> a fresh state (keeps the current dog and the sound setting), saved; returns it
 //     persistent (getter) -> false once storage is missing or has failed (memory fallback)
@@ -49,11 +50,17 @@ export function parseSave(raw) {
 export function createSave(storage) {
   let persistent = Boolean(storage);
   let current = newState('barbie');
-  const read = () => parseSave(storage.getItem(KEY)) ?? newState(current.dog);
+  let known = null; // the stored text this tab last read or wrote
+  const read = () => {
+    known = storage.getItem(KEY);
+    return parseSave(known) ?? newState(current.dog);
+  };
   const write = (state) => {
     if (!persistent) return false;
     try {
-      storage.setItem(KEY, JSON.stringify({ v: VERSION, ...state }));
+      const raw = JSON.stringify({ v: VERSION, ...state });
+      storage.setItem(KEY, raw);
+      known = raw;
       return true;
     } catch {
       persistent = false;
@@ -73,6 +80,15 @@ export function createSave(storage) {
         }
       }
       return structuredClone(current);
+    },
+    changed() {
+      if (!persistent) return false;
+      try {
+        const raw = storage.getItem(KEY);
+        return raw !== known && parseSave(raw) !== null;
+      } catch {
+        return false;
+      }
     },
     save(state) {
       current = sanitize({ v: VERSION, ...state }) ?? newState(current.dog);

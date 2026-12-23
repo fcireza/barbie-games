@@ -477,6 +477,14 @@ function start() {
 
   const say = (message, seconds = 3) => { ui.toast = { text: message, until: ui.clock + seconds }; };
   const persist = () => { if (!save.save(state) && !save.persistent) say(strings.storageOff, 5); };
+  // The game may be open in another tab: its newer save replaces this copy before anything is done or written here. The dog stays.
+  const takeNewer = () => {
+    if (!save.changed()) return;
+    const owned = state.owned.length;
+    state = { ...save.load(), dog: state.dog };
+    if (state.owned.length < owned) ui.look = { ...DEFAULTS }; // erased there: nothing here may stay dressed in lost pieces
+  };
+  window.addEventListener('storage', takeNewer);
   const pieceName = (id) => strings.pieces[id] ?? id;
   const modal = () => (ui.reveal && revealAt(ui.reveal.roll.rarity, ui.reveal.t, reduced).phase !== 'anticipate' ? 'reveal' : ui.result ? 'result' : null);
   const locked = () => ui.reveal !== null && !revealReady(ui.reveal.roll.rarity, ui.reveal.t, reduced);
@@ -500,6 +508,7 @@ function start() {
   const soundLabel = () => (state.muted ? strings.soundOff : strings.soundOn);
   const describeSound = () => canvas.setAttribute('aria-label', `${baseLabel}. ${soundLabel()}`);
   const setMuted = (muted) => {
+    takeNewer();
     state = { ...state, muted };
     persist();
     if (audio) {
@@ -570,6 +579,7 @@ function start() {
 
   const activate = (id) => {
     if (id === 'mute') return toggleMute();
+    takeNewer();
     if (ui.screen === 'select') {
       const dog = id.slice(4);
       ui.chosen = DOGS.indexOf(dog);
@@ -1264,8 +1274,7 @@ function start() {
     ui.reserveBottom = page.reserveBottom;
     ui.reserve = page.reserveRight;
     if (!isPaused()) step(dt);
-    const refilled = refill(state, Date.now());
-    if (refilled !== state) { state = refilled; persist(); } // a free ticket arrived, or the timer started
+    if (refill(state, Date.now()) !== state) { takeNewer(); state = refill(state, Date.now()); persist(); } // a free ticket arrived, or the timer started
     controls = buildControls({ screen: ui.screen, view: ui.view, ts: ui.ts, right: W - Math.max(20, ui.reserve), bottom: ui.reserveBottom, modal: modal(), needGo: !canOpen(state) });
     if (!controls.some((c) => c.id === ui.focus)) ui.focus = ui.screen === 'select' ? `dog:${DOGS[ui.chosen]}` : defaultFocus();
     if (ui.screen === 'select' && ui.focus?.startsWith('dog:')) ui.chosen = Math.max(0, DOGS.indexOf(ui.focus.slice(4)));
