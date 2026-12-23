@@ -305,17 +305,17 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, 0.013, 8), solid(0x1d0f0d, 0.6)));
   }
 
-  // Ears: a Maltese keeps them long; straight silky hair that hangs clear of the cheeks and swings on its own
+  // Ears: straight silky hair, down to the jaw, that hangs clear of the cheeks and swings on its own
   const ears = [-1, 1].map((x) => {
     const ear = new THREE.Group();
     ear.position.set(0.76 * x, 0.42, 0.02);
-    const parts = [E([0.13 * x, -0.08, 0], [0.18, 0.2, 0.23], { kind: 'ear' }), E([0.3 * x, -0.36, 0.03], [0.11, 0.32, 0.25], { kind: 'ear' })];
+    const parts = [E([0.13 * x, -0.08, 0], [0.18, 0.2, 0.23], { kind: 'ear' }), E([0.29 * x, -0.29, 0.03], [0.11, 0.25, 0.24], { kind: 'ear' })];
     const shape = field(parts, 0.15);
     const tint = (p, s, rnd) => V.mix(WHITE, CREAM, clamp(0.12 + 0.34 * smooth(-0.1, -0.8, p[1]) + 0.08 * (rnd() - 0.5)));
     addSkin(ear, parts, shape, tint);
     addFur(ear, growFur(parts, shape, {
       seed: 40 + x, fine, count: Math.round(17000 * density), tint,
-      flow: (p, n) => ({ dir: V.norm(V.add(V.add([0.3 * x, -0.95, 0.03], V.mul(n, 0.28)), [0, 0, p[2] * 0.4])), len: 0.46 + 0.16 * smooth(0, -0.6, p[1]), whole: true, fall: 0.5, wave: 0.07, messy: 0.45, spread: 0.06, tip: CREAM, tipMix: 0.35 }),
+      flow: (p, n) => ({ dir: V.norm(V.add(V.add([0.3 * x, -0.95, 0.03], V.mul(n, 0.28)), [0, 0, p[2] * 0.4])), len: 0.3 + 0.1 * smooth(0, -0.5, p[1]), whole: true, fall: 0.5, wave: 0.07, messy: 0.45, spread: 0.06, tip: CREAM, tipMix: 0.35 }),
     }));
     head.add(ear);
     return { ear, x };
