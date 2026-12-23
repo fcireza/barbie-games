@@ -1,10 +1,10 @@
-<!doctype html><meta charset="utf-8"><title>Barbie atlas</title><body><canvas id="c"></canvas>
+<!doctype html><meta charset="utf-8"><title>Sheets of poses</title><body><canvas id="c"></canvas>
 <script type="module">
-// The sheet of poses for the games. window.atlas() resolves to { image, art }: src/assets/pets/barbie.webp (a data URL) and the
-// numbers of src/game/pet-home/barbie-art.js. Every cell has the same scale and the same point of the floor.
+// The sheet of poses for the games. window.atlas({ dog }) resolves to { image, art }: src/assets/pets/<dog>.webp (a data URL) and
+// the numbers of src/game/pet-home/<dog>-art.js. Every cell has the same scale and the same point of the floor.
 import { THREE, createStage } from './stage.js';
 const CELL = 576, COLS = 5, ROWS = 3;
-const UNITS = 5.6; // what a cell shows, in model units
+const SHOWS = { barbie: 5.6, milo: 6.4 }; // what a cell shows, in model units
 const LEFT = -0.2, SIDE = -0.72; // the camera: almost in front, and three quarters (she looks to the right)
 const SPRITES = {
   idle: { pose: 'sit', turn: LEFT }, idleBlink: { pose: 'sit', turn: LEFT, eyes: 'closed' },
@@ -15,11 +15,12 @@ const SPRITES = {
   rest: { pose: 'lie', turn: -0.55 }, restBlink: { pose: 'lie', turn: -0.55, eyes: 'closed' }, sleep: { pose: 'sleep', turn: 0.8, rise: 0.22, flip: true } ,
 };
 const BOWS = { pink: 0xe01f68, violet: 0x8a35c4, sky: 0x1f7fe0, mint: 0x17a673, gold: 0xf0a400 };
-const BOW_BOX = [-0.15, 0.5, 1.05]; // left, bottom and side of the square of the head that a bow cell shows
+const BOW_BOXES = { barbie: [-0.15, 0.5, 1.05], milo: [-0.55, -0.57, 1.1] }; // left, bottom and side of the square of the head (or the neck) that a bow cell shows
 const stage = createStage(document.getElementById('c'));
 stage.shadow.visible = false;
 const round = (n) => Math.round(n * 1e4) / 1e4;
-window.atlas = async ({ density = 1.8 } = {}) => {
+window.atlas = async ({ dog: who = 'barbie', density = 1.8 } = {}) => {
+  const UNITS = SHOWS[who], BOW_BOX = BOW_BOXES[who];
   const sheet = Object.assign(document.createElement('canvas'), { width: CELL * COLS, height: CELL * ROWS });
   const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
   const poses = {}; const far = 15;
@@ -27,8 +28,8 @@ window.atlas = async ({ density = 1.8 } = {}) => {
   stage.camera.fov = (2 * Math.atan(UNITS / 2 / far) * 180) / Math.PI; stage.camera.updateProjectionMatrix();
   let i = 0;
   for (const [name, { turn, rise = 0.09, flip = false, ...dog }] of Object.entries(SPRITES)) {
-    const d = stage.show({ ...dog, bow: false, density });
-    stage.look({ turn, rise, far, y: 2.02 }); stage.draw(0);
+    const d = stage.show({ dog: who, ...dog, bow: false, density });
+    stage.look({ turn, rise, far, y: UNITS * 0.36 }); stage.draw(0);
     g.save(); g.translate((i % COLS) * CELL + (flip ? CELL : 0), Math.floor(i / COLS) * CELL); g.scale(flip ? -1 : 1, 1);
     g.drawImage(stage.renderer.domElement, 0, 0, CELL, CELL); g.restore();
     d.group.updateMatrixWorld(true);
@@ -45,17 +46,18 @@ window.atlas = async ({ density = 1.8 } = {}) => {
   const small = Math.floor(CELL / 3); const bows = {};
   let k = 0;
   for (const [id, bowColor] of Object.entries(BOWS)) {
-    const d = stage.show({ pose: 'sit', bowColor, density: 0.02 });
-    for (const o of d.group.children) o.visible = o === d.head;
-    for (const o of d.head.children) o.visible = o === d.ribbon;
-    d.update(0); d.group.scale.setScalar(1); d.head.position.set(0, 0, 0); d.head.rotation.set(0, 0, 0); d.head.scale.setScalar(1);
+    const d = stage.show({ dog: who, pose: 'sit', bowColor, density: 0.02 });
+    const on = d.ribbon.parent;
+    for (const o of d.group.children) o.visible = o === on;
+    for (const o of on.children) o.visible = o === d.ribbon;
+    d.update(0); d.group.scale.setScalar(1); on.position.set(0, 0, 0); on.rotation.set(0, 0, 0); on.scale.setScalar(1);
     ortho.position.set(BOW_BOX[0] + BOW_BOX[2] / 2, BOW_BOX[1] + BOW_BOX[2] / 2, 20); ortho.updateMatrixWorld();
     stage.renderer.render(stage.scene, ortho);
     const x = (i % COLS) * CELL + (k % 3) * small, y = Math.floor(i / COLS) * CELL + Math.floor(k / 3) * small;
     g.drawImage(stage.renderer.domElement, x, y, small, small);
     bows[id] = [x, y, small]; k += 1;
   }
-  return { image: sheet.toDataURL('image/webp', 0.86), art: { cell: CELL, cols: COLS, units: UNITS, eye: 0.37, neck: 0.68, bowBox: BOW_BOX, poses, bows } };
+  return { image: sheet.toDataURL('image/webp', 0.86), art: { cell: CELL, cols: COLS, units: UNITS, eye: 0.37, neck: 0.68, tie: who === 'milo', bowBox: BOW_BOX, poses, bows } };
 };
 window.ready = true;
 </script>

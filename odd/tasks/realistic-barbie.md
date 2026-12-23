@@ -13,10 +13,11 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 
 ## Tasks
 
-- [x] T1 (S1-S3) 3D model with poses and outfits, viewer and 2D renders in `design/barbie-model/`. Route: inline
+- [x] T1 (S1-S3) 3D model with poses and outfits, viewer and 2D renders in `design/pets-3d/`. Route: inline
 - [x] T2 Owner's review of the models: approved (L8).
-- [x] T3 (L8) Barbie in Casa de Patitas: `src/assets/pets/barbie.webp` and `barbie-art.js` made by `design/barbie-model/atlas.html`, drawn by `rig.js`. Route: inline
-- [ ] T4 Lula and Milo (photos pending), the other games, the covers.
+- [x] T3 (L8) Barbie in Casa de Patitas: `src/assets/pets/barbie.webp` and `barbie-art.js` made by `design/pets-3d/atlas.html`, drawn by `rig.js`. Route: inline
+- [x] T4 (L10) Milo, model and Casa de Patitas. Route: inline
+- [ ] T5 Lula (photos pending), the other games, the covers.
 
 ## Log
 
@@ -34,3 +35,8 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
   size 844x390 at 3x: 61 frames a second. The sheet weighs about 230 kB and is only asked for in this game. Not checked: a real phone.
 
 Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and the other games do not pass it.
+- L10 (request, verbatim): "De Milo tengo estás, ayuda? Es el doble de tamaño que Barbie, con cola, rubio" (two photos: a clipped pale face, a long
+  muzzle, a black nose, dark-rimmed eyes, long wavy golden ears, a long shaggy blond coat). `model.js` now takes `dog`; folder renamed to
+  `design/pets-3d`. The tail's shape is a guess: no photo shows it.
+- L11 (evidence): 1046 tests. Chrome: Milo on the pick card (bigger than Barbie), walking, gift, eating, washing, asleep, glasses, bell and gold
+  tie; no page errors. In the rooms he fills the height there is, so he is only a little taller than Barbie.

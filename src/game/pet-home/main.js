@@ -1283,7 +1283,7 @@ function start() {
     ps.cards.forEach((c, i) => {
       const def = characters.get(c.id);
       drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: ui.chosen === i, time: ui.clock, look: looks[c.id], reduced,
-        paint: c.id === 'barbie' && artReady() ? (x, y, r) => drawPet(ctx, { dog: c.id, look: looks[c.id], pose: 'idle', t: ui.clock, reduced, dpx: artScale }, x, y, r) : null });
+        paint: artReady(c.id) ? (x, y, r) => drawPet(ctx, { dog: c.id, look: looks[c.id], pose: 'idle', t: ui.clock, reduced, dpx: artScale }, x, y, r) : null });
     });
     const hh = Math.min(ps.hint.h, 48); // a slim pill, centred in its row
     const hint = { x: ps.hint.x, y: ps.hint.y + (ps.hint.h - hh) / 2, w: ps.hint.w, h: hh };
@@ -1312,7 +1312,7 @@ function start() {
     else if (ui.screen === 'game') currentLayout();
     if (ui.screen === 'game') {
       const l = currentLayout();
-      const key = `${state.dog}|${looks[state.dog]?.bow}|${artReady()}|${stage(state)}|${Math.round(l.pet.r)}`;
+      const key = `${state.dog}|${looks[state.dog]?.bow}|${artReady(state.dog)}|${stage(state)}|${Math.round(l.pet.r)}`;
       if (key !== warmKey) { warmKey = key; warming = true; }
       if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r, dpx: artScale }); // one sprite per frame
       else warmingRoom = warmSprites(ctx, l.pet.r); // then the rooms and the tub and bed pieces, one per frame

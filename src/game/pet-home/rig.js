@@ -1,6 +1,6 @@
-// Casa de Patitas ART SLOT (S9). This is the only file that knows how the pet is drawn. Barbie is a sheet of poses rendered from her
-// 3D model (design/barbie-model, src/assets/pets/barbie.webp, numbers in barbie-art.js); she wears the look of the wardrobe over it.
-// Lula, Milo, and Barbie until her sheet arrives or if it never does, compose the character factory (src/game/characters, dog.js).
+// Casa de Patitas ART SLOT (S9). This is the only file that knows how the pet is drawn. Barbie and Milo are sheets of poses rendered from
+// their 3D models (design/pets-3d, src/assets/pets/<dog>.webp, numbers in <dog>-art.js); they wear the look of the wardrobe over it.
+// Lula, and the others until their sheet arrives or if it never does, compose the character factory (src/game/characters, dog.js).
 //
 //   drawPet(ctx, { dog, look, pose, t, stage, mood, reduced, facing, gaze, dpx }, x, y, r)
 //       (x, y) is the point on the FLOOR under the pet (between its paws); r is the base radius of a full-size dog (the view's
@@ -22,9 +22,9 @@
 //       'come here, I need this') and rest (sitting low and still, breathing slowly) come from behavior.js poseHint. `drops` (the wash pose only) asks for the
 //       water-drop shimmer drawn around the pet: the head shake is `rot`; under reduced motion the drops are still. dx, dy are in radii (dy > 0
 //       is down), the transform is anchored at the paws, so squash and breathing never lift the pet off the floor.
-//   artSprite(pose, t, { eyes, reduced }) -> the name of the sprite of Barbie's sheet for a pose. PURE.
+//   artSprite(pose, t, { eyes, reduced }) -> the name of the sprite of a sheet for a pose. PURE.
 //   createRig({ makeCanvas, art }) -> { drawPet, prewarm(opts) }: a rig with its own sprite cache (tests inject the canvas maker and
-//       `art`, a function that answers Barbie's sheet once it can be drawn, null before).
+//       `art`, a function that answers the sheet of a dog once it can be drawn, null before).
 //       prewarm({ dog, look, stage, r, dpx }) bakes at most ONE missing sprite per call and answers whether another is still missing:
 //       call it once per frame after entering the game so the first sleep or blink does not hitch.
 //
@@ -35,7 +35,8 @@
 import { characters } from '../characters/index.js';
 import { DOGS, parseLook } from '../look.js';
 import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
-import { ART } from './barbie-art.js';
+import { ART as BARBIE } from './barbie-art.js';
+import { ART as MILO } from './milo-art.js';
 
 export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest'];
 const GAZE_SHIFT = 0.03; // radii of sideways shift at full gaze
@@ -111,24 +112,27 @@ export function poseTransform(pose, t, { reduced = false, facing = 1, gaze = 0 }
   return out;
 }
 
-// ---- Barbie's sheet ----
-const UNIT = 0.56; // radii per unit of her model
+// ---- The sheets: every one has the same poses ----
+const SHEETS = { barbie: BARBIE, milo: MILO };
+const UNIT = { barbie: 0.56, milo: 0.58 }; // radii per unit of the model
 const STRIDE = 7.5; // rad/s, the pace of the walk pose above
-const PILLOW = 0.62; // radii: her sheet sleeps lower than the drawn dog, so in bed she goes up to show her face over the blanket
-// The drawn dog lies down by being squashed; Barbie's sheet has her lying, so only the breathing is left of those poses.
+const PILLOW = 0.62; // radii: a sheet sleeps lower than the drawn dog, so in bed it goes up to show the face over the blanket
+// The drawn dog lies down by being squashed; a sheet has the dog lying, so only the breathing is left of those poses.
 const SQUASH = { sleep: [1.12, 0.7], rest: [1.05, 0.88], sad: [0.94, 0.95] };
 export function artSprite(pose, t, { eyes = 'open', reduced = false } = {}) {
   if (pose === 'walk') return !reduced && Math.sin((Number.isFinite(t) ? t : 0) * STRIDE) < 0 ? 'walkB' : 'walkA';
   if (pose === 'play') return 'happy';
   if ((pose === 'idle' || pose === 'rest') && eyes === 'closed') return `${pose}Blink`;
-  return Object.hasOwn(ART.poses, pose) ? pose : 'idle';
+  return Object.hasOwn(BARBIE.poses, pose) ? pose : 'idle';
 }
 
+const TIE_DROP = { eat: 0.38, sad: 0.26 }; // model units: with the head down, a bow tie goes lower than the mouth
 // Paints a sprite with the look on g, over a square of `size`.
-function paintArt(g, sheet, name, look, size) {
+function paintArt(g, dog, sheet, name, look, size) {
+  const ART = SHEETS[dog];
   const { cell, floor, head, crown, neck, back } = ART.poses[name];
-  const r = size / ART.units / UNIT; // the radius of the drawn dog at this size
-  const on = (m, k, draw) => { // on a flat piece of her: x right, y down, k model units per 1
+  const r = size / ART.units / UNIT[dog]; // the radius of the drawn dog at this size
+  const on = (m, k, draw) => { // on a flat piece of the dog: x right, y down, k model units per 1
     g.save();
     g.transform(m[0] * size * k, m[1] * size * k, -m[2] * size * k, -m[3] * size * k, m[4] * size, m[5] * size);
     draw();
@@ -144,7 +148,7 @@ function paintArt(g, sheet, name, look, size) {
   on(head, ART.eye / 24, () => { g.translate(0, 30); drawHeadWear(g, 100, look); });
   const [left, bottom, side] = ART.bowBox;
   const [bx, by, bs] = ART.bows[look.bow];
-  on(crown, 1, () => g.drawImage(sheet, bx, by, bs, bs, left, -bottom - side, side, side));
+  on(ART.tie ? neck : crown, 1, () => g.drawImage(sheet, bx, by, bs, bs, left, -bottom - side + (ART.tie ? TIE_DROP[name] ?? 0 : 0), side, side));
 }
 
 // ---- sprites ----
@@ -199,22 +203,22 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
     return c;
   }
 
-  // Barbie from her sheet, painted once per (sprite, look, size); null while there is no sheet.
-  function bakeArt(name, look, rr, dpx) {
-    const sheet = art();
+  // A dog from its sheet, painted once per (sprite, look, size); null while there is no sheet.
+  function bakeArt(dog, name, look, rr, dpx) {
+    const sheet = Object.hasOwn(SHEETS, dog) ? art(dog) : null;
     if (!sheet) return null;
-    const key = `art:${name}:${lookKey(look)}:${rr}:${dpx}`;
+    const key = `art:${dog}:${name}:${lookKey(look)}:${rr}:${dpx}`;
     let c = sprites.get(key);
     if (c) sprites.delete(key);
     else {
-      const size = Math.ceil(rr * UNIT * ART.units);
+      const size = Math.ceil(rr * UNIT[dog] * SHEETS[dog].units);
       c = makeCanvas();
       c.width = Math.ceil(size * dpx);
       c.height = Math.ceil(size * dpx);
       const g = c.getContext('2d');
       if (dpx !== 1) g.scale(dpx, dpx);
       g.imageSmoothingQuality = 'high';
-      paintArt(g, sheet, name, look, size);
+      paintArt(g, dog, sheet, name, look, size);
       if (sprites.size >= SPRITE_CAP) sprites.delete(sprites.keys().next().value);
     }
     sprites.set(key, c);
@@ -230,9 +234,9 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
     const { dog, look } = normal(opts);
     const rr = bakeRadius((Number.isFinite(opts.r) ? opts.r : 0) * stageScale(opts.stage));
     const dpx = dpxOf(opts);
-    if (dog === 'barbie' && art()) {
-      const left = Object.keys(ART.poses).filter((n) => !sprites.has(`art:${n}:${lookKey(look)}:${rr}:${dpx}`));
-      if (left.length) bakeArt(left[0], look, rr, dpx);
+    if (Object.hasOwn(SHEETS, dog) && art(dog)) {
+      const left = Object.keys(SHEETS[dog].poses).filter((n) => !sprites.has(`art:${dog}:${n}:${lookKey(look)}:${rr}:${dpx}`));
+      if (left.length) bakeArt(dog, left[0], look, rr, dpx);
       return left.length > 1;
     }
     const missing = ['open', 'closed'].filter((e) => !sprites.has(keyOf(dog, look, rr, e, dpx)));
@@ -251,11 +255,11 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
     const rr = bakeRadius(scaled);
     const dpx = dpxOf(opts);
     const name = artSprite(pose, t, { eyes: tf.eyes, reduced: opts?.reduced === true });
-    const own = dog === 'barbie' ? bakeArt(name, look, rr, dpx) : null;
+    const own = bakeArt(dog, name, look, rr, dpx);
     const sprite = own ?? bake(dog, look, rr, tf.eyes, dpx);
     const k = scaled / rr; // the sprite is baked at a rounded radius; this evens out the difference
-    const size = own ? Math.ceil(rr * UNIT * ART.units) : Math.ceil(rr * 2.9); // logical: the canvas is dpx times this
-    const [fx, fy] = own ? ART.poses[name].floor : [0.5, 0];
+    const size = own ? Math.ceil(rr * UNIT[dog] * SHEETS[dog].units) : Math.ceil(rr * 2.9); // logical: the canvas is dpx times this
+    const [fx, fy] = own ? SHEETS[dog].poses[name].floor : [0.5, 0];
     const feet = own ? size * fy : size / 2 + rr * 0.05 + rr * 1.13; // from the sprite's top to the paws
     const [qx, qy] = own && Object.hasOwn(SQUASH, pose) ? SQUASH[pose] : [1, 1];
     ctx.save();
@@ -312,22 +316,26 @@ function drawDrops(ctx, x, y, r, t, reduced) {
   ctx.restore();
 }
 
-// Barbie's sheet, asked for when this module first needs her. The page names it (data-art on #game).
-let sheet; // undefined: not asked for yet; null: on its way, or it failed
-function barbieSheet() {
-  const src = sheet === undefined ? document.getElementById('game')?.dataset.art : null;
-  if (sheet === undefined) sheet = null;
-  if (src) {
-    const image = new Image();
-    image.src = src;
-    image.decode().then(() => { sheet = image; }, () => {}); // without it she keeps the drawn art
+// The sheets of the page, each asked for when its dog is first needed. The page names Barbie's (data-art on #game) and the others sit
+// next to it.
+const sheets = new Map(); // dog -> the picture, or null: on its way, or it failed
+function sheetOf(dog) {
+  if (!Object.hasOwn(SHEETS, dog)) return null;
+  if (!sheets.has(dog)) {
+    sheets.set(dog, null);
+    const src = document.getElementById('game')?.dataset.art;
+    if (src) {
+      const image = new Image();
+      image.src = src.replace(/barbie(?=\.webp$)/, dog);
+      image.decode().then(() => sheets.set(dog, image), () => {}); // without it the dog keeps the drawn art
+    }
   }
-  return sheet;
+  return sheets.get(dog);
 }
 
 let shared = null;
 // The rig of the page (its canvases come from `document`); created on first use so importing this module touches no DOM.
-export const drawPet = (...args) => (shared ??= createRig({ art: barbieSheet })).drawPet(...args);
-export const prewarmPet = (...args) => (shared ??= createRig({ art: barbieSheet })).prewarm(...args);
-// Is Barbie drawn from her sheet yet? The baked pictures are made again when it arrives.
-export const artReady = () => Boolean(barbieSheet());
+export const drawPet = (...args) => (shared ??= createRig({ art: sheetOf })).drawPet(...args);
+export const prewarmPet = (...args) => (shared ??= createRig({ art: sheetOf })).prewarm(...args);
+// Is this dog drawn from its sheet yet? The baked pictures are made again when it arrives.
+export const artReady = (dog) => Boolean(sheetOf(dog));

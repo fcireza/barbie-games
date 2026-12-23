@@ -1,8 +1,8 @@
 // The studio around the model: lights, reflections and camera, shared by the viewer and the renders.
 import * as THREE from '../../src/game/vendor/three/three.module.js';
-import { createBarbie } from './model.js';
+import { createDog } from './model.js';
 
-export { THREE, createBarbie };
+export { THREE, createDog };
 
 export function createStage(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -30,7 +30,7 @@ export function createStage(canvas) {
     renderer, scene, camera, shadow,
     show(options) {
       if (dog) { scene.remove(dog.group); dog.dispose(); }
-      dog = createBarbie(THREE, options);
+      dog = createDog(THREE, options);
       scene.add(dog.group);
       const long = options.pose !== 'sit';
       shadow.scale.set(3.1, long ? 5.2 : 3.6, 1); shadow.position.z = long ? 0.1 : -0.05;
