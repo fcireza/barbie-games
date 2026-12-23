@@ -54,6 +54,7 @@ const PINK = [0.86, 0.36, 0.56];
 const TEAL = [0.25, 0.68, 0.66];
 const MAGENTA = [0.72, 0.045, 0.26];
 
+const TRIM = 0.68; // how much of the full coat the groomer left
 const LIGHT = V.norm([-0.55, 0.85, 0.75]);
 
 // ---- Strands: clumps of hair that share a line and close at the tip ----
@@ -85,7 +86,7 @@ function growFur(parts, shape, { seed, count, fine = 1, flow, tint, reject, shad
     const side = V.norm(V.cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
     const up = V.cross(n, side);
     // the line of the clump
-    const len = f.len * (0.72 + rnd() * 0.5);
+    const len = f.len * (f.even ? 1 : TRIM) * (0.78 + rnd() * 0.4);
     let at = p;
     const swirl = 0.28 * (f.messy ?? 1);
     let d = V.norm(V.add(f.dir, V.mul([wave3(p, 3.1, seed), wave3(p, 2.7, seed + 3), wave3(p, 3.4, seed + 7)], swirl)));
@@ -459,11 +460,11 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     const [c, r, tilt] = B.collar;
     const ring = new THREE.Group();
     ring.position.set(...c); ring.rotation.x = tilt;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.17, r + 0.19, 0.14, 72, 1, true), solid(0x131316, 0.85, { side: THREE.DoubleSide }));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.12, r + 0.14, 0.14, 72, 1, true), solid(0x131316, 0.85, { side: THREE.DoubleSide }));
     ring.add(band);
     const steel = solid(0xd7dade, 0.22, { metalness: 0.55 });
-    const link = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.013, 10, 28), steel); link.position.set(0, -0.11, r + 0.22); ring.add(link);
-    const tag = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.02, 44), steel); tag.scale.set(0.82, 1, 1.2); tag.rotation.x = Math.PI / 2 - tilt * 0.6; tag.position.set(0, -0.31, r + 0.25); ring.add(tag);
+    const link = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.013, 10, 28), steel); link.position.set(0, -0.11, r + 0.17); ring.add(link);
+    const tag = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.02, 44), steel); tag.scale.set(0.82, 1, 1.2); tag.rotation.x = Math.PI / 2 - tilt * 0.6; tag.position.set(0, -0.31, r + 0.2); ring.add(tag);
     group.add(ring);
   }
   if (sweater) {
