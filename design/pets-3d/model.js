@@ -12,8 +12,8 @@ export const DOGS = {
   },
   milo: { // blond: a clipped pale face, golden ears and a long shaggy coat; big, with a plume of a tail
     coat: [0.72, 0.52, 0.29], warm: [0.56, 0.33, 0.14], paw: [0.62, 0.51, 0.36], ear: [0.5, 0.285, 0.12], tip: [0.74, 0.55, 0.32],
-    face: [0.83, 0.69, 0.48], lips: [0.55, 0.38, 0.2], lipsMix: 0.35, eyeShade: 0.62, skull: [0.79, 0.63, 0.8], shaggy: true, trim: [0.42, 1.45], muzzle: 0.24, tall: 0.34, head: 0.84, nose: 1.14, patch: 0.08, paws: 0.24,
-    ears: [1.3, 0.42, 0.5], tail: [[0, -0.06, 0.1], [0, 0.34, -0.3], [0.03, 0.72, -0.42], [0.05, 1.0, -0.24]], tailHair: 0.5, tailScale: 1, collar: false, tie: true, bow: 0x1f7fe0,
+    face: [0.83, 0.69, 0.48], lips: [0.55, 0.38, 0.2], lipsMix: 0.35, eyeShade: 0.62, skull: [0.79, 0.63, 0.8], shaggy: true, trim: [0.72, 1.45], muzzle: 0.24, tall: 0.34, head: 0.84, nose: 1.14, patch: 0.08, paws: 0.24,
+    ears: [1.65, 0.52, 0.5], tail: [[0, -0.06, 0.1], [0, 0.34, -0.3], [0.03, 0.72, -0.42], [0.05, 1.0, -0.24]], tailHair: 0.24, tailScale: 1, collar: false, tie: true, bow: 0x1f7fe0,
   },
 };
 

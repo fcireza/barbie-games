@@ -40,3 +40,4 @@ Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and 
   `design/pets-3d`. The tail's shape is a guess: no photo shows it.
 - L11 (evidence): 1046 tests. Chrome: Milo on the pick card (bigger than Barbie), walking, gift, eating, washing, asleep, glasses, bell and gold
   tie; no page errors. In the rooms he fills the height there is, so he is only a little taller than Barbie.
+- L12 (request, verbatim, about Milo): "Mas oregas, menos pelo en la cola y un poco mas de pelo en la cabeza".
