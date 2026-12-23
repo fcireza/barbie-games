@@ -20,7 +20,7 @@ test('the site leaves out the games hidden for children and keeps the others', a
   const games = await read('games.json');
   const review = await read('review.json');
   const paths = createCatalog(publishable(games, review)).files().map((f) => f.path);
-  for (const id of ['barbie-murderer', 'barbie-pregnant-shopping', 'barbie-might-runaway']) {
+  for (const id of ['barbie-murderer', 'barbie-pregnant-shopping', 'barbie-might-runaway', 'teh-barbie-girl']) {
     assert.ok(!paths.some((path) => path.includes(id)), id);
   }
   assert.ok(paths.includes('games/barbie-game-girl/index.html'));

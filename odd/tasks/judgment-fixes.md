@@ -42,3 +42,5 @@ Risk: item 1 (when a tab replaces or writes stored progress) and item 3 (shared 
 
 - L5 (independent verification): no progress lost. Fixed what it found with two tabs: Style Chests erasing took the other tab's dog, its
   sound could stay silent, a chest piece erased elsewhere could be worn, Paw Home cooldowns restarted. The hidden games also left the Flash list.
+- L6 (request, verbatim): "generame un filtro por consolea". Console chips on the home page, by the emulator a game runs in (`src/catalog/consoles.js`).
+- L7 (request, verbatim): "y y hace el 2 y 3": sync of the Gentle AI assets, and "teh barbie girl" hidden from the site and the Flash player.

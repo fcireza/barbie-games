@@ -105,7 +105,6 @@ export const FLASH = {
   'rbd-print': 'RBD_print.swf',
   shell_202606: 'shell.swf',
   swanlakepage: 'sl_mp.swf',
-  'teh-barbie-girl': '127_barbiecarp.swf',
   thumbelina_shell: 'shell.swf',
 };
 
