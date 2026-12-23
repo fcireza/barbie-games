@@ -136,3 +136,21 @@ export function squashFor(vy, soft = false) {
 
 // The stage panel gives way to the page buttons (`reserve` canvas units at the right), staying beside the score panel.
 export const rightPanelWidth = (reserve) => Math.max(200, Math.min(280, W - 16 - reserve - 360));
+
+// ---- End screens, sounds, records (main.js plays and saves; nothing sounds or saves here) ----
+export const isEndScreen = (status) => status === 'stageComplete' || status === 'won' || status === 'gameover';
+
+// "New record" only when a run beats a best above zero: the first run has nothing to beat.
+export const isNewRecord = (best, score) => best > 0 && score > best;
+
+// Which sounds a step earned. `streak` is the stars since the last hit. A run or stage that ends sounds only its end
+// (`record` swaps a finished run's sound for the record one); a hit and a star together sound the hit.
+export function soundCues(before, after, streak, record = false) {
+  if (before.status === 'select') return after.status === 'playing' ? { cues: [{ name: 'pick' }], streak: 0 } : { cues: [], streak };
+  const { hit, stars } = feedbackEvents(before, after);
+  if (before.status !== 'playing' || before.dog !== after.dog || after.score < before.score) return { cues: [], streak: after.status === 'playing' || after.status === 'select' ? 0 : streak };
+  const end = { stageComplete: 'stage', won: 'win', gameover: 'lose' }[after.status];
+  if (end) return { cues: [{ name: record && after.status !== 'stageComplete' ? 'record' : end }], streak: 0 };
+  if (hit) return { cues: [{ name: 'hit' }], streak: 0 };
+  return stars > 0 ? { cues: [{ name: 'collect', streak }], streak: streak + stars } : { cues: [], streak };
+}

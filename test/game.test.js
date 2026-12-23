@@ -459,3 +459,64 @@ test('every Rainbow Paws *Touch string exists in es and en and names no key', as
     for (const k of Object.keys(game)) if (k.endsWith('Touch')) assert.ok(keys.includes(k.slice(0, -5)), `${k} has no plain twin`);
   }
 });
+
+// ---- S5 / S6 / S7 (games-loop unit A): end screens, sounds, records ----
+import { isEndScreen, soundCues } from '../src/game/logic.js';
+
+test('isEndScreen is true for level complete, won and game over only', () => {
+  for (const status of ['levelComplete', 'won', 'gameover']) assert.equal(isEndScreen(status), true, status);
+  for (const status of ['select', 'playing', 'paused']) assert.equal(isEndScreen(status), false, status);
+});
+
+test('soundCues: choosing a dog on the select screen is a pick', () => {
+  const before = createGame({ random: () => 0.5 });
+  const after = selectCharacter(before, 'barbie');
+  assert.deepEqual(soundCues(before, after, 3), { cues: [{ name: 'pick' }], streak: 0 });
+});
+
+test('soundCues: a catch is a collect at the streak so far, and the streak grows by the catches', () => {
+  const before = crystalOnDog(game(), 'red');
+  const after = step(before, none, 0.016);
+  assert.deepEqual(soundCues(before, after, 2), { cues: [{ name: 'collect', streak: 2 }], streak: 3 });
+});
+
+test('soundCues: a hit is one hit sound and ends the streak, even with a catch in the same frame', () => {
+  const before = { ...quiet(game()), clouds: [{ id: 1, x: 480, y: DOG_Y, r: 34 }], crystals: [{ id: 2, x: 480, y: DOG_Y, r: 14, color: 'red' }] };
+  const after = step(before, none, 0.016);
+  assert.ok(after.hearts < before.hearts && after.score > before.score);
+  assert.deepEqual(soundCues(before, after, 4), { cues: [{ name: 'hit' }], streak: 0 });
+});
+
+test('soundCues: a run that ends plays only the end sound', () => {
+  const base = quiet(game());
+  const lost = { ...base, hearts: 1, clouds: [{ id: 1, x: 480, y: DOG_Y, r: 34 }] };
+  assert.deepEqual(soundCues(lost, step(lost, none, 0.016), 1).cues, [{ name: 'lose' }]);
+  const staged = { ...crystalOnDog(game(), 'violet'), collected: COLORS.slice(0, 6) };
+  assert.deepEqual(soundCues(staged, step(staged, none, 0.016), 1).cues, [{ name: 'stage' }]);
+  const last = { ...staged, level: MAX_LEVEL };
+  assert.deepEqual(soundCues(last, step(last, none, 0.016), 1).cues, [{ name: 'win' }]);
+});
+
+test('soundCues: a record replaces the end sound of the run that set it', () => {
+  const lost = { ...quiet(game()), hearts: 1, clouds: [{ id: 1, x: 480, y: DOG_Y, r: 34 }] };
+  assert.deepEqual(soundCues(lost, step(lost, none, 0.016), 0, true).cues, [{ name: 'record' }]);
+});
+
+test('soundCues: nothing for a quiet frame, a pause, a next level, a restart or a menu', () => {
+  const live = quiet(game());
+  assert.deepEqual(soundCues(live, step(live, none, 0.016), 5), { cues: [], streak: 5 });
+  assert.deepEqual(soundCues(live, step(live, { ...none, pause: true }, 0), 5).cues, []);
+  const done = { ...live, status: 'levelComplete' };
+  assert.deepEqual(soundCues(done, nextLevel(done), 5).cues, []);
+  const scored = { ...live, score: 50 };
+  assert.deepEqual(soundCues(scored, selectCharacter(scored, 'barbie'), 5), { cues: [], streak: 0 });
+  assert.deepEqual(soundCues(scored, createGame({ random: () => 0.5 }), 5), { cues: [], streak: 0 });
+});
+
+test('Rainbow Paws has the "new record" and "best" texts in es and en', async () => {
+  const { STRINGS } = await import('../src/catalog/strings.js');
+  assert.equal(STRINGS.es.game.newRecord, '¡Nuevo récord!');
+  assert.equal(STRINGS.en.game.newRecord, 'New record!');
+  assert.equal(STRINGS.es.game.best, 'Mejor');
+  assert.equal(STRINGS.en.game.best, 'Best');
+});

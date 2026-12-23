@@ -1,7 +1,7 @@
 // Browser side of Rainbow Paws: canvas rendering and input. The rules live in logic.js.
 // UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
 // All art is original canvas code: no image files, no web fonts, no network.
-import { createGame, step, selectCharacter, nextLevel, isPaused, setPaused, feedbackEvents, addPopups, stepPopups, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
+import { createGame, step, selectCharacter, nextLevel, isPaused, setPaused, feedbackEvents, isEndScreen, soundCues, addPopups, stepPopups, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
 import { easeOutCubic, easeOutBack, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from './feel.js';
 import { bindPause } from './pause.js';
 import { drawDog, mix, ellipse, stops, sparkle } from './dog.js';
@@ -12,6 +12,9 @@ import { characters } from './characters/index.js';
 import { pickLayout } from './characters/pick.js';
 import { createGameRuntime } from './runtime.js';
 import { createInputMode } from './input-mode.js';
+import { createEndGuard } from './end-guard.js';
+import { createRecords } from './records.js';
+import { createSound } from './sound.js';
 
 export { drawDog };
 
@@ -37,7 +40,7 @@ const HIT_STOP_MS = 55;
 const HURT_SECONDS = 0.6; // red edges and heart pulse
 const SQUASH_SECONDS = 0.28;
 // What render() needs from the feedback layer; render() without it draws a plain frame.
-const NO_FX = { shake: { x: 0, y: 0 }, hurt: 0, squash: 0, popups: [], reduced: false };
+const NO_FX = { shake: { x: 0, y: 0 }, hurt: 0, squash: 0, popups: [], reduced: false, result: null };
 
 // ---- Small helpers ----
 const mod = (a, n) => ((a % n) + n) % n;
@@ -198,8 +201,10 @@ export function render(ctx, s, strings, chosen, time, fx = NO_FX) {
     lines.push(strings.next);
     show('party', lines);
   }
-  if (s.status === 'won') show('party', [strings.won, `${strings.score}: ${s.score}`, strings.restart]);
-  if (s.status === 'gameover') show('sorry', [strings.gameover, `${strings.score}: ${s.score}`, strings.restart]);
+  // The result card: the score, then the best (or "new record" when this run beat an earlier one), then the prompt.
+  const best = fx.result ? [fx.result.isNew ? strings.newRecord : `${strings.best}: ${fx.result.best}`] : [];
+  if (s.status === 'won') show('party', [strings.won, `${strings.score}: ${s.score}`, ...best, strings.restart]);
+  if (s.status === 'gameover') show('sorry', [strings.gameover, `${strings.score}: ${s.score}`, ...best, strings.restart]);
 }
 
 // ---- Boot ----
@@ -225,6 +230,11 @@ function start() {
   // Page pause button: drives the game's own pause (logic.setPaused is a no-op unless a run is in progress,
   // so select, level complete, won and game over screens never pause and report isPaused() === false).
   // DOM wiring only, no test harness: the pause decision itself is covered in test/game.test.js.
+  const sound = createSound({ storage });
+  const records = createRecords(storage, 'rainbow-paws');
+  const endGuard = createEndGuard(); // result screens ignore presses for a moment
+  let streak = 0; // catches since the last hit
+  let heardState = state; // the state the sounds have already followed
   const binding = bindPause({
     container: root,
     isPaused: () => isPaused(state),
@@ -232,10 +242,12 @@ function start() {
     resume: () => { state = setPaused(state, false); binding.sync(); },
     restart: () => { state = selectCharacter(state, state.character); },
     menu: () => { state = createGame({ random: Math.random, width: W, height: H }); },
+    sound,
   });
   let reported = false;
 
   const confirm = () => {
+    if (isEndScreen(state.status) && !endGuard.ready()) return;
     if (state.status === 'select') state = selectCharacter(state, CARDS[chosen].id);
     else if (state.status === 'levelComplete') state = nextLevel(state);
     else if (state.status === 'won' || state.status === 'gameover') state = selectCharacter(state, state.character);
@@ -307,7 +319,17 @@ function start() {
     pausePressed = false;
     const before = state;
     state = step(state, input, hitStop.update(dt));
+    const finished = before.status === 'playing' && (state.status === 'won' || state.status === 'gameover');
+    if (finished) fx.result = records.submit('score', state.score); // game over counts as finished
+    else if (state.status !== 'won' && state.status !== 'gameover') fx.result = null;
     if (state !== before) addImpact(feedbackEvents(before, state));
+    if (state !== heardState) { // since the last frame: a press changes the state between frames
+      const heard = soundCues(heardState, state, streak, finished && fx.result.isNew);
+      streak = heard.streak;
+      for (const { name, streak: pitch } of heard.cues) sound.play(name, { streak: pitch });
+      heardState = state;
+    }
+    endGuard.update(isEndScreen(state.status), dt);
     trauma = decayTrauma(trauma, dt, TRAUMA_DECAY);
     squashLeft = Math.max(0, squashLeft - dt);
     hurtLeft = Math.max(0, hurtLeft - dt);

@@ -71,7 +71,7 @@ export const STRINGS = {
     canvasLabel: 'Juego Patitas del Arcoíris',
     game: {
       title: 'Patitas del Arcoíris', choose: 'Elegí con quién jugar',
-      level: 'Nivel', score: 'Puntos', 
+      level: 'Nivel', score: 'Puntos', best: 'Mejor', newRecord: '¡Nuevo récord!',
       levelComplete: '¡Nivel completo!', next: 'Enter o toque para el siguiente nivel', nextTouch: 'Tocá para el siguiente nivel',
       won: '¡Ganaste! Juntaste todo el arcoíris', gameover: 'Fin del juego', restart: 'Enter o toque para jugar de nuevo', restartTouch: 'Tocá para jugar de nuevo',
       levels: { meadow: 'Pradera de Tréboles', clouds: 'Mar de Nubes', sunset: 'Atardecer de Caramelo', night: 'Noche de Estrellas', aurora: 'Aurora Boreal' },
@@ -113,7 +113,7 @@ export const STRINGS = {
     canvasLabel: 'Rainbow Paws game',
     game: {
       title: 'Rainbow Paws', choose: 'Choose your pup',
-      level: 'Level', score: 'Score', 
+      level: 'Level', score: 'Score', best: 'Best', newRecord: 'New record!',
       levelComplete: 'Level complete!', next: 'Enter or tap for the next level', nextTouch: 'Tap for the next level',
       won: 'You win! You collected the whole rainbow', gameover: 'Game over', restart: 'Enter or tap to play again', restartTouch: 'Tap to play again',
       levels: { meadow: 'Clover Meadow', clouds: 'Sea of Clouds', sunset: 'Candy Sunset', night: 'Starry Night', aurora: 'Aurora Sky' },

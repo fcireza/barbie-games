@@ -8,12 +8,14 @@ import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import {
   W, H, DOG_X, COL_W, STAGES, STAGE_LENGTH, MAX_HEARTS, STAR_POINTS, INVULN, createGame, startGame, nextStage, step, isPaused, setPaused,
-  isRising, feedbackEvents, squashFor, rightPanelWidth,
+  isRising, feedbackEvents, isEndScreen, isNewRecord, soundCues, squashFor, rightPanelWidth,
 } from './logic.js';
 import { bindPause } from '../pause.js';
 import { easeOutCubic, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
 import { createInputMode } from '../input-mode.js';
+import { createEndGuard } from '../end-guard.js';
+import { createSound } from '../sound.js';
 
 const MAX_DT = 0.05;
 const BEST_KEY = 'cloud-glide-best';
@@ -29,7 +31,7 @@ const SHAKE_PX = 8;
 const FLASH_SECONDS = 0.45; // red edges after a hit, at most one per invulnerable window
 const POPUP_SECONDS = 0.8;
 const SPARK_SECONDS = 0.45;
-const NO_FX = { shake: { x: 0, y: 0 }, flash: 0, popups: [], sparks: [], reduced: false };
+const NO_FX = { shake: { x: 0, y: 0 }, flash: 0, popups: [], sparks: [], reduced: false, record: false };
 const HINT_KEYS = ['pickHint', 'riseHint', 'nextHint', 'againHint']; // prompts that name keys: each has a `<key>Touch` twin
 // The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
 const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
@@ -161,7 +163,7 @@ export function render(ctx, run, strings, chosen, time, looks, fx = NO_FX) {
   if (fx.flash > 0) drawHurt(ctx, baker, fx.flash);
   drawHud(ctx, s, strings);
   const end = { time, reduced: fx.reduced, dog: s.dog, look: looks[s.dog] };
-  const tally = [`${strings.score}: ${s.score}`, `${strings.best}: ${s.best}`];
+  const tally = [`${strings.score}: ${s.score}`, fx.record ? strings.newRecord : `${strings.best}: ${s.best}`];
   if (s.status === 'stageComplete') overlay(ctx, strings.stageComplete, [tally[0]], strings.nextHint, { ...end, party: true });
   else if (s.status === 'won') overlay(ctx, strings.won, tally, strings.againHint, { ...end, party: true });
   else if (s.status === 'gameover') overlay(ctx, strings.gameOver, tally, strings.againHint, { ...end, sorry: true });
@@ -190,6 +192,11 @@ function start() {
   // Page pause button: drives the game's own pause (logic.setPaused is a no-op unless a run is in progress,
   // so select, stage complete, won and game over screens never pause and report isPaused() === false).
   // DOM wiring only, no test harness: the pause decision itself is covered in test/cloud-glide.test.js.
+  const sound = createSound({ storage });
+  const endGuard = createEndGuard(); // stage and result screens ignore presses for a moment
+  let streak = 0; // stars since the last hit
+  let heardState = state; // the state the sounds have already followed
+  let runBest = state.best; // the best when this run began: what "new record" has to beat
   const binding = bindPause({
     container: root,
     isPaused: () => isPaused(state),
@@ -197,14 +204,17 @@ function start() {
     resume: () => { state = setPaused(state, false); binding.sync(); },
     restart: () => begin(),
     menu: () => { state = createGame({ random: Math.random, best: state.best }); },
+    sound,
   });
   let reported = false;
 
   const begin = () => {
     saveDog(storage, CARDS[chosen].id);
+    runBest = state.best;
     state = startGame(state, CARDS[chosen].id);
   };
   const confirm = () => {
+    if (isEndScreen(state.status) && !endGuard.ready()) return;
     if (state.status === 'select' || state.status === 'won' || state.status === 'gameover') begin();
     else if (state.status === 'stageComplete') state = nextStage(state);
   };
@@ -278,7 +288,17 @@ function start() {
     const before = state;
     state = step(state, { rise: isRising({ held, sinceDown: (now - downAt) / 1000 }), pause: pausePressed }, hitStop.update(dt));
     pausePressed = false;
+    const finished = before.status === 'playing' && (state.status === 'won' || state.status === 'gameover');
+    if (finished) fx.record = isNewRecord(runBest, state.score);
+    else if (state.status !== 'won' && state.status !== 'gameover') fx.record = false;
     if (state !== before) addImpact(feedbackEvents(before, state));
+    if (state !== heardState) { // since the last frame: a press changes the state between frames
+      const heard = soundCues(heardState, state, streak, finished && fx.record);
+      streak = heard.streak;
+      for (const { name, streak: pitch } of heard.cues) sound.play(name, { streak: pitch });
+      heardState = state;
+    }
+    endGuard.update(isEndScreen(state.status), dt);
     trauma = decayTrauma(trauma, dt, TRAUMA_DECAY);
     flashLeft = Math.max(0, flashLeft - dt);
     fx.popups = age(fx.popups, POPUP_SECONDS, dt);

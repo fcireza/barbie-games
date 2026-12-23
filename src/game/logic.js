@@ -185,3 +185,19 @@ export function feedbackEvents(prev, next) {
 export const addPopups = (popups, caught) =>
   [...popups, ...caught.map((c) => ({ x: c.x, y: c.y, color: c.color, text: `+${c.points}`, age: 0, life: POPUP_SECONDS }))].slice(-MAX_POPUPS);
 export const stepPopups = (popups, dt) => popups.map((p) => ({ ...p, age: p.age + dt })).filter((p) => p.age < p.life);
+
+// Result screens: they ignore presses for a moment (end-guard.js), so the press that ended a run never skips them.
+export const isEndScreen = (status) => status === 'levelComplete' || status === 'won' || status === 'gameover';
+
+// Which sounds a step earned (main.js plays them; nothing sounds here). `streak` is the catches since the last hit.
+// A run that ends sounds only its end (`record` swaps it for the record sound); a hit and a catch together sound the hit.
+export function soundCues(before, after, streak, record = false) {
+  const none = { cues: [], streak };
+  if (before.status === 'select') return after.status === 'playing' ? { cues: [{ name: 'pick' }], streak: 0 } : none;
+  if (before.status !== 'playing' || after.score < before.score || after.character !== before.character) return after.status === 'playing' || after.status === 'select' ? { cues: [], streak: 0 } : none;
+  const end = { levelComplete: 'stage', won: 'win', gameover: 'lose' }[after.status];
+  if (end) return { cues: [{ name: record && after.status !== 'levelComplete' ? 'record' : end }], streak: 0 };
+  if (after.hearts < before.hearts) return { cues: [{ name: 'hit' }], streak: 0 };
+  const caught = Math.round((after.score - before.score) / POINTS);
+  return caught > 0 ? { cues: [{ name: 'collect', streak }], streak: streak + caught } : none;
+}

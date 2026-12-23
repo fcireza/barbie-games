@@ -297,3 +297,58 @@ test('every Cloud Glide *Touch string exists in es and en and names no key', () 
     for (const [k, v] of Object.entries(game)) if (k.endsWith('Touch')) assert.ok(keys.includes(k.slice(0, -5)), `${k} has no plain twin`);
   }
 });
+
+// ---- S5 / S6 / S7 (games-loop unit A): end screens, sounds, records ----
+import { isEndScreen, soundCues, isNewRecord } from '../src/game/cloud-glide/logic.js';
+
+test('isEndScreen is true for stage complete, won and game over only', () => {
+  for (const status of ['stageComplete', 'won', 'gameover']) assert.equal(isEndScreen(status), true, status);
+  for (const status of ['select', 'playing', 'paused']) assert.equal(isEndScreen(status), false, status);
+});
+
+test('soundCues: choosing a dog is a pick', () => {
+  const before = createGame({ random: () => 0.5 });
+  assert.deepEqual(soundCues(before, startGame(before, 'lula'), 3), { cues: [{ name: 'pick' }], streak: 0 });
+});
+
+test('soundCues: a star is a collect at the streak so far; a hit ends the streak', () => {
+  const before = playing({ y: 270 });
+  const star = { ...before, score: before.score + STAR_POINTS };
+  assert.deepEqual(soundCues(before, star, 2), { cues: [{ name: 'collect', streak: 2 }], streak: 3 });
+  const hit = { ...before, hearts: before.hearts - 1 };
+  assert.deepEqual(soundCues(before, hit, 4), { cues: [{ name: 'hit' }], streak: 0 });
+  assert.deepEqual(soundCues(before, { ...hit, score: before.score + STAR_POINTS }, 4), { cues: [{ name: 'hit' }], streak: 0 });
+});
+
+test('soundCues: a run or stage that ends plays only the end sound; a record replaces it', () => {
+  const before = playing({ hearts: 1 });
+  const lost = { ...before, hearts: 0, status: 'gameover' };
+  assert.deepEqual(soundCues(before, lost, 1).cues, [{ name: 'lose' }]);
+  assert.deepEqual(soundCues(before, { ...lost, score: 10 }, 1).cues, [{ name: 'lose' }]);
+  assert.deepEqual(soundCues(before, { ...before, status: 'stageComplete', score: 10 }, 1).cues, [{ name: 'stage' }]);
+  assert.deepEqual(soundCues(before, { ...before, status: 'won', score: 10 }, 1).cues, [{ name: 'win' }]);
+  assert.deepEqual(soundCues(before, { ...before, status: 'won' }, 1, true).cues, [{ name: 'record' }]);
+});
+
+test('soundCues: nothing for a quiet frame, a pause, the next stage, a restart or the menu', () => {
+  const live = playing();
+  assert.deepEqual(soundCues(live, { ...live }, 5), { cues: [], streak: 5 });
+  assert.deepEqual(soundCues(live, { ...live, status: 'paused' }, 5).cues, []);
+  const done = { ...live, status: 'stageComplete' };
+  assert.deepEqual(soundCues(done, nextStage(done), 5).cues, []);
+  const scored = { ...live, score: 50 };
+  assert.deepEqual(soundCues(scored, startGame(scored, 'lula'), 5), { cues: [], streak: 0 });
+  assert.deepEqual(soundCues(scored, createGame({ random: () => 0.5 }), 5), { cues: [], streak: 0 });
+});
+
+test('isNewRecord: only a run that beats a best above zero', () => {
+  assert.equal(isNewRecord(70, 80), true);
+  assert.equal(isNewRecord(70, 70), false);
+  assert.equal(isNewRecord(70, 10), false);
+  assert.equal(isNewRecord(0, 80), false);
+});
+
+test('Cloud Glide says "new record" in es and en', () => {
+  assert.equal(cgEs.game.newRecord, '¡Nuevo récord!');
+  assert.equal(cgEn.game.newRecord, 'New record!');
+});
