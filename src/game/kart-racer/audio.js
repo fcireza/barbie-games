@@ -220,6 +220,9 @@ export function createAudio(AudioCtor, timers = {}) {
       engineOsc.frequency.setTargetAtTime(engineFrequency(speedFrac, boosting), t, 0.08);
       engineGain.gain.setTargetAtTime(muted ? 0 : 0.03 + 0.05 * clamp01(speedFrac), t, 0.1);
     },
+    engineOff() {
+      if (live() && engineGain) engineGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    },
     play(name) {
       const spec = SOUNDS[name];
       if (!spec) throw new Error(`Unknown sound: ${name}`);
@@ -230,9 +233,9 @@ export function createAudio(AudioCtor, timers = {}) {
         else tone(s[0], s[1], s[2], t + s[3], s[4], s[5]);
       }
     },
-    startMusic() {
+    startMusic({ rewind = true } = {}) {
       musicWanted = true;
-      nextStep = 0;
+      if (rewind) nextStep = 0;
       armMusic();
     },
     stopMusic() {

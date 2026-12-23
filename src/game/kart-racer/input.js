@@ -4,6 +4,7 @@ const W = 960;
 const H = 540;
 const DEADZONE = 0.15;
 const TRIGGER = 0.2;
+const MENU_TILT = 0.6; // how far the stick goes to count as one step in the menu
 
 const down = (pad, i) => Boolean(pad.buttons?.[i]?.pressed);
 
@@ -23,9 +24,22 @@ export function readGamepad(pad) {
   out.confirm = down(pad, 0);
   out.brake = down(pad, 1);
   out.item = down(pad, 2);
-  out.drift = down(pad, 5) || down(pad, 7);
+  out.drift = down(pad, 5);
   out.pause = down(pad, 9);
   return out;
+}
+
+// The gamepad on the select screen, named after the key that does the same: the pad or the stick moves, Y changes the
+// track and X the mode.
+export function readMenu(pad) {
+  const x = Number(pad?.axes?.[0]) || 0;
+  const y = Number(pad?.axes?.[1]) || 0;
+  const on = (i) => Boolean(pad) && down(pad, i);
+  return {
+    arrowleft: on(14) || x < -MENU_TILT, arrowright: on(15) || x > MENU_TILT,
+    arrowup: on(12) || y < -MENU_TILT, arrowdown: on(13) || y > MENU_TILT,
+    t: on(3), m: on(2),
+  };
 }
 
 // Keyboard/touch drive plus gamepad drive: the stronger steer wins, buttons are ORed, throttle takes the larger.

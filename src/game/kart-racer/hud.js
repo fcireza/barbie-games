@@ -601,10 +601,10 @@ export function drawHud(ctx, s, { strings, touch, layout, floor, best, usable, t
   if (me.paint > 0) drawPaint(ctx, me.paint);
   baker.draw(ctx, 'lapPanel', 20, 14, 296, 76, (g) => glass(g, 0, 0, 296, 76));
   fitLabel(ctx, strings.lap, 36, 33, 15, '#ffc4e6', { align: 'left', maxWidth: 110 });
-  drawTitle(ctx, `${Math.min(me.lap + 1, LAPS)}/${LAPS}`, 36, 64, 36, { align: 'left', rim: '#2b1055' });
+  drawTitle(ctx, `${Math.min(Math.max(me.lap, 0) + 1, LAPS)}/${LAPS}`, 36, 64, 36, { align: 'left', rim: '#2b1055' });
   for (let i = 0; i < LAPS; i += 1) {
     roundRect(ctx, 110 + i * 16, 58, 12, 14, 4);
-    ctx.fillStyle = i <= me.lap ? GOLD : 'rgba(255,255,255,0.22)';
+    ctx.fillStyle = i <= Math.max(me.lap, 0) ? GOLD : 'rgba(255,255,255,0.22)';
     ctx.fill();
   }
   fitLabel(ctx, formatTime(r.time), 302, 40, 30, '#ffffff', { align: 'right', maxWidth: 130, weight: 800 });

@@ -138,6 +138,34 @@ test('musicStep wraps and yields valid frequencies', () => {
   assert.ok(notes > 0);
 });
 
+test('engineOff silences the engine; with no engine yet it does nothing', () => {
+  const { FakeCtx, log } = makeFake();
+  const a = createAudio(FakeCtx, fakeTimers());
+  a.engineOff();
+  a.resume();
+  a.engineOff();
+  assert.equal(log.oscs.length, 0);
+  a.engine(0.9, true);
+  a.engineOff();
+  assert.equal(log.gains.at(-1).gain.calls.at(-1)[1], 0);
+});
+
+test('the song goes on after a pause and starts over in a new race', () => {
+  const { FakeCtx, log } = makeFake();
+  const a = createAudio(FakeCtx, fakeTimers());
+  const freqs = (from) => log.oscs.slice(from).map((o) => o.frequency.calls[0][1]);
+  a.resume();
+  a.startMusic();
+  const first = freqs(0);
+  a.stopMusic();
+  a.startMusic({ rewind: false });
+  const second = freqs(first.length);
+  assert.notDeepEqual(second, first);
+  a.stopMusic();
+  a.startMusic();
+  assert.deepEqual(freqs(first.length + second.length), first);
+});
+
 test('music schedules via timer and stops cleanly', () => {
   const { FakeCtx, log } = makeFake();
   const timers = fakeTimers();

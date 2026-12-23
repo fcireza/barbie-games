@@ -14,7 +14,7 @@ import { bindPause } from '../pause.js';
 import { addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createInputMode } from '../input-mode.js';
 import { createEndGuard } from '../end-guard.js';
-import { readGamepad, mergeInputs, edgePressed, touchLayout, touchAction } from './input.js';
+import { readGamepad, mergeInputs, edgePressed, readMenu, touchLayout, touchAction } from './input.js';
 
 const W = 960;
 const H = 540;
@@ -48,6 +48,9 @@ export function writeBest(storage, best) {
     // Storage may be blocked; the best time then lasts for this visit only.
   }
 }
+
+// Is `time` better than what is stored? Another tab may have saved a faster one meanwhile.
+export const beats = (time, stored) => time != null && (stored == null || time < stored);
 
 // Select screen hit boxes: three racer cards, the vehicle cards, the track cards, the mode toggle and the start button.
 const row = (count, y, h, gap) => { // `count` cards across the 840 units between the margins
@@ -107,23 +110,26 @@ async function start() {
   const keys = new Set();
   const touches = new Map(); // pointerId -> 'left' | 'right' (steer zones), 'drift' | 'brake' (held buttons)
   let prevPad = null;
+  let prevMenu = {};
   let pausePressed = false;
   let itemPressed = false;
 
+  const quiet = () => { audio.stopMusic(); audio.engineOff(); };
   const binding = bindPause({
     container: root,
     isPaused: () => isPaused(state),
-    pause: () => { state = setPaused(state, true); binding.sync(); },
+    pause: () => { state = setPaused(state, true); quiet(); binding.sync(); }, // here too: a hidden tab draws no frame
     resume: () => { state = setPaused(state, false); binding.sync(); },
-    restart: () => { state = startRace(state); lastStatus = 'select'; }, // as from the menu: the music waits for the green light
+    restart: () => { state = startRace(state); lastStatus = 'select'; lastBeep = null; }, // as from the menu: the music waits for the green light
     menu: () => { state = choose(state, {}); },
   });
   let reported = false;
   let bestAtStart = null; // best time of this mode and track when the race began, so the new-record mark can compare
   let bestCaptured = false;
 
+  // Outside the try: when the download fails the import of this game fails too, and the page offers Retry.
+  const T = await import('../vendor/three/three.module.js'); // loaded on Play: it is the heaviest part of the game
   try {
-    const T = await import('../vendor/three/three.module.js'); // loaded on Play: it is the heaviest part of the game
     const off = document.createElement('canvas');
     off.width = W;
     off.height = H;
@@ -150,6 +156,16 @@ async function start() {
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
   };
 
+  // The choices of the select screen, by key.
+  const browse = (k) => {
+    if (k === 'arrowleft' || k === 'a') state = choose(state, { racerId: cycle(ids.racer, state.racerId, -1) });
+    else if (k === 'arrowright' || k === 'd') state = choose(state, { racerId: cycle(ids.racer, state.racerId, 1) });
+    else if (k === 'arrowup' || k === 'w') state = choose(state, { vehicleId: cycle(ids.vehicle, state.vehicleId, -1) });
+    else if (k === 'arrowdown' || k === 's') state = choose(state, { vehicleId: cycle(ids.vehicle, state.vehicleId, 1) });
+    else if (k === 't') state = choose(state, { trackId: cycle(ids.track, state.trackId, 1) });
+    else if (k === 'm') state = choose(state, { mode: cycle(MODES, state.mode, 1) });
+  };
+
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
@@ -162,13 +178,8 @@ async function start() {
     else if (k === 'p' || k === 'escape') { if (live) pausePressed = true; }
     else if (state.status === 'paused') pausePressed = true;
     else if (state.status === 'select') {
-      if (k === 'arrowleft' || k === 'a') state = choose(state, { racerId: cycle(ids.racer, state.racerId, -1) });
-      else if (k === 'arrowright' || k === 'd') state = choose(state, { racerId: cycle(ids.racer, state.racerId, 1) });
-      else if (k === 'arrowup' || k === 'w') state = choose(state, { vehicleId: cycle(ids.vehicle, state.vehicleId, -1) });
-      else if (k === 'arrowdown' || k === 's') state = choose(state, { vehicleId: cycle(ids.vehicle, state.vehicleId, 1) });
-      else if (k === 't') state = choose(state, { trackId: cycle(ids.track, state.trackId, 1) });
-      else if (k === 'm') state = choose(state, { mode: cycle(MODES, state.mode, 1) });
-      else if (k === 'enter' || k === ' ') confirm();
+      if (k === 'enter' || k === ' ') confirm();
+      else browse(k);
     } else if (state.status === 'finished') { if (k === 'enter' || k === ' ') confirm(); }
     else if (k === ' ') itemPressed = true;
     else keys.add(k);
@@ -214,6 +225,9 @@ async function start() {
     prevPad = padNow;
     if (edge.item) itemPressed = true;
     if (edge.pause && (state.status === 'racing' || state.status === 'paused')) pausePressed = true;
+    const menuNow = readMenu(gamepad());
+    if (state.status === 'select') for (const k of Object.keys(menuNow)) if (menuNow[k] && !prevMenu[k]) browse(k);
+    prevMenu = menuNow;
     if (edge.confirm) confirm();
     const typed = {
       steer: (right ? 1 : 0) - (left ? 1 : 0),
@@ -239,12 +253,12 @@ async function start() {
       const cd = Math.ceil(state.race.countdown);
       if (state.status === 'racing' && state.race.countdown > 0 && cd !== lastBeep) { lastBeep = cd; audio.play('beep'); }
       else if (state.status === 'racing' && state.race.countdown === 0 && lastBeep !== 0) { lastBeep = 0; audio.play('go'); audio.startMusic(); }
-      audio.engine(state.status === 'racing' ? Math.max(0, me.speed) / (me.vehicle.stats.topSpeed * 1.5) : 0, me.boost > 0);
+      if (state.status === 'racing') audio.engine(Math.max(0, me.speed) / (me.vehicle.stats.topSpeed * 1.5), me.boost > 0);
     }
     if (state.status !== lastStatus) {
-      if (state.status === 'finished') { audio.play('finish'); audio.stopMusic(); audio.engine(0, false); }
-      else if (state.status === 'paused' || state.status === 'select') { audio.stopMusic(); audio.engine(0, false); lastBeep = null; }
-      else if (state.status === 'racing' && lastStatus === 'paused') audio.startMusic();
+      if (state.status === 'finished') { audio.play('finish'); quiet(); }
+      else if (state.status === 'paused' || state.status === 'select') { quiet(); if (state.status === 'select') lastBeep = null; }
+      else if (state.status === 'racing' && lastStatus === 'paused') audio.startMusic({ rewind: false });
       lastStatus = state.status;
     }
     trauma = decayTrauma(trauma, dt, 2);
@@ -255,7 +269,7 @@ async function start() {
       const saved = readBest(storage);
       const { mode } = state;
       const { trackId } = state.race;
-      if (state.best[mode][trackId] !== saved[mode][trackId]) writeBest(storage, { ...saved, [mode]: { ...saved[mode], [trackId]: state.best[mode][trackId] } });
+      if (beats(state.best[mode][trackId], saved[mode][trackId])) writeBest(storage, { ...saved, [mode]: { ...saved[mode], [trackId]: state.best[mode][trackId] } });
     }
     setHudScale(page.scale);
     world.resize(page.scale);
@@ -282,4 +296,4 @@ async function start() {
   createGameRuntime({ canvas, ctx, container: root, update: frame, render: () => {}, idle, maxDt: MAX_DT }).start();
 }
 
-if (typeof document !== 'undefined') start();
+if (typeof document !== 'undefined') await start();

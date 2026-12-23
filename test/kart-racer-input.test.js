@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readGamepad, mergeInputs, touchLayout, touchAction, edgePressed } from '../src/game/kart-racer/input.js';
+import { readGamepad, mergeInputs, touchLayout, touchAction, edgePressed, readMenu } from '../src/game/kart-racer/input.js';
 import { es, en } from '../src/game/kart-racer/strings.js';
 
 const pad = ({ axes = [0, 0], down = [], values = {} } = {}) => ({
@@ -43,7 +43,8 @@ test('buttons map to actions', () => {
   assert.equal(readGamepad(pad({ down: [1] })).brake, true);
   assert.equal(readGamepad(pad({ down: [2] })).item, true);
   assert.equal(readGamepad(pad({ down: [5] })).drift, true);
-  assert.equal(readGamepad(pad({ down: [7] })).drift, true);
+  assert.equal(readGamepad(pad({ down: [7] })).throttle, 1);
+  assert.equal(readGamepad(pad({ down: [7] })).drift, false, 'accelerating with RT does not drift');
   assert.equal(readGamepad(pad({ down: [9] })).pause, true);
   assert.equal(readGamepad(pad({ down: [1] })).throttle, 0);
 });
@@ -102,4 +103,15 @@ test('touchAction finds the box under a point', () => {
 
 test('strings: touch labels exist in es and en with the same keys', () => {
   for (const s of [es.game, en.game]) for (const k of ['touchDrift', 'touchBrake', 'useItem']) assert.equal(typeof s[k], 'string', k);
+});
+
+test('on the select screen the pad and the stick move, Y is the track and X the mode', () => {
+  const on = (p) => Object.entries(readMenu(p)).filter(([, v]) => v).map(([k]) => k);
+  assert.deepEqual(on(null), []);
+  assert.deepEqual(on(pad({ axes: [0.3, -0.3] })), []);
+  assert.deepEqual(on(pad({ down: [14] })), ['arrowleft']);
+  assert.deepEqual(on(pad({ axes: [0.9, 0] })), ['arrowright']);
+  assert.deepEqual(on(pad({ down: [12] })), ['arrowup']);
+  assert.deepEqual(on(pad({ axes: [0, 0.9] })), ['arrowdown']);
+  assert.deepEqual(on(pad({ down: [3, 2] })), ['t', 'm']);
 });

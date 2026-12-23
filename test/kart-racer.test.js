@@ -4,7 +4,7 @@ import { ITEMS, TRACK, LAPS, createGame, choose, startRace, step, aiInput, isPau
 import { es, en } from '../src/game/kart-racer/strings.js';
 import { hintFor } from '../src/game/input-mode.js';
 import { TRACKS, trackById } from '../src/game/kart-racer/tracks.js';
-import { readBest, writeBest } from '../src/game/kart-racer/main.js';
+import { beats, readBest, writeBest } from '../src/game/kart-racer/main.js';
 
 const GO = { throttle: 1, steer: 0 };
 const start = (patch = {}, seed = 7) => startRace(choose(createGame({ seed }), patch));
@@ -121,7 +121,29 @@ test('driving backwards across the line does not count a lap', () => {
   Object.assign(k, { x: p.x, z: p.z, index: 2, lap: 0, speed: 0 });
   k.heading += Math.PI;
   s = run(s, 4, () => ({ throttle: 1 }));
+  assert.equal(player(s).lap, -1);
+});
+
+test('backing over the line and driving on again gives no free lap', () => {
+  let s = run(start({ mode: 'trial' }), 3.1, () => ({}));
+  for (let i = 0; i < 200 && player(s).index < 100; i += 1) s = step(s, { throttle: 1, brake: true }, 0.05);
+  assert.ok(player(s).progress < 0, 'behind everyone, not ahead');
+  let lapSound = false;
+  for (let i = 0; i < 200 && player(s).index > 100; i += 1) {
+    const before = s;
+    s = step(s, GO, 0.05);
+    lapSound ||= feedbackEvents(before, s).lap;
+  }
   assert.equal(player(s).lap, 0);
+  assert.equal(lapSound, false);
+});
+
+test('a stored time is replaced only by a better one', () => {
+  assert.equal(beats(50, null), true);
+  assert.equal(beats(50, 60), true);
+  assert.equal(beats(60, 50), false);
+  assert.equal(beats(50, 50), false);
+  assert.equal(beats(null, 50), false);
 });
 
 test('a full race finishes with a place between 1 and 4 and updates the best race time', () => {

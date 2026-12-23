@@ -287,9 +287,10 @@ function driveKart(k, c, dt, TRACK, skill = k.skill) {
     k.z -= p.nz * shift;
     k.speed *= damp(0.92, dt);
   }
-  // Lap counting: crossing the start line forward adds one, crossing it back takes it away.
+  // Lap counting: crossing the start line forward adds one, crossing it back takes it away, below zero too: a lap
+  // backed out of the start is owed, not won on the way back.
   if (k.index > N * 0.75 && pr.index < N * 0.25) k.lap += 1;
-  else if (k.index < N * 0.25 && pr.index > N * 0.75) k.lap = Math.max(0, k.lap - 1);
+  else if (k.index < N * 0.25 && pr.index > N * 0.75) k.lap -= 1;
   k.index = pr.index;
   k.s = pr.s;
   k.progress = k.lap * TRACK.length + pr.s;
@@ -434,7 +435,7 @@ export function feedbackEvents(before, after) {
     pickup: !a.item && Boolean(b.item),
     hit: a.spin <= 0 && b.spin > 0,
     boost: a.boost <= 0 && b.boost > 0,
-    lap: b.lap > a.lap,
+    lap: b.lap > Math.max(0, a.lap),
     used: a.item && b.uses < a.uses ? a.item : null,
     blocked: a.bubble > 0.1 && b.bubble === 0,
     shrunk: a.shrink <= 0 && b.shrink > 0,
