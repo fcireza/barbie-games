@@ -135,7 +135,7 @@ The rules are pure (`src/game/pet-home/{data,logic,save}.js`), the layout and ti
 
 Shared art kit (`src/game/art.js`, tested in `test/art.test.js`): `fitCanvas` sizes the backing store to the CSS width and
 the device pixel ratio (at most 2x) and leaves the context in logical units, so games and safe areas never see real pixels;
-`createBaker` paints gradient-heavy sprites once per scale; titles, panels, buttons, hints, pick cards and scene pieces give
+`createBaker` paints gradient-heavy sprites once per scale; titles, panels, buttons, hints and scene pieces give
 the games one level of finish. Each game keeps its own world in a sibling module (`scenes.js`, `sky.js`, `atelier.js`,
 `stage.js`, `cave.js`, `map-art.js`, `boutique.js`, `boutique-art.js`, `rooms.js`). The covers in `src/assets/covers/` are
 WebP gameplay captures: `<slug>.webp` (672x420, under 60 kB) for the cards and `<slug>-poster.webp` (1280x720) for the lead
@@ -220,9 +220,10 @@ face and collar of each one; `design/pets-3d/drawn.html` shows them side by side
 
 `window.turn({ dog })` renders a whole turn in 36 pictures (`src/assets/pets/turn-<dog>.webp`) for the pick screen of Paw Home.
 
-Eight games share the pick screen `src/game/pet-picker.js`: one big pet, arrows for the others and a button to play. The pet is the one of the
-game: the drawn art with its wardrobe, or in Paw Home (`turns: true`) the 3D model, which turns with the finger. It lies over the canvas; each
-game keeps its background, keys and choice, and calls `sync()` once a frame. Kart Racer and Paw Wardrobe choose their dog in their own way.
+Nine games share the pick screen `src/game/pet-picker.js`: one big pet, arrows for the others and a button to play. The pet is the one of the
+game: the drawn art with its wardrobe, or in Paw Home and Kart Racer (`turns: true`) the 3D model, which turns with the finger. It lies over the canvas; each
+game keeps its background, keys and choice, and calls `sync()` once a frame. In Kart Racer it is the
+first of three steps (`kart-racer/select.js`: driver, car, track). Paw Wardrobe chooses its dog in its own way.
 
 ### Flash games in our own Ruffle
 

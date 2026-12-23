@@ -29,8 +29,8 @@ export function readGamepad(pad) {
   return out;
 }
 
-// The gamepad on the select screen, named after the key that does the same: the pad or the stick moves, Y changes the
-// track and X the mode.
+// The gamepad on the select screen, named after the key that does the same: the pad or the stick moves, X changes the
+// mode and B goes back.
 export function readMenu(pad) {
   const x = Number(pad?.axes?.[0]) || 0;
   const y = Number(pad?.axes?.[1]) || 0;
@@ -38,7 +38,7 @@ export function readMenu(pad) {
   return {
     arrowleft: on(14) || x < -MENU_TILT, arrowright: on(15) || x > MENU_TILT,
     arrowup: on(12) || y < -MENU_TILT, arrowdown: on(13) || y > MENU_TILT,
-    t: on(3), m: on(2),
+    m: on(2), escape: on(1),
   };
 }
 

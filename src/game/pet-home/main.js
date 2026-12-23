@@ -1292,7 +1292,7 @@ function start() {
     }
   };
 
-  const picker = createPetPicker({ root, canvas, turns: true, adopt: true, onChange: (i) => { ui.chosen = i; }, onPick: (i) => { sound.unlock(); activate(PETS[i]); } });
+  const picker = createPetPicker({ root, canvas, turns: true, verb: 'adopt', onChange: (i) => { ui.chosen = i; }, onPick: (i) => { sound.unlock(); activate(PETS[i]); } });
   const render = () => {
     if (ui.screen === 'pick') drawPick();
     else drawGame();

@@ -8,6 +8,8 @@ import { setHudScale, drawSelect, drawHud, drawResults, drawMute, drawSpeedLines
 import { fitCanvas, drawHint } from '../art.js';
 import { createGameRuntime } from '../runtime.js';
 import { createWorld } from './world.js';
+import { BAND, STEPS, hitSelect, moveCard } from './select.js';
+import { createPetPicker, PETS } from '../pet-picker.js';
 import { loadSheet } from '../pets/sheet.js';
 import { vehicles } from './vehicles.js';
 import { getStorage, loadLooks } from '../look.js';
@@ -22,7 +24,7 @@ const H = 540;
 const MAX_DT = 0.05;
 const PAUSE_SETTLE = 2; // seconds the camera and the shake take to come to rest behind the pause card
 const BEST_KEY = 'kart-racer-best';
-const HINT_KEYS = ['pickHint', 'againHint'];
+const HINT_KEYS = ['racerHint', 'againHint'];
 const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
@@ -53,19 +55,8 @@ export function writeBest(storage, best) {
 // Is `time` better than what is stored? Another tab may have saved a faster one meanwhile.
 export const beats = (time, stored) => time != null && (stored == null || time < stored);
 
-// Select screen hit boxes: three racer cards, the vehicle cards, the track cards, the mode toggle and the start button.
-const row = (count, y, h, gap) => { // `count` cards across the 840 units between the margins
-  const w = (840 - gap * (count - 1)) / count;
-  return Array.from({ length: count }, (_, i) => ({ x: 60 + i * (w + gap), y, w, h }));
-};
-const RACER_CARDS = row(3, 70, 106, 15);
-const VEHICLE_CARDS = row(vehicles.list().length, 186, 124, 9);
-const TRACK_CARDS = row(TRACKS.length, 320, 92, 9);
-const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
-const START_BTN = { x: 570, y: 444, w: 330, h: 64 };
 const MUTE_BTN = { x: W - 190, y: 16, w: 44, h: 44 }; // left of the page pause/fullscreen buttons, clear of the title
 const LAYOUT = touchLayout();
-const BOXES = { racers: RACER_CARDS, vehicles: VEHICLE_CARDS, tracks: TRACK_CARDS, mode: MODE_BTN, start: START_BTN };
 const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
 // The karts ordered by place, as plain rows for the results table; a time only exists for karts that finished.
@@ -107,6 +98,7 @@ async function start() {
   audio.resume(); // start() runs after the Play click, a user gesture
   const toggleMute = () => { muted = !muted; audio.setMuted(muted); writeMuted(storage, muted); };
   let lastBeep = null;
+  let selectStep = 0; // the choice on the select screen: a place in STEPS
   let lastStatus = 'select';
   const keys = new Set();
   const touches = new Map(); // pointerId -> 'left' | 'right' (steer zones), 'drift' | 'brake' (held buttons)
@@ -122,7 +114,7 @@ async function start() {
     pause: () => { state = setPaused(state, true); quiet(); binding.sync(); }, // here too: a hidden tab draws no frame
     resume: () => { state = setPaused(state, false); binding.sync(); },
     restart: () => { state = startRace(state); lastStatus = 'select'; lastBeep = null; }, // as from the menu: the music waits for the green light
-    menu: () => { state = choose(state, {}); },
+    menu: () => { state = choose(state, {}); selectStep = 0; },
   });
   let reported = false;
   let bestAtStart = null; // best time of this mode and track when the race began, so the new-record mark can compare
@@ -150,8 +142,8 @@ async function start() {
   const guard = createEndGuard(); // the press that ended the race must not skip the results
   const begin = () => { state = startRace(state); };
   const confirm = () => {
-    if (state.status === 'select') begin();
-    else if (state.status === 'finished') { if (guard.ready()) state = choose(state, {}); }
+    if (state.status === 'select') { if (selectStep < STEPS.length - 1) selectStep += 1; else begin(); }
+    else if (state.status === 'finished') { if (guard.ready()) { state = choose(state, {}); selectStep = 0; } }
   };
   const cycle = (list, current, d) => list[(list.findIndex((x) => x === current) + d + list.length) % list.length];
   const ids = { racer: racers.list().map((r) => r.id), vehicle: vehicles.list().map((v) => v.id), track: TRACKS.map((t) => t.id) };
@@ -160,30 +152,38 @@ async function start() {
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
   };
 
-  // The choices of the select screen, by key.
+  // The choices of the select screen, one step at a time (select.js).
+  const ARROWS = { a: 'arrowleft', d: 'arrowright', w: 'arrowup', s: 'arrowdown' };
+  const cardNow = () => (STEPS[selectStep] === 'vehicle' ? ids.vehicle.indexOf(state.vehicleId) : ids.track.indexOf(state.trackId));
+  const setCard = (i) => { state = choose(state, STEPS[selectStep] === 'vehicle' ? { vehicleId: ids.vehicle[i] } : { trackId: ids.track[i] }); };
+  const picker = createPetPicker({
+    root, canvas, turns: true, verb: 'choose',
+    onChange: (i) => { audio.resume(); state = choose(state, { racerId: PETS[i] }); },
+    onPick: () => { audio.resume(); confirm(); },
+  });
   const browse = (k) => {
-    if (k === 'arrowleft' || k === 'a') state = choose(state, { racerId: cycle(ids.racer, state.racerId, -1) });
-    else if (k === 'arrowright' || k === 'd') state = choose(state, { racerId: cycle(ids.racer, state.racerId, 1) });
-    else if (k === 'arrowup' || k === 'w') state = choose(state, { vehicleId: cycle(ids.vehicle, state.vehicleId, -1) });
-    else if (k === 'arrowdown' || k === 's') state = choose(state, { vehicleId: cycle(ids.vehicle, state.vehicleId, 1) });
-    else if (k === 't') state = choose(state, { trackId: cycle(ids.track, state.trackId, 1) });
-    else if (k === 'm') state = choose(state, { mode: cycle(MODES, state.mode, 1) });
+    if (k === 'escape') selectStep = Math.max(0, selectStep - 1);
+    else if (STEPS[selectStep] === 'racer') {
+      if (k === 'arrowleft') state = choose(state, { racerId: cycle(ids.racer, state.racerId, -1) });
+      else if (k === 'arrowright') state = choose(state, { racerId: cycle(ids.racer, state.racerId, 1) });
+    } else if (k === 'm') { if (STEPS[selectStep] === 'track') state = choose(state, { mode: cycle(MODES, state.mode, 1) }); } else setCard(moveCard(cardNow(), k));
   };
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
-    if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'm', 't', 'n', 'x', 'shift', 'p', 'escape', 'enter', ' '].includes(k)) return;
+    if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's', 'm', 'n', 'x', 'shift', 'p', 'escape', 'enter', ' '].includes(k)) return;
     e.preventDefault();
     if (e.repeat) return;
     const live = state.status === 'racing' || state.status === 'paused';
     if (k === 'n') toggleMute();
+    else if (k === 'escape' && state.status === 'select') browse(k);
     else if (k === 'p' || k === 'escape') { if (live) pausePressed = true; }
     else if (state.status === 'paused') pausePressed = true;
     else if (state.status === 'select') {
       if (k === 'enter' || k === ' ') confirm();
-      else browse(k);
+      else browse(ARROWS[k] ?? k);
     } else if (state.status === 'finished') { if (k === 'enter' || k === ' ') confirm(); }
     else if (k === ' ') itemPressed = true;
     else keys.add(k);
@@ -198,14 +198,12 @@ async function start() {
     audio.resume();
     if (inside(MUTE_BTN, p)) { toggleMute(); return; }
     if (state.status === 'select') {
-      const ri = RACER_CARDS.findIndex((b) => inside(b, p));
-      const vi = VEHICLE_CARDS.findIndex((b) => inside(b, p));
-      const ti = TRACK_CARDS.findIndex((b) => inside(b, p));
-      if (ri >= 0) state = choose(state, { racerId: ids.racer[ri] });
-      else if (vi >= 0) state = choose(state, { vehicleId: ids.vehicle[vi] });
-      else if (ti >= 0) state = choose(state, { trackId: ids.track[ti] });
-      else if (inside(MODE_BTN, p)) state = choose(state, { mode: cycle(MODES, state.mode, 1) });
-      else if (inside(START_BTN, p)) confirm();
+      const hit = hitSelect(STEPS[selectStep], p);
+      if (hit?.kind === 'card') { if (hit.i === cardNow()) confirm(); else setCard(hit.i); } // a second tap on a card goes on
+      else if (hit?.kind === 'step') selectStep = hit.i;
+      else if (hit?.kind === 'back') selectStep -= 1;
+      else if (hit?.kind === 'mode') browse('m');
+      else if (hit?.kind === 'next') confirm();
     } else if (state.status === 'racing') {
       const action = touchAction(p, LAYOUT);
       if (action === 'item') { if (state.race.boxes.length) itemPressed = true; }
@@ -287,13 +285,14 @@ async function start() {
       if (!still && state.status === 'racing' && state.race.karts[0].boost > 0) drawSpeedLines(ctx, clock);
     }
     drawFrame(ctx, state, {
-      boxes: BOXES, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, sheets, time: clock, reduced: still,
+      step: selectStep, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, sheets, time: clock, reduced: still,
       portrait: world.portrait, touch: input.touch(), layout: LAYOUT, bestAtStart,
       floor: H - page.reserveBottom,
       usable: Boolean(state.race) && canUse(state.race, state.race.karts[0]),
       best: state.race ? state.best[state.mode][state.race.trackId] : null,
     });
     drawMute(ctx, MUTE_BTN, muted);
+    picker.sync({ visible: state.status === 'select' && STEPS[selectStep] === 'racer', index: PETS.indexOf(state.racerId), ...BAND });
   };
   // A gamepad has no events for its buttons: with one connected the loop keeps polling, so a press can resume the race.
   const idle = () => isPaused(state) && pausedFor > PAUSE_SETTLE && !gamepad();

@@ -2,10 +2,10 @@
 // the one of the game: the drawn art with its wardrobe, or, in a game that plays with the 3D models, one that turns with the finger.
 // It lies over the canvas while a game is on its select screen; the game keeps its own background, title, keys and choice.
 //
-//   createPetPicker({ root, canvas, onChange(i), onPick(i), turns, adopt }) -> { sync({ visible, index, top, bottom }) }
+//   createPetPicker({ root, canvas, onChange(i), onPick(i), turns, verb }) -> { sync({ visible, index, top, bottom }) }
 //       root: #game. turns: the game plays with the 3D models; its data-art names the pictures (pets/barbie.webp; the turns are next
 //       to it). onChange: another pet is looked at;
-//       onPick: the button. adopt: the button says 'adopt' and not 'play'. Call sync once a frame: index is a place in PETS, top and
+//       onPick: the button. verb: what the button says, 'play', 'choose' or 'adopt'. Call sync once a frame: index is a place in PETS, top and
 //       bottom the free band of the canvas in its 960 x 540 units.
 //   frameAt(angle) -> the picture of a turn for an angle in radians (dragging to the right turns the pet to the right). PURE.
 //   PETS -> the ids of the players, in order.
@@ -28,15 +28,15 @@ const W = 960;
 const H = 540;
 const TAU = Math.PI * 2;
 const TEXT = {
-  es: { play: 'Jugar con {name}', adopt: 'Adoptar a {name}', prev: 'Anterior', next: 'Siguiente', turn: 'Arrastrá para girar', group: 'Elegí tu mascota' },
-  en: { play: 'Play with {name}', adopt: 'Adopt {name}', prev: 'Previous', next: 'Next', turn: 'Drag to turn', group: 'Choose your pet' },
+  es: { play: 'Jugar con {name}', choose: 'Elegir a {name}', adopt: 'Adoptar a {name}', prev: 'Anterior', next: 'Siguiente', turn: 'Arrastrá para girar', group: 'Elegí tu mascota' },
+  en: { play: 'Play with {name}', choose: 'Choose {name}', adopt: 'Adopt {name}', prev: 'Previous', next: 'Next', turn: 'Drag to turn', group: 'Choose your pet' },
 };
 
 export const frameAt = (angle) => ((Math.round((-angle / TAU) * FRAMES) % FRAMES) + FRAMES) % FRAMES;
 
 const element = (tag, className, props = {}) => Object.assign(document.createElement(tag), { className, ...props });
 
-export function createPetPicker({ root, canvas, onChange, onPick, turns: turning = false, adopt = false }) {
+export function createPetPicker({ root, canvas, onChange, onPick, turns: turning = false, verb = 'play' }) {
   const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
   const text = TEXT[lang];
   const box = element('div', 'pet-picker', { hidden: true });
@@ -94,7 +94,7 @@ export function createPetPicker({ root, canvas, onChange, onPick, turns: turning
     name.textContent = pet.name[lang];
     about.textContent = pet.description[lang];
     view.setAttribute('aria-label', `${pet.name[lang]}: ${pet.description[lang]}`);
-    pick.textContent = (adopt ? text.adopt : text.play).replace('{name}', pet.name[lang]);
+    pick.textContent = text[verb].replace('{name}', pet.name[lang]);
     [...dots.children].forEach((dot, k) => dot.classList.toggle('on', k === i));
     angle = REST;
     helloAt = performance.now();

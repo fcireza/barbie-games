@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backingScale, fitCanvas, createBaker, portraitRadius, wrapHue, pseudo, drawTitle, PICK_THEMES } from '../src/game/art.js';
+import { backingScale, fitCanvas, createBaker, portraitRadius, wrapHue, pseudo, drawTitle } from '../src/game/art.js';
 import { measureReserve, measureReserveBottom } from '../src/game/safe-area.js';
 import { characters } from '../src/game/characters/index.js';
 

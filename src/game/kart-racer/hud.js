@@ -1,11 +1,12 @@
 // Kart Racer's 2D layer: select screen, race HUD, pause and results, drawn on the page canvas in logical 960x540
 // units. Static art is baked at the current backing scale; drawing only, the rules live in logic.js.
-import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, roundRect, vertical, polygon, withShadow, paintSky, paintSun, paintRidge, paintCloud, pseudo, PICK_THEMES, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, roundRect, vertical, polygon, withShadow, paintSky, paintSun, paintRidge, paintCloud, pseudo, DISPLAY_FONT } from '../art.js';
 import { drawPet, driverKey } from './drivers.js';
 import { formatTime, driftLevel, LAPS } from './logic.js';
 import { TRACKS, trackById } from './tracks.js';
 import { racers } from './racers.js';
 import { vehicles } from './vehicles.js';
+import { STEPS, boxesOf } from './select.js';
 
 const W = 960;
 const H = 540;
@@ -218,7 +219,7 @@ function selectFrame(ctx, b, on) {
     ctx.strokeStyle = '#3a1a00';
     ctx.stroke();
   } else {
-    ctx.fillStyle = 'rgba(30,8,60,0.16)';
+    ctx.fillStyle = 'rgba(30,8,60,0.05)';
     ctx.fill();
   }
 }
@@ -230,64 +231,34 @@ function petAt(ctx, id, x, y, r, { sheets = {}, ...opts }) {
   baker.draw(ctx, `pet:${driverKey(id, opts.look)}:${opts.pose}:${r}`, x - side / 2, y - side * 0.62, side, side, (g) => drawPet(g, id, side / 2, side * 0.62, r, { ...opts, sheets }));
 }
 
-function racerCard(ctx, b, racer, { on, time, reduced, look, sheets, name, label }) {
-  const theme = PICK_THEMES[racer.characterId] ?? PICK_THEMES.barbie;
-  baker.draw(ctx, `racer:${racer.id}`, b.x, b.y, b.w, b.h, (g) => {
-    withShadow(g, {}, () => { roundRect(g, 0, 0, b.w, b.h, 18); g.fillStyle = '#ffffff'; g.fill(); });
-    g.save();
-    roundRect(g, 4, 4, b.w - 8, b.h - 8, 15);
-    g.clip();
-    g.fillStyle = vertical(g, 0, b.h, [[0, theme.top], [1, theme.bottom]]);
-    g.fillRect(0, 0, b.w, b.h);
-    for (let i = 0; i < 12; i += 1) {
-      const a = (i / 12) * TAU;
-      polygon(g, [[58, 56], [58 + Math.cos(a) * 320, 56 + Math.sin(a) * 320], [58 + Math.cos(a + 0.24) * 320, 56 + Math.sin(a + 0.24) * 320]], theme.ray);
-    }
-    g.fillStyle = 'rgba(20,5,45,0.28)';
-    g.beginPath();
-    g.ellipse(58, b.h - 13, 36, 6, 0, 0, TAU);
-    g.fill();
-    roundRect(g, 108, 24, b.w - 120, 60, 14);
-    g.fillStyle = theme.plate;
-    g.fill();
-    g.restore();
-  }, 22);
-  const live = on && !reduced ? time : 0;
-  petAt(ctx, racer.characterId, b.x + 58, b.y + 55 - (live ? Math.abs(Math.sin(time * 3)) * 3 : 0), 39, { look, sheets, pose: on ? 'happy' : 'idle', time: live });
-  fitLabel(ctx, name, b.x + 183, b.y + 46, 30, '#ffffff', { maxWidth: 132, weight: 900, font: DISPLAY_FONT });
-  fitLabel(ctx, label, b.x + 183, b.y + 71, 15, '#ffffff', { maxWidth: 132, weight: 600 });
-  selectFrame(ctx, b, on);
-}
-
 const topStat = (key) => Math.max(...vehicles.list().map((v) => v.stats[key]));
 const BARS = [['topSpeed', '#e0218a'], ['accel', '#1272c4'], ['grip', '#1f8a3c']].map(([key, color]) => ({ key, color, top: topStat(key) }));
 
-// A narrow card: the model on top, then the name and the three stats.
+// A card for a car: the model on the left, its name and its three stats on the right.
 function vehicleCard(ctx, b, v, { on, name, art }) {
   baker.draw(ctx, `vcard:${v.id}`, b.x, b.y, b.w, b.h, (g) => {
     drawPanel(g, 0, 0, b.w, b.h, { top: '#ffffff', bottom: '#eadcff' });
-    g.fillStyle = vertical(g, 6, 68, [[0, '#8fd4ff'], [1, '#e6f6ff']]);
-    roundRect(g, 6, 6, b.w - 12, 62, 12);
+    g.fillStyle = vertical(g, 8, b.h - 46, [[0, '#8fd4ff'], [1, '#e6f6ff']]);
+    roundRect(g, 8, 8, b.w - 16, b.h - 54, 13);
     g.fill();
     g.fillStyle = 'rgba(60,30,90,0.2)';
     g.beginPath();
-    g.ellipse(b.w / 2, 58, 42, 6, 0, 0, TAU);
+    g.ellipse(82, 90, 62, 9, 0, 0, TAU);
     g.fill();
   }, 22);
-  if (art) ctx.drawImage(art, b.x + b.w / 2 - 55, b.y + 3, 110, 67);
-  fitLabel(ctx, name, b.x + b.w / 2, b.y + 80, 20, INK, { maxWidth: b.w - 14, weight: 900, font: DISPLAY_FONT });
+  if (art) ctx.drawImage(art, b.x + 2, b.y + 4, 164, 100);
+  fitLabel(ctx, name, b.x + b.w / 2, b.y + b.h - 22, 27, INK, { maxWidth: b.w - 20, weight: 900, font: DISPLAY_FONT });
   BARS.forEach(({ key, color, top }, j) => {
-    const y = b.y + 94 + j * 10;
+    const y = b.y + 30 + j * 26;
     ctx.save();
-    ctx.translate(b.x + 18, y);
-    ctx.scale(0.6, 0.6);
+    ctx.translate(b.x + 180, y);
     statIcon(ctx, j, 0, 0, color);
     ctx.restore();
-    const w = b.w - 42;
-    roundRect(ctx, b.x + 28, y - 3, w, 6, 3);
-    ctx.fillStyle = 'rgba(60,30,90,0.16)';
+    const w = 60;
+    roundRect(ctx, b.x + 196, y - 5, w, 10, 5);
+    ctx.fillStyle = 'rgba(60,30,90,0.18)';
     ctx.fill();
-    roundRect(ctx, b.x + 28, y - 3, w * (v.stats[key] / top), 6, 3);
+    roundRect(ctx, b.x + 196, y - 5, w * (v.stats[key] / top), 10, 5);
     ctx.fillStyle = color;
     ctx.fill();
   });
@@ -357,31 +328,51 @@ function paintTrackArt(g, def, w, h) {
   g.restore();
 }
 
-function trackCard(ctx, b, def, { on, name }) {
+// A card for a track: its map, its name and the best time of the mode in force.
+function trackCard(ctx, b, def, { on, name, best }) {
   baker.draw(ctx, `tcard:${def.id}`, b.x, b.y, b.w, b.h, (g) => {
     drawPanel(g, 0, 0, b.w, b.h, { top: '#ffffff', bottom: '#eadcff' });
-    g.translate(6, 6);
-    paintTrackArt(g, def, b.w - 12, b.h - 32);
+    g.translate(8, 8);
+    paintTrackArt(g, def, b.w - 16, b.h - 54);
   }, 22);
-  fitLabel(ctx, name, b.x + b.w / 2, b.y + b.h - 14, 19, INK, { maxWidth: b.w - 14, weight: 900, font: DISPLAY_FONT });
+  fitLabel(ctx, name, b.x + (best ? 84 : b.w / 2), b.y + b.h - 22, 27, INK, { maxWidth: best ? 140 : b.w - 20, weight: 900, font: DISPLAY_FONT });
+  if (best) fitLabel(ctx, `★ ${formatTime(best)}`, b.x + b.w - 58, b.y + b.h - 22, 18, '#8a3f00', { maxWidth: 100, weight: 800 });
   selectFrame(ctx, b, on);
 }
 
-// view: { boxes: {racers, vehicles, tracks, mode, start}, strings, lg, looks, time, reduced, portrait }
-export function drawSelect(ctx, s, { boxes, strings, lg, looks, sheets, time, reduced, portrait }) {
+// The bar of steps: the ones already done carry a tick and what was chosen, the present one is gold.
+function stepBar(ctx, boxes, now, labels) {
+  boxes.forEach((b, i) => {
+    const on = i === now;
+    roundRect(ctx, b.x, b.y, b.w, b.h, b.h / 2);
+    ctx.fillStyle = on ? GOLD : i < now ? '#ffffff' : 'rgba(30,8,60,0.62)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = on ? '#6a3a00' : 'rgba(255,255,255,0.75)';
+    ctx.stroke();
+    const ink = on ? '#3a1a00' : i < now ? INK : '#ffffff';
+    disc(ctx, b.x + 22, b.y + b.h / 2, 14, on ? '#6a3a00' : i < now ? '#1f8a3c' : 'rgba(255,255,255,0.25)');
+    fitLabel(ctx, i < now ? '✓' : String(i + 1), b.x + 22, b.y + b.h / 2 + 1, 18, '#ffffff', { maxWidth: 24, weight: 900 });
+    fitLabel(ctx, labels[i], b.x + 42 + (b.w - 54) / 2, b.y + b.h / 2 + 1, 20, ink, { maxWidth: b.w - 58, weight: 800, font: DISPLAY_FONT });
+  });
+}
+
+// view: { step (a place in STEPS), strings, lg, portrait }. The first step only paints its back: the shared picker shows the pets over it.
+export function drawSelect(ctx, s, { step, strings, lg, portrait }) {
+  const kind = STEPS[step];
+  const boxes = boxesOf(kind);
   baker.draw(ctx, 'select', 0, 0, W, H, paintSelectBack);
-  drawTitle(ctx, strings.pickTitle, W / 2, 43, 40, { maxWidth: 560 });
-  racers.list().forEach((r, i) => racerCard(ctx, boxes.racers[i], r, { on: r.id === s.racerId, time, reduced, look: looks[r.characterId], sheets, name: r.name[lg], label: strings.racer }));
+  drawTitle(ctx, [strings.pickRacer, strings.pickVehicle, strings.pickTrack][step], W / 2, 38, 40, { maxWidth: 520 });
   const driver = racers.get(s.racerId);
-  vehicles.list().forEach((v, i) => vehicleCard(ctx, boxes.vehicles[i], v, { on: v.id === s.vehicleId, name: v.name[lg], art: portrait(v.model.shape, v.model.body, driver.palette.main) }));
-  TRACKS.forEach((t, i) => trackCard(ctx, boxes.tracks[i], t, { on: t.id === s.trackId, name: t.name[lg] }));
-  drawHint(ctx, strings.pickHint, W / 2, 429, { size: 16 });
-  const m = boxes.mode;
-  drawButton(ctx, m.x, m.y, m.w, m.h, `${strings.mode}: ${strings.modes[s.mode]}`, { color: '#5b3fc4', size: 23 });
-  const g = boxes.start;
-  drawButton(ctx, g.x, g.y, g.w, g.h, `${strings.go}  ▶`, { color: '#d11a80', size: 34 });
-  const best = s.best[s.mode][s.trackId];
-  if (best) drawHint(ctx, `★ ${strings.best}: ${formatTime(best)}`, 480, 477, { size: 15, maxWidth: 160 });
+  const chosen = [driver.name[lg], vehicles.get(s.vehicleId).name[lg], ''];
+  stepBar(ctx, boxes.steps, step, [strings.racer, strings.vehicle, strings.track].map((label, i) => (i < step ? chosen[i] : label)));
+  if (kind === 'racer') { drawHint(ctx, strings.racerHint, W / 2, 492, { size: 18 }); return; }
+  if (kind === 'vehicle') vehicles.list().forEach((v, i) => vehicleCard(ctx, boxes.cards[i], v, { on: v.id === s.vehicleId, name: v.name[lg], art: portrait(v.model.shape, v.model.body, driver.palette.main) }));
+  else TRACKS.forEach((t, i) => trackCard(ctx, boxes.cards[i], t, { on: t.id === s.trackId, name: t.name[lg], best: s.best[s.mode][t.id] }));
+  const button = (b, label, color, size) => drawButton(ctx, b.x, b.y, b.w, b.h, label, { color, size });
+  button(boxes.back, `◀  ${strings.back}`, '#5b3fc4', 24);
+  if (boxes.mode) button(boxes.mode, `${strings.mode}: ${strings.modes[s.mode]}`, '#1272c4', 24);
+  button(boxes.next, kind === 'track' ? `${strings.go}  ▶` : `${strings.next}  ▶`, '#d11a80', kind === 'track' ? 32 : 28);
 }
 
 // ---- Race HUD ----

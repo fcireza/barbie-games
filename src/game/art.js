@@ -216,14 +216,7 @@ export function drawHint(ctx, str, x, y, { size = 18, maxWidth = LOGICAL_W - 80,
   fitLabel(ctx, str, x, y + 1, size, ink, { maxWidth });
 }
 
-// ---- Character pick cards ----
-
-// Each dog gets a backdrop that contrasts with its fur: white Barbie on magenta, black Lula on lilac, golden Milo on blue.
-export const PICK_THEMES = {
-  barbie: { top: '#ff6fb5', bottom: '#a3146f', ray: 'rgba(255,214,236,0.2)', plate: '#7d0f55' },
-  lula: { top: '#e3ccff', bottom: '#9a6be8', ray: 'rgba(255,255,255,0.3)', plate: '#4b2a92' },
-  milo: { top: '#6fd0ff', bottom: '#2368c9', ray: 'rgba(235,250,255,0.24)', plate: '#154a94' },
-};
+// ---- Portraits ----
 
 // Real sizes differ by 2x; on a portrait card that leaves the small dogs lost, so the gap is softened, not removed.
 export const portraitRadius = (scale, maxScale, maxR) => maxR * (scale / maxScale) ** 0.45;

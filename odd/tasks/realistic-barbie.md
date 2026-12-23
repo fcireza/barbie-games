@@ -23,6 +23,8 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 
 - [x] T8 (L17) Kart Racer's pets from the models; the drawn dogs with the traits of the models; new covers. Route: inline
 
+- [x] T9 (L19) Kart Racer chooses one thing at a time (`select.js`): driver on the shared picker, car, track. Route: inline
+
 ## Log
 
 - L1 (request, verbatim): "Ella es Barbie mejoremos lo hablado en emgram, mejorar su design más realista 2d/3d. Genera los modelos primero" (nine photos)
@@ -59,3 +61,7 @@ Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and 
   Paw Wardrobe with the new drawn dogs; no page errors. Nine games have new covers and posters (Style Chests shows no dog), captured from the games
   with their panels off. Kart Racer now asks for the three sheets (about 680 kB) before the race. Drivers always face the camera, as before.
   Not checked: a real phone.
+- L19 (request, verbatim): "Mejorame la forma de elegir en Karts de ensueños, primero personaje, luego auto, luego pista".
+- L20 (evidence): 1051 tests. Chrome at 1200x800 and 844x390, es and en: the three steps with taps and keys, back, Escape, the step bar, the mode
+  and the race that starts. Changed keys: arrows move in the step, Enter goes on, Escape goes back; T is gone and M works on the track step.
+  Gamepad: B goes back (unit test only).
