@@ -381,4 +381,27 @@ html.fs-lock { overflow: hidden; }
 .wardrobe-button { min-height: 44px; min-width: 44px; padding: 0 1.4rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
 .wardrobe-button-secondary { background: var(--surface); color: var(--accent); }
 .wardrobe-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.wardrobe-status { margin: 0; min-height: 1.5em; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--tint); }
+.wardrobe-status { flex: 1 1 14rem; align-content: center; max-width: none; box-sizing: border-box; margin: 0; min-height: 1.5em; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--tint); }
+/* Fullscreen would hide the options, so it is not offered; its button stays when the game was opened in fullscreen. */
+.play:has(> .wardrobe) .game-frame:not(.is-fullscreen) .fs-toggle { display: none; }
+.play:has(> .wardrobe) .game-frame:not(.is-fullscreen) .pause-toggle { right: 0; margin-right: 0.5rem; }
+/* The pet stays in view while choosing. In landscape the options sit beside the preview (they scroll on their own when the
+   window is short) and Save sits under it, within the height left. The panel exists only once the game runs. */
+@media (min-width: 641px) and (orientation: landscape) {
+  .play:has(> .wardrobe) { --wardrobe-frame: calc((var(--game-room) - var(--game-chrome)) * 16 / 9); display: grid; grid-template-columns: minmax(0, var(--wardrobe-frame)) minmax(20rem, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 1rem; align-items: start; }
+  .play:has(> .wardrobe) > * { grid-column: 1 / -1; }
+  .play:has(> .wardrobe) .title-row, .play:has(> .wardrobe) .instructions, .back:has(+ .play > .wardrobe) { width: 100%; }
+  .play:has(> .wardrobe) .game-frame { grid-column: 1; grid-row: 3; width: 100%; margin-bottom: 0.75rem; }
+  .play:has(> .wardrobe) .instructions { grid-row: 5; }
+  .play > .wardrobe { display: contents; }
+  .wardrobe-groups { grid-column: 2; grid-row: 3 / 5; max-height: var(--game-room); overflow-y: auto; gap: 0.5rem; }
+  .wardrobe-actions { grid-column: 1; grid-row: 4; }
+}
+@media (min-width: 901px) and (min-height: 521px) and (orientation: landscape) {
+  .play:has(> .wardrobe) { --wardrobe-frame: calc((var(--game-room) - 4rem) * 16 / 9); grid-template-columns: minmax(0, var(--wardrobe-frame)) minmax(26rem, 1fr); }
+}
+/* Upright, the preview stays pinned at the top while the options scroll under it; the header scrolls away to leave them room. */
+@media (orientation: portrait), not all and (min-width: 641px) {
+  body:has(.wardrobe) .site-header { position: static; }
+  .play:has(> .wardrobe) .game-frame:not(.is-fullscreen) { position: sticky; top: 0; z-index: 2; }
+}

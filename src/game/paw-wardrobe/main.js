@@ -134,8 +134,8 @@ function start() {
     render();
     runtime.wake();
   });
-  actions.append(saveBtn, resetBtn);
-  panel.append(actions, status);
+  actions.append(saveBtn, resetBtn, status);
+  panel.append(actions);
   setStatus(strings.clean);
   render();
   root.after(panel);

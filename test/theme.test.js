@@ -533,6 +533,21 @@ test('the wardrobe marks the chosen option with a check as well as the accent, a
   assert.doesNotMatch(css.match(/\.wardrobe-option[^\n]*/g).join('\n'), /transition|transform|animation/);
 });
 
+test('the wardrobe keeps the pet in view while choosing: options beside the preview in landscape, the preview pinned in portrait', () => {
+  const landscape = css.match(/@media \(min-width: 641px\) and \(orientation: landscape\) \{\n  \.play:has\(> \.wardrobe\)([^]*?)\n\}/)?.[1];
+  assert.ok(landscape, 'landscape wardrobe query');
+  assert.match(landscape, /display:\s*grid/);
+  assert.match(landscape, /\.wardrobe-groups \{[^}]*grid-column:\s*2;[^}]*max-height:\s*var\(--game-room\);[^}]*overflow-y:\s*auto/);
+  const portrait = css.match(/@media \(orientation: portrait\), not all and \(min-width: 641px\) \{([^]*?)\n\}/)?.[1];
+  assert.ok(portrait, 'portrait wardrobe query');
+  // Pinning must not apply in fullscreen, where the frame is position: fixed.
+  assert.match(portrait, /\.game-frame:not\(\.is-fullscreen\) \{[^}]*position:\s*sticky;[^}]*top:\s*0/);
+});
+
+test('the wardrobe offers no fullscreen, which would hide its options, but always a way out of it', () => {
+  assert.match(css, /\.play:has\(> \.wardrobe\) \.game-frame:not\(\.is-fullscreen\) \.fs-toggle \{[^}]*display:\s*none/);
+});
+
 // --- S6 (T23) chrome outside the canvas on small frames ---
 test('small screens: the frame is a column (44px bar, canvas, strip) sized so the whole of it fits --game-room', () => {
   assert.match(css, /--game-chrome:\s*calc\(44px \+ [^;]+\);/);
