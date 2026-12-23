@@ -8,7 +8,11 @@ import {
   createGame, update, talk, findPath, nearbyCreature, visibleItems,
   questsDone, litLanterns, seedsFound, canPause,
   newlyDone, helpHop, burstPoint, stepInteractBuffer, tapRadius, HELP_FX_TIME, promptPill, hitPrompt,
+  soundEvents, tickTime, formatTime, submitRun,
 } from './logic.js';
+import { createSound } from '../sound.js';
+import { createRecords } from '../records.js';
+import { createEndGuard } from '../end-guard.js';
 import { bindPause } from '../pause.js';
 import { easeOutCubic, easeOutBack, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
@@ -133,21 +137,20 @@ function drawItems(ctx, gs, time) {
 
 // ---- HUD and panels ----
 function hud(ctx, gs, strings) {
-  const w = Math.round(W - reserve) - 12; // the HUD stops left of the page buttons
-  parchment(ctx, 6, 3, w, 60, { r: 16, rim: 5 });
-  const side = 168; // the tally column
-  text(ctx, `${strings.hudQuests} ${questsDone(gs)}/5`, 22, 23, 21, 'left', PINK, side - 20);
+  const w = Math.min(480, Math.round(W - reserve) - 12); // the bar stops left of the page buttons and clear of the creatures' prompts
+  parchment(ctx, 6, 3, w, 116, { r: 16, rim: 5 });
+  text(ctx, `${strings.hudQuests} ${questsDone(gs)}/5`, 22, 25, 20, 'left', PINK, 128);
   const carried = gs.carrying ? strings.items[gs.carrying] : strings.nothing;
-  text(ctx, `${strings.hudCarrying}: ${carried}`, 22, 46, 14, 'left', INK, side - 14);
+  text(ctx, `${strings.hudCarrying}: ${carried}`, 156, 25, 18, 'left', INK, w - 156 - 16);
   ctx.fillStyle = 'rgba(120,75,30,0.35)';
-  ctx.fillRect(side + 14, 12, 2, 42);
-  const col = (w - side - 24) / 3;
+  ctx.fillRect(18, 40, w - 30, 2);
+  const col = (w - 24) / 2;
   QUEST_IDS.forEach((id, i) => {
-    const x = side + 24 + (i % 3) * col;
-    const y = 22 + Math.floor(i / 3) * 23;
+    const x = 18 + Math.floor(i / 3) * col;
+    const y = 58 + (i % 3) * 25;
     const done = gs.quests[id] === 'done';
     const active = gs.quests[id] === 'active';
-    if (active) panel(ctx, x - 3, y - 11, col - 6, 22, 11, 'rgba(255,196,70,0.4)', 'rgba(150,95,10,0.6)', 1.2);
+    if (active) panel(ctx, x - 3, y - 11, col - 6, 23, 11, 'rgba(255,196,70,0.4)', 'rgba(150,95,10,0.6)', 1.2);
     circle(ctx, x + 8, y, 7.5, done ? DONE : active ? '#a86400' : '#fffdf4');
     ctx.strokeStyle = done ? DONE : active ? '#a86400' : '#8a6a44';
     ctx.lineWidth = 1.5;
@@ -157,14 +160,14 @@ function hud(ctx, gs, strings) {
     let label = strings.quests[id];
     if (id === 'lumi' && gs.quests.lumi === 'active') label += ` ${litLanterns(gs)}/3`;
     if (id === 'coco' && gs.quests.coco === 'active') label += ` ${seedsFound(gs)}/3`;
-    text(ctx, label, x + 20, y + 1, 15, 'left', done ? DONE : INK, col - 30);
+    text(ctx, label, x + 22, y + 1, 18, 'left', done ? DONE : INK, col - 32);
   });
 }
 
 function dialoguePanel(ctx, gs, strings, lang, touch, time) {
   const d = gs.dialogue;
-  const y = H - 154;
-  parchment(ctx, 40, y, W - 80, 124, { r: 22, rim: 7 });
+  const y = H - 160;
+  parchment(ctx, 40, y, W - 80, 134, { r: 22, rim: 7 });
   // the speaker's medallion
   circle(ctx, 108, y + 62, 48, '#8a5a30');
   circle(ctx, 108, y + 62, 43, '#bfe6ff');
@@ -174,7 +177,7 @@ function dialoguePanel(ctx, gs, strings, lang, touch, time) {
   text(ctx, `${who.name[lang]} · ${who.description[lang]}`, 176, y + 29, 19, 'left', PINK, W - 250);
   const lines = wrap(ctx, strings.dialogue[d.lines[d.index]], W - 250, 21);
   lines.slice(0, 2).forEach((ln, i) => text(ctx, ln, 176, y + 60 + i * 27, 21, 'left', INK, W - 250));
-  text(ctx, hintFor(strings, 'next', touch), W - 66, y + 106, 13, 'right', '#6d4a2a', 220);
+  text(ctx, hintFor(strings, 'next', touch), W - 66, y + 114, 18, 'right', '#6d4a2a', 260);
 }
 
 function dim(ctx) {
@@ -183,7 +186,7 @@ function dim(ctx) {
 }
 
 // The valley is saved: the dog with its five friends under the card.
-function winCard(ctx, strings, kind, look, lang, touch, time) {
+function winCard(ctx, strings, kind, look, lang, touch, time, result) {
   dim(ctx);
   drawGlow(ctx, baker, W / 2, 250, 420, 0.8);
   parchment(ctx, W / 2 - 320, 60, 640, 420, { r: 30, rim: 11 });
@@ -193,7 +196,12 @@ function winCard(ctx, strings, kind, look, lang, touch, time) {
   ellipse(ctx, W / 2, 362, 230, 24, '#7dbb46');
   QUEST_IDS.forEach((id, i) => characters.draw(ctx, id, W / 2 + [-232, -138, 94, 170, 242][i], 326, 36, time));
   characters.draw(ctx, kind, W / 2 - 24, 278 + Math.sin(time * 3) * 3, 46, time, look);
-  text(ctx, hintFor(strings, 'again', touch), W / 2, 440, 19, 'center', PINK, 560);
+  if (result) {
+    if (result.isNew) text(ctx, strings.newRecord, W / 2, 147, 22, 'center', PINK, 560);
+    text(ctx, strings.winTime.replace('{time}', formatTime(result.seconds)), W / 2, 402, 22, 'center', INK, 580);
+    text(ctx, strings.winBest.replace('{time}', formatTime(result.best)), W / 2, 426, 20, 'center', INK, 580);
+  }
+  text(ctx, hintFor(strings, 'again', touch), W / 2, 456, 19, 'center', PINK, 560);
   for (const [dx, y, s] of [[-280, 214, 10], [274, 222, 8], [-262, 392, 6]]) sparkle(ctx, W / 2 + dx, y, s + Math.sin(time * 4 + dx) * 2, '#e8a81c');
   heart(ctx, W / 2 + 278, 392, 16, '#e8468f');
 }
@@ -234,7 +242,7 @@ function drawPrompt(ctx, id, label, age, reduced) {
   ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
   ctx.scale(k, k);
   panel(ctx, -r.w / 2, -r.h / 2, r.w, r.h, 15, '#fff8e6', '#8a5a30', 3);
-  text(ctx, label, 0, 1, 15, 'center', INK, r.w - 16);
+  text(ctx, label, 0, 1, 18, 'center', INK, r.w - 16);
   ctx.restore();
 }
 
@@ -256,11 +264,12 @@ function drawCelebration(ctx, { id, age }) {
   }
 }
 
-// view: { screen: 'select'|'play', chosen, kind, gs, fades, paused, flash, looks, path, moving, moveAmt, stepPhase,
+// view: { screen: 'select'|'play', chosen, kind, gs, fades, paused, flash, looks, path, moving, moveAmt, stepPhase, result ({ seconds, best, isNew } of a won run),
 //         touch (true: show touch wording), nearAge, cele: [{ id, age }], puffs: [{ x, y, age }], reduced }
 export function render(ctx, view, strings, time) {
   const lang = view.lang ?? 'es';
   const reduced = view.reduced === true;
+  if (Number.isFinite(view.reserve)) reserve = view.reserve; // the page buttons' strip, set by the runtime or a test
   if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time, lang, view.touch, reduced); return; }
   const { gs, fades } = view;
   drawGround(ctx, fades, scale);
@@ -302,11 +311,11 @@ export function render(ctx, view, strings, time) {
   }
   hud(ctx, gs, strings);
   if (view.flash) {
-    parchment(ctx, W / 2 - 170, 68, 340, 36, { r: 14, rim: 4 });
-    text(ctx, strings.notices[view.flash.key] ?? '', W / 2, 87, 17, 'center', PINK, 310);
+    parchment(ctx, W / 2 - 190, 128, 380, 38, { r: 14, rim: 4 });
+    text(ctx, strings.notices[view.flash.key] ?? '', W / 2, 148, 18, 'center', PINK, 350);
   }
   if (gs.dialogue) dialoguePanel(ctx, gs, strings, lang, view.touch, time);
-  if (gs.status === 'won') winCard(ctx, strings, view.kind, view.looks[view.kind], lang, view.touch, reduced ? 0 : time);
+  if (gs.status === 'won') winCard(ctx, strings, view.kind, view.looks[view.kind], lang, view.touch, reduced ? 0 : time, view.result);
 }
 
 function start() {
@@ -318,6 +327,9 @@ function start() {
   const storage = getStorage();
   const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
   const looks = loadLooks(storage);
+  const sound = createSound({ storage });
+  const records = createRecords(storage, 'paw-valley');
+  const guard = createEndGuard(); // the press that wins never skips the win card
   const view = {
     screen: 'select',
     chosen: Math.max(0, CARDS.findIndex((c) => c.id === loadDog(storage))),
@@ -335,6 +347,7 @@ function start() {
     nearAge: 0,
     cele: [], // creatures just helped: { id, age }
     puffs: [], // footstep dust: { x, y, age }
+    result: null, // { seconds, best, isNew } of the run just won
     reduced: reducedMotion(),
   };
   window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change', () => { view.reduced = reducedMotion(); });
@@ -357,6 +370,7 @@ function start() {
     resume: () => { view.paused = false; binding.sync(); },
     restart: () => begin(view.chosen),
     menu: () => { view.paused = false; view.path = []; view.screen = 'select'; },
+    sound,
   });
 
   const begin = (i) => {
@@ -370,13 +384,24 @@ function start() {
     lastSeq = 0;
     view.cele = [];
     view.puffs = [];
+    view.result = null;
     seenQuests = { ...view.gs.quests };
     view.screen = 'play';
     binding.sync();
   };
+  // Sounds follow what the rules report; a won run is saved once and starts the end guard at once.
+  const settle = (prev) => {
+    if (view.gs.status === 'won' && prev.status !== 'won') {
+      view.result = submitRun(records, view.gs);
+      guard.update(true, 0);
+    }
+    for (const e of soundEvents(prev, view.gs)) sound.play(e.name === 'win' && view.result?.isNew ? 'record' : e.name, { streak: e.streak }); // one sound ends the run
+  };
   const interact = () => {
     view.path = [];
-    view.gs = talk(view.gs);
+    const prev = view.gs;
+    view.gs = talk(prev);
+    settle(prev);
   };
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -395,10 +420,10 @@ function start() {
       if (e.repeat) return;
       if (k === 'arrowleft' || k === 'a') view.chosen = Math.max(0, view.chosen - 1);
       else if (k === 'arrowright' || k === 'd') view.chosen = Math.min(CARDS.length - 1, view.chosen + 1);
-      else if (k === 'enter' || k === 'e') begin(view.chosen);
+      else if (k === 'enter' || k === 'e') { sound.play('pick'); begin(view.chosen); }
       return;
     }
-    if (view.gs.status === 'won') { if (!e.repeat && k === 'enter') begin(view.chosen); return; }
+    if (view.gs.status === 'won') { if (!e.repeat && k === 'enter' && guard.ready()) begin(view.chosen); return; }
     if (k === 'p' || k === 'escape') { if (!e.repeat) { view.paused = !view.paused; binding.sync(); } return; }
     if (view.paused) return;
     if (k === 'e' || k === 'enter') { if (!e.repeat) pressed = true; return; }
@@ -418,10 +443,10 @@ function start() {
     const p = toCanvas(e);
     if (view.screen === 'select') {
       const i = CARDS.findIndex((c) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h);
-      if (i >= 0) begin(i);
+      if (i >= 0) { sound.play('pick'); begin(i); }
       return;
     }
-    if (view.gs.status === 'won') { begin(view.chosen); return; }
+    if (view.gs.status === 'won') { if (guard.ready()) begin(view.chosen); return; }
     if (view.paused) { view.paused = false; binding.sync(); return; }
     if (view.gs.dialogue) { interact(); return; }
     const near = nearbyCreature(view.gs);
@@ -442,6 +467,7 @@ function start() {
     scale = page.scale;
     baker.setScale(scale);
     reserve = page.reserveRight;
+    view.reserve = page.reserveRight;
     if (view.screen === 'play' && !view.paused) {
       for (const e of view.cele) e.age += dt;
       for (const p of view.puffs) p.age += dt;
@@ -449,6 +475,7 @@ function start() {
       view.puffs = view.puffs.filter((p) => p.age < 0.4);
     }
     if (view.screen === 'play' && !view.paused && view.gs.status === 'playing') {
+      view.gs = tickTime(view.gs, dt);
       const act = stepInteractBuffer(buffer, pressed, !!view.gs.dialogue || nearbyCreature(view.gs) !== null, dt);
       buffer = act.left;
       pressed = false;
@@ -462,7 +489,9 @@ function start() {
         else { dx = (t.x - view.gs.dog.x) / d; dy = (t.y - view.gs.dog.y) / d; }
       }
       const before = view.gs.dog;
-      view.gs = update(view.gs, { dx, dy }, dt);
+      const prev = view.gs;
+      view.gs = update(prev, { dx, dy }, dt);
+      settle(prev);
       view.moving = Math.hypot(view.gs.dog.x - before.x, view.gs.dog.y - before.y) > 0.01;
       view.moveAmt += ((view.moving ? 1 : 0) - view.moveAmt) * (1 - Math.exp(-14 * dt));
       if (view.moveAmt > 0.05) {
@@ -483,6 +512,7 @@ function start() {
     }
     if (flashTime > 0) { flashTime -= dt; if (flashTime <= 0) view.flash = null; }
     for (const id of QUEST_IDS) view.fades[id] += (fadeTarget(id) - view.fades[id]) * Math.min(1, dt * 2.5);
+    guard.update(view.screen === 'play' && view.gs.status === 'won', dt); // once a frame, after the step
   };
   // The notice and the colour coming back to the map still finish behind the pause card.
   const idle = () => view.paused && flashTime <= 0 && QUEST_IDS.every((id) => Math.abs(fadeTarget(id) - view.fades[id]) < 0.002);

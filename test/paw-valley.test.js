@@ -5,11 +5,12 @@ import {
   isWalkable, tileAt, blockedAt, moveDog, findPath, areaAt, createGame, update, talk,
   nearbyCreature, visibleItems, questsDone, coloredAreas, canPause,
   newlyDone, helpHop, HELP_HOP_TIME, burstPoint, stepInteractBuffer, INTERACT_BUFFER, tapRadius,
-  promptPill, hitPrompt,
+  promptPill, hitPrompt, soundEvents, tickTime, formatTime, submitRun,
 } from '../src/game/paw-valley/logic.js';
 import { es, en } from '../src/game/paw-valley/strings.js';
 import { characters } from '../src/game/characters/index.js';
 import { render } from '../src/game/paw-valley/main.js';
+import { createRecords } from '../src/game/records.js';
 
 // Teleports the dog onto a creature's neighbour tile / item and lets the game react.
 const placeAt = (s, p) => ({ ...s, dog: { x: p.x, y: p.y } });
@@ -530,5 +531,201 @@ test('on touch the screens show the touch wording and no key names; on keyboard 
         for (const key of ['talk', 'next', 'again', 'pickHint']) assert.ok(all.includes(game[key]), `${lang} ${key}`);
       }
     }
+  }
+});
+
+// ---- Unit C: sounds, time, records, readable text (S6, S7, S12, S14) ----
+const names = (evs) => evs.map((e) => e.name);
+
+test('sound events follow what the rules report: step when a creature talks, nothing for a press that does nothing', () => {
+  const g = createGame();
+  const spoke = speak(g, 'rufo');
+  assert.deepEqual(soundEvents(g, spoke), [{ name: 'step', streak: 0 }]);
+  assert.deepEqual(soundEvents(spoke, talk(spoke)), [], 'a next line is not a new event');
+  assert.deepEqual(soundEvents(g, talk(g)), [], 'talking to nobody makes no sound');
+  assert.deepEqual(soundEvents(g, g), []);
+});
+
+test('collect: an item picked up or a lantern lit, with the streak counted inside the errand', () => {
+  let s = talkAll(createGame(), 'rufo');
+  assert.deepEqual(soundEvents(s, touch(s, ITEMS.spoon)), [{ name: 'collect', streak: 0 }]);
+  s = talkAll(createGame(), 'lumi');
+  const streaks = [];
+  for (const p of ITEMS.lanterns.slice(0, 2)) { const next = touch(s, p); streaks.push(soundEvents(s, next)); s = next; }
+  assert.deepEqual(streaks, [[{ name: 'collect', streak: 0 }], [{ name: 'collect', streak: 1 }]]);
+  s = talkAll(createGame(), 'coco');
+  const a = touch(s, ITEMS.seeds[0]);
+  const b = touch(a, ITEMS.seeds[1]);
+  assert.deepEqual(soundEvents(a, b), [{ name: 'collect', streak: 1 }]);
+  const fresh = createGame();
+  assert.deepEqual(soundEvents(fresh, touch(fresh, ITEMS.spoon)), [], 'an item nobody asked for is not there to pick up');
+  const busy = touch(talkAll(createGame(), 'olmo'), ITEMS.book);
+  const rufo = talkAll(busy, 'rufo');
+  assert.deepEqual(soundEvents(rufo, touch(rufo, ITEMS.spoon)), [], 'hands full: nothing was picked up');
+});
+
+test('match when an errand is finished, instead of the collect or step of the same moment; the streak counts errands', () => {
+  let s = talkAll(createGame(), 'rufo');
+  s = touch(s, ITEMS.spoon);
+  const done = speak(s, 'rufo');
+  assert.deepEqual(soundEvents(s, done), [{ name: 'match', streak: 0 }]);
+  const t = talkAll(createGame(), 'tina');
+  const letter = speak(t, 'olmo');
+  assert.deepEqual(soundEvents(t, letter), [{ name: 'match', streak: 0 }], 'Tina is done when Olmo takes her letter');
+  let l = talkAll(createGame(), 'lumi');
+  l = touch(touch(l, ITEMS.lanterns[0]), ITEMS.lanterns[1]);
+  assert.deepEqual(soundEvents(l, touch(l, ITEMS.lanterns[2])), [{ name: 'match', streak: 0 }], 'the last lantern ends the errand: one sound');
+  const two = finishRufo(createGame());
+  const three = finishCoco(two);
+  assert.deepEqual(soundEvents(two, three).at(-1), { name: 'match', streak: 1 });
+});
+
+test('win is the only sound when the run ends', () => {
+  let s = finishRufo(createGame());
+  for (const f of [finishTina, finishLumi, finishCoco]) s = f(s);
+  s = talkAll(talkAll(s, 'olmo'), 'olmo'); // ask, then bring nothing yet
+  s = touch(s, ITEMS.book);
+  let last = speak(s, 'olmo');
+  assert.equal(last.status, 'playing');
+  assert.deepEqual(names(soundEvents(s, last)), ['match']);
+  while (last.dialogue) { const next = talk(last); if (next.status === 'won') { assert.deepEqual(soundEvents(last, next), [{ name: 'win', streak: 0 }]); } last = next; }
+  assert.equal(last.status, 'won');
+  assert.deepEqual(soundEvents(last, last), [], 'a won game stays quiet');
+});
+
+test('play time: counts every unpaused moment while playing, dialogue included, and stops on the win', () => {
+  const g = createGame();
+  assert.equal(g.seconds, 0);
+  const a = tickTime(g, 0.5);
+  assert.equal(a.seconds, 0.5);
+  assert.equal(g.seconds, 0, 'the previous state is not changed');
+  assert.equal(tickTime(speak(a, 'rufo'), 0.25).seconds, 0.75);
+  const won = { ...a, status: 'won' };
+  assert.equal(tickTime(won, 3), won);
+  assert.equal(tickTime(a, 0), a);
+  assert.equal(tickTime(a, NaN), a);
+  assert.equal(update(a, { dx: 1 }, 0.05).seconds, 0.5, 'update leaves the clock to tickTime');
+});
+
+test('formatTime is m:ss, rounds to whole seconds and never goes negative', () => {
+  assert.equal(formatTime(0), '0:00');
+  assert.equal(formatTime(59.4), '0:59');
+  assert.equal(formatTime(59.6), '1:00');
+  assert.equal(formatTime(125), '2:05');
+  assert.equal(formatTime(754), '12:34');
+  assert.equal(formatTime(-3), '0:00');
+  assert.equal(formatTime(NaN), '0:00');
+});
+
+function memoryStorage() {
+  const data = {};
+  return { data, getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); } };
+}
+
+test('records: seconds of play, lower is better; the first run is not a new record, a faster one is', () => {
+  const records = createRecords(memoryStorage(), 'paw-valley');
+  const run = (seconds) => submitRun(records, { ...createGame(), status: 'won', seconds });
+  assert.deepEqual(run(300), { seconds: 300, best: 300, isNew: false });
+  assert.deepEqual(run(250), { seconds: 250, best: 250, isNew: true });
+  assert.deepEqual(run(250.2), { seconds: 250, best: 250, isNew: false }, 'a tie is not new');
+  assert.deepEqual(run(400), { seconds: 400, best: 250, isNew: false });
+  assert.equal(records.best('seconds'), 250);
+  assert.equal(submitRun(createRecords(null, 'paw-valley'), { seconds: 90 }).best, 90, 'blocked storage still works');
+});
+
+test('the win card shows the time and the best as m:ss, and "new record" only when it is one', () => {
+  for (const [lang, { game }, record] of [['es', es, '¡Nuevo récord!'], ['en', en, 'New record!']]) {
+    assert.equal(game.newRecord, record);
+    const won = { ...createGame(), status: 'won', seconds: 125 };
+    const shown = (result) => { const t = []; render(fakeCtx(t), viewFor('barbie', won, { lang, result }), game, 0); return t; };
+    const plain = shown({ seconds: 125, best: 100, isNew: false });
+    assert.ok(plain.some((t) => t.includes('2:05') && t.includes(game.winTime.replace('{time}', '').trim())), `${lang} time`);
+    assert.ok(plain.includes(game.winBest.replace('{time}', '1:40')), `${lang} best`);
+    assert.equal(plain.includes(record), false, `${lang} not a record`);
+    const fresh = shown({ seconds: 125, best: 125, isNew: true });
+    assert.ok(fresh.includes(record), `${lang} record`);
+    assert.ok(fresh.includes(game.winTime.replace('{time}', '2:05')));
+  }
+});
+
+// A canvas that remembers how big every text was drawn and where, with a width close to a real browser's.
+function sizedCtx(calls) {
+  let size = 10;
+  let align = 'left';
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  const target = {
+    measureText: (t) => ({ width: String(t).length * size * 0.58 }),
+    createLinearGradient: () => grad,
+    createRadialGradient: () => grad,
+    fillText: (t, x, y) => { const width = String(t).length * size * 0.58; const left = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x; calls.push({ text: t, size, x, y, left, right: left + width }); },
+  };
+  return new Proxy(target, {
+    get: (t, k) => (k in t ? t[k] : noop),
+    set: (t, k, v) => { if (k === 'font') size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(v)?.[1] ?? size); if (k === 'textAlign') align = v; t[k] = v; return true; },
+  });
+}
+const ICONS = ['✓', '!'];
+
+test('readable text: everything the player reads is at least 18 canvas px, in es and en, in every play screen and reserve', () => {
+  for (const [lang, { game }] of [['es', es], ['en', en]]) {
+    const all = { ...createGame(), quests: { rufo: 'active', tina: 'active', lumi: 'active', coco: 'active', olmo: 'active' }, carrying: 'spoon' };
+    const near = { ...all, dog: { x: CREATURES.rufo.x - 20, y: CREATURES.rufo.y } };
+    const nearOlmo = { ...all, dog: { x: CREATURES.olmo.x - 20, y: CREATURES.olmo.y } };
+    const talking = { ...near, dialogue: { who: 'olmo', lines: ['tina_ask2'], index: 0 } };
+    const won = { ...createGame(), status: 'won', seconds: 754 };
+    for (const reserve of [0, 270, 384]) {
+      for (const touch of [true, false]) {
+        const views = [
+          [all, {}], [near, { nearAge: 1 }], [nearOlmo, { nearAge: 1 }], [talking, {}], [won, { result: { seconds: 754, best: 700, isNew: true } }],
+          [all, { flash: { key: 'hands_full', seq: 1 } }], [all, { flash: { key: 'got_spoon', seq: 1 } }],
+        ];
+        for (const [gs, extra] of views) {
+          const calls = [];
+          render(sizedCtx(calls), viewFor('milo', gs, { lang, touch, reserve, ...extra }), game, 0);
+          for (const c of calls) {
+            if (ICONS.includes(c.text)) continue;
+            assert.ok(c.size >= 18, `${lang} reserve ${reserve} touch ${touch}: "${c.text}" at ${c.size}px`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('the errand bar shows all five errands with their counters, left of the page buttons, in es and en', () => {
+  for (const [lang, { game }] of [['es', es], ['en', en]]) {
+    const all = { ...createGame(), quests: { rufo: 'done', tina: 'active', lumi: 'active', coco: 'active', olmo: 'idle' }, carrying: 'letter' };
+    for (const reserve of [0, 270, 384]) {
+      const calls = [];
+      render(sizedCtx(calls), viewFor('barbie', all, { lang, reserve }), game, 0);
+      const seen = calls.filter((c) => c.y < 130);
+      for (const id of QUEST_IDS) assert.ok(seen.some((c) => c.text.startsWith(game.quests[id])), `${lang} ${id}`);
+      assert.ok(seen.some((c) => c.text.startsWith(`${game.quests.lumi} 0/3`)), 'counter of the lanterns');
+      assert.ok(seen.some((c) => c.text.startsWith(`${game.quests.coco} 0/3`)), 'counter of the seeds');
+      assert.ok(seen.some((c) => c.text === `${game.hudCarrying}: ${game.items.letter}`));
+      for (const c of seen) assert.ok(c.right <= 960 - reserve - 6 && c.left >= 6, `${lang} reserve ${reserve}: "${c.text}" ${c.left}..${c.right}`);
+    }
+  }
+});
+
+test('the talk pill and the notice keep clear of the errand bar and inside the canvas', () => {
+  for (const id of QUEST_IDS) {
+    const r = promptPill(id);
+    assert.ok(r.w >= 190 && r.h >= 32, id);
+    assert.ok(r.x >= 0 && r.x + r.w <= 960, id);
+    assert.ok(r.y >= 0 && (r.x >= 490 || r.y >= 125), `${id} does not sit under the errand bar`);
+  }
+});
+
+test('the dialogue hint stays inside its card', () => {
+  for (const [lang, { game }] of [['es', es], ['en', en]]) {
+    const gs = { ...createGame(), dialogue: { who: 'rufo', lines: ['rufo_ask2'], index: 0 } };
+    const calls = [];
+    render(sizedCtx(calls), viewFor('barbie', gs, { lang, touch: false }), game, 0);
+    const hint = calls.find((c) => c.text === game.next);
+    assert.ok(hint && hint.right <= 920 && hint.y <= 540 - 30 - 8, lang);
+    const line = calls.filter((c) => c.y > 400 && c.text !== game.next);
+    for (const c of line) assert.ok(Math.abs(c.y - hint.y) >= 14 || c.right < hint.left, `${lang} "${c.text}" does not touch the hint`);
   }
 });

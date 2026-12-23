@@ -30,13 +30,15 @@ test('initial state with no or throwing storage is the default barbie look', () 
   }
 });
 
-test('select accepts every option of every group and marks dirty', () => {
+test('select accepts every option of every group and stores it at once', () => {
   for (const [group, ids] of Object.entries(LOOK_OPTIONS)) {
     for (const id of ids) {
-      const w = createWardrobe(fakeStorage());
+      const s = fakeStorage();
+      const w = createWardrobe(s);
       assert.equal(w.select(group, id), true);
       assert.equal(w.look[group], id);
-      assert.equal(w.dirty, true);
+      assert.equal(w.dirty, false);
+      assert.equal(loadLook(s, 'barbie')[group], id);
     }
   }
 });
@@ -57,13 +59,16 @@ test('look getter returns a copy', () => {
   assert.equal(w.look.bow, 'pink');
 });
 
-test('reset restores defaultLook of the current dog and marks dirty', () => {
-  const w = createWardrobe(fakeStorage());
+test('reset restores defaultLook of the current dog and stores it', () => {
+  const s = fakeStorage();
+  const w = createWardrobe(s);
   w.select('wings', 'rose');
-  w.save();
   w.reset();
   assert.deepEqual(w.look, defaultLook('barbie'));
-  assert.equal(w.dirty, true);
+  assert.equal(w.dirty, false);
+  assert.deepEqual(loadLook(s, 'barbie'), defaultLook('barbie'));
+  assert.deepEqual(JSON.parse(s.data['rainbow-paws-look-barbie']), defaultLook('barbie'));
+  assert.equal(createWardrobe(s).look.wings, defaultLook('barbie').wings, 'leaving after a reset keeps the reset');
 });
 
 test('save writes exactly the edited look under rainbow-paws-look-<kind> and clears dirty', () => {
@@ -78,7 +83,7 @@ test('save writes exactly the edited look under rainbow-paws-look-<kind> and cle
   assert.deepEqual(loadLook(s, 'barbie'), w.look);
 });
 
-test('setDog loads that dog look, saves the dog and discards unsaved edits', () => {
+test('setDog loads that dog look and saves the dog; the edits made before were already stored', () => {
   const s = fakeStorage();
   saveLook(s, 'lula', { ...defaultLook('lula'), collar: 'stars' });
   const w = createWardrobe(s);
@@ -88,7 +93,8 @@ test('setDog loads that dog look, saves the dog and discards unsaved edits', () 
   assert.deepEqual(w.look, { bow: 'violet', wings: 'rainbow', collar: 'stars', accessory: 'none' });
   assert.equal(w.dirty, false);
   assert.equal(loadDog(s), 'lula');
-  assert.equal('rainbow-paws-look-barbie' in s.data, false);
+  assert.equal(loadLook(s, 'barbie').bow, 'mint', 'the edit of the dog left behind stays');
+  assert.equal(w.dirty, false);
 });
 
 test('setDog rejects unknown dogs', () => {
@@ -227,4 +233,86 @@ test('captionFor joins group and option; missing labels give null; fillDog fills
 
 test('the reset message names the dog in both languages', () => {
   for (const g of [es.game, en.game]) assert.match(g.resetDone, /\{dog\}/);
+});
+
+// ---- Unit C: every change is stored as it is made; Save confirms; sounds (S6, S12) ----
+test('leaving without Save keeps the look: a new wardrobe on the same storage shows every change', () => {
+  const s = fakeStorage();
+  const w = createWardrobe(s);
+  w.select('bow', 'gold');
+  w.select('collar', 'bell');
+  w.select('accessory', 'scarf');
+  const again = createWardrobe(s);
+  assert.deepEqual(again.look, { ...defaultLook('barbie'), bow: 'gold', collar: 'bell', accessory: 'scarf' });
+  assert.deepEqual(JSON.parse(s.data['rainbow-paws-look-barbie']), again.look, 'same key, same format as Save');
+});
+
+test('a change that storage refuses stays on screen, is not lost silently and is stored once storage works again', () => {
+  const s = fakeStorage();
+  let broken = true;
+  const flaky = { getItem: (k) => s.getItem(k), setItem: (k, v) => { if (broken) throw new Error('full'); s.setItem(k, v); } };
+  const w = createWardrobe(flaky);
+  assert.equal(w.select('wings', 'gold'), true);
+  assert.equal(w.look.wings, 'gold');
+  assert.equal(w.dirty, true, 'the screen can say it was not stored');
+  assert.equal('rainbow-paws-look-barbie' in s.data, false);
+  broken = false;
+  assert.equal(w.save(), true);
+  assert.equal(w.dirty, false);
+  assert.equal(loadLook(s, 'barbie').wings, 'gold');
+  broken = true;
+  w.select('bow', 'mint');
+  broken = false;
+  w.select('collar', 'stars');
+  assert.deepEqual(loadLook(s, 'barbie'), w.look, 'the next stored change carries the earlier one');
+  assert.equal(w.dirty, false);
+});
+
+test('a rejected option writes nothing', () => {
+  const s = fakeStorage();
+  const w = createWardrobe(s);
+  assert.equal(w.select('bow', 'neon'), false);
+  assert.deepEqual(s.data, {});
+});
+
+test('reset on a dog that cannot store reports it through dirty and still shows the original look', () => {
+  const w = createWardrobe(throwing);
+  w.select('bow', 'gold');
+  w.reset();
+  assert.deepEqual(w.look, defaultLook('barbie'));
+  assert.equal(w.dirty, true);
+});
+
+test('Save after a stored change is still a happy confirmation and writes the same look', () => {
+  const s = fakeStorage();
+  const w = createWardrobe(s);
+  w.select('bow', 'sky');
+  const before = s.data['rainbow-paws-look-barbie'];
+  assert.equal(w.save(), true);
+  assert.equal(s.data['rainbow-paws-look-barbie'], before);
+});
+
+test('sounds follow what the rules report: pick for a change, match for a Save that worked, step for Reset', async () => {
+  const { wardrobeSound } = await import('../src/game/paw-wardrobe/logic.js');
+  assert.equal(wardrobeSound('select', true), 'pick');
+  assert.equal(wardrobeSound('select', false), null, 'a rejected option is silent');
+  assert.equal(wardrobeSound('dog', true), 'pick');
+  assert.equal(wardrobeSound('dog', false), null);
+  assert.equal(wardrobeSound('save', true), 'match');
+  assert.equal(wardrobeSound('save', false), null, 'a Save that failed is not a celebration');
+  assert.equal(wardrobeSound('reset', true), 'step');
+  assert.equal(wardrobeSound('reset', false), 'step', 'the look went back even if it could not be stored');
+  assert.equal(wardrobeSound('nothing', true), null);
+});
+
+test('texts no longer ask to save: changes keep by themselves, and the reset note does not say "save to keep"', () => {
+  for (const [lang, { game, howTo, controls, controlsTouch }, saveWord] of [['es', es, /guard[aá]/i], ['en', en, /save/i]]) {
+    assert.doesNotMatch(game.resetDone, saveWord, `${lang} resetDone`);
+    assert.doesNotMatch(game.unsaved, /^(Cambios sin guardar\.|Unsaved changes\.)$/, `${lang} unsaved was true before autosave`);
+    assert.ok(game.autosaved, `${lang} autosaved`);
+    assert.ok(game.autosaved.length > 0 && game.autosaved !== game.unsaved);
+    for (const text of [howTo, controls, controlsTouch]) assert.doesNotMatch(text, /Guardá el look|Save the look|Guardar conserva|Save keeps/, `${lang}: ${text}`);
+  }
+  assert.match(es.howTo, /solo/);
+  assert.match(en.howTo, /by themselves|automatically/);
 });

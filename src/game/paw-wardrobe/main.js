@@ -5,9 +5,10 @@ import { characters } from '../characters/index.js';
 import { bindPause } from '../pause.js';
 import { getStorage, LOOK_OPTIONS, DOGS } from '../look.js';
 import { createGameRuntime } from '../runtime.js';
+import { createSound } from '../sound.js';
 import { createBaker, fitLabel, drawMotes } from '../art.js';
 import { paintBoutique, drawLights, drawPopSparks, paintPlate, PODIUM_Y } from './boutique.js';
-import { createWardrobe, effectProgress, popScale, swapAlpha, burstParticle, chipLeft, captionFor, fillDog, POP_SECONDS, SWAP_SECONDS, BURST_SECONDS, BURST_COUNT } from './logic.js';
+import { createWardrobe, wardrobeSound, effectProgress, popScale, swapAlpha, burstParticle, chipLeft, captionFor, fillDog, POP_SECONDS, SWAP_SECONDS, BURST_SECONDS, BURST_COUNT } from './logic.js';
 
 const W = 960;
 const H = 540;
@@ -72,7 +73,10 @@ function start() {
   if (!root || !canvas) return;
   const strings = JSON.parse(root.dataset.strings);
   const ctx = canvas.getContext('2d');
-  const wardrobe = createWardrobe(getStorage());
+  const storage = getStorage();
+  const wardrobe = createWardrobe(storage);
+  const sound = createSound({ storage });
+  const hear = (action, ok) => { const name = wardrobeSound(action, ok); if (name) sound.play(name); };
   const motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   const panel = el('div', 'wardrobe');
@@ -96,7 +100,7 @@ function start() {
     const focused = groups.contains(document.activeElement) ? document.activeElement.name : null;
     groups.replaceChildren();
     groups.appendChild(radioGroup(strings, 'dog', DOGS, (d) => characters.get(d).name[lang], wardrobe.dog, (kind) => {
-      wardrobe.setDog(kind);
+      hear('dog', wardrobe.setDog(kind));
       setStatus(strings.clean);
       caption = captionFor(strings.groups.dog, characters.get(kind).name[lang]);
       begin('swap');
@@ -105,8 +109,8 @@ function start() {
     }));
     for (const group of Object.keys(LOOK_OPTIONS)) {
       groups.appendChild(radioGroup(strings, group, LOOK_OPTIONS[group], (id) => strings.options[group][id], wardrobe.look[group], (id) => {
-        wardrobe.select(group, id);
-        setStatus(strings.unsaved);
+        hear('select', wardrobe.select(group, id));
+        setStatus(wardrobe.dirty ? strings.unsaved : strings.autosaved);
         caption = captionFor(strings.groups[group], strings.options[group][id]);
         begin('pop');
         runtime.wake();
@@ -121,6 +125,7 @@ function start() {
   saveBtn.addEventListener('click', () => {
     const ok = wardrobe.save();
     setStatus(ok ? strings.saved : strings.noStorage);
+    hear('save', ok);
     if (ok) begin('burst');
     runtime.wake();
   });
@@ -128,7 +133,8 @@ function start() {
   resetBtn.type = 'button';
   resetBtn.addEventListener('click', () => {
     wardrobe.reset();
-    setStatus(fillDog(strings.resetDone, characters.get(wardrobe.dog).name[lang]));
+    hear('reset', true);
+    setStatus(wardrobe.dirty ? strings.unsaved : fillDog(strings.resetDone, characters.get(wardrobe.dog).name[lang]));
     caption = null;
     begin('pop');
     render();
@@ -149,7 +155,7 @@ function start() {
     if (wardrobe.resume()) runtime.wake();
     pauseBinding.sync();
   };
-  const pauseBinding = bindPause({ container: root, isPaused: () => wardrobe.paused, pause, resume });
+  const pauseBinding = bindPause({ container: root, isPaused: () => wardrobe.paused, pause, resume, sound });
   window.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() !== 'p' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (wardrobe.paused) resume();

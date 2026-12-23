@@ -1,4 +1,5 @@
-// Pure wardrobe state: current dog, the look being edited and whether it has unsaved changes (S9).
+// Pure wardrobe state: current dog, the look being edited and whether the last change could not be stored.
+// Every change is stored as it is made (same keys and format as Save), so leaving never loses the look.
 // Storage is injected (may be null or throw); persistence goes through look.js.
 import { easeOutBack, easeOutCubic } from '../feel.js';
 import { DOGS, LOOK_OPTIONS, defaultLook, loadDog, loadLook, saveDog, saveLook } from '../look.js';
@@ -27,12 +28,12 @@ export function createWardrobe(storage) {
     select(group, id) {
       if (!Object.hasOwn(LOOK_OPTIONS, group) || !LOOK_OPTIONS[group].includes(id)) return false;
       look[group] = id;
-      dirty = true;
+      dirty = !saveLook(storage, dog, look);
       return true;
     },
     reset() {
       look = defaultLook(dog);
-      dirty = true;
+      dirty = !saveLook(storage, dog, look);
     },
     save() {
       const ok = saveLook(storage, dog, look);
@@ -48,6 +49,13 @@ export function createWardrobe(storage) {
       return true;
     },
   };
+}
+
+// The sound for what just happened, or null (main.js plays it): `ok` is what the rules reported back.
+export function wardrobeSound(action, ok) {
+  if (action === 'select' || action === 'dog') return ok ? 'pick' : null;
+  if (action === 'save') return ok ? 'match' : null;
+  return action === 'reset' ? 'step' : null;
 }
 
 // ---- Feedback rules (pure; main.js only draws what these return). Times are seconds. ----

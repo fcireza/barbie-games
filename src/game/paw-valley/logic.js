@@ -130,6 +130,7 @@ export function createGame(scale = 1) {
     got: { spoon: false, book: false, lanterns: [false, false, false], seeds: [false, false, false] },
     dialogue: null, // { who, lines: [string keys], index }
     notice: null, // { key, seq }
+    seconds: 0, // unpaused play time of this run, advanced by tickTime
   };
 }
 
@@ -251,6 +252,41 @@ export function talk(state) {
   return s;
 }
 
+// ---- Sounds, play time and records (main.js plays and draws; these only say what happened) ----
+// What to play after the rules moved from `before` to `after`: [{ name, streak }], at most one entry. Win is the only sound of the
+// move that ends the run; a finished errand is one match, not a collect or a step as well. The streak counts inside the errand
+// (lanterns lit, seeds found) for a collect and the errands done so far for a match.
+export function soundEvents(before, after) {
+  if (after.status === 'won' && before.status !== 'won') return [{ name: 'win', streak: 0 }];
+  if (before.status === 'won') return [];
+  if (newlyDone(before, after).length) return [{ name: 'match', streak: Math.max(0, questsDone(after) - 1) }];
+  if (after.got.spoon && !before.got.spoon) return [{ name: 'collect', streak: 0 }];
+  if (after.got.book && !before.got.book) return [{ name: 'collect', streak: 0 }];
+  if (litLanterns(after) > litLanterns(before)) return [{ name: 'collect', streak: litLanterns(after) - 1 }];
+  if (seedsFound(after) > seedsFound(before)) return [{ name: 'collect', streak: seedsFound(after) - 1 }];
+  if (after.dialogue && !before.dialogue) return [{ name: 'step', streak: 0 }];
+  return [];
+}
+
+// Adds dt seconds of play (a dialogue is play too). Paused time never gets here; a finished run stops counting.
+export function tickTime(state, dt) {
+  if (state.status !== 'playing' || !(dt > 0)) return state;
+  return { ...state, seconds: (state.seconds ?? 0) + dt };
+}
+
+// "2:05" for 125 seconds, rounded to the second.
+export function formatTime(seconds) {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.round(seconds)) : 0;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+// Stores the finished run's time (lower is better, whole seconds) and says if it beat an earlier one.
+export function submitRun(records, state) {
+  const seconds = Math.max(1, Math.round(state.seconds ?? 0));
+  const { best, isNew } = records.submit('seconds', seconds, { lower: true });
+  return { seconds, best, isNew };
+}
+
 // Page pause button (S4): only a run in progress pauses (not the dog select screen, not the won screen).
 export const canPause = (screen, gs) => screen === 'play' && gs.status === 'playing';
 
@@ -294,11 +330,12 @@ export function tapRadius(clientW) {
 }
 
 // The "talk" pill above a creature (canvas units, top-left corner): centered on it, kept inside the canvas.
-const PILL = { w: 160, h: 30 };
+const PILL = { w: 200, h: 34 };
+const HUD_BOTTOM = 124; // the errand bar ends here (main.js): a pill never sits under it
 export function promptPill(id) {
   const c = CREATURES[id];
   const cx = Math.min(COLS * TILE - PILL.w / 2 - 8, Math.max(PILL.w / 2 + 8, c.x));
-  const cy = Math.max(80, c.y - 54);
+  const cy = Math.max(HUD_BOTTOM + PILL.h / 2 + 4, c.y - 54);
   return { x: cx - PILL.w / 2, y: cy - PILL.h / 2, w: PILL.w, h: PILL.h };
 }
 
