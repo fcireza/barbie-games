@@ -21,7 +21,7 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
 ## Tasks
 
 - [x] T1 (S2, S3) Difficulty, race again, rivals, happy karts. Route: inline
-- [ ] T2 (S4, S6) Drivers that face the road, lighter phones. Route: inline
+- [x] T2 (S4, S6) Drivers that face the road, lighter phones. Route: inline
 - [x] T3 (S5) Cups. Route: inline
 - [ ] T4 (S7, S8) Ball and tricks. Route: inline
 - [ ] T5 (S10) Sweater and no wings. Route: inline
@@ -38,3 +38,5 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
   just adopted takes 4 cares, then none for 43 minutes. Kart Racer about 45 frames a second here, limited by the GPU; Casa de Patitas 60.
 - L4 (T1, T3 evidence): the same simulated drivers, 36 races per level: ordinary 21 wins in Easy, 0 in Hard as before; a very clumsy one reaches the podium 20
   times in Easy. Chrome: levels, cups, three races, the table, the medal, race again. The fourth racer is Coco the rabbit of Paw Valley.
+- L5 (T2 evidence): Chrome: pets seen from behind in the race, facing the player at the red lights and after a power, the winner twirls. The three driver
+  pictures of before weighed 680 kB, the four of now 460 kB. A phone starts at 0.75 of the pixels and a 512 shadow: not measured on a real one.

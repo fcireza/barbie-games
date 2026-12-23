@@ -4,7 +4,7 @@
 // the numbers of src/game/pets/<dog>-art.js. Every cell has the same scale and the same point of the floor.
 import { THREE, createStage } from './stage.js';
 const CELL = 576, COLS = 5, ROWS = 3;
-const SHOWS = { barbie: 5.6, milo: 6.4, lula: 6 }; // what a cell shows, in model units
+const SHOWS = { barbie: 5.6, milo: 6.4, lula: 6, coco: 6.4 }; // what a cell shows, in model units
 const LEFT = -0.2, SIDE = -0.72; // the camera: almost in front, and three quarters (she looks to the right)
 const SPRITES = {
   idle: { pose: 'sit', turn: LEFT }, idleBlink: { pose: 'sit', turn: LEFT, eyes: 'closed' },
@@ -15,7 +15,7 @@ const SPRITES = {
   rest: { pose: 'lie', turn: -0.55 }, restBlink: { pose: 'lie', turn: -0.55, eyes: 'closed' }, sleep: { pose: 'sleep', turn: 0.8, rise: 0.22, flip: true } ,
 };
 const BOWS = { pink: 0xe01f68, violet: 0x8a35c4, sky: 0x1f7fe0, mint: 0x17a673, gold: 0xf0a400 };
-const BOW_BOXES = { barbie: [-0.15, 0.5, 1.05], milo: [-0.55, -0.57, 1.1], lula: [-0.15, 0.5, 1.05] }; // left, bottom and side of the square of the head (or the neck) that a bow cell shows
+const BOW_BOXES = { barbie: [-0.15, 0.5, 1.05], milo: [-0.55, -0.57, 1.1], lula: [-0.15, 0.5, 1.05], coco: [-0.15, 0.5, 1.05] }; // left, bottom and side of the square of the head (or the neck) that a bow cell shows
 const stage = createStage(document.getElementById('c'));
 stage.shadow.visible = false;
 const round = (n) => Math.round(n * 1e4) / 1e4;
@@ -67,12 +67,46 @@ window.turn = async ({ dog = 'barbie', density = 1.8 } = {}) => {
   const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
   stage.size(SIDE_PX * 2, SIDE_PX * 2, 1);
   stage.camera.fov = (2 * Math.atan(SEEN / 2 / away) * 180) / Math.PI; stage.camera.updateProjectionMatrix();
-  stage.show({ dog, pose: 'sit', around: true, density });
+  const d = stage.show({ dog, pose: 'sit', around: true, density });
   for (let k = 0; k < FRAMES; k += 1) {
+    d.lightFrom((k / FRAMES) * Math.PI * 2);
     stage.look({ turn: (k / FRAMES) * Math.PI * 2, rise: 0.09, far: away, y: SEEN * 0.43 }); stage.draw(0);
     g.drawImage(stage.renderer.domElement, (k % PER_ROW) * SIDE_PX, Math.floor(k / PER_ROW) * SIDE_PX, SIDE_PX, SIDE_PX);
   }
   return sheet.toDataURL('image/webp', 0.8);
+};
+// The driver of Kart Racer: sitting, seen from 24 sides and a little from above, with no bow. window.drive({ dog }) resolves to { image, art }:
+// src/assets/pets/drive-<dog>.webp and its part of src/game/pets/drive-art.js. Frame k is seen from k / 24 of a turn; the last row has the bows.
+window.drive = async ({ dog = 'barbie', density = 1.5 } = {}) => {
+  const SIDE_PX = 240, FRAMES = 24, PER_ROW = 6, SEEN = 5.4, away = 15;
+  const sheet = Object.assign(document.createElement('canvas'), { width: SIDE_PX * PER_ROW, height: SIDE_PX * 5 });
+  const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
+  stage.size(SIDE_PX * 3, SIDE_PX * 3, 1);
+  stage.camera.fov = (2 * Math.atan(SEEN / 2 / away) * 180) / Math.PI; stage.camera.updateProjectionMatrix();
+  const d = stage.show({ dog, pose: 'sit', around: true, bow: false, density });
+  const views = [];
+  for (let k = 0; k < FRAMES; k += 1) {
+    stage.look({ turn: (k / FRAMES) * Math.PI * 2, rise: 0.27, far: away, y: 2.4 }); d.lightFrom((k / FRAMES) * Math.PI * 2); stage.draw(0);
+    g.drawImage(stage.renderer.domElement, (k % PER_ROW) * SIDE_PX, Math.floor(k / PER_ROW) * SIDE_PX, SIDE_PX, SIDE_PX);
+    d.group.updateMatrixWorld(true);
+    const at = (o, p) => { const v = o.localToWorld(new THREE.Vector3(...p)).project(stage.camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; };
+    const plane = (o, p) => { const c = at(o, p), x = at(o, [p[0] + 0.1, p[1], p[2]]), y = at(o, [p[0], p[1] + 0.1, p[2]]); return [(x[0] - c[0]) * 10, (x[1] - c[1]) * 10, (y[0] - c[0]) * 10, (y[1] - c[1]) * 10, c[0], c[1]].map(round); };
+    views.push({ floor: at(d.group, [0, 0, 0]).map(round), head: plane(d.head, [0, d.eye[1], d.eye[2] + 0.1]), crown: plane(d.head, [0, 0, 0.5]), neck: plane(d.ring, [0, 0, d.neck]), back: at(d.group, d.back).map(round) });
+  }
+  const box = BOW_BOXES[dog];
+  const ortho = new THREE.OrthographicCamera(-box[2] / 2, box[2] / 2, box[2] / 2, -box[2] / 2, 0.1, 40);
+  let k = 0;
+  for (const bowColor of Object.values(BOWS)) {
+    const b = stage.show({ dog, pose: 'sit', bowColor, density: 0.02 });
+    const on = b.ribbon.parent;
+    for (const o of b.group.children) o.visible = o === on;
+    for (const o of on.children) o.visible = o === b.ribbon;
+    b.update(0); b.group.scale.setScalar(1); on.position.set(0, 0, 0); on.rotation.set(0, 0, 0); on.scale.setScalar(1);
+    ortho.position.set(box[0] + box[2] / 2, box[1] + box[2] / 2, 20); ortho.updateMatrixWorld();
+    stage.renderer.render(stage.scene, ortho);
+    g.drawImage(stage.renderer.domElement, k * SIDE_PX, 4 * SIDE_PX, SIDE_PX, SIDE_PX); k += 1;
+  }
+  return { image: sheet.toDataURL('image/webp', 0.82), art: { tie: dog === 'milo', bowBox: box, views } };
 };
 window.ready = true;
 </script>

@@ -1,7 +1,7 @@
 // Kart Racer's 2D layer: select screen, race HUD, pause and results, drawn on the page canvas in logical 960x540
 // units. Static art is baked at the current backing scale; drawing only, the rules live in logic.js.
 import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, roundRect, vertical, polygon, withShadow, paintSky, paintSun, paintRidge, paintCloud, pseudo, DISPLAY_FONT } from '../art.js';
-import { drawPet, driverKey } from './drivers.js';
+import { drawPet, driverKey, FRONT, VIEWS } from './drivers.js';
 import { formatTime, driftLevel, timesOf, LAPS } from './logic.js';
 import { TRACKS, trackById } from './tracks.js';
 import { racers } from './racers.js';
@@ -229,7 +229,7 @@ function selectFrame(ctx, b, on) {
 function petAt(ctx, id, x, y, r, { sheets = {}, ...opts }) {
   if (!sheets[id]) { drawPet(ctx, id, x, y, r, opts); return; }
   const side = r * 3.6;
-  baker.draw(ctx, `pet:${driverKey(id, opts.look)}:${opts.pose}:${r}`, x - side / 2, y - side * 0.62, side, side, (g) => drawPet(g, id, side / 2, side * 0.62, r, { ...opts, sheets }));
+  baker.draw(ctx, `pet:${driverKey(id, opts.look)}:${opts.view ?? FRONT}:${r}`, x - side / 2, y - side * 0.62, side, side, (g) => drawPet(g, id, side / 2, side * 0.62, r, { ...opts, sheets }));
 }
 
 const topStat = (key) => Math.max(...vehicles.list().map((v) => v.stats[key]));
@@ -767,7 +767,8 @@ export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced,
       if (!row) continue;
       const hop = !reduced && blk.place === 1 ? Math.abs(Math.sin(time * 4)) * 8 : 0;
       const id = racers.get(row.racerId).characterId;
-      petAt(ctx, id, blk.x + 6, base - blk.h - 40 - hop, 36, { look: looks[id], sheets, pose: 'happy', time: reduced ? 0 : time });
+      const twirl = !reduced && blk.place === 1 && time % 4 < 1.2 ? Math.floor(((time % 4) / 1.2) * VIEWS) : 0; // the winner turns round for joy
+      petAt(ctx, id, blk.x + 6, base - blk.h - 40 - hop, 36, { look: looks[id], sheets, view: (FRONT + twirl) % VIEWS, time: reduced ? 0 : time });
     }
     const mine = cup?.done ? rows.find((row) => row.player).place : 0;
     if (mine >= 1 && mine <= 3) medalAt(ctx, 764, 456, 32, mine);
@@ -778,7 +779,7 @@ export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced,
     fitLabel(ctx, strings.time, W / 2, 138, 24, SOFT);
     drawTitle(ctx, formatTime(r.result.time), W / 2, 202, 74, { top: '#ff6ab4', bottom: '#c5167a', rim: '#ffffff', maxWidth: 400 });
     fitLabel(ctx, `${strings.best}: ${formatTime(s.best.trial[r.trackId])}`, W / 2, 272, 28, INK, { weight: 800 });
-    petAt(ctx, racers.get(s.racerId).characterId, W / 2, 350, 42, { look: looks[racers.get(s.racerId).characterId], sheets, pose: 'happy', time: reduced ? 0 : time });
+    petAt(ctx, racers.get(s.racerId).characterId, W / 2, 350, 42, { look: looks[racers.get(s.racerId).characterId], sheets, time: reduced ? 0 : time });
     if (flags.newRecord) drawBadge(ctx, strings, W / 2, 440);
   }
   const at = s.mode === 'trial' ? TRIAL_RESULT : RESULT;

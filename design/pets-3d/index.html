@@ -10,13 +10,13 @@ button[aria-pressed='true'] { background: #a3125f; color: #fff; }
 button:focus-visible { outline: 3px solid #2b1b25; outline-offset: 2px; }
 </style></head>
 <body><canvas id="c" aria-label="La mascota en 3D: arrastrá para girarla"></canvas>
-<div class="bar"><button data-dog="barbie">Barbie</button><button data-dog="milo">Milo</button><button data-dog="lula">Lula</button><button data-pose="sit">Sentarse</button><button data-pose="lie">Echarse</button><button data-pose="stand">Pararse</button><button data-pose="sleep">Dormir</button><button data-on="sweater">Buzo</button><button data-on="collar">Collar</button><button data-on="bow">Moño</button></div>
+<div class="bar"><button data-dog="barbie">Barbie</button><button data-dog="milo">Milo</button><button data-dog="lula">Lula</button><button data-dog="coco">Coco</button><button data-pose="sit">Sentarse</button><button data-pose="lie">Echarse</button><button data-pose="stand">Pararse</button><button data-pose="sleep">Dormir</button><button data-on="sweater">Buzo</button><button data-on="collar">Collar</button><button data-on="bow">Moño</button></div>
 <script type="module">
 import { createStage } from './stage.js';
 const canvas = document.getElementById('c');
 const stage = createStage(canvas);
 const params = new URLSearchParams(location.search);
-const dog = { dog: ['milo', 'lula'].includes(params.get('dog')) ? params.get('dog') : 'barbie', pose: params.get('pose') ?? 'sit', sweater: false, collar: true, bow: true };
+const dog = { dog: ['milo', 'lula', 'coco'].includes(params.get('dog')) ? params.get('dog') : 'barbie', pose: params.get('pose') ?? 'sit', sweater: false, collar: true, bow: true };
 dog.collar = dog.dog === 'barbie';
 const view = { turn: 0.35, rise: 0.08, far: 12 };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

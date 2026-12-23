@@ -4,7 +4,7 @@
 import { trackById } from './tracks.js';
 import { driftLevel } from './logic.js';
 import { createParticles, driftSparkColor } from './effects.js';
-import { driverCanvas, driverKey, DRIVER_PAWS } from './drivers.js';
+import { driverAtlas, driverKey, viewOf } from './drivers.js';
 import { buildScenery, HORIZON } from './scenery.js';
 import { createGarage, createKit, blob, limb, ring } from './vehicle-models.js';
 import { toTexture, roadCanvas, grassCanvas, sandCanvas, seaCanvas, glintCanvas, kerbCanvas, checkerCanvas, dotCanvas, boxCanvas, skyCanvas, snowCanvas, lavaCanvas, rainbowCanvas, padCanvas } from './textures.js';
@@ -171,8 +171,8 @@ const disposeTree = (obj) => obj.traverse((o) => {
   for (const m of [].concat(o.material ?? [])) { m.map?.dispose(); m.dispose(); }
 });
 
-const DRIVER_SIZE = 3; // world units of the square sprite, so the pet reads clearly from the chase camera
-const DRIVER_PX = 512;
+const DRIVER_SIZE = 3.3; // world units of the square sprite, so the pet reads clearly from the chase camera
+const DRIVER_PX = 256; // px of each of its views
 
 // A fixed-size Points cloud fed from a particle list; one draw call, buffers reused every frame.
 function pointCloud(T, map, max, size, additive) {
@@ -202,8 +202,9 @@ function pointCloud(T, map, max, size, additive) {
   return { pts, sync };
 }
 
+// `light`: start with fewer pixels and a smaller shadow (phones); slow frames lower them further.
 // `sheets` maps a pet id to the picture of its 3D model (none: the drawn art). `looks` maps a pet id to its wardrobe look (none: each pet's default look).
-export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
+export function createWorld(T, canvas, { looks = {}, sheets = {}, light = false } = {}) {
   const doc = canvas.ownerDocument ?? document;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.toneMapping = T.NeutralToneMapping;
@@ -214,7 +215,7 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
   const hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1.2);
   const sun = new T.DirectionalLight(0xffffff, 2.4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(light ? 512 : 1024, light ? 512 : 1024);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
   Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 5, far: 170 });
@@ -238,16 +239,19 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
   })();
   const garage = createGarage(T, envMap);
 
-  const driverTextures = new Map(); // driverKey -> one CanvasTexture per pet and look
+  const driverTextures = new Map(); // driverKey -> { map, cols, rows, center } per pet and look
   const driverTexture = (id) => {
     const key = driverKey(id, looks[id]);
-    if (!driverTextures.has(key)) driverTextures.set(key, toTexture(T, driverCanvas(doc, id, looks[id], DRIVER_PX, sheets)));
+    if (!driverTextures.has(key)) {
+      const { canvas: cv, ...grid } = driverAtlas(doc, id, looks[id], DRIVER_PX, sheets);
+      driverTextures.set(key, { map: toTexture(T, cv), ...grid });
+    }
     return driverTextures.get(key);
   };
 
   // --- resolution: follows the page canvas (at most 2x) and drops if frames are slow ---
   let pageScale = 1;
-  let quality = 1;
+  let quality = light ? 0.75 : 1;
   let applied = '';
   let slow = 0;
   let frames = 0;
@@ -400,9 +404,11 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
   const buildKart = (k) => {
     const car = garage.build(k.vehicle.model.shape, k.vehicle.model.body, k.palette.main);
     const [sx, sy, sz] = car.seat;
-    // The driver is the pet's canvas art as a camera-facing sprite, its paws resting on the seat.
-    const driver = new T.Sprite(new T.SpriteMaterial({ map: driverTexture(k.characterId), transparent: true, alphaTest: 0.05, toneMapped: false }));
-    driver.center.set(0.5, DRIVER_PAWS);
+    // The driver is a sprite that shows the pet from the side the camera is at, its paws resting on the seat.
+    const views = driverTexture(k.characterId);
+    const driver = new T.Sprite(new T.SpriteMaterial({ map: views.map.clone(), transparent: true, alphaTest: 0.05, toneMapped: false }));
+    driver.material.map.repeat.set(1 / views.cols, 1 / views.rows);
+    driver.center.set(...views.center);
     driver.scale.set(DRIVER_SIZE, DRIVER_SIZE, 1);
     driver.position.set(sx, sy, sz);
     car.chassis.add(driver);
@@ -460,7 +466,7 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
       marker.position.y = sy + 3.4;
       car.root.add(marker);
     }
-    return { ...car, driver, flames, rim, pool: lightPool, wheelGlow, badge, orbit, aura, bubble, size: 1, marker, place: 0, acc: 0, seatY: sy, heading: k.heading, steer: 0, player: k.player };
+    return { ...car, driver, views, face: 1, glance: 0, held: null, flames, rim, pool: lightPool, wheelGlow, badge, orbit, aura, bubble, size: 1, marker, place: 0, acc: 0, seatY: sy, heading: k.heading, steer: 0, player: k.player };
   };
 
   const pool = (list, count, make) => {
@@ -547,9 +553,16 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
   };
 
   // Wheels roll and steer, the body leans; all of it read from how the heading changed.
-  const pose = (k, e, step, rolling) => {
+  const GLANCE = 0.9; // seconds
+  const pose = (k, e, step, rolling, waiting) => {
     const turned = wrap(k.heading - e.heading);
     e.heading = k.heading;
+    // It looks at the player while the lights are red, and for a moment after a boost or a power: the rest of the race it looks at the road.
+    if (k.player && k.item && !e.held) e.glance = GLANCE;
+    e.held = k.item;
+    e.glance = Math.max(0, e.glance - step);
+    const looking = waiting || e.glance > 0 || k.finished ? 1 : 0;
+    e.face += (looking - e.face) * (1 - Math.exp(-9 * step));
     if (step <= 0 || !rolling) return;
     const target = (k.spin ?? 0) > 0 ? 0 : clamp(-turned / step / 1.6, -1, 1); // +1 = turning right
     e.steer += (target - e.steer) * Math.min(1, 10 * step);
@@ -559,6 +572,7 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
       if (wheel.steers) wheel.pivot.rotation.y = -e.steer * 0.42;
     }
     e.chassis.rotation.z = e.lean * e.steer * Math.min(1, Math.abs(pace));
+    e.driver.material.rotation = -e.steer * 0.17 * Math.min(1, Math.abs(pace)); // it leans into the bend
     e.chassis.rotation.x = (k.boost ?? 0) > 0 ? -0.035 : 0;
   };
 
@@ -604,7 +618,7 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
       if (sig !== state.signature) {
         for (const e of state.karts.values()) {
           state.group.remove(e.root);
-          e.root.traverse((o) => { if (o.isSprite) o.material.dispose(); });
+          e.root.traverse((o) => { if (o.isSprite) { if (o === e.driver) o.material.map.dispose(); o.material.dispose(); } });
         }
         state.karts.clear();
         r.karts.forEach((k) => {
@@ -621,7 +635,7 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
         e.root.rotation.y = k.heading;
         if (e.marker) e.marker.position.y = e.seatY + 3.4 + (reduced ? 0 : Math.sin(time * 4) * 0.18);
         e.root.visible = !(k.invuln > 0 && !k.spin && Math.floor(time * 5) % 2 === 0 && !reduced) || k.player;
-        pose(k, e, step, rolling);
+        pose(k, e, step, rolling, r.countdown > 1.1);
         kartEffects(k, e, time, rolling ? step : 0, reduced);
         e.rim.visible = dark;
         e.pool.visible = dark && k.player;
@@ -686,6 +700,13 @@ export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
       state.fov += (targetFov - state.fov) * Math.min(1, 5 * dt);
       camera.fov = state.fov;
       camera.updateProjectionMatrix();
+
+      for (const k of r.karts) { // the side of each pet that the camera sees now
+        const e = state.karts.get(k.id);
+        const { cols, rows } = e.views;
+        const view = cols > 1 ? viewOf(k, camera.position, e.face) : 0;
+        e.driver.material.map.offset.set((view % cols) / cols, 1 - (Math.floor(view / cols) + 1) / rows);
+      }
 
       // the shadow box travels ahead of the player, snapped to whole texels so edges do not crawl
       const snap = 72 / sun.shadow.mapSize.x;

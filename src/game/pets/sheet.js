@@ -1,9 +1,9 @@
 // The dogs rendered from their 3D models (design/pets-3d): a sheet of poses per dog (src/assets/pets/<dog>.webp) and its numbers
-// (<dog>-art.js), for the games that show the models: Paw Home and Kart Racer.
+// (<dog>-art.js) for Paw Home, and their drivers for Kart Racer (drive-<id>.webp, drive-art.js, painted in ../kart-racer/drivers.js).
 //
 //   SHEETS[dog] -> the numbers of a sheet; every sheet has the same poses. UNIT[dog] -> radii of the drawn dog per unit of the model.
 //   paintSheet(g, dog, sheet, name, look, size) -> a pose with the look of the wardrobe over it, on a square of `size`.
-//   loadSheet(dog) -> a promise of the picture, or of null when it does not come. sheetOf(dog) -> the picture if it is here, else null (and it
+//   loadSheet(dog, kind) -> a promise of the picture (kind 'drive-': the driver), or of null when it does not come. sheetOf(dog) -> the picture if it is here, else null (and it
 //       is asked for). The page names Barbie's (data-art on #game) and the others sit next to it.
 import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
 import { ART as BARBIE } from './barbie-art.js';
@@ -38,19 +38,20 @@ export function paintSheet(g, dog, sheet, name, look, size) {
   on(ART.tie ? neck : crown, 1, () => g.drawImage(sheet, bx, by, bs, bs, left, -bottom - side + (ART.tie ? TIE_DROP[name] ?? 0 : 0), side, side));
 }
 
-const loads = new Map(); // dog -> { promise, image }
-export function loadSheet(dog) {
-  if (!loads.has(dog)) {
+const loads = new Map(); // kind and dog -> { promise, image }
+export function loadSheet(dog, kind = '') {
+  const key = kind + dog;
+  if (!loads.has(key)) {
     const load = { image: null, promise: Promise.resolve(null) };
-    loads.set(dog, load);
-    const src = Object.hasOwn(SHEETS, dog) ? document.getElementById('game')?.dataset.art : null;
+    loads.set(key, load);
+    const src = kind || Object.hasOwn(SHEETS, dog) ? document.getElementById('game')?.dataset.art : null;
     if (src) {
       const image = new Image();
-      image.src = src.replace(/barbie(?=\.webp$)/, dog);
+      image.src = src.replace(/barbie(?=\.webp$)/, key);
       load.promise = image.decode().then(() => (load.image = image), () => null); // without it the dog keeps the drawn art
     }
   }
-  return loads.get(dog).promise;
+  return loads.get(key).promise;
 }
 export function sheetOf(dog) {
   loadSheet(dog);

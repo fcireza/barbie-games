@@ -140,15 +140,15 @@ async function start() {
   let bestCaptured = false;
 
   // The pets of the 3D world come from their own models; a picture that does not come leaves the drawn pet.
-  const pets = racers.list().map((r) => r.characterId);
-  const sheets = Object.fromEntries((await Promise.all(pets.map(loadSheet))).map((image, i) => [pets[i], image]));
+  const pets = [...racers.list(), ...racers.guests()].map((r) => r.characterId);
+  const sheets = Object.fromEntries((await Promise.all(pets.map((id) => loadSheet(id, 'drive-')))).map((image, i) => [pets[i], image]));
   // Outside the try: when the download fails the import of this game fails too, and the page offers Retry.
   const T = await import('../vendor/three/three.module.js'); // loaded on Play: it is the heaviest part of the game
   try {
     const off = document.createElement('canvas');
     off.width = W;
     off.height = H;
-    world = createWorld(T, off, { looks, sheets });
+    world = createWorld(T, off, { looks, sheets, light: globalThis.matchMedia?.('(pointer: coarse)').matches === true });
     world.canvas = off;
   } catch {
     fitCanvas(canvas, ctx);
