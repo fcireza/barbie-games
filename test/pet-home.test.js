@@ -3237,9 +3237,9 @@ test('a tab knows when another one saved the pet, and nothing else counts as a c
 
 test('rig: every dog is drawn from its sheet once it is there, before that the drawn dog stays', async () => {
   const { artSprite } = await import('../src/game/pet-home/rig.js');
-  const { ART } = await import('../src/game/pet-home/barbie-art.js');
+  const { ART } = await import('../src/game/pets/barbie-art.js');
   for (const id of ['milo', 'lula']) {
-    const other = (await import(`../src/game/pet-home/${id}-art.js`)).ART;
+    const other = (await import(`../src/game/pets/${id}-art.js`)).ART;
     assert.deepEqual(Object.keys(other.poses), Object.keys(ART.poses));
     assert.deepEqual(Object.keys(other.bows), Object.keys(ART.bows));
   }

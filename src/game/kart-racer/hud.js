@@ -1,7 +1,7 @@
 // Kart Racer's 2D layer: select screen, race HUD, pause and results, drawn on the page canvas in logical 960x540
 // units. Static art is baked at the current backing scale; drawing only, the rules live in logic.js.
 import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, roundRect, vertical, polygon, withShadow, paintSky, paintSun, paintRidge, paintCloud, pseudo, PICK_THEMES, DISPLAY_FONT } from '../art.js';
-import { characters } from '../characters/index.js';
+import { drawPet, driverKey } from './drivers.js';
 import { formatTime, driftLevel, LAPS } from './logic.js';
 import { TRACKS, trackById } from './tracks.js';
 import { racers } from './racers.js';
@@ -223,7 +223,14 @@ function selectFrame(ctx, b, on) {
   }
 }
 
-function racerCard(ctx, b, racer, { on, time, reduced, look, name, label }) {
+// A pet on these screens: painted once per picture and look, then copied. The drawn art moves, so it is painted every time.
+function petAt(ctx, id, x, y, r, { sheets = {}, ...opts }) {
+  if (!sheets[id]) { drawPet(ctx, id, x, y, r, opts); return; }
+  const side = r * 3.6;
+  baker.draw(ctx, `pet:${driverKey(id, opts.look)}:${opts.pose}:${r}`, x - side / 2, y - side * 0.62, side, side, (g) => drawPet(g, id, side / 2, side * 0.62, r, { ...opts, sheets }));
+}
+
+function racerCard(ctx, b, racer, { on, time, reduced, look, sheets, name, label }) {
   const theme = PICK_THEMES[racer.characterId] ?? PICK_THEMES.barbie;
   baker.draw(ctx, `racer:${racer.id}`, b.x, b.y, b.w, b.h, (g) => {
     withShadow(g, {}, () => { roundRect(g, 0, 0, b.w, b.h, 18); g.fillStyle = '#ffffff'; g.fill(); });
@@ -246,7 +253,7 @@ function racerCard(ctx, b, racer, { on, time, reduced, look, name, label }) {
     g.restore();
   }, 22);
   const live = on && !reduced ? time : 0;
-  characters.drawFitted(ctx, racer.characterId, b.x + 58, b.y + 55 - (live ? Math.abs(Math.sin(time * 3)) * 3 : 0), 39, live, look);
+  petAt(ctx, racer.characterId, b.x + 58, b.y + 55 - (live ? Math.abs(Math.sin(time * 3)) * 3 : 0), 39, { look, sheets, pose: on ? 'happy' : 'idle', time: live });
   fitLabel(ctx, name, b.x + 183, b.y + 46, 30, '#ffffff', { maxWidth: 132, weight: 900, font: DISPLAY_FONT });
   fitLabel(ctx, label, b.x + 183, b.y + 71, 15, '#ffffff', { maxWidth: 132, weight: 600 });
   selectFrame(ctx, b, on);
@@ -361,10 +368,10 @@ function trackCard(ctx, b, def, { on, name }) {
 }
 
 // view: { boxes: {racers, vehicles, tracks, mode, start}, strings, lg, looks, time, reduced, portrait }
-export function drawSelect(ctx, s, { boxes, strings, lg, looks, time, reduced, portrait }) {
+export function drawSelect(ctx, s, { boxes, strings, lg, looks, sheets, time, reduced, portrait }) {
   baker.draw(ctx, 'select', 0, 0, W, H, paintSelectBack);
   drawTitle(ctx, strings.pickTitle, W / 2, 43, 40, { maxWidth: 560 });
-  racers.list().forEach((r, i) => racerCard(ctx, boxes.racers[i], r, { on: r.id === s.racerId, time, reduced, look: looks[r.characterId], name: r.name[lg], label: strings.racer }));
+  racers.list().forEach((r, i) => racerCard(ctx, boxes.racers[i], r, { on: r.id === s.racerId, time, reduced, look: looks[r.characterId], sheets, name: r.name[lg], label: strings.racer }));
   const driver = racers.get(s.racerId);
   vehicles.list().forEach((v, i) => vehicleCard(ctx, boxes.vehicles[i], v, { on: v.id === s.vehicleId, name: v.name[lg], art: portrait(v.model.shape, v.model.body, driver.palette.main) }));
   TRACKS.forEach((t, i) => trackCard(ctx, boxes.tracks[i], t, { on: t.id === s.trackId, name: t.name[lg] }));
@@ -670,7 +677,7 @@ function drawBadge(ctx, strings, x, y) {
 }
 
 // view: { strings, lg, looks, time, reduced, rows, flags, bestAtStart }
-export function drawResults(ctx, s, { strings, lg, looks, time, reduced, rows, flags, bestAtStart }) {
+export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced, rows, flags, bestAtStart }) {
   const r = s.race;
   baker.draw(ctx, `results:${s.mode}`, 0, 0, W, H, (g) => {
     g.fillStyle = vertical(g, 0, H, [[0, 'rgba(52,20,104,0.9)'], [1, 'rgba(120,24,104,0.82)']]);
@@ -692,7 +699,7 @@ export function drawResults(ctx, s, { strings, lg, looks, time, reduced, rows, f
       const [, medal] = PLACE_FILL[Math.min(3, row.place - 1)];
       disc(ctx, 74, y + 29, 20, medal, INK, 2);
       fitLabel(ctx, String(row.place), 74, y + 30, 25, INK, { weight: 900, font: DISPLAY_FONT });
-      characters.drawFitted(ctx, racer.characterId, 126, y + 29, 22, 0, looks[racer.characterId]);
+      petAt(ctx, racer.characterId, 126, y + 29, 22, { look: looks[racer.characterId], sheets });
       fitLabel(ctx, racer.name[lg], 156, y + 21, 22, INK, { align: 'left', maxWidth: 170, weight: 900, font: DISPLAY_FONT });
       fitLabel(ctx, vehicles.get(row.vehicleType).name[lg], 156, y + 43, 15, SOFT, { align: 'left', maxWidth: 170 });
       fitLabel(ctx, row.finished ? formatTime(row.time) : '—', 560, y + 30, 27, INK, { align: 'right', maxWidth: 200, weight: 800 });
@@ -718,7 +725,7 @@ export function drawResults(ctx, s, { strings, lg, looks, time, reduced, rows, f
       if (!row) continue;
       const hop = !reduced && blk.place === 1 ? Math.abs(Math.sin(time * 4)) * 8 : 0;
       const id = racers.get(row.racerId).characterId;
-      characters.drawFitted(ctx, id, blk.x + 6, base - blk.h - 40 - hop, 36, reduced ? 0 : time, looks[id]);
+      petAt(ctx, id, blk.x + 6, base - blk.h - 40 - hop, 36, { look: looks[id], sheets, pose: 'happy', time: reduced ? 0 : time });
     }
     if (flags.newRecord) drawBadge(ctx, strings, 764, 436);
     else if (bestAtStart !== null) drawHint(ctx, `${strings.best}: ${formatTime(s.best.race[r.trackId])}`, 764, 436, { size: 18 });
@@ -727,7 +734,7 @@ export function drawResults(ctx, s, { strings, lg, looks, time, reduced, rows, f
     fitLabel(ctx, strings.time, W / 2, 138, 24, SOFT);
     drawTitle(ctx, formatTime(r.result.time), W / 2, 202, 74, { top: '#ff6ab4', bottom: '#c5167a', rim: '#ffffff', maxWidth: 400 });
     fitLabel(ctx, `${strings.best}: ${formatTime(s.best.trial[r.trackId])}`, W / 2, 272, 28, INK, { weight: 800 });
-    characters.drawFitted(ctx, racers.get(s.racerId).characterId, W / 2, 350, 42, reduced ? 0 : time, looks[racers.get(s.racerId).characterId]);
+    petAt(ctx, racers.get(s.racerId).characterId, W / 2, 350, 42, { look: looks[racers.get(s.racerId).characterId], sheets, pose: 'happy', time: reduced ? 0 : time });
     if (flags.newRecord) drawBadge(ctx, strings, W / 2, 440);
   }
   drawHint(ctx, strings.againHint, W / 2, 490, { size: 19 });

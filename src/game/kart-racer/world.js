@@ -199,8 +199,8 @@ function pointCloud(T, map, max, size, additive) {
   return { pts, sync };
 }
 
-// `looks` maps a pet id to its wardrobe look (none: each pet's default look).
-export function createWorld(T, canvas, { looks = {} } = {}) {
+// `sheets` maps a pet id to the picture of its 3D model (none: the drawn art). `looks` maps a pet id to its wardrobe look (none: each pet's default look).
+export function createWorld(T, canvas, { looks = {}, sheets = {} } = {}) {
   const doc = canvas.ownerDocument ?? document;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.toneMapping = T.NeutralToneMapping;
@@ -238,7 +238,7 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
   const driverTextures = new Map(); // driverKey -> one CanvasTexture per pet and look
   const driverTexture = (id) => {
     const key = driverKey(id, looks[id]);
-    if (!driverTextures.has(key)) driverTextures.set(key, toTexture(T, driverCanvas(doc, id, looks[id], DRIVER_PX)));
+    if (!driverTextures.has(key)) driverTextures.set(key, toTexture(T, driverCanvas(doc, id, looks[id], DRIVER_PX, sheets)));
     return driverTextures.get(key);
   };
 

@@ -8,6 +8,7 @@ import { setHudScale, drawSelect, drawHud, drawResults, drawMute, drawSpeedLines
 import { fitCanvas, drawHint } from '../art.js';
 import { createGameRuntime } from '../runtime.js';
 import { createWorld } from './world.js';
+import { loadSheet } from '../pets/sheet.js';
 import { vehicles } from './vehicles.js';
 import { getStorage, loadLooks } from '../look.js';
 import { bindPause } from '../pause.js';
@@ -127,13 +128,16 @@ async function start() {
   let bestAtStart = null; // best time of this mode and track when the race began, so the new-record mark can compare
   let bestCaptured = false;
 
+  // The pets of the 3D world come from their own models; a picture that does not come leaves the drawn pet.
+  const pets = racers.list().map((r) => r.characterId);
+  const sheets = Object.fromEntries((await Promise.all(pets.map(loadSheet))).map((image, i) => [pets[i], image]));
   // Outside the try: when the download fails the import of this game fails too, and the page offers Retry.
   const T = await import('../vendor/three/three.module.js'); // loaded on Play: it is the heaviest part of the game
   try {
     const off = document.createElement('canvas');
     off.width = W;
     off.height = H;
-    world = createWorld(T, off, { looks });
+    world = createWorld(T, off, { looks, sheets });
     world.canvas = off;
   } catch {
     fitCanvas(canvas, ctx);
@@ -283,7 +287,7 @@ async function start() {
       if (!still && state.status === 'racing' && state.race.karts[0].boost > 0) drawSpeedLines(ctx, clock);
     }
     drawFrame(ctx, state, {
-      boxes: BOXES, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, time: clock, reduced: still,
+      boxes: BOXES, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, sheets, time: clock, reduced: still,
       portrait: world.portrait, touch: input.touch(), layout: LAYOUT, bestAtStart,
       floor: H - page.reserveBottom,
       usable: Boolean(state.race) && canUse(state.race, state.race.karts[0]),

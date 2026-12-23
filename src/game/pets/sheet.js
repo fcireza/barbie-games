@@ -1,0 +1,58 @@
+// The dogs rendered from their 3D models (design/pets-3d): a sheet of poses per dog (src/assets/pets/<dog>.webp) and its numbers
+// (<dog>-art.js), for the games that show the models: Paw Home and Kart Racer.
+//
+//   SHEETS[dog] -> the numbers of a sheet; every sheet has the same poses. UNIT[dog] -> radii of the drawn dog per unit of the model.
+//   paintSheet(g, dog, sheet, name, look, size) -> a pose with the look of the wardrobe over it, on a square of `size`.
+//   loadSheet(dog) -> a promise of the picture, or of null when it does not come. sheetOf(dog) -> the picture if it is here, else null (and it
+//       is asked for). The page names Barbie's (data-art on #game) and the others sit next to it.
+import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
+import { ART as BARBIE } from './barbie-art.js';
+import { ART as MILO } from './milo-art.js';
+import { ART as LULA } from './lula-art.js';
+
+export const SHEETS = { barbie: BARBIE, milo: MILO, lula: LULA };
+export const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55 };
+
+const TIE_DROP = { eat: 0.38, sad: 0.26 }; // model units: with the head down, a bow tie goes lower than the mouth
+// Paints a sprite with the look on g, over a square of `size`.
+export function paintSheet(g, dog, sheet, name, look, size) {
+  const ART = SHEETS[dog];
+  const { cell, floor, head, crown, neck, back } = ART.poses[name];
+  const r = size / ART.units / UNIT[dog]; // the radius of the drawn dog at this size
+  const on = (m, k, draw) => { // on a flat piece of the dog: x right, y down, k model units per 1
+    g.save();
+    g.transform(m[0] * size * k, m[1] * size * k, -m[2] * size * k, -m[3] * size * k, m[4] * size, m[5] * size);
+    draw();
+    g.restore();
+  };
+  g.save();
+  g.translate(back[0] * size, back[1] * size);
+  drawWings(g, r, look);
+  g.restore();
+  g.drawImage(sheet, (cell % ART.cols) * ART.cell, Math.floor(cell / ART.cols) * ART.cell, ART.cell, ART.cell, 0, 0, size, size);
+  // drawn at 100 so that no line gets the 1 px minimum, then scaled: eyes on eyes, collar on collar
+  if (look.collar !== 'none' || look.accessory === 'scarf') on(neck, ART.neck / 31, () => { g.translate(0, -42); drawNeckWear(g, 100, look); });
+  on(head, ART.eye / 24, () => { g.translate(0, 30); drawHeadWear(g, 100, look); });
+  const [left, bottom, side] = ART.bowBox;
+  const [bx, by, bs] = ART.bows[look.bow];
+  on(ART.tie ? neck : crown, 1, () => g.drawImage(sheet, bx, by, bs, bs, left, -bottom - side + (ART.tie ? TIE_DROP[name] ?? 0 : 0), side, side));
+}
+
+const loads = new Map(); // dog -> { promise, image }
+export function loadSheet(dog) {
+  if (!loads.has(dog)) {
+    const load = { image: null, promise: Promise.resolve(null) };
+    loads.set(dog, load);
+    const src = Object.hasOwn(SHEETS, dog) ? document.getElementById('game')?.dataset.art : null;
+    if (src) {
+      const image = new Image();
+      image.src = src.replace(/barbie(?=\.webp$)/, dog);
+      load.promise = image.decode().then(() => (load.image = image), () => null); // without it the dog keeps the drawn art
+    }
+  }
+  return loads.get(dog).promise;
+}
+export function sheetOf(dog) {
+  loadSheet(dog);
+  return loads.get(dog).image;
+}

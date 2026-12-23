@@ -13,20 +13,20 @@ const DEFINITIONS = [
   dog('barbie')
     .name({ es: 'Barbie', en: 'Barbie' })
     .description({ es: 'Maltés blanca y esponjosa', en: 'White, fluffy Maltese' })
-    .palette({ fur: '#fffdfa', hi: '#ffffff', shade: '#e6dff0', ear: '#f6f0fb', earShade: '#d9cfe8', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' })
-    .parts({ bow: 'topknot' })
+    .palette({ fur: '#fffaf3', hi: '#ffffff', shade: '#e3d9e6', ear: '#fbf4ea', earShade: '#e6d2b4', paw: '#f7ecdd', nose: '#4a2f2e', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' })
+    .parts({ bow: 'topknot', ears: 'silky', tail: 'tuft', face: 'stained', collar: '#f0609c' })
     .defaultLook(lookOf('pink')),
   dog('lula')
     .name({ es: 'Lula', en: 'Lula' })
     .description({ es: 'Casi maltés, de pelo negro', en: 'Maltese-like, with black hair' })
-    .palette({ fur: '#2c2933', hi: '#5b6288', shade: '#16141b', ear: '#1d1b24', earShade: '#0f0e13', bow: '#b45ae8', eye: '#5a4a86', blush: '255,130,190', glow: '190,150,255', rim: 'rgba(120,130,190,0.6)' })
-    .parts({ bow: 'topknot' })
+    .palette({ fur: '#2c2a30', hi: '#4d4b58', shade: '#17161a', ear: '#38363f', earShade: '#1b1a1f', paw: '#35323a', muzzle: '#6b4a3a', beard: '#a9a3a1', chest: '#45424b', bow: '#b45ae8', eye: '#5a4a86', blush: '255,130,190', glow: '190,150,255', rim: 'rgba(120,130,190,0.6)' })
+    .parts({ bow: 'topknot', ears: 'folded', tail: 'curl', face: 'bearded' })
     .defaultLook(lookOf('violet')),
   dog('milo')
     .name({ es: 'Milo', en: 'Milo' })
     .description({ es: 'Rubio, el doble de grande', en: 'Big blond pup, twice the size' })
-    .palette({ fur: '#f5c35a', hi: '#ffe7a3', shade: '#d28f2c', ear: '#e8ab45', earShade: '#b97a1f', bow: '#4aa8ff', eye: '#5a3a1e', blush: '255,150,110', glow: '255,215,120', rim: 'rgba(214,160,70,0.7)' })
-    .parts({ bow: 'tie' })
+    .palette({ fur: '#e9c68a', hi: '#f8e2b4', shade: '#c79a58', ear: '#d29a52', earShade: '#e2b878', paw: '#f0dcb6', face: '#f6e6c6', faceHi: '#fff6e2', faceShade: '#dcc092', bow: '#4aa8ff', eye: '#5a3a1e', blush: '255,150,110', glow: '255,215,120', rim: 'rgba(214,160,70,0.7)' })
+    .parts({ bow: 'tie', ears: 'long', tail: 'plume', face: 'clipped' })
     .scale(2)
     .defaultLook(lookOf('sky')),
   creature('rufo', 'hedgehog', 'Rufo', 'erizo panadero', 'hedgehog baker'),

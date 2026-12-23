@@ -112,7 +112,7 @@ function catalogGame(game) {
   };
 }
 
-const MODELS = ['pet-home']; // the games that play with the 3D models of the dogs
+const MODELS = ['pet-home', 'kart-racer']; // the games that play with the 3D models of the dogs
 
 // The original browser games (src/game/): one page per language, the game module is imported by game-launcher.js after the Jugar click (data-game-module; the CSP forbids inline scripts).
 // `dir` is the folder under the site root ('play/' or 'play/<slug>/').

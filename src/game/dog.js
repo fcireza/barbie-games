@@ -71,6 +71,158 @@ function fluff(ctx, x, y, rad, c) {
   ctx.fill();
 }
 
+// A tuft of fur: an ellipse whose edge ends in `n` soft points that lean down, with a few hairs inside.
+function furry(ctx, x, y, rx, ry, n, depth, c, hairs = true) {
+  const size = Math.max(rx, ry);
+  const g = ctx.createRadialGradient(x - rx * 0.3, y - ry * 0.4, size * 0.1, x, y, size * 1.05);
+  stops(g, [[0, c.hi], [0.6, c.fur], [1, c.shade]]);
+  ctx.beginPath();
+  for (let i = 0; i <= n; i += 1) {
+    const a = (i / n) * Math.PI * 2 + 0.3;
+    const m = a - Math.PI / n;
+    const px = x + Math.cos(a) * rx;
+    const py = y + Math.sin(a) * ry;
+    if (i === 0) ctx.moveTo(px, py);
+    else {
+      const out = 1 + depth * 2;
+      ctx.quadraticCurveTo(x + Math.cos(m) * rx * out, y + Math.sin(m) * ry * out + size * depth * 0.5, px, py);
+    }
+  }
+  ctx.closePath();
+  ctx.fillStyle = g;
+  ctx.fill();
+  if (!hairs) return;
+  ctx.strokeStyle = c.rim;
+  ctx.lineWidth = Math.max(0.8, size * 0.035);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const [hx, hy] of [[-0.55, 0.3], [-0.25, 0.62], [0.3, 0.6], [0.6, 0.25]]) {
+    ctx.moveTo(x + hx * rx, y + hy * ry);
+    ctx.quadraticCurveTo(x + hx * rx * 1.12, y + (hy + 0.12) * ry, x + hx * rx * 1.08, y + (hy + 0.24) * ry);
+  }
+  ctx.stroke();
+}
+
+// The tails: 'tuft' (short), 'plume' (long, thin-haired) and 'curl' (thin, over the back, with a tuft at the end).
+function drawTail(ctx, r, time, kind, c) {
+  ctx.save();
+  ctx.translate(r * 0.36, r * 0.86);
+  ctx.rotate(Math.sin(time * 5) * 0.12);
+  if (kind === 'tuft') {
+    furry(ctx, r * 0.24, -r * 0.18, r * 0.17, r * 0.2, 9, 0.13, c);
+  } else {
+    const curl = kind === 'curl';
+    const at = curl
+      ? (t) => [r * (0.46 * Math.sin(t * 2.5)), -r * (0.92 * t - 0.12 * t * t)]
+      : (t) => [r * (0.56 * t + 0.02), -r * (0.18 * t + 0.42 * t * t)];
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const [color, width, shift] of [[c.shade, curl ? 0.17 : 0.25, 0], [c.fur, curl ? 0.125 : 0.2, -0.012], [c.hi, curl ? 0.035 : 0.06, -0.035]]) { // edge, fur and light
+      ctx.strokeStyle = color;
+      ctx.lineWidth = r * width;
+      ctx.beginPath();
+      for (let i = 0; i <= 10; i += 1) {
+        const [x, y] = at(i / 10);
+        if (i === 0) ctx.moveTo(x + r * shift, y + r * shift);
+        else ctx.lineTo(x + r * shift, y + r * shift);
+      }
+      ctx.stroke();
+    }
+    const [x, y] = at(1);
+    if (curl) furry(ctx, x - r * 0.05, y + r * 0.05, r * 0.13, r * 0.15, 9, 0.14, c);
+    else furry(ctx, x, y - r * 0.02, r * 0.12, r * 0.14, 9, 0.13, c);
+  }
+  ctx.restore();
+}
+
+// The ears: 'silky' (to the jaw), 'long' (past it, wavy) and 'folded' (small, they stand up and the tip falls).
+function drawEar(ctx, r, side, time, kind, c) {
+  const sway = Math.sin(time * 3 + side) * r * 0.03;
+  ctx.save();
+  ctx.scale(side, 1);
+  const w = sway * side;
+  ctx.beginPath();
+  if (kind === 'folded') {
+    ctx.moveTo(r * 0.2, -r * 0.7);
+    ctx.bezierCurveTo(r * 0.26, -r * 0.98, r * 0.52, -r * 0.98, r * 0.6, -r * 0.78);
+    ctx.bezierCurveTo(r * 0.68, -r * 0.62, r * 0.72 + w, -r * 0.46, r * 0.7 + w, -r * 0.34);
+    ctx.bezierCurveTo(r * 0.56 + w, -r * 0.36, r * 0.42, -r * 0.5, r * 0.2, -r * 0.7);
+  } else {
+    const down = kind === 'long' ? 0.36 : 0.1;
+    const out = kind === 'long' ? 0.88 : 0.8;
+    ctx.moveTo(r * 0.34, -r * 0.68);
+    ctx.bezierCurveTo(r * 0.62, -r * 0.82, r * out, -r * 0.6, r * out + w, -r * 0.2);
+    ctx.quadraticCurveTo(r * (out + 0.03) + w, r * (down - 0.12), r * (out - 0.06) + w, r * down);
+    ctx.lineTo(r * (out - 0.12) + w, r * (down - 0.07));
+    ctx.lineTo(r * (out - 0.18) + w, r * (down + 0.05));
+    ctx.lineTo(r * (out - 0.24) + w, r * (down - 0.05));
+    ctx.lineTo(r * (out - 0.3) + w, r * (down + 0.01));
+    ctx.bezierCurveTo(r * 0.44 + w, -r * 0.1, r * 0.4, -r * 0.35, r * 0.34, -r * 0.68);
+  }
+  ctx.closePath();
+  const g = ctx.createLinearGradient(r * 0.4, -r * 0.8, r * 0.7, kind === 'folded' ? -r * 0.35 : r * 0.3);
+  stops(g, [[0, c.ear], [1, c.earShade]]);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = c.rim;
+  ctx.lineWidth = Math.max(0.8, r * 0.018);
+  if (kind === 'folded') ctx.stroke(); // on a black head the ear needs its edge
+  else {
+    ctx.beginPath();
+    for (const k of [0, 0.12, 0.24]) {
+      ctx.moveTo(r * (0.5 + k * 0.6), -r * 0.56);
+      ctx.quadraticCurveTo(r * (0.62 + k) + w, -r * 0.25, r * (0.56 + k) + w, kind === 'long' ? r * 0.18 : -r * 0.04);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// What each face has besides eyes, nose and mouth.
+function drawFace(ctx, r, kind, c, lw) {
+  if (kind === 'clipped') { // gold down the middle, soft shade around the eyes
+    const g = ctx.createRadialGradient(0, -r * 0.3, 0, 0, -r * 0.3, r * 0.3);
+    stops(g, [[0, mix(c.fur, -0.05, 0.75)], [1, mix(c.fur, 0, 0)]]);
+    ctx.fillStyle = g;
+    ctx.fillRect(-r * 0.3, -r * 0.6, r * 0.6, r * 0.6);
+    for (const side of [-1, 1]) {
+      const e = ctx.createRadialGradient(side * r * 0.25, -r * 0.3, r * 0.08, side * r * 0.25, -r * 0.3, r * 0.2);
+      stops(e, [[0, 'rgba(92,58,32,0.5)'], [1, 'rgba(92,58,32,0)']]);
+      ctx.fillStyle = e;
+      ctx.fillRect(side * r * 0.25 - r * 0.2, -r * 0.5, r * 0.4, r * 0.4);
+    }
+  }
+  if (kind === 'bearded') { // brown around the mouth, a silver beard and brows
+    furry(ctx, 0, -r * 0.03, r * 0.27, r * 0.17, 13, 0.08, { ...c, hi: c.muzzle, fur: c.muzzle, shade: c.fur }, false);
+    furry(ctx, 0, r * 0.1, r * 0.2, r * 0.13, 9, 0.16, { ...c, hi: mix(c.beard, 0.25), fur: c.beard, shade: mix(c.beard, -0.25) }, false);
+    ctx.strokeStyle = c.muzzle;
+    ctx.lineWidth = lw * 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+      ctx.moveTo(side * r * 0.14, -r * 0.475);
+      ctx.quadraticCurveTo(side * r * 0.24, -r * 0.535, side * r * 0.34, -r * 0.47);
+    }
+    ctx.stroke();
+    return;
+  }
+  furry(ctx, 0, -r * 0.05, r * 0.24, r * 0.16, 13, 0.07, { ...c, hi: c.faceHi ?? c.hi, fur: c.faceHi ?? c.hi, shade: c.face ?? c.fur }, false);
+  if (kind === 'stained') for (const side of [-1, 1]) ellipse(ctx, side * r * 0.12, r * 0.02, r * 0.1, r * 0.06, 'rgba(196,130,90,0.32)'); // Barbie's reddish hair
+}
+
+// Barbie's own pink collar with its oval tag, when the wardrobe puts no other.
+function drawOwnCollar(ctx, r, color) {
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, r * 0.075);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.33, r * 0.2);
+  ctx.quadraticCurveTo(0, r * 0.42, r * 0.33, r * 0.2);
+  ctx.stroke();
+  ellipse(ctx, 0, r * 0.45, r * 0.065, r * 0.09, '#c3c7d1');
+  ellipse(ctx, -r * 0.015, r * 0.425, r * 0.025, r * 0.035, '#f4f6fa');
+}
+
 function drawWing(ctx, x, y, len, wid, side, angle, lw, palette) {
   ctx.save();
   ctx.translate(x, y);
@@ -178,66 +330,39 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
     drawWing(ctx, side * r * 0.22, r * 0.12, r * 0.8, r * 0.34, side, 0.35 - flap * 0.22, lw, wings);
     drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75 + flap * 0.3, lw, wings);
   }
-  // plume tail curling over the back
-  for (let i = 0; i <= 6; i++) {
-    const t = i / 6;
-    const wag = Math.sin(time * 5 - t * 2) * r * 0.04 * t;
-    fluff(ctx, r * (0.38 + 0.5 * Math.sin(t * 1.8)) + wag, r * (0.85 - 1.0 * t), r * (0.2 + 0.1 * Math.sin(t * 3.1)), c);
-  }
-  // fluffy layered body
-  fluff(ctx, 0, r * 0.62, r * 0.5, c);
-  fluff(ctx, -r * 0.3, r * 0.68, r * 0.3, c);
-  fluff(ctx, r * 0.3, r * 0.68, r * 0.3, c);
-  fluff(ctx, 0, r * 0.88, r * 0.28, c);
-  fluff(ctx, 0, r * 0.42, r * 0.3, c);
-  // tiny paws
+  drawTail(ctx, r, time, character.parts.tail, c);
+  // sitting: haunches, trunk, front legs and paws
+  for (const side of [-1, 1]) furry(ctx, side * r * 0.32, r * 0.84, r * 0.24, r * 0.25, 11, 0.09, c);
+  furry(ctx, 0, r * 0.6, r * 0.41, r * 0.46, 17, 0.07, c);
   for (const side of [-1, 1]) {
-    ellipse(ctx, side * r * 0.2, r * 1.04, r * 0.15, r * 0.1, c.fur);
+    furry(ctx, side * r * 0.17, r * 0.8, r * 0.145, r * 0.3, 11, 0.08, c);
+    ellipse(ctx, side * r * 0.19, r * 1.04, r * 0.17, r * 0.1, c.paw ?? c.fur);
     ctx.strokeStyle = c.rim;
     ctx.lineWidth = lw * 0.8;
     ctx.beginPath();
-    ctx.arc(side * r * 0.2, r * 1.04, r * 0.15, 0.1, Math.PI - 0.1);
-    ctx.moveTo(side * r * 0.2 - r * 0.04, r * 1.06);
-    ctx.lineTo(side * r * 0.2 - r * 0.04, r * 1.13);
-    ctx.moveTo(side * r * 0.2 + r * 0.04, r * 1.06);
-    ctx.lineTo(side * r * 0.2 + r * 0.04, r * 1.13);
-    ctx.stroke();
-  }
-  // long silky ears
-  for (const side of [-1, 1]) {
-    const sway = Math.sin(time * 3 + side) * r * 0.04;
-    const g = ctx.createLinearGradient(side * r * 0.4, -r * 0.6, side * r * 0.8, r * 0.4);
-    stops(g, [[0, c.ear], [1, c.earShade]]);
-    ctx.beginPath();
-    ctx.moveTo(side * r * 0.4, -r * 0.7);
-    ctx.bezierCurveTo(side * r * 0.95, -r * 0.55, side * r * 0.95 + sway, r * 0.1, side * r * 0.72 + sway, r * 0.5);
-    ctx.bezierCurveTo(side * r * 0.5 + sway, r * 0.3, side * r * 0.4, -r * 0.1, side * r * 0.35, -r * 0.3);
-    ctx.closePath();
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = c.rim;
-    ctx.lineWidth = lw * 0.7;
-    ctx.beginPath();
-    for (const k of [0.1, 0.3, 0.5]) {
-      ctx.moveTo(side * r * (0.5 + k * 0.4), -r * 0.45);
-      ctx.quadraticCurveTo(side * r * (0.8 + k * 0.1) + sway, r * 0.0, side * r * (0.62 + k * 0.1) + sway, r * 0.4);
+    for (const d of [-0.05, 0.05]) {
+      ctx.moveTo(side * r * 0.19 + r * d, r * 1.05);
+      ctx.lineTo(side * r * 0.19 + r * d, r * 1.12);
     }
     ctx.stroke();
   }
-  // head: big fluffy circle with cheek tufts and chin
-  fluff(ctx, -r * 0.5, -r * 0.1, r * 0.27, c);
-  fluff(ctx, r * 0.5, -r * 0.1, r * 0.27, c);
-  fluff(ctx, 0, r * 0.08, r * 0.3, c);
-  fluff(ctx, 0, -r * 0.28, r * 0.62, c);
-  fluff(ctx, 0, -r * 0.06, r * 0.22, c);
+  if (c.chest) furry(ctx, 0, r * 0.44, r * 0.25, r * 0.22, 11, 0.12, { ...c, hi: c.chest, fur: c.chest, shade: c.fur });
+  const folded = character.parts.ears === 'folded';
+  if (!folded) for (const side of [-1, 1]) drawEar(ctx, r, side, time, character.parts.ears, c);
+  // head: wide and fluffy, the face in its own colour
+  const face = c.face ? { ...c, hi: c.faceHi, fur: c.face, shade: c.faceShade } : c;
+  furry(ctx, 0, -r * 0.27, r * 0.57, r * 0.52, 23, 0.055, face);
+  for (const side of [-1, 1]) furry(ctx, side * r * 0.3, -r * 0.04, r * 0.24, r * 0.2, 11, 0.08, face, false);
+  drawFace(ctx, r, character.parts.face, c, lw);
+  if (folded) for (const side of [-1, 1]) drawEar(ctx, r, side, time, 'folded', c);
   // blush
-  ellipse(ctx, -r * 0.38, -r * 0.12, r * 0.11, r * 0.065, `rgba(${c.blush},0.4)`);
-  ellipse(ctx, r * 0.38, -r * 0.12, r * 0.11, r * 0.065, `rgba(${c.blush},0.4)`);
+  ellipse(ctx, -r * 0.4, -r * 0.1, r * 0.1, r * 0.06, `rgba(${c.blush},0.4)`);
+  ellipse(ctx, r * 0.4, -r * 0.1, r * 0.1, r * 0.06, `rgba(${c.blush},0.4)`);
   // big glossy eyes
   for (const side of [-1, 1]) {
     const ex = side * r * 0.24;
     const ey = -r * 0.3;
-    ellipse(ctx, ex, ey, r * 0.11, r * 0.14, '#100c16');
+    ellipse(ctx, ex, ey, r * 0.11, r * 0.13, '#100c16');
     const ig = ctx.createRadialGradient(ex, ey + r * 0.03, 0, ex, ey + r * 0.03, r * 0.11);
     stops(ig, [[0, mix(c.eye, 0.25)], [1, 'rgba(16,12,22,0)']]);
     ctx.fillStyle = ig;
@@ -246,33 +371,31 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
     circle(ctx, ex + r * 0.04, ey + r * 0.05, r * 0.022, 'rgba(255,255,255,0.8)');
   }
   // nose and mouth
-  ellipse(ctx, 0, -r * 0.14, r * 0.085, r * 0.06, '#0c0a10');
-  ellipse(ctx, -r * 0.025, -r * 0.16, r * 0.03, r * 0.015, 'rgba(255,255,255,0.7)');
-  ctx.strokeStyle = '#2a1a24';
-  ctx.lineWidth = Math.max(1, r * 0.025);
+  const nose = c.nose ?? '#17110f';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.1, -r * 0.17);
+  ctx.bezierCurveTo(-r * 0.08, -r * 0.235, r * 0.08, -r * 0.235, r * 0.1, -r * 0.17);
+  ctx.bezierCurveTo(r * 0.1, -r * 0.11, r * 0.03, -r * 0.085, 0, -r * 0.08);
+  ctx.bezierCurveTo(-r * 0.03, -r * 0.085, -r * 0.1, -r * 0.11, -r * 0.1, -r * 0.17);
+  ctx.fillStyle = nose;
+  ctx.fill();
+  ellipse(ctx, -r * 0.02, -r * 0.19, r * 0.045, r * 0.018, mix(nose, 0.62, 0.85));
+  ctx.strokeStyle = character.parts.face === 'bearded' ? '#0d0a0c' : '#2a1a24';
+  ctx.lineWidth = Math.max(1, r * 0.026);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(0, -r * 0.08);
-  ctx.lineTo(0, -r * 0.04);
-  ctx.arc(-r * 0.05, -r * 0.04, r * 0.05, 0, Math.PI * 0.8);
-  ctx.moveTo(0, -r * 0.04);
-  ctx.arc(r * 0.05, -r * 0.04, r * 0.05, Math.PI * 0.2, Math.PI);
+  ctx.lineTo(0, -r * 0.03);
+  ctx.quadraticCurveTo(-r * 0.05, r * 0.035, -r * 0.13, -r * 0.015);
+  ctx.moveTo(0, -r * 0.03);
+  ctx.quadraticCurveTo(r * 0.05, r * 0.035, r * 0.13, -r * 0.015);
   ctx.stroke();
   if (look?.accessory === 'glasses') drawGlasses(ctx, r, lw);
   if (look?.accessory === 'flowerCrown') drawFlowerCrown(ctx, r);
-  if (character.parts.bow === 'tie') {
-    // fluffy quiff on top; the bow tie sits at the neck
-    fluff(ctx, -r * 0.12, -r * 0.86, r * 0.2, c);
-    fluff(ctx, r * 0.1, -r * 0.92, r * 0.17, c);
-    fluff(ctx, -r * 0.02, -r * 0.94, r * 0.14, c);
-  } else {
-    // top-knot with a bow
-    fluff(ctx, -r * 0.04, -r * 0.88, r * 0.2, c);
-    fluff(ctx, r * 0.08, -r * 0.96, r * 0.15, c);
-    drawBow(ctx, r * 0.14, -r * 0.86, r, bow);
-  }
+  if (character.parts.bow !== 'tie') drawBow(ctx, r * 0.2, -r * 0.8, r, bow);
   if (look?.accessory === 'starClip') drawStarClip(ctx, r);
-  if (look?.collar) drawCollar(ctx, r, look.collar);
+  if (look?.collar && look.collar !== 'none') drawCollar(ctx, r, look.collar);
+  else if (character.parts.collar) drawOwnCollar(ctx, r, character.parts.collar);
   if (character.parts.bow === 'tie') drawBowTie(ctx, 0, r * 0.4, r, bow);
   if (look?.accessory === 'scarf') drawScarf(ctx, r, time);
   ctx.restore();

@@ -51,3 +51,5 @@ Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and 
   pet, asked for when it is looked at. The picker shows each pet's own bow, not the colour of the wardrobe. Not checked: a real phone.
 - L16 (request, verbatim): "Para los juegos que no usan el 3d mantén el mismo design de los personajes del juego". Only Casa de Patitas shows the 3D
   models; the other seven show their drawn dogs in the shared picker, with the colours of the wardrobe. Covers stay as they are.
+- L17 (request, verbatim): "ahora en base al 3d, actualiza los 3d / ahora en base al 3d, actualiza los 2d". Read as: Kart Racer (the other 3D game) takes its
+  drivers from the models, and the drawn dogs of the 2D games get the traits of the models in their own drawing style.

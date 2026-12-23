@@ -34,10 +34,7 @@
 // below (EYE) mirrors dog.js (centre +-0.24 r, -0.3 r; radii 0.11 r x 0.14 r). The floating Zs of sleep are text drawn here.
 import { characters } from '../characters/index.js';
 import { DOGS, parseLook } from '../look.js';
-import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
-import { ART as BARBIE } from './barbie-art.js';
-import { ART as MILO } from './milo-art.js';
-import { ART as LULA } from './lula-art.js';
+import { SHEETS, UNIT, paintSheet, sheetOf } from '../pets/sheet.js';
 
 export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest'];
 const GAZE_SHIFT = 0.03; // radii of sideways shift at full gaze
@@ -114,8 +111,6 @@ export function poseTransform(pose, t, { reduced = false, facing = 1, gaze = 0 }
 }
 
 // ---- The sheets: every one has the same poses ----
-const SHEETS = { barbie: BARBIE, milo: MILO, lula: LULA };
-const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55 }; // radii per unit of the model
 const STRIDE = 7.5; // rad/s, the pace of the walk pose above
 const PILLOW = 0.62; // radii: a sheet sleeps lower than the drawn dog, so in bed it goes up to show the face over the blanket
 // The drawn dog lies down by being squashed; a sheet has the dog lying, so only the breathing is left of those poses.
@@ -124,32 +119,7 @@ export function artSprite(pose, t, { eyes = 'open', reduced = false } = {}) {
   if (pose === 'walk') return !reduced && Math.sin((Number.isFinite(t) ? t : 0) * STRIDE) < 0 ? 'walkB' : 'walkA';
   if (pose === 'play') return 'happy';
   if ((pose === 'idle' || pose === 'rest') && eyes === 'closed') return `${pose}Blink`;
-  return Object.hasOwn(BARBIE.poses, pose) ? pose : 'idle';
-}
-
-const TIE_DROP = { eat: 0.38, sad: 0.26 }; // model units: with the head down, a bow tie goes lower than the mouth
-// Paints a sprite with the look on g, over a square of `size`.
-function paintArt(g, dog, sheet, name, look, size) {
-  const ART = SHEETS[dog];
-  const { cell, floor, head, crown, neck, back } = ART.poses[name];
-  const r = size / ART.units / UNIT[dog]; // the radius of the drawn dog at this size
-  const on = (m, k, draw) => { // on a flat piece of the dog: x right, y down, k model units per 1
-    g.save();
-    g.transform(m[0] * size * k, m[1] * size * k, -m[2] * size * k, -m[3] * size * k, m[4] * size, m[5] * size);
-    draw();
-    g.restore();
-  };
-  g.save();
-  g.translate(back[0] * size, back[1] * size);
-  drawWings(g, r, look);
-  g.restore();
-  g.drawImage(sheet, (cell % ART.cols) * ART.cell, Math.floor(cell / ART.cols) * ART.cell, ART.cell, ART.cell, 0, 0, size, size);
-  // drawn at 100 so that no line gets the 1 px minimum, then scaled: eyes on eyes, collar on collar
-  if (look.collar !== 'none' || look.accessory === 'scarf') on(neck, ART.neck / 31, () => { g.translate(0, -42); drawNeckWear(g, 100, look); });
-  on(head, ART.eye / 24, () => { g.translate(0, 30); drawHeadWear(g, 100, look); });
-  const [left, bottom, side] = ART.bowBox;
-  const [bx, by, bs] = ART.bows[look.bow];
-  on(ART.tie ? neck : crown, 1, () => g.drawImage(sheet, bx, by, bs, bs, left, -bottom - side + (ART.tie ? TIE_DROP[name] ?? 0 : 0), side, side));
+  return Object.hasOwn(SHEETS.barbie.poses, pose) ? pose : 'idle';
 }
 
 // ---- sprites ----
@@ -219,7 +189,7 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
       const g = c.getContext('2d');
       if (dpx !== 1) g.scale(dpx, dpx);
       g.imageSmoothingQuality = 'high';
-      paintArt(g, dog, sheet, name, look, size);
+      paintSheet(g, dog, sheet, name, look, size);
       if (sprites.size >= SPRITE_CAP) sprites.delete(sprites.keys().next().value);
     }
     sprites.set(key, c);
@@ -315,23 +285,6 @@ function drawDrops(ctx, x, y, r, t, reduced) {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
-}
-
-// The sheets of the page, each asked for when its dog is first needed. The page names Barbie's (data-art on #game) and the others sit
-// next to it.
-const sheets = new Map(); // dog -> the picture, or null: on its way, or it failed
-function sheetOf(dog) {
-  if (!Object.hasOwn(SHEETS, dog)) return null;
-  if (!sheets.has(dog)) {
-    sheets.set(dog, null);
-    const src = document.getElementById('game')?.dataset.art;
-    if (src) {
-      const image = new Image();
-      image.src = src.replace(/barbie(?=\.webp$)/, dog);
-      image.decode().then(() => sheets.set(dog, image), () => {}); // without it the dog keeps the drawn art
-    }
-  }
-  return sheets.get(dog);
 }
 
 let shared = null;

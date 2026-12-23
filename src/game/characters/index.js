@@ -7,7 +7,7 @@ import { CREATURE_RENDERERS } from './creatures.js';
 
 const DOG_REQUIRES = [
   ...['fur', 'hi', 'shade', 'ear', 'earShade', 'bow', 'eye', 'blush', 'glow', 'rim'].map((k) => `palette.${k}`),
-  'parts.bow',
+  ...['bow', 'ears', 'tail', 'face'].map((k) => `parts.${k}`),
 ];
 
 characters.registerRenderer('dog', drawDogCharacter, { requires: DOG_REQUIRES });

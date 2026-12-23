@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>Sheets of poses</title><body><canvas id="c"></canvas>
 <script type="module">
 // The sheet of poses for the games. window.atlas({ dog }) resolves to { image, art }: src/assets/pets/<dog>.webp (a data URL) and
-// the numbers of src/game/pet-home/<dog>-art.js. Every cell has the same scale and the same point of the floor.
+// the numbers of src/game/pets/<dog>-art.js. Every cell has the same scale and the same point of the floor.
 import { THREE, createStage } from './stage.js';
 const CELL = 576, COLS = 5, ROWS = 3;
 const SHOWS = { barbie: 5.6, milo: 6.4, lula: 6 }; // what a cell shows, in model units
