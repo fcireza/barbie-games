@@ -26,6 +26,29 @@ from `main` (3fd1b3e). Local work-unit commits; push is the user's decision. Tes
   change. The mute is saved under `MUTED_KEY` of `sound.js`.
 - **S9 Kart Racer** (P7). A race saves its time in any place, not only the first. The soft wall and the bumps slow a kart the same
   at 30, 60 and 120 fps (today's feel at 60 fps is the reference).
+- **S10 Unit A.** Rainbow Paws (`src/game/main.js`, `logic.js`, `scenes.js`, strings in `src/catalog/strings.js`) and Cloud Glide.
+  Sounds: pick on choosing a dog, collect with a streak (catches or stars since the last hit), hit, stage on a finished level or
+  stage, win, lose, record. Rainbow Paws record on won and gameover. Cloud Glide "new record" when the run beat a non-zero best.
+- **S11 Unit B.** Color Workshop: pick, step on a drop and on emptying, match (streak) on a right mix, miss on a wrong one, win,
+  record; also a `mistakes` record (lower), shown on the win card if it fits. Crystal Memory: pick, step on a card, match (the
+  game's streak), miss, stage on boardDone, win, record; also a `moves` record, total of the three boards (lower).
+  Fairness: `FLIP_BACK_DELAY` 0.8 s starts while the card still turns; make it 1.2 s, and a tap on a third face-down card during
+  the wait closes the two open ones at once and turns the tapped one, so no tap is lost and a quick player never waits.
+- **S12 Unit C.** Paw Valley: pick, step when a creature talks, collect when an item is picked up or a lantern lit (streak within
+  the errand), match when an errand is finished, win, record; time and best as m:ss on the win card, unpaused play time only.
+  Readable text: the errand bar, hints, speech and dialogue are 11-15 canvas px; what the player must read becomes at least 18
+  (change the layout if five errands do not fit), keeping the safe-area reserve and tap targets, in es and en.
+  Paw Wardrobe: pick when an option changes, match on Save, step on Reset; no record. Leaving without Save loses the look: store
+  each change as it is made (same keys and format), keep Save as the happy confirmation, check Reset, fix any text that turns wrong.
+- **S13 Unit D.** Rainbow Beat keeps its audio engine, mute button and M key; best stars and score on each song card and on the
+  result. An extra press shows a soft cue in the lane. Presses before the first note's window or after the last note is resolved
+  are not extras. Tests: all four lanes pressed 8 times a second for a whole song stay under 3 stars; a clean run still gets 3.
+  Kart Racer: old saved times keep loading and the lowest stays; per-frame damping becomes `factor ** (dt * 60)` (wall 0.92, bumps
+  0.97, and any other with the same defect); one second against the wall ends alike at dt 1/30, 1/60 and 1/120.
+- **S14 For every unit.** Shared modules are read, not edited. The guard's `update()` runs once a frame after the step. Sounds play
+  from `main.js`, never from `logic.js`. Text in es (Rioplatense, voseo) and en ("¡Nuevo récord!" / "New record!"), inside its card,
+  at least 18 canvas px (16 in the Kart HUD). A prompt that names a key has its `<key>Touch` twin. No variable shadows the one
+  holding `createInputMode()`. Test-first for each rule added; rules not named here do not change.
 
 ## Tasks
 
