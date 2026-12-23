@@ -12,9 +12,9 @@ const throwing = { getItem() { throw new Error('denied'); }, setItem() { throw n
 test('LOOK_OPTIONS lists the ids of every option group', () => {
   assert.deepEqual(LOOK_OPTIONS, {
     bow: ['pink', 'violet', 'sky', 'mint', 'gold'],
-    wings: ['rainbow', 'sky', 'rose', 'gold'],
+    wings: ['rainbow', 'sky', 'rose', 'gold', 'none'],
     collar: ['none', 'pearls', 'hearts', 'stars', 'bell'],
-    accessory: ['none', 'flowerCrown', 'starClip', 'scarf', 'glasses'],
+    accessory: ['none', 'flowerCrown', 'starClip', 'scarf', 'glasses', 'sweater'],
   });
 });
 

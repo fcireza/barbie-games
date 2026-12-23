@@ -18,7 +18,7 @@
 //   bestTierFor(state)           -> the most expensive tier the tickets pay for, or null when not even wood
 //   tierValueHint(state, tier)   -> { unownedRarePieces, unownedMagicPieces, chanceNew 0..1 }: the chance that one roll of the
 //                                     tier gives a piece not owned yet, from the tier's base odds (pity is not counted)
-//   ownedBySlot(state)           -> { slot: [optionId] } owned options per slot, defaults first
+//   ownedBySlot(state)           -> { slot: [optionId] } owned options per slot, defaults and free ones first
 //   collectionProgress(state)    -> { owned, total } pieces (defaults not counted; total 21: 15 clothes + 6 backdrops)
 //   collectionByKind(state)      -> { clothing: { owned, total: 15 }, scenes: { owned, total: 6 } }
 //   ownedScenes(state)           -> the owned backdrop option ids (BACKDROPS order); the stage is implied, never listed
@@ -44,7 +44,7 @@
 // ticketsFromBrillos and pityTriggered, so the screen decides bursts, "+n brillos" and the converted ticket.
 import { DOGS } from '../look.js';
 import {
-  SLOTS, DEFAULTS, RARITIES, PIECES, CLOTHING_PIECES, BACKDROP_PIECES, DEFAULT_BACKDROP, SCENE_BONUS, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS, BRILLOS_PER_TICKET,
+  SLOTS, DEFAULTS, FREE, RARITIES, PIECES, CLOTHING_PIECES, BACKDROP_PIECES, DEFAULT_BACKDROP, SCENE_BONUS, PIECE_BY_ID, THEMES, TIERS, TIER_ORDER, PITY, BRILLOS, BRILLOS_PER_TICKET,
   START_TICKETS, STAR_THRESHOLDS, MAX_COUNT, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP,
 } from './data.js';
 
@@ -145,7 +145,7 @@ export function rollChest(state, random, tier = 'wood') {
 
 export function ownedBySlot(state) {
   return Object.fromEntries(
-    SLOTS.map((slot) => [slot, [DEFAULTS[slot], ...PIECES.filter((p) => p.slot === slot && state.owned.includes(p.id)).map((p) => p.option)]]),
+    SLOTS.map((slot) => [slot, [DEFAULTS[slot], ...(FREE[slot] ?? []), ...PIECES.filter((p) => p.slot === slot && state.owned.includes(p.id)).map((p) => p.option)]]),
   );
 }
 
@@ -227,7 +227,7 @@ export function performShow(state, themeId, look) {
   for (const slot of SLOTS) {
     const option = look?.[slot];
     if (typeof option !== 'string') return fail('invalid-look');
-    const known = option === DEFAULTS[slot] || PIECE_BY_ID[`${slot}:${option}`];
+    const known = option === DEFAULTS[slot] || FREE[slot]?.includes(option) || PIECE_BY_ID[`${slot}:${option}`];
     if (!known) return fail('invalid-look');
     if (!have[slot].includes(option)) return fail('not-owned');
   }

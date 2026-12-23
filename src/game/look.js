@@ -5,9 +5,9 @@ import { characters } from './characters/index.js';
 
 export const LOOK_OPTIONS = {
   bow: ['pink', 'violet', 'sky', 'mint', 'gold'],
-  wings: ['rainbow', 'sky', 'rose', 'gold'],
+  wings: ['rainbow', 'sky', 'rose', 'gold', 'none'],
   collar: ['none', 'pearls', 'hearts', 'stars', 'bell'],
-  accessory: ['none', 'flowerCrown', 'starClip', 'scarf', 'glasses'],
+  accessory: ['none', 'flowerCrown', 'starClip', 'scarf', 'glasses', 'sweater'],
 };
 
 export const DOGS = characters.list({ role: 'player' }).map((c) => c.id);

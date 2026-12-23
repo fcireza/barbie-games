@@ -1,7 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>Sheets of poses</title><body><canvas id="c"></canvas>
 <script type="module">
 // The sheet of poses for the games. window.atlas({ dog }) resolves to { image, art }: src/assets/pets/<dog>.webp (a data URL) and
-// the numbers of src/game/pets/<dog>-art.js. Every cell has the same scale and the same point of the floor.
+// the numbers of src/game/pets/<dog>-art.js. With sweater: true (here and in window.drive) it is <dog>-sweater.webp, the same cells
+// and numbers with the fleece sweater on. Every cell has the same scale and the same point of the floor.
 import { THREE, createStage } from './stage.js';
 const CELL = 576, COLS = 5, ROWS = 5;
 const SHOWS = { barbie: 5.6, milo: 6.4, lula: 6, coco: 6.4 }; // what a cell shows, in model units
@@ -22,7 +23,7 @@ const BOW_BOXES = { barbie: [-0.15, 0.5, 1.05], milo: [-0.55, -0.57, 1.1], lula:
 const stage = createStage(document.getElementById('c'));
 stage.shadow.visible = false;
 const round = (n) => Math.round(n * 1e4) / 1e4;
-window.atlas = async ({ dog: who = 'barbie', density = 1.8 } = {}) => {
+window.atlas = async ({ dog: who = 'barbie', sweater = false, density = 1.8 } = {}) => {
   const UNITS = SHOWS[who], BOW_BOX = BOW_BOXES[who];
   const sheet = Object.assign(document.createElement('canvas'), { width: CELL * COLS, height: CELL * ROWS });
   const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
@@ -31,7 +32,7 @@ window.atlas = async ({ dog: who = 'barbie', density = 1.8 } = {}) => {
   stage.camera.fov = (2 * Math.atan(UNITS / 2 / far) * 180) / Math.PI; stage.camera.updateProjectionMatrix();
   let i = 0;
   for (const [name, { turn, rise = 0.09, flip = false, ...dog }] of Object.entries(SPRITES)) {
-    const d = stage.show({ dog: who, ...dog, bow: false, density });
+    const d = stage.show({ dog: who, ...dog, sweater, bow: false, density });
     if (dog.around) d.lightFrom(turn - LEFT); // the lamp goes round with the viewer
     stage.look({ turn, rise, far, y: UNITS * 0.36 }); stage.draw(0);
     g.save(); g.translate((i % COLS) * CELL + (flip ? CELL : 0), Math.floor(i / COLS) * CELL); g.scale(flip ? -1 : 1, 1);
@@ -83,13 +84,13 @@ window.turn = async ({ dog = 'barbie', density = 1.8 } = {}) => {
 };
 // The driver of Kart Racer: sitting, seen from 24 sides and a little from above, with no bow. window.drive({ dog }) resolves to { image, art }:
 // src/assets/pets/drive-<dog>.webp and its part of src/game/pets/drive-art.js. Frame k is seen from k / 24 of a turn; the last row has the bows.
-window.drive = async ({ dog = 'barbie', density = 1.5 } = {}) => {
+window.drive = async ({ dog = 'barbie', sweater = false, density = 1.5 } = {}) => {
   const SIDE_PX = 240, FRAMES = 24, PER_ROW = 6, SEEN = 5.4, away = 15;
   const sheet = Object.assign(document.createElement('canvas'), { width: SIDE_PX * PER_ROW, height: SIDE_PX * 5 });
   const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
   stage.size(SIDE_PX * 3, SIDE_PX * 3, 1);
   stage.camera.fov = (2 * Math.atan(SEEN / 2 / away) * 180) / Math.PI; stage.camera.updateProjectionMatrix();
-  const d = stage.show({ dog, pose: 'sit', around: true, bow: false, density });
+  const d = stage.show({ dog, pose: 'sit', around: true, sweater, bow: false, density });
   const views = [];
   for (let k = 0; k < FRAMES; k += 1) {
     stage.look({ turn: (k / FRAMES) * Math.PI * 2, rise: 0.27, far: away, y: 2.4 }); d.lightFrom((k / FRAMES) * Math.PI * 2); stage.draw(0);

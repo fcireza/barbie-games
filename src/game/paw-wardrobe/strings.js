@@ -21,9 +21,9 @@ export const es = {
     groups: { dog: 'Personaje', bow: 'Moño', wings: 'Alas', collar: 'Collar', accessory: 'Accesorio' },
     options: {
       bow: { pink: 'Rosa', violet: 'Violeta', sky: 'Celeste', mint: 'Menta', gold: 'Dorado' },
-      wings: { rainbow: 'Arcoíris', sky: 'Celeste', rose: 'Rosa', gold: 'Dorado' },
+      wings: { rainbow: 'Arcoíris', sky: 'Celeste', rose: 'Rosa', gold: 'Dorado', none: 'Sin alas' },
       collar: { none: 'Ninguno', pearls: 'Perlas', hearts: 'Corazones', stars: 'Estrellas', bell: 'Cascabel' },
-      accessory: { none: 'Ninguno', flowerCrown: 'Corona de flores', starClip: 'Broche de estrella', scarf: 'Bufanda', glasses: 'Anteojos' },
+      accessory: { none: 'Ninguno', flowerCrown: 'Corona de flores', starClip: 'Broche de estrella', scarf: 'Bufanda', glasses: 'Anteojos', sweater: 'Buzo polar' },
     },
   },
 };
@@ -49,9 +49,9 @@ export const en = {
     groups: { dog: 'Dog', bow: 'Bow', wings: 'Wings', collar: 'Collar', accessory: 'Accessory' },
     options: {
       bow: { pink: 'Pink', violet: 'Violet', sky: 'Sky blue', mint: 'Mint', gold: 'Gold' },
-      wings: { rainbow: 'Rainbow', sky: 'Sky blue', rose: 'Rose', gold: 'Gold' },
+      wings: { rainbow: 'Rainbow', sky: 'Sky blue', rose: 'Rose', gold: 'Gold', none: 'No wings' },
       collar: { none: 'None', pearls: 'Pearls', hearts: 'Hearts', stars: 'Stars', bell: 'Bell' },
-      accessory: { none: 'None', flowerCrown: 'Flower crown', starClip: 'Star clip', scarf: 'Scarf', glasses: 'Glasses' },
+      accessory: { none: 'None', flowerCrown: 'Flower crown', starClip: 'Star clip', scarf: 'Scarf', glasses: 'Glasses', sweater: 'Fleece sweater' },
     },
   },
 };

@@ -63,9 +63,9 @@ export const es = {
     themes: { fiesta: 'Fiesta', playa: 'Playa', nieve: 'Nieve', jardin: 'Jardín', noche: 'Noche', arcoiris: 'Arcoíris' },
     pieces: {
       'bow:pink': 'Moño rosa', 'bow:violet': 'Moño violeta', 'bow:sky': 'Moño celeste', 'bow:mint': 'Moño menta', 'bow:gold': 'Moño dorado',
-      'wings:rainbow': 'Alas arcoíris', 'wings:sky': 'Alas celestes', 'wings:rose': 'Alas rosadas', 'wings:gold': 'Alas doradas',
+      'wings:rainbow': 'Alas arcoíris', 'wings:sky': 'Alas celestes', 'wings:rose': 'Alas rosadas', 'wings:gold': 'Alas doradas', 'wings:none': 'Sin alas',
       'collar:none': 'Sin collar', 'collar:pearls': 'Collar de perlas', 'collar:hearts': 'Collar de corazones', 'collar:stars': 'Collar de estrellas', 'collar:bell': 'Cascabel',
-      'accessory:none': 'Sin accesorio', 'accessory:flowerCrown': 'Corona de flores', 'accessory:starClip': 'Broche de estrella', 'accessory:scarf': 'Bufanda', 'accessory:glasses': 'Lentes',
+      'accessory:none': 'Sin accesorio', 'accessory:flowerCrown': 'Corona de flores', 'accessory:starClip': 'Broche de estrella', 'accessory:scarf': 'Bufanda', 'accessory:glasses': 'Lentes', 'accessory:sweater': 'Buzo polar',
     },
   },
 };
@@ -132,9 +132,9 @@ export const en = {
     themes: { fiesta: 'Party', playa: 'Beach', nieve: 'Snow', jardin: 'Garden', noche: 'Night', arcoiris: 'Rainbow' },
     pieces: {
       'bow:pink': 'Pink bow', 'bow:violet': 'Violet bow', 'bow:sky': 'Sky bow', 'bow:mint': 'Mint bow', 'bow:gold': 'Gold bow',
-      'wings:rainbow': 'Rainbow wings', 'wings:sky': 'Sky wings', 'wings:rose': 'Rose wings', 'wings:gold': 'Gold wings',
+      'wings:rainbow': 'Rainbow wings', 'wings:sky': 'Sky wings', 'wings:rose': 'Rose wings', 'wings:gold': 'Gold wings', 'wings:none': 'No wings',
       'collar:none': 'No collar', 'collar:pearls': 'Pearl collar', 'collar:hearts': 'Heart collar', 'collar:stars': 'Star collar', 'collar:bell': 'Bell',
-      'accessory:none': 'No accessory', 'accessory:flowerCrown': 'Flower crown', 'accessory:starClip': 'Star clip', 'accessory:scarf': 'Scarf', 'accessory:glasses': 'Glasses',
+      'accessory:none': 'No accessory', 'accessory:flowerCrown': 'Flower crown', 'accessory:starClip': 'Star clip', 'accessory:scarf': 'Scarf', 'accessory:glasses': 'Glasses', 'accessory:sweater': 'Fleece sweater',
     },
   },
 };

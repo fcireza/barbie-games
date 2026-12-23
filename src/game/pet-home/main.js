@@ -1466,7 +1466,7 @@ function start() {
     else if (ui.screen === 'game') currentLayout();
     if (ui.screen === 'game') {
       const l = currentLayout();
-      const key = `${state.dog}|${looks[state.dog]?.bow}|${artReady(state.dog)}|${stage(state)}|${Math.round(l.pet.r)}`;
+      const key = `${state.dog}|${Object.values(looks[state.dog] ?? {})}|${artReady(state.dog, looks[state.dog])?.src}|${stage(state)}|${Math.round(l.pet.r)}`;
       if (key !== warmKey) { warmKey = key; warming = true; }
       if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r, dpx: artScale }); // one sprite per frame
       else warmingRoom = warmSprites(ctx, l.pet.r); // then the rooms and the tub and bed pieces, one per frame

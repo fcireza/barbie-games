@@ -296,6 +296,7 @@ function drawBowTie(ctx, x, y, r, color) {
 
 // The wardrobe alone, for a dog that is painted elsewhere (pet-home/rig.js): around the origin, at radius r, where the drawn dog has it.
 export function drawWings(ctx, r, look) {
+  if (look?.wings === 'none') return;
   const lw = Math.max(1, r * 0.025);
   const wings = WINGS[look?.wings] || WINGS.rainbow;
   for (const side of [-1, 1]) {
@@ -326,14 +327,18 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   // soft glow
   glow(ctx, 0, r * 0.1, r * 1.5, c.glow, 0.38);
   // two pairs of translucent iridescent wings
-  for (const side of [-1, 1]) {
-    drawWing(ctx, side * r * 0.22, r * 0.12, r * 0.8, r * 0.34, side, 0.35 - flap * 0.22, lw, wings);
-    drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75 + flap * 0.3, lw, wings);
+  if (look?.wings !== 'none') {
+    for (const side of [-1, 1]) {
+      drawWing(ctx, side * r * 0.22, r * 0.12, r * 0.8, r * 0.34, side, 0.35 - flap * 0.22, lw, wings);
+      drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75 + flap * 0.3, lw, wings);
+    }
   }
   drawTail(ctx, r, time, character.parts.tail, c);
   // sitting: haunches, trunk, front legs and paws
   for (const side of [-1, 1]) furry(ctx, side * r * 0.32, r * 0.84, r * 0.24, r * 0.25, 11, 0.09, c);
   furry(ctx, 0, r * 0.6, r * 0.41, r * 0.46, 17, 0.07, c);
+  const sweater = look?.accessory === 'sweater';
+  if (sweater) drawFleece(ctx, r);
   for (const side of [-1, 1]) {
     furry(ctx, side * r * 0.17, r * 0.8, r * 0.145, r * 0.3, 11, 0.08, c);
     ellipse(ctx, side * r * 0.19, r * 1.04, r * 0.17, r * 0.1, c.paw ?? c.fur);
@@ -345,8 +350,9 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
       ctx.lineTo(side * r * 0.19 + r * d, r * 1.12);
     }
     ctx.stroke();
+    if (sweater) drawSleeve(ctx, r, side);
   }
-  if (c.chest) furry(ctx, 0, r * 0.44, r * 0.25, r * 0.22, 11, 0.12, { ...c, hi: c.chest, fur: c.chest, shade: c.fur });
+  if (c.chest && !sweater) furry(ctx, 0, r * 0.44, r * 0.25, r * 0.22, 11, 0.12, { ...c, hi: c.chest, fur: c.chest, shade: c.fur });
   const folded = character.parts.ears === 'folded';
   if (!folded) for (const side of [-1, 1]) drawEar(ctx, r, side, time, character.parts.ears, c);
   // head: wide and fluffy, the face in its own colour
@@ -390,6 +396,7 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   ctx.moveTo(0, -r * 0.03);
   ctx.quadraticCurveTo(r * 0.05, r * 0.035, r * 0.13, -r * 0.015);
   ctx.stroke();
+  if (sweater) drawRolledNeck(ctx, r);
   if (look?.accessory === 'glasses') drawGlasses(ctx, r, lw);
   if (look?.accessory === 'flowerCrown') drawFlowerCrown(ctx, r);
   if (character.parts.bow !== 'tie') drawBow(ctx, r * 0.2, -r * 0.8, r, bow);
@@ -407,6 +414,39 @@ export function drawDog(ctx, kind, x, y, r, time = 0, look) {
   let character = characters.list({ role: 'player' }).find((c) => c.id === kind);
   character ??= characters.get('barbie');
   drawDogCharacter(ctx, character, x, y, r, time, look);
+}
+
+// The fleece sweater of the drawn dog (a dog drawn from its 3D model has it in the picture, pets/sheet.js).
+const FLEECE = { hi: '#ffd6ea', fur: '#ff9fcb', shade: '#e56fa8', rim: 'rgba(170,30,100,0.4)' };
+const RIB = '#d8247a';
+
+function drawFleece(ctx, r) {
+  furry(ctx, 0, r * 0.6, r * 0.44, r * 0.45, 21, 0.045, FLEECE);
+  for (const [x, y] of [[-0.27, 0.45], [0.02, 0.72], [0.3, 0.55]]) ellipse(ctx, x * r, y * r, r * 0.09, r * 0.11, 'rgba(120,215,212,0.55)');
+}
+
+function drawSleeve(ctx, r, side) {
+  const x = side * r * 0.172;
+  furry(ctx, x, r * 0.6, r * 0.15, r * 0.13, 11, 0.06, { ...FLEECE, hi: FLEECE.fur }, false);
+  ctx.strokeStyle = RIB;
+  ctx.lineWidth = Math.max(1.5, r * 0.06);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.125, r * 0.69);
+  ctx.quadraticCurveTo(x, r * 0.75, x + r * 0.125, r * 0.69);
+  ctx.stroke();
+}
+
+function drawRolledNeck(ctx, r) {
+  ctx.lineCap = 'round';
+  for (const [color, width] of [[RIB, 0.16], [FLEECE.fur, 0.1], [FLEECE.hi, 0.03]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, r * width);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.32, r * 0.2);
+    ctx.quadraticCurveTo(0, r * 0.44, r * 0.32, r * 0.2);
+    ctx.stroke();
+  }
 }
 
 function drawGlasses(ctx, r, lw) {

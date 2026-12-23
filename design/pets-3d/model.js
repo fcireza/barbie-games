@@ -447,26 +447,34 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
   };
   const B = BODIES[pose];
   if (around && pose === 'sit') B.tail = { at: [0.3, 0.66, -1.08], turn: [-0.4, 0, -0.55] };
-  const isTrunk = (s) => s.fur.kind === 'torso' && s.r;
+  const isTorso = (s) => s.fur.kind === 'torso';
+  const isTrunk = (s) => isTorso(s) && s.r;
   { // longer legs: everything above the feet goes up
     const tall = D.tall * { sit: 0.4, stand: 1, lie: 0, sleep: 0 }[pose];
     const up = (p) => { p[1] += tall * smooth(0.3, 1.2, p[1]); };
-    for (const s of B.parts) { if (s.a) { up(s.a); up(s.b); } else up(s.c); if (D.slim && isTrunk(s)) s.r[0] *= D.slim; }
+    for (const s of B.parts) { if (s.a) { up(s.a); up(s.b); } else up(s.c); if (D.slim && isTrunk(s)) s.r[0] *= D.slim; if (sweater && D.shaggy && isTrunk(s)) s.r = V.mul(s.r, 1.1); } // the fleece stands out of a long coat
     up(B.head); up(B.tail.at); up(B.collar[0]); up(B.back);
     B.head[1] -= (0.88 - D.head) * 0.8;
   }
   const bodyShape = field(B.parts, 0.2);
   const shade = field([...B.parts, E(B.head, [0.84, 0.75, 0.84], {})], 0.12); // the head casts its shadow on the chest
-  const isTorso = (s) => s.fur.kind === 'torso';
   const along = pose === 'sit' ? [0, 1] : [2, 1]; // sitting she is upright; otherwise the back runs along z
   // The sweater covers the trunk from the neck to the waist, with holes for the front legs.
   const legHoles = B.parts.filter((s) => s.fur.kind === 'leg' && s.a).slice(0).filter((s) => s.ra > 0.24 && (pose !== 'stand' || s.a[2] > 0));
+  const [cc, cr, ct] = B.collar;
+  const neckAxis = [0, Math.cos(ct), Math.sin(ct)]; // up the neck: the collar lies across it
+  const onTrunk = (p) => (pose === 'sit' ? p[1] < 2.32 && p[1] > 0.62 : p[2] > (pose === 'stand' ? -1.0 : -1.15) && V.dot(V.sub(p, cc), neckAxis) < 0.02);
   const dressed = (p, s) => {
     if (!sweater) return false;
     if (s.fur.kind === 'paw') return false;
     if (s.fur.kind === 'leg') return legHoles.includes(s) && V.dot(V.sub(p, s.a), V.norm(V.sub(s.b, s.a))) < 0.14;
-    return pose === 'sit' ? p[1] < 2.32 && p[1] > 0.62 : p[2] > (pose === 'stand' ? -1.0 : -1.15) && p[2] < B.collar[0][2] - 0.02 + (B.collar[0][1] - p[1]) * 0.4;
+    return onTrunk(p);
   };
+  // No loose hair of the neck or the legs lies over the fleece.
+  const nearest = (p, parts) => Math.min(...parts.map((s) => partDistance(p, s)));
+  const trunk = B.parts.filter(isTorso), limbs = B.parts.filter((s) => !isTorso(s));
+  const covered = (p) => { if (!onTrunk(p)) return false; const d = nearest(p, trunk); return d < 0.16 && d < nearest(p, limbs); };
+  const overSweater = (line) => sweater && !covered(line[0]) && line.some(covered);
   const cloud = (p) => {
     const a = wave3(p, 2.3, 1.3) + 0.5 * wave3(p, 4.6, 4.1);
     const b = wave3(p, 2.0, 5.2) + 0.5 * wave3(p, 5.1, 0.4);
@@ -479,7 +487,6 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     const base = D.face ? V.mix(D.coat, D.warm, clamp(0.75 * smooth(1.1, 0.35, V.len(V.sub(p, [0, B.collar[0][1] - 0.25, B.collar[0][2] + 0.25]))) + 0.22 * wave3(p, 1.7, 5))) : D.coat;
     return V.mix(base, D.paw, clamp((D.face ? 1.7 : 1) * dirt + 0.07 * wave3(p, 2.2, 2) + 0.05 * (rnd() - 0.5)));
   };
-  const [cc, cr, ct] = B.collar;
   const underCollar = (q) => { const y = q[1] - cc[1], z = q[2] - cc[2]; const up = y * Math.cos(ct) + z * Math.sin(ct), out = Math.hypot(q[0] - cc[0], z * Math.cos(ct) - y * Math.sin(ct)); return collar && Math.abs(up) < 0.085 && out > cr + 0.1 && out < cr + 0.6; };
   const underTag = (q) => { const y = q[1] - cc[1], z = q[2] - cc[2]; const up = y * Math.cos(ct) + z * Math.sin(ct), far = z * Math.cos(ct) - y * Math.sin(ct); return collar && Math.abs(q[0] - cc[0]) < 0.12 && up < 0 && up > -0.5 && far > cr + 0.16; };
   const lying = pose === 'lie' || pose === 'sleep';
@@ -498,7 +505,7 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
       const len = { torso: 0.36, leg: 0.27, paw: D.paws }[kind];
       return { dir: V.norm(V.add(t, V.mul(n, kind === 'paw' ? 0.35 : 0.5))), len, fall: lying ? 0.18 : 0.24, wave: kind === 'paw' ? 0.15 : D.shaggy ? 0.85 : 1.0, freq: D.shaggy ? 6 : 9, messy: D.shaggy ? 1.75 : 1.2, spread: kind === 'paw' ? 0.045 : D.shaggy ? 0.05 : 0.068, width: D.shaggy ? 0.0135 : 0.0115, kids: D.shaggy ? 18 : 15, loft: D.shaggy ? 1.8 : 1, tip: D.shaggy ? [0.8, 0.59, 0.32] : null, tipMix: 0.5 };
     },
-    reject: (line) => line.some((q) => q[1] < 0.012 || underCollar(q) || underTag(q)),
+    reject: (line) => overSweater(line) || line.some((q) => q[1] < 0.012 || underCollar(q) || underTag(q)),
   }));
 
   // Toes: a hint of dark claws under the hair
@@ -552,7 +559,8 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
       m.position.set(...at); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...axis).normalize());
       group.add(m);
     };
-    for (const s of legHoles) { const axis = V.norm(V.sub(s.b, s.a)); rib(V.add(s.a, V.mul(axis, 0.17)), axis, s.ra + 0.075); }
+    for (const s of legHoles) { const axis = V.norm(V.sub(s.b, s.a)); rib(V.add(s.a, V.mul(axis, 0.17)), axis, s.ra + (D.shaggy ? 0.15 : 0.075)); }
+    if (!collar) rib(B.collar[0], [0, Math.cos(B.collar[2]), Math.sin(B.collar[2])], B.collar[1] + (D.shaggy ? 0.14 : 0)); // where there is a collar, it is the neckline
   }
 
   // Alive: breathing, a tail that wags, ears that follow, a tilt of the head

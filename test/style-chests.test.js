@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOK_OPTIONS } from '../src/game/look.js';
-import { SLOTS, DEFAULTS, RARITIES, PIECES, CLOTHING_PIECES, BACKDROP_PIECES, BACKDROPS, DEFAULT_BACKDROP, SCENE_BONUS, RARITY_TABLE, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS, BRILLOS_PER_TICKET, START_TICKETS, STAR_THRESHOLDS, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP } from '../src/game/style-chests/data.js';
+import { SLOTS, DEFAULTS, FREE, RARITIES, PIECES, CLOTHING_PIECES, BACKDROP_PIECES, BACKDROPS, DEFAULT_BACKDROP, SCENE_BONUS, RARITY_TABLE, PIECE_BY_ID, THEMES, ODDS, PITY, BRILLOS, BRILLOS_PER_TICKET, START_TICKETS, STAR_THRESHOLDS, MILESTONE_TICKETS, FREE_TICKET_MS, FREE_TICKET_CAP } from '../src/game/style-chests/data.js';
 import { newState, canOpen, rollChest, ownedBySlot, ownedScenes, sceneFor, collectionByKind, collectionProgress, scoreLook, starsFor, performShow, nextTheme, isComplete, refill, nextFreeIn } from '../src/game/style-chests/logic.js';
 import { createSave, KEY, sanitize } from '../src/game/style-chests/save.js';
 
@@ -18,7 +18,7 @@ const memoryStorage = () => { const m = new Map(); return { getItem: (k) => m.ge
 // INTENT KEPT, COUNTS CHANGED (pass 5, 15 -> 21): the 15 clothing pieces are still exactly the non-default look options;
 // PIECES now also holds the 6 backdrops, so the totals are 21 and the rarity counts 10/8/3 (were 8/5/2).
 test('data: pieces are exactly the non-default look options plus the six backdrops, each with a known rarity', () => {
-  const expected = SLOTS.flatMap((s) => LOOK_OPTIONS[s].filter((o) => o !== DEFAULTS[s]).map((o) => `${s}:${o}`));
+  const expected = SLOTS.flatMap((s) => LOOK_OPTIONS[s].filter((o) => o !== DEFAULTS[s] && !FREE[s]?.includes(o)).map((o) => `${s}:${o}`));
   assert.deepEqual(CLOTHING_PIECES.map((p) => p.id), expected);
   assert.equal(CLOTHING_PIECES.length, 15);
   assert.deepEqual(PIECES.map((p) => p.id), [...expected, ...BACKDROPS.map((b) => `backdrop:${b.id}`)]);
@@ -152,7 +152,7 @@ test('an unowned piece of the rolled rarity is preferred; a duplicate only when 
 // COUNTS CHANGED (15 -> 21): collectionProgress counts the backdrops too; ownedBySlot stays clothing-only.
 test('ownedBySlot includes the defaults; collectionProgress counts the 21 pieces', () => {
   const s = newState('barbie');
-  assert.deepEqual(ownedBySlot(s), { bow: ['pink'], wings: ['rainbow'], collar: ['none'], accessory: ['none'] });
+  assert.deepEqual(ownedBySlot(s), { bow: ['pink'], wings: ['rainbow', 'none'], collar: ['none'], accessory: ['none', 'sweater'] });
   assert.deepEqual(collectionProgress(s), { owned: 0, total: 21 });
   const t = { ...s, owned: ['bow:gold', 'collar:bell'] };
   assert.deepEqual(ownedBySlot(t).bow, ['pink', 'gold']);
@@ -827,7 +827,7 @@ const allLooks = () => {
 
 test('breakdown: slot points and the set bonus add up to scoreLook for every look of every theme', () => {
   const looks = allLooks();
-  assert.equal(looks.length, 5 * 4 * 5 * 5);
+  assert.equal(looks.length, 5 * 5 * 5 * 6);
   for (const t of THEMES) for (const look of looks) {
     const b = breakdown(look, t.id);
     const s = scoreLook(look, t.id);
@@ -1541,7 +1541,7 @@ test('backdrops data: six scenes, one per theme, in this order; the default scen
 });
 
 test('rarity table covers every non-default look option AND every backdrop (adding either without a rarity fails)', () => {
-  const ids = [...SLOTS.flatMap((s) => LOOK_OPTIONS[s].filter((o) => o !== DEFAULTS[s]).map((o) => `${s}:${o}`)), ...BACKDROPS.map((b) => `backdrop:${b.id}`)];
+  const ids = [...SLOTS.flatMap((s) => LOOK_OPTIONS[s].filter((o) => o !== DEFAULTS[s] && !FREE[s]?.includes(o)).map((o) => `${s}:${o}`)), ...BACKDROPS.map((b) => `backdrop:${b.id}`)];
   assert.equal(ids.length, 21);
   for (const id of ids) assert.ok(RARITIES.includes(RARITY_TABLE[id]), `${id} has no rarity in RARITY_TABLE`);
   assert.deepEqual(Object.keys(RARITY_TABLE).sort(), [...ids].sort(), 'the table holds nothing but real pieces');
@@ -1691,7 +1691,7 @@ test('collectionByKind, collectionProgress and ownedScenes count the backdrops; 
   assert.deepEqual(collectionByKind(t), { clothing: { owned: 2, total: 15 }, scenes: { owned: 2, total: 6 } });
   assert.deepEqual(collectionProgress(t), { owned: 4, total: 21 });
   assert.deepEqual(ownedScenes(t), ['beach', 'night']); // option ids, in BACKDROPS order
-  assert.deepEqual(ownedBySlot(t), { bow: ['pink', 'gold'], wings: ['rainbow'], collar: ['none', 'bell'], accessory: ['none'] });
+  assert.deepEqual(ownedBySlot(t), { bow: ['pink', 'gold'], wings: ['rainbow', 'none'], collar: ['none', 'bell'], accessory: ['none', 'sweater'] });
   assert.deepEqual(collectionByKind(full()), { clothing: { owned: 15, total: 15 }, scenes: { owned: 6, total: 6 } });
   assert.deepEqual(ownedScenes(full()), BACKDROPS.map((b) => b.id));
   assert.deepEqual(collectionByKind(clothesOnly()), { clothing: { owned: 15, total: 15 }, scenes: { owned: 0, total: 6 } });

@@ -120,7 +120,8 @@ on Play.
 
 The dogs share a look (bow, wings, collar, accessory) chosen in Paw Wardrobe and kept in `localStorage`
 (`rainbow-paws-look-<dog>`, one per player); the chosen dog is kept under `rainbow-paws-dog`. `src/game/look.js` reads and
-validates both, and `src/game/dog.js` draws the dog with that look in every game.
+validates both, and `src/game/dog.js` draws the dog with that look in every game. Two choices are owned from the start
+everywhere: no wings, and the fleece sweater.
 
 Style Chests keeps its own save under `barbie-games-closet` (`{ v: 1, owned, tickets, brillos, pityRare, pityMagic, stars, dog, refillAt, muted }`; `muted` is optional, a save without it plays with sound);
 only its optional "use this look in all games" button writes the shared look of the chosen dog.
@@ -215,7 +216,8 @@ Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only
 server to turn them around. `atlas.html` renders the poses, expressions and bows of a dog into one sheet for the games:
 `window.atlas({ dog })` resolves to the picture (`src/assets/pets/<dog>.webp`) and its numbers (`src/game/pets/<dog>-art.js`). Paw Home
 and Kart Racer draw them with it (`src/game/pets/sheet.js`), with the wardrobe over them; a dog whose picture does not arrive keeps the drawn
-art. The drawn dogs of the 2D games (`src/game/dog.js`, `parts` and `palette` in `characters/definitions.js`) follow the same traits: ears, tail,
+art. With the sweater worn they use `<dog>-sweater.webp` and `drive-<dog>-sweater.webp` (same cells and numbers, from
+`window.atlas` and `window.drive` with `sweater: true`), downloaded only then; until one arrives the plain picture shows. The drawn dogs of the 2D games (`src/game/dog.js`, `parts` and `palette` in `characters/definitions.js`) follow the same traits: ears, tail,
 face and collar of each one; `design/pets-3d/drawn.html` shows them side by side.
 
 `window.turn({ dog })` renders a whole turn in 36 pictures (`src/assets/pets/turn-<dog>.webp`) for the pick screen of Paw Home.

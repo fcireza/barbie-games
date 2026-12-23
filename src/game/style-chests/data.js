@@ -1,6 +1,7 @@
 // Style Chests data (S3-S6). Pure: no DOM. Stable API for the game screens:
 //   SLOTS              ['bow','wings','collar','accessory'] (the four look slots, in drawing order)
 //   DEFAULTS           { slot: optionId } options the player owns from the start (never a piece)
+//   FREE               { slot: [optionId] } more options owned from the start (no wings, the sweater): no piece, no points
 //   RARITIES           ['common','rare','magic'] (low to high)
 //   PIECES             [{ id: 'bow:violet', slot, option, rarity }] the 21 collectibles: the 15 clothing pieces (ordered by slot
 //                      then option) followed by the 6 backdrops { id: 'backdrop:beach', slot: 'backdrop', option: 'beach', rarity }
@@ -21,6 +22,8 @@ import { LOOK_OPTIONS } from '../look.js';
 
 export const SLOTS = ['bow', 'wings', 'collar', 'accessory'];
 export const DEFAULTS = { bow: 'pink', wings: 'rainbow', collar: 'none', accessory: 'none' };
+// Also owned from the start, never a piece.
+export const FREE = { wings: ['none'], accessory: ['sweater'] };
 export const RARITIES = ['common', 'rare', 'magic'];
 
 // Fixed rarity of every non-default option: gold is magic, the colourful or unique ones are rare.
@@ -57,7 +60,7 @@ export const SCENE_BONUS = 3;
 // Built from LOOK_OPTIONS so a new option without a rarity is caught by the tests (rarity undefined).
 export const CLOTHING_PIECES = SLOTS.flatMap((slot) =>
   LOOK_OPTIONS[slot]
-    .filter((option) => option !== DEFAULTS[slot])
+    .filter((option) => option !== DEFAULTS[slot] && !FREE[slot]?.includes(option))
     .map((option) => ({ id: `${slot}:${option}`, slot, option, rarity: RARITY_OF[`${slot}:${option}`] })),
 );
 export const BACKDROP_PIECES = BACKDROPS.map((b) => ({ id: `backdrop:${b.id}`, slot: 'backdrop', option: b.id, rarity: b.rarity }));

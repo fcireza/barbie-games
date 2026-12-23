@@ -3,8 +3,10 @@
 //
 //   SHEETS[dog] -> the numbers of a sheet; every sheet has the same poses. UNIT[dog] -> radii of the drawn dog per unit of the model.
 //   paintSheet(g, dog, sheet, name, look, size) -> a pose with the look of the wardrobe over it, on a square of `size`.
-//   loadSheet(dog, kind) -> a promise of the picture (kind 'drive-': the driver), or of null when it does not come. sheetOf(dog) -> the picture if it is here, else null (and it
-//       is asked for). The page names Barbie's (data-art on #game) and the others sit next to it.
+//   loadSheet(dog, kind, ending) -> a promise of the picture (kind 'drive-': the driver; ending '-sweater': with the sweater on), or of
+//       null when it does not come. The page names Barbie's (data-art on #game) and the others sit next to it.
+//   sheetOf(dog, look) -> the picture for the look if it is here, else null (and it is asked for). loadWorn(dog, kind, look) -> a
+//       promise of it. A dog in a sweater whose picture is not here shows the plain one; it has the same cells and numbers.
 import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
 import { ART as BARBIE } from './barbie-art.js';
 import { ART as MILO } from './milo-art.js';
@@ -47,8 +49,8 @@ export function paintSheet(g, dog, sheet, name, look, size) {
 }
 
 const loads = new Map(); // kind and dog -> { promise, image }
-export function loadSheet(dog, kind = '') {
-  const key = kind + dog;
+export function loadSheet(dog, kind = '', ending = '') {
+  const key = kind + dog + ending;
   if (!loads.has(key)) {
     const load = { image: null, promise: Promise.resolve(null) };
     loads.set(key, load);
@@ -61,7 +63,18 @@ export function loadSheet(dog, kind = '') {
   }
   return loads.get(key).promise;
 }
-export function sheetOf(dog) {
+const ending = (look) => (look?.accessory === 'sweater' ? '-sweater' : '');
+export function sheetOf(dog, look) {
+  const worn = ending(look);
+  if (worn) {
+    loadSheet(dog, '', worn);
+    const { image } = loads.get(dog + worn);
+    if (image) return image;
+  }
   loadSheet(dog);
   return loads.get(dog).image;
+}
+export async function loadWorn(dog, kind, look) {
+  const worn = ending(look);
+  return (worn && (await loadSheet(dog, kind, worn))) || loadSheet(dog, kind);
 }

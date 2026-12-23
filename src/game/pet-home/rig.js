@@ -26,7 +26,7 @@
 //       tricks: 'spin' goes round the eight standing views once every SPIN_S seconds of t.
 //   mouthOffset(dog, t, { stage, facing, reduced }, r) -> { x, y } from her paws to her mouth while she walks. PURE.
 //   createRig({ makeCanvas, art }) -> { drawPet, prewarm(opts) }: a rig with its own sprite cache (tests inject the canvas maker and
-//       `art`, a function that answers the sheet of a dog once it can be drawn, null before).
+//       `art`, a function that answers the sheet of a dog in a look once it can be drawn, null before).
 //       prewarm({ dog, look, stage, r, dpx }) bakes at most ONE missing sprite per call and answers whether another is still missing:
 //       call it once per frame after entering the game so the first sleep or blink does not hitch.
 //
@@ -202,12 +202,13 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
 
   // A dog from its sheet, painted once per (sprite, look, size); null while there is no sheet.
   function bakeArt(dog, name, look, rr, dpx) {
-    const sheet = Object.hasOwn(SHEETS, dog) ? art(dog) : null;
+    const sheet = Object.hasOwn(SHEETS, dog) ? art(dog, look) : null;
     if (!sheet) return null;
     const key = `art:${dog}:${name}:${lookKey(look)}:${rr}:${dpx}`;
     let c = sprites.get(key);
     if (c) sprites.delete(key);
-    else {
+    if (!c || c.from !== sheet) { // the sweater arrived after the plain one
+      const stale = Boolean(c);
       const size = Math.ceil(rr * UNIT[dog] * SHEETS[dog].units);
       c = makeCanvas();
       c.width = Math.ceil(size * dpx);
@@ -216,7 +217,8 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
       if (dpx !== 1) g.scale(dpx, dpx);
       g.imageSmoothingQuality = 'high';
       paintSheet(g, dog, sheet, name, look, size);
-      if (sprites.size >= SPRITE_CAP) sprites.delete(sprites.keys().next().value);
+      c.from = sheet;
+      if (!stale && sprites.size >= SPRITE_CAP) sprites.delete(sprites.keys().next().value);
     }
     sprites.set(key, c);
     return c;
@@ -231,8 +233,9 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
     const { dog, look } = normal(opts);
     const rr = bakeRadius((Number.isFinite(opts.r) ? opts.r : 0) * stageScale(opts.stage));
     const dpx = dpxOf(opts);
-    if (Object.hasOwn(SHEETS, dog) && art(dog)) {
-      const left = Object.keys(SHEETS[dog].poses).filter((n) => !sprites.has(`art:${dog}:${n}:${lookKey(look)}:${rr}:${dpx}`));
+    const sheet = Object.hasOwn(SHEETS, dog) ? art(dog, look) : null;
+    if (sheet) {
+      const left = Object.keys(SHEETS[dog].poses).filter((n) => sprites.get(`art:${dog}:${n}:${lookKey(look)}:${rr}:${dpx}`)?.from !== sheet);
       if (left.length) bakeArt(dog, left[0], look, rr, dpx);
       return left.length > 1;
     }
@@ -317,5 +320,5 @@ let shared = null;
 // The rig of the page (its canvases come from `document`); created on first use so importing this module touches no DOM.
 export const drawPet = (...args) => (shared ??= createRig({ art: sheetOf })).drawPet(...args);
 export const prewarmPet = (...args) => (shared ??= createRig({ art: sheetOf })).prewarm(...args);
-// Is this dog drawn from its sheet yet? The baked pictures are made again when it arrives.
-export const artReady = (dog) => Boolean(sheetOf(dog));
+// The sheet this dog is drawn from in this look, or null. The baked pictures are made again when it changes.
+export const artReady = (dog, look) => sheetOf(dog, look);

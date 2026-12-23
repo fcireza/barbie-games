@@ -24,7 +24,7 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
 - [x] T2 (S4, S6) Drivers that face the road, lighter phones. Route: inline
 - [x] T3 (S5) Cups. Route: inline
 - [x] T4 (S7, S8) Ball and tricks. Route: inline
-- [ ] T5 (S10) Sweater and no wings. Route: inline
+- [x] T5 (S10) Sweater and no wings. Route: inline
 - [ ] T6 (S9, S11) Garden and visits. Route: inline
 - [ ] T7 Full replay, build, docs. Route: inline
 
@@ -68,3 +68,6 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
     together and hop; it is a play through `act(state, 'play')` when allowed (points and heart as today), only fun when refused, nothing while she sleeps. The room button
     shows a small paw while there is a visitor. Reduced motion: both stand side by side, still.
   - The garden has no shop items; the shop button there says so and stays closed. No warning dot of its own.
+- L11 (T5 evidence): 1096 tests pass. Chrome at both sizes: the three dogs in Paw Home with sweater and no wings in every pose, Barbie in a race and on the podium, both
+  wardrobes, Rainbow Paws. The sweater pictures (0.1 to 0.4 MB) come only when worn. Seen on the way: asleep in the Baño, the head shows under the tub (published since
+  v0.22.0); to fix with T6.
