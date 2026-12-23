@@ -86,7 +86,7 @@ function growFur(parts, shape, { seed, count, fine = 1, flow, tint, reject, shad
     const side = V.norm(V.cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
     const up = V.cross(n, side);
     // the line of the clump
-    const len = f.len * (f.even ? 1 : TRIM) * (0.78 + rnd() * 0.4);
+    const len = f.len * (f.whole ? 1 : TRIM) * (0.78 + rnd() * 0.4);
     let at = p;
     const swirl = 0.28 * (f.messy ?? 1);
     let d = V.norm(V.add(f.dir, V.mul([wave3(p, 3.1, seed), wave3(p, 2.7, seed + 3), wave3(p, 3.4, seed + 7)], swirl)));
@@ -305,17 +305,17 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, 0.013, 8), solid(0x1d0f0d, 0.6)));
   }
 
-  // Ears: they hang from high on the head and swing on their own
+  // Ears: a Maltese keeps them long; straight silky hair that hangs clear of the cheeks and swings on its own
   const ears = [-1, 1].map((x) => {
     const ear = new THREE.Group();
-    ear.position.set(0.72 * x, 0.4, 0.0);
-    const parts = [E([0.1 * x, -0.12, 0], [0.17, 0.26, 0.25], { kind: 'ear' }), E([0.25 * x, -0.36, 0.03], [0.13, 0.27, 0.27], { kind: 'ear' })];
+    ear.position.set(0.76 * x, 0.42, 0.02);
+    const parts = [E([0.13 * x, -0.08, 0], [0.18, 0.2, 0.23], { kind: 'ear' }), E([0.3 * x, -0.36, 0.03], [0.11, 0.32, 0.25], { kind: 'ear' })];
     const shape = field(parts, 0.15);
     const tint = (p, s, rnd) => V.mix(WHITE, CREAM, clamp(0.12 + 0.34 * smooth(-0.1, -0.8, p[1]) + 0.08 * (rnd() - 0.5)));
     addSkin(ear, parts, shape, tint);
     addFur(ear, growFur(parts, shape, {
-      seed: 40 + x, fine, count: Math.round(12500 * density), tint,
-      flow: (p, n) => ({ dir: V.norm(V.add(V.add([0.42 * x, -0.85, 0.05], V.mul(n, 0.28)), [0, 0, p[2] * 0.4])), len: 0.34 + 0.08 * smooth(0, -0.6, p[1]), fall: 0.35, wave: 0.12, messy: 0.75, spread: 0.055, tip: CREAM, tipMix: 0.35 }),
+      seed: 40 + x, fine, count: Math.round(17000 * density), tint,
+      flow: (p, n) => ({ dir: V.norm(V.add(V.add([0.3 * x, -0.95, 0.03], V.mul(n, 0.28)), [0, 0, p[2] * 0.4])), len: 0.46 + 0.16 * smooth(0, -0.6, p[1]), whole: true, fall: 0.5, wave: 0.07, messy: 0.45, spread: 0.06, tip: CREAM, tipMix: 0.35 }),
     }));
     head.add(ear);
     return { ear, x };
@@ -356,7 +356,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
         ...pair((x) => [L([0.43 * x, 1.5, 0.42], [0.5 * x, 0.72, 0.66], 0.31, 0.23, leg), L([0.5 * x, 0.72, 0.66], [0.52 * x, 0.2, 0.74], 0.23, 0.2, leg), E([0.52 * x, 0.15, 0.9], [0.25, 0.16, 0.31], paw),
           E([0.72 * x, 0.56, -0.05], [0.36, 0.48, 0.62], leg), E([0.84 * x, 0.16, 0.5], [0.23, 0.16, 0.4], paw)]),
       ],
-      tail: { at: [0.1, 0.55, -1.1], turn: [0.5, 0, 0] }, collar: [[0, 2.27, 0.27], 0.54, 0.2],
+      tail: { at: [0.62, 0.62, -0.95], turn: [-0.35, 0, -0.85] }, collar: [[0, 2.27, 0.27], 0.54, 0.2],
     },
     lie: {
       head: [0, 2.0, 0.95], look: [0.02, 0.18, 0.08],
@@ -365,7 +365,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
         ...pair((x) => [L([0.5 * x, 0.55, 0.6], [0.56 * x, 0.22, 1.35], 0.28, 0.21, leg), L([0.56 * x, 0.22, 1.35], [0.54 * x, 0.18, 1.8], 0.21, 0.19, leg), E([0.54 * x, 0.15, 2.0], [0.24, 0.155, 0.31], paw),
           E([0.75 * x + 0.1, 0.5, -1.1], [0.36, 0.45, 0.6], leg), E([0.92 * x + 0.1, 0.16, -0.55], [0.22, 0.15, 0.42], paw)]),
       ],
-      tail: { at: [0.15, 0.85, -1.8], turn: [0.35, 0, 0.1] }, collar: [[0, 1.33, 0.66], 0.54, 0.3],
+      tail: { at: [0.32, 1.02, -1.72], turn: [-0.25, 0, -0.3] }, collar: [[0, 1.33, 0.66], 0.54, 0.3],
     },
     stand: {
       head: [0, 2.75, 1.25], look: [0.05, 0, 0],
@@ -374,7 +374,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
         ...pair((x) => [L([0.36 * x, 1.25, 0.72], [0.4 * x, 0.25, 0.78], 0.26, 0.2, leg), E([0.4 * x, 0.15, 0.9], [0.23, 0.155, 0.29], paw),
           L([0.38 * x, 1.25, -0.9], [0.42 * x, 0.68, -0.85], 0.36, 0.23, leg), L([0.42 * x, 0.68, -0.85], [0.42 * x, 0.25, -1.08], 0.22, 0.19, leg), E([0.42 * x, 0.15, -0.95], [0.22, 0.155, 0.29], paw)]),
       ],
-      tail: { at: [0, 1.85, -1.35], turn: [0, 0, 0] }, collar: [[0, 2.02, 0.88], 0.5, 0.42],
+      tail: { at: [0, 1.86, -1.32], turn: [-0.5, 0, 0] }, collar: [[0, 2.02, 0.88], 0.5, 0.42],
     },
     sleep: {
       head: [0.35, 0.86, 1.35], look: [0.12, 0.35, 0.3],
@@ -383,7 +383,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
         ...pair((x) => [L([0.5 * x + 0.1, 0.4, 0.75], [0.72 * x + 0.2, 0.2, 1.55], 0.26, 0.19, leg), E([0.74 * x + 0.22, 0.15, 1.78], [0.23, 0.15, 0.3], paw),
           E([0.72 * x - 0.1, 0.48, -0.85], [0.36, 0.44, 0.6], leg), E([0.88 * x - 0.1, 0.16, -0.3], [0.22, 0.15, 0.4], paw)]),
       ],
-      tail: { at: [-0.2, 0.7, -1.75], turn: [-0.5, 0.5, 0.4] }, collar: [[0.24, 0.84, 0.98], 0.5, 0.9],
+      tail: { at: [-0.05, 0.98, -1.62], turn: [-0.5, 0.2, 0.1] }, collar: [[0.24, 0.84, 0.98], 0.5, 0.9],
     },
   };
   const B = BODIES[pose];
@@ -419,7 +419,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     seed: 77, fine, count: Math.round((sweater ? 230000 : 150000) * density), tint: bodyTint, shadow: shade,
     flow(p, n, s, rnd) {
       if (p[1] < 0.03) return null;
-      if (dressed(p, s)) return { dir: V.norm(V.add(n, V.mul([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], 2.2))), len: 0.045, fall: 0, wave: 0.9, messy: 1, loft: 0.35, even: true, spread: 0.06, width: 0.011, kids: 22 };
+      if (dressed(p, s)) return { dir: V.norm(V.add(n, V.mul([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], 2.2))), len: 0.045, fall: 0, wave: 0.9, messy: 1, loft: 0.35, even: true, whole: true, spread: 0.06, width: 0.011, kids: 22 };
       const kind = s.fur.kind;
       let run = [0, -1, 0];
       if (kind === 'torso' && pose !== 'sit') run = V.norm([p[0] * 0.5, -0.55, -0.75]);
@@ -435,17 +435,17 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
   // Toes: a hint of dark claws under the hair
   for (const s of B.parts.filter((q) => q.fur.kind === 'paw')) for (const k of [-1.2, -0.4, 0.4, 1.2]) ball(group, [s.c[0] + k * 0.085, 0.085, s.c[2] + s.r[2] * (0.99 - 0.07 * k * k)], [0.02, 0.026, 0.05], solid(0x2b211e, 0.45));
 
-  // Tail: hers is short, a little tuft
+  // Tail: hers is short, a tuft that stands clear of the back
   const tail = new THREE.Group();
   tail.position.set(...B.tail.at);
   {
-    const curl = [[0, -0.04, 0.06], [0, 0.08, -0.06], [0.02, 0.2, -0.1]];
+    const curl = [[0, -0.06, 0.1], [0, 0.2, -0.12], [0.02, 0.46, -0.1]];
     const parts = [0, 1].map((i) => L(curl[i], curl[i + 1], 0.13 - i * 0.03, 0.11 - i * 0.03, { kind: 'tail' }));
     const shape = field(parts, 0.1);
     addSkin(tail, parts, shape, () => WHITE);
     addFur(tail, growFur(parts, shape, {
-      seed: 91, fine, count: Math.round(6500 * density), tint: (p, s, rnd) => V.mix(WHITE, CREAM, 0.1 + 0.1 * rnd()),
-      flow: (p, n, s) => ({ dir: V.norm(V.add(V.mul(V.norm(V.sub(s.b, s.a)), 0.75), V.mul(n, 0.65))), len: 0.24, fall: 0.35, wave: 0.25, messy: 1, spread: 0.05, tip: CREAM, tipMix: 0.2 }),
+      seed: 91, fine, count: Math.round(10000 * density), tint: (p, s, rnd) => V.mix(WHITE, CREAM, 0.1 + 0.1 * rnd()),
+      flow: (p, n, s) => ({ dir: V.norm(V.add(V.mul(V.norm(V.sub(s.b, s.a)), 0.75), V.mul(n, 0.65))), len: 0.32, whole: true, fall: 0.4, wave: 0.15, messy: 1, spread: 0.05, tip: CREAM, tipMix: 0.2 }),
     }));
   }
   tail.rotation.set(...B.tail.turn);
@@ -460,7 +460,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     const [c, r, tilt] = B.collar;
     const ring = new THREE.Group();
     ring.position.set(...c); ring.rotation.x = tilt;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.12, r + 0.14, 0.14, 72, 1, true), solid(0x131316, 0.85, { side: THREE.DoubleSide }));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.12, r + 0.14, 0.14, 72, 1, true), solid(0xf0609c, 0.6, { side: THREE.DoubleSide, sheen: 0.4, sheenColor: new THREE.Color(0xffc4dc) }));
     ring.add(band);
     const steel = solid(0xd7dade, 0.22, { metalness: 0.55 });
     const link = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.013, 10, 28), steel); link.position.set(0, -0.11, r + 0.17); ring.add(link);

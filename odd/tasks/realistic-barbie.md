@@ -23,3 +23,4 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 - L3 (evidence): four poses (sit, lie, stand, sleep), sweater, collar and bow; six 900 px transparent renders. Viewer in the app's browser:
   61 frames a second, about 1.2 s to grow a pose. Compared by eye with the photos. Not checked on a phone. The games are unchanged.
 - L4 (request, verbatim): "Pasame la url de tailscale, pero hazle un poco mas corto el pelo". `TRIM` in model.js.
+- L5 (request, verbatim): "el rabo (la cola) mas separada, que se note. Mismo las orejas, mas estilo maltes / el collar rosado".
