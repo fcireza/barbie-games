@@ -230,6 +230,106 @@ const MODELS = {
     k.add(blob(0.05, 0.06, 0.04, 1, 5, 4), 0x2b1b25, [-0.11, 1.08, 0.28]);
     k.add(blob(0.05, 0.06, 0.04, 1, 5, 4), 0x2b1b25, [0.11, 1.08, 0.28]);
   },
+  snowPine(k) {
+    k.add(limb([0, 0, 0], [0, 2, 0], 0.45, 0.35, 7), 0x7a4a34);
+    // each tier: a green skirt with a thick cap of snow that covers its upper part
+    [[2.5, 1.4, 4.8], [2.0, 3.4, 6.6], [1.45, 5.3, 8.4]].forEach(([r, y0, y1], i) => {
+      const mid = y0 + (y1 - y0) * 0.22;
+      k.add(limb([0, y0, 0], [0, mid, 0], r, r * 0.82, 10), [0x2f7f7a, 0x3a918a, 0x4aa59c][i]);
+      k.add(limb([0, mid - 0.12, 0], [0, y1, 0], r * 0.96, 0.02, 10), 0xffffff);
+    });
+  },
+  snowman(k) {
+    k.add(blob(1.25, 1.1, 1.25, 1, 14, 10), 0xffffff, [0, 0.95, 0]);
+    k.add(blob(0.9, 0.85, 0.9, 1, 14, 10), 0xffffff, [0, 2.45, 0]);
+    k.add(blob(0.65, 0.62, 0.65, 1, 14, 10), 0xffffff, [0, 3.65, 0]);
+    k.add(ring(0.62, 0.17, 18, 6), 0xff4f7a, [0, 3.12, 0]);
+    k.add(blob(0.16, 0.55, 0.1, 0.6), 0xff4f7a, [0.4, 2.75, 0.75]);
+    k.add(limb([0, 3.65, 0.6], [0, 3.6, 1.25], 0.13, 0.02, 8), 0xff8a2a);
+    for (const s of [-1, 1]) {
+      k.add(blob(0.09, 0.11, 0.06, 1, 8, 6), 0x2b1b35, [s * 0.24, 3.85, 0.57]);
+      k.add(limb([s * 0.8, 2.6, 0], [s * 1.9, 3.3, 0.1], 0.08, 0.05, 6), 0x7a4a34);
+    }
+    for (const y of [2.1, 2.6]) k.add(blob(0.1, 0.1, 0.06, 1, 8, 6), 0x2b1b35, [0, y, 0.86]);
+    k.add(limb([0, 4.15, 0], [0, 4.25, 0], 0.85, 0.85, 16), 0x3a2f6a);
+    k.add(limb([0, 4.2, 0], [0, 4.95, 0], 0.55, 0.6, 16), 0x3a2f6a);
+  },
+  crystal(k) {
+    for (const [x, z, h, r, c] of [[0, 0, 4.4, 0.75, 0xc4f0ff], [0.9, 0.3, 2.8, 0.5, 0xe4faff], [-0.8, 0.4, 2.2, 0.45, 0xb0e6ff], [0.1, -0.8, 1.8, 0.4, 0xe4faff]]) {
+      k.add(limb([x, 0, z], [x * 1.25, h * 0.7, z * 1.25], r, r * 0.9, 6), c);
+      k.add(limb([x * 1.25, h * 0.7, z * 1.25], [x * 1.35, h, z * 1.35], r * 0.9, 0.02, 6), 0xffffff);
+    }
+  },
+  igloo(k) {
+    k.add(blob(3.4, 3.1, 3.4, 1, 20, 12), 0xf4faff, [0, 0, 0]);
+    for (const y of [0.8, 1.6, 2.3]) k.add(ring(Math.sqrt(1 - (y / 3.1) ** 2) * 3.42, 0.05, 28, 4), 0xa8d0f0, [0, y, 0]);
+    k.add(blob(1.25, 1.4, 1.3, 0.6, 14, 10), 0xe2f1ff, [0, 0.4, 3.2]);
+    k.add(blob(0.85, 1.05, 0.1, 0.7, 12, 8), 0x3a4a8a, [0, 0.4, 4.46]);
+  },
+  lollipop(k, [a, b]) {
+    k.add(limb([0, 0, 0], [0, 4.6, 0], 0.2, 0.2, 8), 0xffffff);
+    k.add(limb([0, 6.2, -0.3], [0, 6.2, 0.3], 2, 2, 28), a);
+    for (const z of [-0.32, 0.32]) for (let i = 0; i < 30; i += 1) { // spiral
+      const at = (t) => [Math.cos(t * 0.52) * (0.1 + t * 0.06), 6.2 + Math.sin(t * 0.52) * (0.1 + t * 0.06), z];
+      k.add(limb(at(i), at(i + 1), 0.17, 0.17, 5, false), b);
+    }
+  },
+  cane(k, color) {
+    for (let i = 0; i < 6; i += 1) k.add(limb([0, i * 0.7, 0], [0, (i + 1) * 0.7, 0], 0.26, 0.26, 9), i % 2 ? color : 0xffffff);
+    for (let i = 0; i < 6; i += 1) {
+      const at = (t) => [0.8 - Math.cos((t / 6) * Math.PI) * 0.8, 4.2 + Math.sin((t / 6) * Math.PI) * 0.9, 0];
+      k.add(limb(at(i), at(i + 1), 0.26, 0.26, 9), i % 2 ? color : 0xffffff);
+    }
+  },
+  gumdrop(k) {
+    k.add(blob(1.2, 1.7, 1.2, 0.85, 14, 10), 0xffffff, [0, 0.2, 0]);
+    for (let i = 0; i < 16; i += 1) {
+      const a = i * 2.4;
+      const y = 0.3 + (i / 16) * 1.35;
+      const r = Math.sqrt(Math.max(0, 1 - ((y - 0.2) / 1.7) ** 2)) * 1.22;
+      k.add(blob(0.09, 0.09, 0.09, 1, 5, 4), 0xffffff, [Math.cos(a) * r, y, Math.sin(a) * r]);
+    }
+  },
+  cupcake(k, [cup, cream]) {
+    k.add(limb([0, 0, 0], [0, 3, 0], 2.3, 3.1, 18), cup);
+    for (let i = 0; i < 18; i += 2) {
+      const a = (i / 18) * TAU;
+      k.add(limb([Math.cos(a) * 2.35, 0, Math.sin(a) * 2.35], [Math.cos(a) * 3.15, 3, Math.sin(a) * 3.15], 0.16, 0.16, 5), 0xffffff);
+    }
+    [[3.3, 3.4, 1.1], [2.5, 4.7, 1.0], [1.6, 5.8, 0.9], [0.7, 6.7, 0.7]].forEach(([r, y, h]) => k.add(blob(r, h, r, 1, 20, 10), cream, [0, y, 0]));
+    k.add(blob(0.75, 0.75, 0.75, 1, 14, 10), 0xff2f5f, [0, 7.8, 0]);
+    k.add(limb([0, 8.4, 0], [0.4, 9.4, 0], 0.07, 0.05, 5), 0x4f8f3a);
+    for (let i = 0; i < 26; i += 1) {
+      const a = i * 2.4;
+      const t = i / 26;
+      const r = 3.35 - t * 1.9;
+      k.add(blob(0.09, 0.09, 0.28, 1, 5, 4), [0xff5fa8, 0x3fb8ff, 0xffe14a, 0x6ee07a][i % 4], [Math.cos(a) * r, 3.5 + t * 2.3, Math.sin(a) * r], [i, a, 0]);
+    }
+  },
+  donut(k, icing) {
+    const up = [Math.PI / 2, 0, 0];
+    k.add(ring(1.9, 0.95, 28, 10), 0xe0a468, [0, 2.7, 0], up);
+    k.add(ring(1.9, 0.86, 28, 10), icing, [0, 2.7, 0.24], up);
+    for (let i = 0; i < 22; i += 1) {
+      const a = (i / 22) * TAU;
+      const r = 1.5 + (i % 3) * 0.4;
+      k.add(blob(0.24, 0.08, 0.08, 1, 5, 4), [0xffffff, 0x3fb8ff, 0xffe14a, 0x6ee07a][i % 4], [Math.cos(a) * r, 2.7 + Math.sin(a) * r, 1.06], [0, 0, i * 1.7]);
+    }
+  },
+  spaceStar(k) {
+    const at = (i, r) => [Math.sin((i / 10) * TAU) * r, Math.cos((i / 10) * TAU) * r, 0];
+    for (let i = 0; i < 10; i += 1) {
+      const a = at(i, i % 2 ? 0.5 : 1.15);
+      const b = at(i + 1, i % 2 ? 1.15 : 0.5);
+      k.add(tri([0, 0, 0.42], b, a), i % 2 ? 0xffffff : 0xfff0b0);
+      k.add(tri([0, 0, -0.42], a, b), i % 2 ? 0xffffff : 0xfff0b0);
+    }
+  },
+  planet(k, [base, band, hoop]) {
+    k.add(blob(1, 1, 1, 1, 28, 18), base);
+    for (const [y, w] of [[0.35, 0.1], [-0.1, 0.16], [-0.5, 0.08]]) k.add(ring(Math.sqrt(1 - y * y) * 0.985, w * 0.35, 36, 6), band, [0, y, 0], [0, 0, 0], [1, 2.2, 1]);
+    if (hoop) for (const [r, c] of [[1.45, hoop], [1.65, 0xffffff], [1.82, hoop]]) k.add(ring(r, 0.07, 48, 5), c, [0, 0, 0], [0.4, 0, 0.25], [1, 0.3, 1]);
+  },
   tyres(k, color) {
     for (const x of [-0.95, 0.95]) {
       for (let i = 0; i < 3; i += 1) k.add(ring(0.6, 0.27, 12, 6), i === 1 ? color : 0x2a2738, [x, 0.3 + i * 0.52, 0]);
@@ -328,11 +428,32 @@ export const HORIZON = {
       { radius: 300, height: 14, base: 3, rough: 0.6, seed: 5.9, top: 0x141a42, foot: 0x302c6c },
     ],
   },
+  snow: {
+    sky: { zenith: 0x4f9fe8, mid: 0xa4d4fa, horizon: 0xeaf6ff, glow: 0xffe4d0 },
+    ridges: [
+      { radius: 390, height: 84, base: 18, rough: 0.9, seed: 2.4, top: 0x8fb0e0, cap: 0xffffff, foot: 0xe2f0ff },
+      { radius: 345, height: 48, base: 8, rough: 0.6, seed: 5.1, top: 0xb4d0f0, cap: 0xffffff, foot: 0xe6f3ff },
+      { radius: 300, height: 20, base: 3, rough: 0.1, seed: 1.2, top: 0xe4f0fc, foot: 0xeaf6ff },
+    ],
+  },
+  candy: {
+    sky: { zenith: 0x9a7af0, mid: 0xffa8e0, horizon: 0xffe6f2, glow: 0xfff4c8 },
+    ridges: [
+      { radius: 390, height: 60, base: 14, rough: 0.2, seed: 3.3, top: 0xc09af0, cap: 0xffffff, foot: 0xffe0f2 },
+      { radius: 345, height: 40, base: 8, rough: 0.1, seed: 1.9, top: 0x9adfd0, foot: 0xffe6f4 },
+      { radius: 300, height: 22, base: 4, rough: 0.05, seed: 4.4, top: 0xff9ac8, foot: 0xffd6ea },
+    ],
+  },
+  stars: { sky: { zenith: 0x04021a, mid: 0x120a42, horizon: 0x2c1870, glow: 0xff8ae0, stars: true }, ridges: [] },
 };
 
 export function buildScenery(T, scene, track, look, { doc, reduced = false } = {}) {
   const night = look.kind === 'lamps';
   const beach = look.kind === 'palms';
+  const snow = look.kind === 'snow';
+  const candy = look.kind === 'candy';
+  const space = look.kind === 'stars';
+  const spinning = []; // groups that turn on their own: { group, speed }
   const horizon = HORIZON[look.kind] ?? HORIZON.trees;
   const pts = track.points;
   const w = track.width / 2;
@@ -351,6 +472,9 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
   const lit = own(new T.MeshLambertMaterial({ vertexColors: true }));
   const leaf = own(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
   const unlit = own(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+
+  let planets = null; // one material that ignores the fog, made only for the space track
+  const planetMat = () => { planets ??= own(new T.MeshLambertMaterial({ vertexColors: true, fog: false })); return planets; };
 
   // Many copies of one shape: items are {x, y, z, ry, rz, sx, sy, sz, s, color}.
   const instanced = (geo, mat, items, { cast = false, parent = root } = {}) => {
@@ -394,7 +518,7 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
   root.add(far);
 
   const clouds = new T.Group();
-  if (!night) {
+  if (!night && !space) {
     const mat = own(new T.SpriteMaterial({ map: texture(cloudCanvas(doc)), fog: false, depthWrite: false, transparent: true, opacity: 0.95, toneMapped: false }));
     const rr = rng(9);
     for (let i = 0; i < 11; i += 1) {
@@ -585,6 +709,63 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
     const tower = sea(1, 42, 90, 141, 10);
     tower.forEach((it) => claim(it.x, it.z, 10));
     solid('lighthouse', undefined, tower.map((it) => ({ ...it, s: 1 })));
+  } else if (space) {
+    // planets hang far away and travel with the camera; stars and small worlds float around the road
+    [[[0xff8ac0, 0xffd0e6, 0xffe14a], -170, 70, 250, 46], [[0x4fc8ff, 0xb8f0ff, 0], 230, 120, 120, 30], [[0xffb45a, 0xfff0b0, 0x8affea], 120, 46, -290, 38], [[0x9a7aff, 0xe0d0ff, 0], -260, 40, -90, 26], [[0x6ee0a0, 0xe0ffd0, 0], -60, 150, -260, 22]].forEach(([arg, x, y, z, s], i) => {
+      const planet = new T.Group();
+      planet.position.set(x, y, z);
+      planet.scale.set(s, s, s);
+      planet.add(new T.Mesh(model('planet', arg), planetMat()));
+      far.add(planet);
+      spinning.push({ group: planet, speed: 0.05 + i * 0.015 });
+    });
+    const float = (count, min, max, seed, r, low, high) => scatter(count, min, max, seed, r).map((it) => ({ ...it, y: low + it.pick * (high - low) }));
+    instanced(model('spaceStar'), unlit, colored(float(150, 9, 60, 7, 1.2, 1.5, 24), [0xffe14a, 0xff9ad8, 0x8ff0ff, 0xffffff]).map((it) => ({ ...it, s: 0.6 + it.pick * 1.5 })));
+    solid('crystal', undefined, colored(float(70, 8.5, 34, 17, 1.4, -6, 1), [0xffb0ec, 0xb8a0ff, 0x9ff0ff]));
+    [[0xff9a6a, 0xffe0b0, 0xffffff], [0x6ad0ff, 0xffffff, 0]].forEach((arg, n) => solid('planet', arg, float(9, 14, 60, 61 + n, 3, -5, 12).map((it) => ({ ...it, s: 1.6 + it.pick * 1.8 }))));
+  } else if (snow) {
+    const homes = scatter(5, 15, 36, 61, 5).map((it) => ({ ...it, s: 1.1 }));
+    homes.forEach((it) => claim(it.x, it.z, 5.5));
+    solid('igloo', undefined, homes, { cast: true });
+    [[0xfff0d8, 0xffffff], [0xffd6d0, 0xffffff]].forEach((arg, n) => {
+      const list = scatter(3, 17, 44, 71 + n, 5).map((it) => ({ ...it, s: 1 }));
+      list.forEach((it) => claim(it.x, it.z, 5.5));
+      solid('house', arg, list, { cast: true });
+    });
+    const men = scatter(14, 8.4, 16, 81, 2);
+    men.forEach((it) => claim(it.x, it.z, 2));
+    solid('snowman', undefined, men, { cast: true });
+    const ice = scatter(46, 8.6, 34, 91, 1.6);
+    ice.forEach((it) => claim(it.x, it.z, 1.8));
+    solid('crystal', undefined, ice, { cast: true });
+    const pines = scatter(190, 9.5, 80, 17, 2.2);
+    solid('snowPine', undefined, pines, { cast: true });
+    solid('hill', 0xffffff, scatter(80, 8.6, 40, 27, 2).map((it) => ({ ...it, sx: 1.6 + it.pick * 3, sy: 0.5 + it.pick * 0.7, sz: 1.4 + it.pick * 2 })));
+    solid('rock', undefined, colored(scatter(30, 8.5, 34, 37, 1), [0xd8e8ff]), { cast: true });
+    instanced(model('tuft', [0xc4dcf4, 0xffffff]), leaf, scatter(700, 2.3, 28, 5));
+  } else if (candy) {
+    [[0x8a5ad0, 0xfff0f8], [0x3fb8ff, 0xffc4e4], [0xff8a3d, 0xfff6d8]].forEach((arg, n) => {
+      const list = scatter(4, 15, 42, 61 + n, 5).map((it) => ({ ...it, s: 1 }));
+      list.forEach((it) => claim(it.x, it.z, 5));
+      solid('cupcake', arg, list, { cast: true });
+    });
+    [0xff5fa8, 0x7ad7ff].forEach((icing, n) => {
+      const list = scatter(6, 10, 26, 71 + n, 3.2).map((it) => ({ ...it, s: 1 }));
+      list.forEach((it) => claim(it.x, it.z, 3.4));
+      solid('donut', icing, list, { cast: true });
+    });
+    [[0xff4fa3, 0xffffff], [0x37c8e8, 0xffffff], [0xffc02e, 0xff5f6f], [0x9a6aff, 0xffd0f0]].forEach((arg, n) => {
+      const list = scatter(24, 9, 60, 81 + n, 2.2);
+      list.forEach((it) => claim(it.x, it.z, 1.8));
+      solid('lollipop', arg, list, { cast: true });
+    });
+    [0xff3b6b, 0x2fb86a].forEach((color, n) => {
+      const canes = scatter(30, 8.2, 22, 91 + n, 1);
+      canes.forEach((it) => claim(it.x, it.z, 1));
+      solid('cane', color, canes, { cast: true });
+    });
+    solid('gumdrop', undefined, colored(scatter(130, 8.2, 44, 27, 1.3), [0xff5f8f, 0x6ee07a, 0xffd23f, 0x5fc4ff, 0xc08aff]), { cast: true });
+    solid('shell', undefined, colored(scatter(500, 2.3, 26, 13), [0xffffff, 0xff5fa8, 0x3fb8ff, 0xffe14a, 0x8a5ad0]).map((it) => ({ ...it, s: it.s * 0.75, ry: it.pick * 9 })));
   } else {
     if (night) {
       const posts = [];
@@ -687,12 +868,12 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
     let cx = 0; let cz = 0;
     for (const q of pts) { cx += q.x / pts.length; cz += q.z / pts.length; }
     const reach = Math.max(...pts.map((q) => Math.hypot(q.x - cx, q.z - cz)));
-    if (!beach) {
+    if (!beach && !space) {
       const hills = ringPositions(22, reach + 75, 8).map((p) => ({ x: cx + p.x, z: cz + p.z, y: -1, ry: p.angle, sx: 30 + p.size * 26, sy: 6 + p.size * 11, sz: 26 + p.size * 16 }))
         .filter((h) => free(h.x, h.z, Math.max(h.sx, h.sz), CLEAR));
-      solid('hill', night ? 0x243f66 : 0x5fb254, hills);
+      solid('hill', night ? 0x243f66 : snow ? 0xeaf4ff : candy ? 0xffa8d4 : 0x5fb254, hills);
     }
-    if (!night) {
+    if (!night && !space) {
       [[[0xff5f8f, 0xfff0d0], 0.9, 105], [[0x4fb8ff, 0xffe066], 3.6, 135]].forEach(([arg, a, d]) => {
         solid('airship', arg, [{ x: cx + Math.cos(a) * (reach + d), y: 36 + a * 3, z: cz + Math.sin(a) * (reach + d), s: 1.25 }]);
       });
@@ -721,6 +902,7 @@ export function buildScenery(T, scene, track, look, { doc, reduced = false } = {
       clouds.position.set(c.x, 0, c.z);
       if (reduced) return;
       clouds.rotation.set(0, time * 0.008, 0);
+      for (const { group, speed } of spinning) group.rotation.set(0.2, time * speed, 0.15);
       floating.position.set(0, Math.sin(time * 1.3) * 0.22, 0);
       crowd.position.set(0, Math.max(0, Math.sin(time * 7)) * 0.08, 0);
     },

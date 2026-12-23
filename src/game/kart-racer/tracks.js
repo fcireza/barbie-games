@@ -32,6 +32,13 @@ export function buildTrack({ control, width }) {
   return { points, length, width };
 }
 
+// Boost pads: `at` is a fraction of the lap, `lat` the offset from the centre line.
+const padsOn = (track, list = []) => list.map(({ at, lat }) => {
+  const p = track.points.find((q) => q.s >= at * track.length);
+  return { x: p.x + p.nx * lat, z: p.z + p.nz * lat, heading: Math.atan2(p.tx, p.tz) };
+});
+
+// Optional per track: `grip` scales how well karts turn, `charge` how fast a drift charges.
 const defs = [
   {
     id: 'meadow',
@@ -57,9 +64,41 @@ const defs = [
     look: { sky: 0x141a4a, fog: 0x141a4a, ground: 0x2c6a5e, road: 0x4a4a6a, curbA: 0x35c2ff, curbB: 0xffffff, sun: 0xaabcff, ambient: 0x7a8ad0 },
     scenery: 'lamps',
   },
+  {
+    id: 'snow',
+    name: { es: 'Nevada', en: 'Snow' },
+    control: [[0, -85], [60, -90], [115, -60], [95, -15], [130, 30], [90, 80], [30, 60], [-10, 95], [-70, 90], [-95, 40], [-55, 10], [-100, -35], [-65, -80]],
+    width: 21,
+    grip: 0.86,
+    charge: 1.5,
+    pads: [{ at: 0.3, lat: 3 }, { at: 0.68, lat: -3 }],
+    look: { sky: 0xbfe4ff, fog: 0xe6f4ff, ground: 0xf2f8ff, road: 0x9fc4e4, curbA: 0x3f8fe8, curbB: 0xffffff, sun: 0xffffff, ambient: 0xb8d0f0 },
+    scenery: 'snow',
+  },
+  {
+    id: 'candy',
+    name: { es: 'Dulces', en: 'Candy' },
+    control: [[0, -75], [65, -80], [110, -45], [75, -5], [110, 40], [70, 88], [15, 75], [-5, 22], [-48, 18], [-62, 72], [-112, 58], [-118, -8], [-75, -58]],
+    width: 22,
+    pads: [{ at: 0.24, lat: -4 }, { at: 0.24, lat: 4 }, { at: 0.74, lat: 0 }],
+    look: { sky: 0xffc8ec, fog: 0xffe2f4, ground: 0xffb8dc, road: 0x9a5f45, curbA: 0xff4fa3, curbB: 0xffffff, sun: 0xfff0e0, ambient: 0xe8a8d0 },
+    scenery: 'candy',
+  },
+  {
+    id: 'rainbow',
+    name: { es: 'Arcoíris', en: 'Rainbow' },
+    control: [[0, -90], [76, -95], [132, -57], [113, 0], [59, -17], [28, 21], [76, 59], [57, 108], [-10, 104], [-30, 49], [-76, 66], [-123, 28], [-104, -38], [-52, -55]],
+    width: 19,
+    pads: [{ at: 0.14, lat: 0 }, { at: 0.42, lat: 3 }, { at: 0.6, lat: -3 }, { at: 0.84, lat: 0 }],
+    look: { sky: 0x120a3a, fog: 0x2a1a6a, ground: 0x1a1048, road: 0xff8ad0, curbA: 0xffd23f, curbB: 0xffffff, sun: 0xd8ccff, ambient: 0x8a7ae0 },
+    scenery: 'stars',
+  },
 ];
 
-export const TRACKS = defs.map((d) => ({ ...d, track: buildTrack(d) }));
+export const TRACKS = defs.map((d) => {
+  const track = { ...buildTrack(d), grip: d.grip ?? 1, charge: d.charge ?? 1 };
+  return { ...d, track: { ...track, pads: padsOn(track, d.pads) } };
+});
 
 export function trackById(id) {
   const t = TRACKS.find((x) => x.id === id);

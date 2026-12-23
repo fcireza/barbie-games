@@ -7,7 +7,7 @@ import { createParticles, driftSparkColor } from './effects.js';
 import { driverCanvas, driverKey, DRIVER_PAWS } from './drivers.js';
 import { buildScenery, HORIZON } from './scenery.js';
 import { createGarage, createKit, blob, limb, ring } from './vehicle-models.js';
-import { toTexture, roadCanvas, grassCanvas, sandCanvas, seaCanvas, glintCanvas, kerbCanvas, checkerCanvas, dotCanvas, boxCanvas, skyCanvas } from './textures.js';
+import { toTexture, roadCanvas, grassCanvas, sandCanvas, seaCanvas, glintCanvas, kerbCanvas, checkerCanvas, dotCanvas, boxCanvas, skyCanvas, snowCanvas, rainbowCanvas, padCanvas } from './textures.js';
 
 const hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -68,12 +68,23 @@ function lawn(T, map) {
   return mesh;
 }
 
+// The colours of the ground, the road and the light of each kind of scenery. `ground`: grass colour, or null when the
+// kind has its own (the sea) or none (space). `edge`: the band beside the kerbs, or a pair of neon lines.
+const THEMES = {
+  trees: { ground: 0x66c24e, road: 0x6a6a80, edge: 0x4b9e3c, fog: [110, 390], hemi: [0xd4ecff, 0x78a860, 1.35], sun: [0xfff2d6, 2.2], shine: 0.75 },
+  palms: { ground: null, road: 0xc9a873, sand: true, edge: 0xd9b877, fog: [110, 390], hemi: [0xd4ecff, 0xd8b478, 1.35], sun: [0xffedc8, 2.2], shine: 0.75 },
+  lamps: { ground: 0x2c6a66, road: 0x4c4a74, line: '#cfd4ff', edge: [0x45e6ff, 0xff5fc8], fog: [60, 270], hemi: [0x93a4ff, 0x5a3c8a, 1.75], sun: [0xb8c4ff, 1.25], shine: 1.3, dark: true },
+  snow: { ground: 0xf4f9ff, road: 0x86abcc, edge: 0xffffff, fog: [90, 340], hemi: [0xdcecff, 0xa8c4e8, 1.2], sun: [0xfff4e6, 1.7], shine: 0.9 },
+  candy: { ground: 0xf79ccb, road: 0x8a5a48, line: '#fff0fa', edge: 0xfff2dc, fog: [110, 390], hemi: [0xffe4f6, 0xe89ac8, 1.3], sun: [0xfff0dc, 1.9], shine: 0.75 },
+  stars: { ground: null, road: 'rainbow', edge: [0xffe14a, 0x6ff0ff], fog: [140, 460], hemi: [0xb8a8ff, 0x7a4ac8, 1.9], sun: [0xf0e6ff, 1.6], shine: 1.3, dark: true },
+};
+
 // The ground, road and start line of one track.
 function buildTrack(T, def, doc) {
   const group = new T.Group();
   const { track, look } = def;
   const w = track.width / 2;
-  const night = def.scenery === 'lamps';
+  const theme = THEMES[def.scenery];
   const beach = def.scenery === 'palms';
   const tex = (cv, opts) => toTexture(T, cv, { repeat: true, ...opts });
   const add = (geo, mat, shadow = true) => {
@@ -107,18 +118,24 @@ function buildTrack(T, def, doc) {
       seaMap.offset.set(Math.sin(time * 0.3) * 0.02, time * 0.006);
       glints.material.opacity = 0.6 + Math.sin(time * 1.7) * 0.18;
     };
+  } else if (theme.ground !== null) {
+    group.add(lawn(T, tex((def.scenery === 'snow' ? snowCanvas : grassCanvas)(doc, { base: theme.ground }))));
   } else {
-    group.add(lawn(T, tex(grassCanvas(doc, { base: night ? 0x2c6a66 : 0x66c24e }))));
+    // space: a glassy shoulder is all there is beside the road
+    for (const side of [-1, 1]) {
+      const stops = [[side * w, -0.02], [side * (w + 6.5), -0.02]];
+      add(strip(T, track, side > 0 ? stops : stops.reverse(), flat(12)), new T.MeshBasicMaterial({ color: 0x8a6aff, transparent: true, opacity: 0.32, depthWrite: false }), false);
+    }
   }
 
-  const road = roadCanvas(doc, { base: beach ? 0xc9a873 : night ? 0x4c4a74 : 0x6a6a80, sand: beach, line: night ? '#cfd4ff' : '#fffdf6' });
+  const road = theme.road === 'rainbow' ? rainbowCanvas(doc) : roadCanvas(doc, { base: theme.road, sand: theme.sand, line: theme.line ?? '#fffdf6' });
   add(strip(T, track, [[-w, 0.02], [w, 0.02]], along(14)), new T.MeshLambertMaterial({ map: tex(road) }));
   const kerb = new T.MeshLambertMaterial({ map: tex(kerbCanvas(doc, look.curbA, look.curbB)) });
   for (const side of [-1, 1]) {
     const lip = [[side * w, 0.03], [side * (w + 0.7), 0.17], [side * (w + 1.5), 0.03]];
     add(strip(T, track, side > 0 ? lip : lip.reverse(), along(5)), kerb);
-    if (night) add(strip(T, track, side > 0 ? [[w + 1.7, 0.05], [w + 2.05, 0.05]] : [[-w - 2.05, 0.05], [-w - 1.7, 0.05]], along(5)), new T.MeshBasicMaterial({ color: side > 0 ? 0x45e6ff : 0xff5fc8, toneMapped: false }), false);
-    else add(strip(T, track, side > 0 ? [[w + 1.5, 0], [w + 2.6, 0]] : [[-w - 2.6, 0], [-w - 1.5, 0]], flat(12)), new T.MeshLambertMaterial({ color: beach ? 0xd9b877 : 0x4b9e3c }));
+    if (Array.isArray(theme.edge)) add(strip(T, track, side > 0 ? [[w + 1.7, 0.05], [w + 2.05, 0.05]] : [[-w - 2.05, 0.05], [-w - 1.7, 0.05]], along(5)), new T.MeshBasicMaterial({ color: theme.edge[side > 0 ? 0 : 1], toneMapped: false }), false);
+    else add(strip(T, track, side > 0 ? [[w + 1.5, 0], [w + 2.6, 0]] : [[-w - 2.6, 0], [-w - 1.5, 0]], flat(12)), new T.MeshLambertMaterial({ color: theme.edge }));
   }
   // Start line: a checkered strip across the road at sample 0.
   const p = track.points[0];
@@ -129,6 +146,20 @@ function buildTrack(T, def, doc) {
   line.position.set(p.x, 0.07, p.z);
   line.receiveShadow = true;
   group.add(line);
+  if (track.pads.length) {
+    const map = tex(padCanvas(doc));
+    const geo = new T.PlaneGeometry(4.6, 5.2);
+    geo.rotateX(-Math.PI / 2);
+    geo.rotateY(Math.PI); // the arrows point along +z, the way a kart faces
+    const mat = new T.MeshBasicMaterial({ map, toneMapped: false });
+    for (const pad of track.pads) {
+      const m = add(geo, mat, false);
+      m.position.set(pad.x, 0.09, pad.z);
+      m.rotation.y = pad.heading;
+    }
+    const still = animate;
+    animate = (time) => { still(time); map.offset.y = -(time * 1.6) % 1; };
+  }
   return { group, animate };
 }
 
@@ -247,11 +278,12 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
   let ground = null;
   let scenery = null; // sky, mountains, plants, stands and the rest (scenery.js), rebuilt per track
   let shownTrack = null;
+  let dark = false; // night and space: karts get a rim light
   const reducedQuery = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   // Swap the track group, the sky, the fog and the light to the race's track (the old meshes are disposed).
   const showTrack = (id) => {
     const def = trackById(id);
-    const night = def.scenery === 'lamps';
+    const theme = THEMES[def.scenery];
     if (trackMeshes) { scene.remove(trackMeshes); disposeTree(trackMeshes); }
     ground = buildTrack(T, def, doc);
     trackMeshes = ground.group;
@@ -261,19 +293,19 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
     const haze = HORIZON[def.scenery].sky.horizon;
     scene.background = new T.Color(haze);
     scene.fog.color.set(haze);
-    scene.fog.near = night ? 60 : 110;
-    scene.fog.far = night ? 270 : 390;
-    hemi.color.set(night ? 0x93a4ff : 0xd4ecff);
-    hemi.groundColor.set(night ? 0x5a3c8a : def.scenery === 'palms' ? 0xd8b478 : 0x78a860);
-    hemi.intensity = night ? 1.75 : 1.35;
-    sun.color.set(night ? 0xb8c4ff : def.scenery === 'palms' ? 0xffedc8 : 0xfff2d6);
-    sun.intensity = night ? 1.25 : 2.2;
-    garage.materials.paint.envMapIntensity = night ? 1.3 : 0.75;
+    [scene.fog.near, scene.fog.far] = theme.fog;
+    hemi.color.set(theme.hemi[0]);
+    hemi.groundColor.set(theme.hemi[1]);
+    hemi.intensity = theme.hemi[2];
+    sun.color.set(theme.sun[0]);
+    sun.intensity = theme.sun[1];
+    garage.materials.paint.envMapIntensity = theme.shine;
+    dark = Boolean(theme.dark);
     shownTrack = id;
   };
 
   const camera = new T.PerspectiveCamera(60, VIEW_W / VIEW_H, 0.5, 600);
-  const state = { signature: '', karts: new Map(), group: new T.Group(), boxes: [], shells: [], obstacles: [], camHeading: 0, fov: 60 };
+  const state = { signature: '', karts: new Map(), group: new T.Group(), boxes: [], shells: [], winged: [], obstacles: [], camHeading: 0, fov: 60 };
   scene.add(state.group);
 
   // --- shared effect and pickup parts; nothing here is created per frame ---
@@ -287,6 +319,14 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
     .add(blob(0.24, 0.12, 0.24, 1, 8, 6), 0x9dffb8, [-0.45, 0.52, 0.35])
     .add(blob(0.24, 0.12, 0.24, 1, 8, 6), 0x9dffb8, [-0.1, 0.52, -0.55])
     .geometry();
+  const wingedKit = createKit(T)
+    .add(blob(0.95, 0.7, 0.95, 1, 16, 10), 0x3f7fff, [0, 0.05, 0])
+    .add(ring(0.9, 0.17, 20, 8), 0xfff6e0, [0, -0.1, 0])
+    .add(blob(0.3, 0.16, 0.3, 1, 8, 6), 0xffe14a, [0, 0.72, 0]);
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i += 1) wingedKit.add(blob(0.75 - i * 0.12, 0.08, 0.24, 0.8, 10, 6), i % 2 ? 0xdcecff : 0xffffff, [side * (1.4 - i * 0.12), 0.55 - i * 0.05, -0.3 - i * 0.3], [0, side * 0.35, side * 0.45]);
+  const wingedGeo = wingedKit.geometry();
+  const bubbleGeo = new T.SphereGeometry(2.5, 24, 16);
+  const bubbleMat = new T.MeshStandardMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.2, envMap, envMapIntensity: 1.6, depthWrite: false });
   const peel = createKit(T);
   for (let i = 0; i < 3; i += 1) {
     const a = (i / 3) * Math.PI * 2;
@@ -401,6 +441,13 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
     badge.scale.set(0.9, 0.9, 1);
     badge.position.y = sy + 3.7;
     badge.visible = false;
+    const aura = glow(0xffe14a, 7.5, 0.85);
+    aura.position.y = sy + 0.6;
+    aura.visible = false;
+    const bubble = new T.Mesh(bubbleGeo, bubbleMat);
+    bubble.position.y = sy + 0.7;
+    bubble.visible = false;
+    car.root.add(aura, bubble);
     const orbit = [0, 1, 2].map(() => { const st = new T.Mesh(starGeo, starMat); st.visible = false; return st; });
     car.root.add(badge, ...orbit);
     let marker = null;
@@ -410,7 +457,7 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
       marker.position.y = sy + 3.4;
       car.root.add(marker);
     }
-    return { ...car, driver, flames, rim, pool: lightPool, wheelGlow, badge, orbit, marker, place: 0, acc: 0, seatY: sy, heading: k.heading, steer: 0, player: k.player };
+    return { ...car, driver, flames, rim, pool: lightPool, wheelGlow, badge, orbit, aura, bubble, size: 1, marker, place: 0, acc: 0, seatY: sy, heading: k.heading, steer: 0, player: k.player };
   };
 
   const pool = (list, count, make) => {
@@ -476,6 +523,24 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
       e.badge.visible = place >= 1 && place <= 4;
       if (e.badge.visible) { e.badge.material.map = placeTexture(place); e.badge.material.needsUpdate = true; }
     }
+  };
+
+  // The powers as seen on a kart: the star's rainbow glow, the bubble around it, the size the bolt left it, paint drips.
+  const powerEffects = (k, e, time, step, reduced) => {
+    e.aura.visible = k.star > 0;
+    if (k.star > 0) {
+      const hue = reduced ? 0.14 : (time * 1.4) % 1;
+      e.aura.material.color.setHSL(hue, 1, 0.6);
+      // under two seconds left it pulses, so the end does not come as a surprise
+      e.aura.scale.setScalar(k.star < 2 && !reduced ? 6 + Math.sin(time * 18) * 1.4 : 7.5);
+      if (!reduced && step > 0) sparks.emit({ x: k.x + (hash(time * 41) - 0.5) * 3.4, y: 0.6 + hash(time * 23) * 3, z: k.z + (hash(time * 67) - 0.5) * 3.4, vy: 3, life: 0.6, size: 0.7, color: [0xffe14a, 0xff7ab8, 0x6fe0ff][Math.floor(hash(time * 13) * 3)] });
+    }
+    e.bubble.visible = k.bubble > 0;
+    if (k.bubble > 0) e.bubble.scale.setScalar(reduced ? 1 : 1 + Math.sin(time * 4) * 0.03);
+    const size = k.shrink > 0 ? 0.5 : 1;
+    e.size = reduced ? size : e.size + (size - e.size) * Math.min(1, 9 * step);
+    e.root.scale.setScalar(e.size);
+    if (k.paint > 0 && !e.player && !reduced && step > 0 && hash(time * 31 + k.index) > 0.6) smoke.emit({ x: k.x, y: e.seatY + 2, z: k.z, vx: (hash(time * 91) - 0.5) * 2, vy: 0.5, vz: (hash(time * 57) - 0.5) * 2, life: 0.6, size: 1.6, color: 0xa24bff });
   };
 
   // Wheels roll and steer, the body leans; all of it read from how the heading changed.
@@ -555,9 +620,9 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
         e.root.visible = !(k.invuln > 0 && !k.spin && Math.floor(time * 5) % 2 === 0 && !reduced) || k.player;
         pose(k, e, step, rolling);
         kartEffects(k, e, time, rolling ? step : 0, reduced);
-        const night = shownTrack === 'night';
-        e.rim.visible = night;
-        e.pool.visible = night && k.player;
+        e.rim.visible = dark;
+        e.pool.visible = dark && k.player;
+        powerEffects(k, e, time, step, reduced);
       }
       // a rival passing close to the camera fades out instead of filling the screen
       for (const k of r.karts) {
@@ -592,8 +657,16 @@ export function createWorld(T, canvas, { looks = {} } = {}) {
         halo.material.color.setHSL(hue, 0.9, 0.5);
         floor.material.color.setHSL(hue, 0.9, 0.55);
       });
-      pool(state.shells, r.shells.length, () => new T.Mesh(shellGeo, lit));
-      r.shells.forEach((sh, i) => {
+      const plain = r.shells.filter((sh) => sh.kind !== 'winged');
+      const winged = r.shells.filter((sh) => sh.kind === 'winged');
+      pool(state.winged, winged.length, () => new T.Mesh(wingedGeo, lit));
+      winged.forEach((sh, i) => {
+        state.winged[i].position.set(sh.x, 3.4 + (reduced ? 0 : Math.sin(time * 9) * 0.3), sh.z);
+        state.winged[i].rotation.set(0, sh.heading, reduced ? 0 : Math.sin(time * 14) * 0.25);
+        if (step > 0 && rolling) trail.emit({ x: sh.x, y: 3.3, z: sh.z, life: 0.4, size: 0.9, color: 0x6fb0ff });
+      });
+      pool(state.shells, plain.length, () => new T.Mesh(shellGeo, lit));
+      plain.forEach((sh, i) => {
         state.shells[i].position.set(sh.x, 1, sh.z);
         state.shells[i].rotation.y = time * 14;
         if (step > 0 && rolling) trail.emit({ x: sh.x, y: 0.9, z: sh.z, life: 0.3, size: 0.7, color: 0x6dffa8 });

@@ -16,6 +16,8 @@ Slug `kart-racer`, tenth original game.
 
 - S10: "mejoralo visualmente y usa las mascotas propias": the drivers are the repo's own pets Barbie, Lula and Milo (three racers, replacing Lumi/Tao and the two-character rule of S1/S4), drawn in 3D as sprites with the existing canvas character renderer and each pet's saved wardrobe look; the game looks visibly better (sky, scenery, start arch, lighting).
 
+- S11: "al de karts agrega mas vehiculos, pistas, y 'poderes' mas estilo mario kart": three more vehicles (buggy, unicorn, rocket), three more tracks (snow, candy, rainbow, with boost pads) and six more powers (triple turbo, star, bubble, bolt, paint, winged shell); the rivals use all of them. The exact list is our choice.
+
 ## Tasks
 - [x] T1 (S2,S4,S5) vehicle + racer factories with tests. Commit: 45afa02
 - [x] T2 (S6) pure race logic: track, physics, laps, AI, items, time trial, with tests. Commit: 5bd88bc
@@ -34,6 +36,7 @@ Slug `kart-racer`, tenth original game.
 - [x] T14 (S10) pets as racers: racers.js from the shared characters, rivals, select/results art, driver sprites in world.js
 - [x] T15 (S10) scenery polish module (sky dome, clouds, hills, start arch, banners)
 - [x] T16 (S10) integrate, browser check (Chrome: select with three pets, meadow/beach/night racing, 0 page errors; independent verifier: S10 met, start arch and stands not seen in frames). Commit: fbe8852
+- [x] T17 (S11) inline, branch `feat/kart-powers`: rules and tests, select screen, HUD, models, scenery, sounds
 
 ## Log
 - L1: usando la skill game* prepara una rama con un juego estilo mario kart con dos personaje solamente, aplica un factory para los vehiculos, y otro para los personajes
@@ -45,3 +48,5 @@ Slug `kart-racer`, tenth original game.
 - L7: Final independent verification passed (all S met). Open gaps: real finish + podium in a browser, touch/gamepad device test, audio by ear.
 - L8: mejoralo visualmente y usa las mascotas propias
 - L9: answers: las tres (Barbie, Lula y Milo); su dibujo real como sprite (look del Vestidor de Patitas).
+- 2026-12-22: al de karts agrega mas vehiculos, pistas, y 'poderes' mas estilo mario kart
+- 2026-12-22: 84 seeded races with bots in all seats: every kart finishes, average rival place per vehicle 2.2 to 3.5. Chrome: snow, candy and rainbow at 58-60 fps, no page errors. Not checked: a real phone, a gamepad, the new sounds by ear.

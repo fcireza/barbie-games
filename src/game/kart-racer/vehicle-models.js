@@ -149,6 +149,7 @@ const CHROME = 0xd9def2;
 const RUBBER = 0x23202f;
 const WHITE = 0xffffff;
 const GOLD = 0xffc52e;
+const INK_EYE = 0x2b1542;
 const lighten = (c, t) => {
   const ch = (s) => Math.round(((c >> s) & 255) * (1 - t) + 255 * t);
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
@@ -279,6 +280,85 @@ function floatBody(T, paint, glow, body, trim) {
   }
 }
 
+function buggyBody(T, paint, glow, body, trim) {
+  paint.add(sideExtrude(T, [[-1.8, 0.75], [1.6, 0.7], [2.2, 0.8, 2.1, 1.1], [1.6, 1.3, 0.8, 1.3], [0.6, 1.0], [-0.7, 1.0], [-0.9, 1.35], [-1.85, 1.3]], 1.5), body);
+  paint.add(blob(0.5, 0.1, 0.6, 0.4), trim, [0, 1.32, 1.35]);
+  paint.add(blob(0.62, 0.4, 0.14, 0.4), darken(trim, 0.15), [0, 1.5, -0.75], [-0.2, 0, 0]);
+  paint.add(ring(0.3, 0.07, 18, 6), DARK, [0, 1.6, 0.62], [-1.0, 0, 0]);
+  // engine on show at the back, spare wheel over it
+  paint.add(blob(0.5, 0.32, 0.4, 0.4), CHROME, [0, 1.55, -1.5]);
+  paint.add(ring(0.42, 0.2, 18, 8), RUBBER, [0, 2.0, -1.75], [0.5, 0, 0]);
+  paint.add(blob(0.24, 0.1, 0.24, 1, 10, 6), trim, [0, 2.02, -1.75], [0.5, 0, 0]);
+  for (const side of [-1, 1]) {
+    // roll cage, open above the driver so the pet stays in view
+    paint.add(limb([side * 0.72, 1.2, -0.95], [side * 0.72, 2.5, -1.05], 0.08), WHITE);
+    paint.add(limb([side * 0.72, 2.5, -1.05], [side * 0.72, 1.3, -1.9], 0.07), WHITE);
+    paint.add(blob(0.42, 0.12, 0.72, 0.5), trim, [side * 1.42, 1.72, 1.5]);
+    paint.add(blob(0.45, 0.12, 0.8, 0.5), trim, [side * 1.48, 1.92, -1.35]);
+    paint.add(limb([side * 0.6, 1.05, 1.3], [side * 1.35, 0.9, 1.5], 0.11), DARK);
+    paint.add(limb([side * 0.6, 1.05, -1.2], [side * 1.4, 1.0, -1.35], 0.13), DARK);
+    paint.add(limb([side * 0.7, 1.5, 1.0], [side * 1.2, 1.0, 1.5], 0.13, 0.13), GOLD); // spring
+    paint.add(blob(0.05, 0.14, 0.8, 0.4), WHITE, [side * 0.8, 1.02, 0.1]);
+    paint.add(limb([side * 0.4, 1.3, -1.7], [side * 0.55, 1.4, -2.3], 0.14, 0.18), CHROME);
+    glow.add(blob(0.24, 0.24, 0.12, 1, 12, 8), 0xfff6c0, [side * 0.5, 1.2, 2.12]);
+    glow.add(blob(0.16, 0.16, 0.08, 1, 10, 6), 0xffe08a, [side * 0.3, 2.62, -1.0]);
+    glow.add(blob(0.16, 0.12, 0.06, 0.5, 10, 6), 0xff2d55, [side * 0.6, 1.15, -1.98]);
+  }
+  paint.add(limb([-0.72, 2.5, -1.05], [0.72, 2.5, -1.05], 0.08), WHITE);
+  paint.add(limb([-0.75, 0.75, 2.3], [0.75, 0.75, 2.3], 0.13), CHROME);
+}
+
+function unicornBody(T, paint, glow, body, trim) {
+  const MANE = [0xff7ab8, 0xffb45a, 0xffe66b, 0x7be0a0, 0x6fc4ff, 0xb48aff];
+  paint.add(blob(0.95, 0.62, 1.75, 0.8, 20, 12), body, [0, 1.0, -0.2]);
+  paint.add(limb([0, 1.15, 1.15], [0, 2.0, 1.75], 0.52, 0.36, 14), body); // neck
+  paint.add(blob(0.42, 0.4, 0.62, 0.9, 14, 10), body, [0, 2.2, 1.98], [0.3, 0, 0]);
+  paint.add(blob(0.3, 0.26, 0.28, 1, 12, 8), 0xffc4dc, [0, 2.02, 2.48]);
+  for (let i = 0; i < 5; i += 1) paint.add(limb([0, 2.55 + i * 0.17, 2.05 + i * 0.07], [0, 2.72 + i * 0.17, 2.12 + i * 0.07], 0.13 - i * 0.024, 0.11 - i * 0.024, 10), i % 2 ? 0xfff0a8 : GOLD); // horn
+  MANE.forEach((c, i) => {
+    paint.add(blob(0.2, 0.26, 0.3, 1, 10, 7), c, [0, 2.6 - i * 0.24, 1.55 - i * 0.1]);
+    paint.add(blob(0.2, 0.3, 0.24, 1, 10, 7), c, [Math.sin(i * 1.3) * 0.2, 1.25 + Math.sin(i * 0.8) * 0.25, -1.85 - i * 0.14]); // tail
+  });
+  for (const side of [-1, 1]) {
+    paint.add(limb([side * 0.24, 2.5, 1.75], [side * 0.3, 2.85, 1.72], 0.13, 0.02, 8), body);
+    paint.add(blob(0.07, 0.1, 0.07, 1, 8, 6), INK_EYE, [side * 0.38, 2.28, 2.2]);
+    paint.add(blob(0.13, 0.07, 0.1, 1, 8, 5), 0xff9ac4, [side * 0.36, 2.08, 2.25]);
+    // folded wings with three feathers
+    for (let f = 0; f < 3; f += 1) paint.add(blob(0.07, 0.2, 0.62 - f * 0.1, 0.9, 8, 6), [WHITE, 0xffd6ec, 0xcfe6ff][f], [side * (1.0 + f * 0.05), 1.45 - f * 0.24, -0.55 - f * 0.15], [0.35, side * 0.25, 0]);
+    paint.add(limb([side * 0.6, 0.8, 1.0], [side * 1.05, 0.55, 1.35], 0.13), trim);
+    paint.add(limb([side * 0.6, 0.8, -1.1], [side * 1.05, 0.6, -1.25], 0.14), trim);
+    paint.add(limb([side * 0.4, 0.75, -1.6], [side * 0.45, 0.8, -2.2], 0.14, 0.19), GOLD);
+    glow.add(blob(0.14, 0.14, 0.08, 1, 10, 6), 0xfff6c0, [side * 0.62, 1.0, 1.42]);
+    glow.add(blob(0.16, 0.1, 0.06, 0.5, 10, 6), 0xff2d55, [side * 0.62, 1.1, -1.8]);
+  }
+  paint.add(blob(0.62, 0.14, 0.62, 0.5), trim, [0, 1.6, -0.35]); // saddle
+  paint.add(blob(0.6, 0.32, 0.14, 0.45), darken(trim, 0.12), [0, 1.8, -0.95], [-0.2, 0, 0]);
+}
+
+function rocketBody(T, paint, glow, body, trim) {
+  const points = [[0.02, 2.75], [0.34, 2.3], [0.66, 1.5], [0.84, 0.4], [0.84, -0.8], [0.66, -1.7], [0.5, -1.95], [0.02, -1.95]].map(([x, y]) => new T.Vector2(x, y)).reverse();
+  const hull = new T.LatheGeometry(points, 24);
+  hull.rotateX(Math.PI / 2);
+  paint.add(fromGeometry(hull), WHITE, [0, 1.0, 0], [0, 0, 0], [1.1, 0.82, 1]);
+  paint.add(blob(0.47, 0.36, 0.72, 1, 16, 10), body, [0, 1.0, 2.12]); // nose
+  paint.add(ring(0.93, 0.07, 28, 6), body, [0, 1.0, 0.75], [Math.PI / 2, 0, 0], [0.96, 1, 0.76]);
+  paint.add(ring(0.9, 0.09, 28, 6), trim, [0, 1.0, -1.1], [Math.PI / 2, 0, 0], [0.98, 1, 0.78]);
+  paint.add(blob(0.58, 0.16, 0.7, 0.6), DARK, [0, 1.62, -0.25]); // cockpit
+  paint.add(blob(0.56, 0.34, 0.14, 0.45), darken(trim, 0.15), [0, 1.86, -0.95], [-0.2, 0, 0]);
+  paint.add(blob(0.42, 0.24, 0.06, 0.7), 0xbfeaff, [0, 1.86, 0.62], [-0.6, 0, 0]);
+  paint.add(sideExtrude(T, [[-2.35, 1.6], [-1.2, 1.6], [-1.9, 2.75], [-2.4, 2.75]], 0.22, 0.06), body); // tail fin
+  for (const side of [-1, 1]) {
+    paint.add(blob(0.62, 0.08, 0.62, 0.5), body, [side * 1.18, 0.95, -1.35], [0, side * 0.35, 0]);
+    paint.add(blob(0.1, 0.4, 0.6, 0.45), trim, [side * 1.72, 1.12, -1.6]);
+    paint.add(limb([side * 0.5, 0.7, 1.35], [side * 1.1, 0.5, 1.4], 0.1), CHROME);
+    paint.add(limb([side * 0.5, 0.7, -1.2], [side * 1.2, 0.55, -1.2], 0.12), CHROME);
+    paint.add(limb([side * 0.42, 1.0, -1.75], [side * 0.46, 1.0, -2.35], 0.26, 0.34, 14), CHROME);
+    paint.add(blob(0.27, 0.27, 0.05, 1, 12, 6), DARK, [side * 0.46, 1.0, -2.35]);
+    for (const z of [0.2, -0.45]) paint.add(blob(0.05, 0.17, 0.17, 1, 10, 6), z > 0 ? 0x7ad7ff : 0xffd92e, [side * 0.91, 1.12, z]); // portholes
+    glow.add(blob(0.15, 0.13, 0.1, 1, 10, 6), 0xfff6c0, [side * 0.42, 0.86, 2.36]);
+  }
+}
+
 // seat: where the driver's paws rest. wheels: [x, y, z, radius, width, steers]. flames: the exhaust mouths.
 export const VEHICLE_SHAPES = {
   kart: {
@@ -292,6 +372,18 @@ export const VEHICLE_SHAPES = {
   float: {
     build: floatBody, seat: [0, 1.32, -0.15], flames: [[-0.8, 0.65, -2.48], [0.8, 0.65, -2.48]], lean: -0.04, rear: 1.45,
     wheels: [[-1.55, 0.45, 1.35, 0.45, 0.4, true], [1.55, 0.45, 1.35, 0.45, 0.4, true], [-1.55, 0.45, -1.35, 0.45, 0.4, false], [1.55, 0.45, -1.35, 0.45, 0.4, false]],
+  },
+  buggy: {
+    build: buggyBody, seat: [0, 1.2, -0.2], flames: [[-0.55, 1.4, -2.34], [0.55, 1.4, -2.34]], lean: -0.09, rear: 1.4,
+    wheels: [[-1.45, 0.78, 1.5, 0.78, 0.66, true], [1.45, 0.78, 1.5, 0.78, 0.66, true], [-1.55, 0.9, -1.35, 0.9, 0.84, false], [1.55, 0.9, -1.35, 0.9, 0.84, false]],
+  },
+  unicorn: {
+    build: unicornBody, seat: [0, 1.7, -0.35], flames: [[-0.45, 0.8, -2.24], [0.45, 0.8, -2.24]], lean: 0.12, rear: 1.1,
+    wheels: [[-1.15, 0.55, 1.35, 0.55, 0.36, true], [1.15, 0.55, 1.35, 0.55, 0.36, true], [-1.15, 0.6, -1.25, 0.6, 0.42, false], [1.15, 0.6, -1.25, 0.6, 0.42, false]],
+  },
+  rocket: {
+    build: rocketBody, seat: [0, 1.66, -0.3], flames: [[-0.46, 1.0, -2.42], [0.46, 1.0, -2.42]], lean: -0.05, rear: 1.2,
+    wheels: [[-1.2, 0.5, 1.4, 0.5, 0.42, true], [1.2, 0.5, 1.4, 0.5, 0.42, true], [-1.35, 0.55, -1.2, 0.55, 0.5, false], [1.35, 0.55, -1.2, 0.55, 0.5, false]],
   },
 };
 

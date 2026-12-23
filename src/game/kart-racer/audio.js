@@ -34,6 +34,10 @@ export function soundsFor(events) {
   if (e.boost && !e.miniTurbo) out.push('turbo');
   if (e.lap) out.push('lap');
   if (e.miniTurbo) out.push('miniTurbo');
+  if (e.used && !['turbo', 'triple'].includes(e.used)) out.push(e.used); // a turbo is heard through its boost
+  if (e.blocked) out.push('pop');
+  if (e.shrunk) out.push('shrink');
+  if (e.painted) out.push('paint');
   return out;
 }
 
@@ -90,6 +94,13 @@ const SOUNDS = {
   hit: [['sawtooth', 220, 60, 0, 0.35, 0.3], ['noise', 0, 0.3, 0.3]],
   shell: [['square', 900, 200, 0, 0.3, 0.2], ['noise', 0, 0.15, 0.15]],
   banana: [['sine', 700, 150, 0, 0.35, 0.28], ['sine', 500, 120, 0.1, 0.3, 0.2]],
+  winged: [['sawtooth', 300, 1200, 0, 0.45, 0.14], ['sine', 900, 1500, 0.1, 0.4, 0.18]],
+  bubble: [['sine', 300, 900, 0, 0.25, 0.25], ['sine', 500, 1100, 0.12, 0.25, 0.18]],
+  pop: [['sine', 900, 200, 0, 0.12, 0.3], ['noise', 0, 0.08, 0.2]],
+  star: [['square', 523, 523, 0, 0.1, 0.14], ['square', 659, 659, 0.1, 0.1, 0.14], ['square', 784, 784, 0.2, 0.1, 0.14], ['square', 1047, 1319, 0.3, 0.35, 0.16]],
+  bolt: [['noise', 0, 0.4, 0.3], ['sawtooth', 1400, 90, 0, 0.45, 0.2]],
+  shrink: [['noise', 0, 0.25, 0.22], ['triangle', 900, 150, 0, 0.6, 0.3]],
+  paint: [['sine', 220, 90, 0, 0.18, 0.3], ['noise', 0.03, 0.2, 0.2]],
   lap: [['triangle', 523, 523, 0, 0.12, 0.28], ['triangle', 659, 659, 0.12, 0.12, 0.28], ['triangle', 784, 784, 0.24, 0.25, 0.28]],
   beep: [['square', 440, 440, 0, 0.2, 0.22]],
   go: [['square', 880, 880, 0, 0.5, 0.25]],

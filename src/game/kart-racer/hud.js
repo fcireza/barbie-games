@@ -42,7 +42,63 @@ const star = (ctx, x, y, r, fill) => {
   }), fill);
 };
 
-// Item art: a rocket flame, a shell and a banana, about `s` wide.
+// Item art, about `s` wide.
+const ITEM_ART = {
+  triple(ctx) {
+    for (const [x, y] of [[0, -14], [-15, 12], [15, 12]]) itemIcon(ctx, 'turbo', x, y, 32);
+  },
+  star(ctx) {
+    star(ctx, 0, 2, 28, '#ffd92e');
+    ctx.stroke();
+    for (const x of [-6, 6]) { ctx.beginPath(); ctx.ellipse(x, 0, 2.6, 5, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill(); }
+  },
+  bubble(ctx) {
+    disc(ctx, 0, 0, 26, 'rgba(120,214,255,0.55)', INK, 3);
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, Math.PI * 1.05, Math.PI * 1.45);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    disc(ctx, 11, 11, 3.5, '#ffffff');
+  },
+  bolt(ctx) {
+    polygon(ctx, [[6, -29], [-18, 5], [-3, 5], [-8, 29], [18, -7], [3, -7]], '#ffe14a');
+    ctx.stroke();
+  },
+  paint(ctx) {
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i += 1) {
+      const a = (i / 40) * TAU;
+      const r = 19 + Math.sin(a * 5 + 0.6) * 6 + Math.sin(a * 3) * 3;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#a24bff';
+    ctx.fill();
+    ctx.stroke();
+    disc(ctx, -6, -6, 5, '#d9b0ff');
+    disc(ctx, 22, -20, 4, '#a24bff', INK, 2);
+  },
+  winged(ctx) {
+    for (const s of [-1, 1]) {
+      polygon(ctx, [[s * 14, 2], [s * 31, -20], [s * 29, -8], [s * 33, -4], [s * 28, 3], [s * 27, 10], [s * 14, 14]], '#ffffff');
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 21, 8, 0, 0, TAU);
+    ctx.fillStyle = '#fff1cf';
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 18, 25, 0, Math.PI, TAU);
+    ctx.closePath();
+    ctx.fillStyle = '#3f7fff';
+    ctx.fill();
+    ctx.stroke();
+    star(ctx, 0, -3, 8, '#ffffff');
+  },
+};
+
 function itemIcon(ctx, item, x, y, s) {
   ctx.save();
   ctx.translate(x, y);
@@ -51,7 +107,8 @@ function itemIcon(ctx, item, x, y, s) {
   ctx.lineCap = 'round';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
-  if (item === 'turbo') {
+  if (ITEM_ART[item]) ITEM_ART[item](ctx);
+  else if (item === 'turbo') {
     for (const [dx, k, outer, inner] of [[-10, 0.85, '#ff5a2a', '#ffd23f'], [10, 1.1, '#ff3d7f', '#ffe66b']]) {
       ctx.save();
       ctx.translate(dx, 4);
@@ -195,28 +252,37 @@ function racerCard(ctx, b, racer, { on, time, reduced, look, name, label }) {
   selectFrame(ctx, b, on);
 }
 
+const topStat = (key) => Math.max(...vehicles.list().map((v) => v.stats[key]));
+const BARS = [['topSpeed', '#e0218a'], ['accel', '#1272c4'], ['grip', '#1f8a3c']].map(([key, color]) => ({ key, color, top: topStat(key) }));
+
+// A narrow card: the model on top, then the name and the three stats.
 function vehicleCard(ctx, b, v, { on, name, art }) {
   baker.draw(ctx, `vcard:${v.id}`, b.x, b.y, b.w, b.h, (g) => {
     drawPanel(g, 0, 0, b.w, b.h, { top: '#ffffff', bottom: '#eadcff' });
-    g.fillStyle = vertical(g, 8, b.h - 8, [[0, '#8fd4ff'], [1, '#e6f6ff']]);
-    roundRect(g, 8, 8, 140, b.h - 16, 12);
+    g.fillStyle = vertical(g, 6, 68, [[0, '#8fd4ff'], [1, '#e6f6ff']]);
+    roundRect(g, 6, 6, b.w - 12, 62, 12);
     g.fill();
     g.fillStyle = 'rgba(60,30,90,0.2)';
     g.beginPath();
-    g.ellipse(78, b.h - 25, 56, 8, 0, 0, TAU);
+    g.ellipse(b.w / 2, 58, 42, 6, 0, 0, TAU);
     g.fill();
   }, 22);
-  if (art) ctx.drawImage(art, b.x + 6, b.y + 6, 144, 88);
-  fitLabel(ctx, name, b.x + 208, b.y + 27, 26, INK, { maxWidth: 108, weight: 900, font: DISPLAY_FONT });
-  const rows = [[v.stats.topSpeed / 40, '#e0218a'], [v.stats.accel / 26, '#1272c4'], [v.stats.grip / 8, '#1f8a3c']];
-  rows.forEach(([f, color], j) => {
-    const y = b.y + 52 + j * 19;
-    statIcon(ctx, j, b.x + 164, y, color);
-    for (let i = 0; i < 8; i += 1) {
-      roundRect(ctx, b.x + 176 + i * 10.4, y - 5, 8.4, 10, 3);
-      ctx.fillStyle = i < Math.round(f * 8) ? color : 'rgba(60,30,90,0.16)';
-      ctx.fill();
-    }
+  if (art) ctx.drawImage(art, b.x + b.w / 2 - 55, b.y + 3, 110, 67);
+  fitLabel(ctx, name, b.x + b.w / 2, b.y + 80, 20, INK, { maxWidth: b.w - 14, weight: 900, font: DISPLAY_FONT });
+  BARS.forEach(({ key, color, top }, j) => {
+    const y = b.y + 94 + j * 10;
+    ctx.save();
+    ctx.translate(b.x + 18, y);
+    ctx.scale(0.6, 0.6);
+    statIcon(ctx, j, 0, 0, color);
+    ctx.restore();
+    const w = b.w - 42;
+    roundRect(ctx, b.x + 28, y - 3, w, 6, 3);
+    ctx.fillStyle = 'rgba(60,30,90,0.16)';
+    ctx.fill();
+    roundRect(ctx, b.x + 28, y - 3, w * (v.stats[key] / top), 6, 3);
+    ctx.fillStyle = color;
+    ctx.fill();
   });
   selectFrame(ctx, b, on);
 }
@@ -237,7 +303,10 @@ function outline(g, track, box) {
 const DIORAMA = {
   trees: { sky: '#8fd0ff', ground: '#62bd4c', road: '#5d5a74' },
   palms: { sky: '#9fe4ff', ground: '#2aa6e0', road: '#e2bd7c' },
-  lamps: { sky: '#1c2260', ground: '#24565a', road: '#6a67a0' },
+  lamps: { sky: '#1c2260', ground: '#24565a', road: '#6a67a0', tree: '#3a7a80', night: true },
+  snow: { sky: '#a8d8ff', ground: '#eef6ff', road: '#8fb6da', tree: '#3f8f86' },
+  candy: { sky: '#ffc4ea', ground: '#ff9fd0', road: '#8a5138', tree: '#ff4fa3' },
+  stars: { sky: '#120a3a', ground: '#1c1150', road: 'rainbow', tree: '#ffd23f', night: true },
 };
 
 function paintTrackArt(g, def, w, h) {
@@ -260,9 +329,12 @@ function paintTrackArt(g, def, w, h) {
   g.strokeStyle = hex(def.look.curbA);
   g.stroke();
   g.lineWidth = 7;
-  g.strokeStyle = look.road;
+  if (look.road === 'rainbow') {
+    g.strokeStyle = g.createLinearGradient(0, 0, w, h);
+    ['#ff4d6d', '#ffa53d', '#ffe14a', '#5ad17a', '#3fa7ff', '#a66bff'].forEach((c, i) => g.strokeStyle.addColorStop(i / 5, c));
+  } else g.strokeStyle = look.road;
   g.stroke();
-  if (def.scenery === 'lamps') {
+  if (look.night) {
     disc(g, w - 18, 14, 8, '#fdf3cf');
     disc(g, w - 14, 11, 7, look.sky);
     for (let i = 0; i < 14; i += 1) disc(g, pseudo(i) * (w - 34), pseudo(i + 9) * 16, 1, '#ffffff');
@@ -273,19 +345,18 @@ function paintTrackArt(g, def, w, h) {
     g.fillStyle = '#7a4a2a';
     g.fillRect(x - 1.5, y - 3, 3, 10);
     if (def.scenery === 'palms') for (let i = 0; i < 5; i += 1) polygon(g, [[x, y - 5], [x + Math.cos((i / 5) * TAU) * 12, y - 5 + Math.sin((i / 5) * TAU) * 7], [x + Math.cos((i / 5) * TAU + 0.6) * 7, y - 5 + Math.sin((i / 5) * TAU + 0.6) * 4]], '#1f8a3c');
-    else disc(g, x, y - 6, 8, def.scenery === 'lamps' ? '#3a7a80' : '#2f8a3a');
+    else disc(g, x, y - 6, 8, look.tree ?? '#2f8a3a');
   }
   g.restore();
 }
 
-function trackCard(ctx, b, def, { on, name, label }) {
+function trackCard(ctx, b, def, { on, name }) {
   baker.draw(ctx, `tcard:${def.id}`, b.x, b.y, b.w, b.h, (g) => {
     drawPanel(g, 0, 0, b.w, b.h, { top: '#ffffff', bottom: '#eadcff' });
-    g.translate(8, 8);
-    paintTrackArt(g, def, 138, b.h - 16);
+    g.translate(6, 6);
+    paintTrackArt(g, def, b.w - 12, b.h - 32);
   }, 22);
-  fitLabel(ctx, name, b.x + 209, b.y + 40, 26, INK, { maxWidth: 108, weight: 900, font: DISPLAY_FONT });
-  fitLabel(ctx, label, b.x + 209, b.y + 66, 15, SOFT, { maxWidth: 108 });
+  fitLabel(ctx, name, b.x + b.w / 2, b.y + b.h - 14, 19, INK, { maxWidth: b.w - 14, weight: 900, font: DISPLAY_FONT });
   selectFrame(ctx, b, on);
 }
 
@@ -296,7 +367,7 @@ export function drawSelect(ctx, s, { boxes, strings, lg, looks, time, reduced, p
   racers.list().forEach((r, i) => racerCard(ctx, boxes.racers[i], r, { on: r.id === s.racerId, time, reduced, look: looks[r.characterId], name: r.name[lg], label: strings.racer }));
   const driver = racers.get(s.racerId);
   vehicles.list().forEach((v, i) => vehicleCard(ctx, boxes.vehicles[i], v, { on: v.id === s.vehicleId, name: v.name[lg], art: portrait(v.model.shape, v.model.body, driver.palette.main) }));
-  TRACKS.forEach((t, i) => trackCard(ctx, boxes.tracks[i], t, { on: t.id === s.trackId, name: t.name[lg], label: strings.track }));
+  TRACKS.forEach((t, i) => trackCard(ctx, boxes.tracks[i], t, { on: t.id === s.trackId, name: t.name[lg] }));
   drawHint(ctx, strings.pickHint, W / 2, 429, { size: 16 });
   const m = boxes.mode;
   drawButton(ctx, m.x, m.y, m.w, m.h, `${strings.mode}: ${strings.modes[s.mode]}`, { color: '#5b3fc4', size: 23 });
@@ -391,7 +462,7 @@ function drawBoost(ctx, strings, me, floor, x, time, reduced) {
   }
 }
 
-function drawItemSlot(ctx, strings, item, b) {
+function drawItemSlot(ctx, strings, { item, uses }, usable, b) {
   const round = b.w <= 90;
   roundRect(ctx, b.x, b.y, b.w, b.h, 22);
   ctx.fillStyle = item ? 'rgba(255,255,255,0.94)' : 'rgba(28,12,54,0.55)';
@@ -400,7 +471,16 @@ function drawItemSlot(ctx, strings, item, b) {
   ctx.strokeStyle = item ? GOLD : 'rgba(255,255,255,0.55)';
   ctx.stroke();
   const cx = b.x + b.w / 2;
-  if (item) itemIcon(ctx, item, cx, b.y + b.h * 0.4, b.w * 0.58);
+  if (item) {
+    ctx.save();
+    ctx.globalAlpha *= usable ? 1 : 0.35; // nobody ahead to throw it at yet
+    itemIcon(ctx, item, cx, b.y + b.h * 0.4, b.w * 0.58);
+    ctx.restore();
+    if (uses > 1) {
+      disc(ctx, b.x + b.w - 10, b.y + 10, 15, '#d11a80', '#ffffff', 3);
+      fitLabel(ctx, `×${uses}`, b.x + b.w - 10, b.y + 11, 17, '#ffffff', { weight: 900 });
+    }
+  }
   else fitLabel(ctx, '?', cx, b.y + b.h * 0.4, b.w * 0.45, 'rgba(255,255,255,0.75)', { weight: 900, font: DISPLAY_FONT });
   fitLabel(ctx, item ? strings.items[item] : strings.noItem, cx, b.y + b.h * 0.82, round ? 13 : 15, item ? INK : '#ffffff', { maxWidth: b.w - 10, weight: 800 });
 }
@@ -461,10 +541,64 @@ function drawCountdown(ctx, strings, race) {
   }
 }
 
-// view: { strings, touch, layout, floor, best, time, reduced }
-export function drawHud(ctx, s, { strings, touch, layout, floor, best, time, reduced }) {
+// Paint on the screen: blots that slide down and fade. The middle, where the road is, gets the small ones.
+const BLOTS = [[180, 150, 92], [770, 170, 100], [330, 330, 74], [640, 350, 78], [480, 130, 66], [90, 400, 80], [880, 390, 84], [500, 270, 34]];
+const BLOT_COLORS = ['#a24bff', '#ff4fa8', '#37c8ff'];
+function drawPaint(ctx, left) {
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, left / 1.5) * 0.9;
+  BLOTS.forEach(([x, y, r], i) => {
+    const color = BLOT_COLORS[i % 3];
+    const slide = (5 - left) * (6 + (i % 3) * 5);
+    ctx.beginPath();
+    for (let k = 0; k <= 48; k += 1) {
+      const a = (k / 48) * TAU;
+      const q = r * (1 + Math.sin(a * 7 + i) * 0.13 + Math.sin(a * 4 + i * 2) * 0.1);
+      ctx.lineTo(x + Math.cos(a) * q, y + slide + Math.sin(a) * q);
+    }
+    ctx.fillStyle = color;
+    ctx.fill();
+    for (const dx of [-0.4, 0.15, 0.5]) { // drips
+      roundRect(ctx, x + dx * r - 6, y + slide, 12, r + slide * (1.2 + dx), 6);
+      ctx.fill();
+    }
+    disc(ctx, x - r * 0.35, y + slide - r * 0.4, r * 0.14, 'rgba(255,255,255,0.55)');
+  });
+  ctx.restore();
+}
+
+// The effects on the player's kart, each with a ring that empties as its time runs out.
+const EFFECTS = [['star', 'star', 6], ['bubble', 'bubble', 12], ['shrink', 'bolt', 4], ['paint', 'paint', 5]];
+function drawEffects(ctx, me) {
+  EFFECTS.filter(([key]) => me[key] > 0).forEach(([key, icon, full], i) => {
+    const x = 344 + i * 54;
+    disc(ctx, x, 40, 22, 'rgba(28,12,54,0.74)', 'rgba(255,255,255,0.3)', 4);
+    ctx.beginPath();
+    ctx.arc(x, 40, 22, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, me[key] / full));
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = key === 'star' || key === 'bubble' ? '#7be06a' : '#ff7a9a';
+    ctx.stroke();
+    itemIcon(ctx, icon, x, 40, 28);
+  });
+}
+
+function drawDanger(ctx, strings, time, reduced) {
+  const y = 96 + (reduced ? 0 : Math.sin(time * 8) * 3);
+  roundRect(ctx, W / 2 - 110, y, 220, 48, 24);
+  ctx.fillStyle = '#c5167a';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  itemIcon(ctx, 'winged', W / 2 - 78, y + 23, 36);
+  fitLabel(ctx, strings.danger, W / 2 + 22, y + 25, 24, '#ffffff', { maxWidth: 150, weight: 900 });
+}
+
+// view: { strings, touch, layout, floor, best, usable, time, reduced }
+export function drawHud(ctx, s, { strings, touch, layout, floor, best, usable, time, reduced }) {
   const r = s.race;
   const me = r.karts[0];
+  if (me.paint > 0) drawPaint(ctx, me.paint);
   baker.draw(ctx, 'lapPanel', 20, 14, 296, 76, (g) => glass(g, 0, 0, 296, 76));
   fitLabel(ctx, strings.lap, 36, 33, 15, '#ffc4e6', { align: 'left', maxWidth: 110 });
   drawTitle(ctx, `${Math.min(me.lap + 1, LAPS)}/${LAPS}`, 36, 64, 36, { align: 'left', rim: '#2b1055' });
@@ -478,13 +612,15 @@ export function drawHud(ctx, s, { strings, touch, layout, floor, best, time, red
   drawMinimap(ctx, s);
   if (r.karts.length > 1) drawPosition(ctx, strings, me.place, r.karts.length, floor);
   drawBoost(ctx, strings, me, floor, r.karts.length > 1 ? 144 : 24, time, reduced);
-  if (r.boxes.length) drawItemSlot(ctx, strings, me.item, touch ? layout.item : { x: W - 130, y: floor - 118, w: 106, h: 106 });
+  if (r.boxes.length) drawItemSlot(ctx, strings, me, usable, touch ? layout.item : { x: W - 130, y: floor - 118, w: 106, h: 106 });
   if (touch && s.status === 'racing') {
     drawTouchButton(ctx, layout.drift, strings.touchDrift, 'drift');
     drawTouchButton(ctx, layout.brake, strings.touchBrake, 'brake');
     // steering chevrons at the edges show where to press
     for (const [x, d] of [[34, -1], [W - 34, 1]]) polygon(ctx, [[x + d * 18, 300], [x - d * 12, 270], [x - d * 12, 330]], 'rgba(255,255,255,0.45)');
   }
+  drawEffects(ctx, me);
+  if (r.shells.some((sh) => sh.kind === 'winged' && sh.target === 'player')) drawDanger(ctx, strings, time, reduced);
   drawCountdown(ctx, strings, r);
 }
 

@@ -95,16 +95,21 @@ Spanish page and an English page under `en/`.
 ### Dream Karts (`src/game/kart-racer/`)
 
 A three-lap kart race against three rivals (or a solo time trial) driven by the three pets Barbie, Lula and Milo, and
-three vehicle types. Two small factories keep what is chosen apart from how it is built:
+six vehicle types, on six tracks (Meadow, Beach, Night, Snow, Candy, Rainbow). Two small factories keep what is chosen apart from how it is built:
 
-- `vehicles.js`: `createVehicleFactory()` registers vehicles made with `vehicleBuilder(id)` (kart, bike, float, each
-  with `topSpeed`, `accel`, `grip` and `weight`); `create(id)` returns a fresh instance, so a boost never edits the type.
+- `vehicles.js`: `createVehicleFactory()` registers vehicles made with `vehicleBuilder(id)` (kart, bike, float, buggy, unicorn, rocket, each
+  with `topSpeed`, `accel`, `grip`, `weight` and an optional `offroad`); `create(id)` returns a fresh instance, so a boost never edits the type.
 - `racers.js`: `createRacerFactory({ vehicles })` registers racers made with `racerBuilder(id)` (the shared pets Barbie, Lula and Milo, each with a `characterId`);
   `create(racerId, vehicleId)` pairs a racer with a vehicle from the vehicle factory. It mirrors, and deliberately does
   not extend, the shared canvas-2D character factory above.
 - `logic.js` holds the pure rules (track, physics, laps, rival AI, items, time trial; seeded, no DOM). `world.js` builds
   the three.js scene from that state and `main.js` adds the select screen, HUD and input. The rivals are the two pets
-  you did not pick, spread over the three vehicle types (one pet appears twice).
+  you did not pick, each in a different vehicle taken from the seed (one pet appears twice).
+- Items: `ODDS` in `logic.js` lists the nine powers with their odds for the leader and for the last kart; `useItem` applies
+  them, `canUse` holds back paint and the winged shell while nobody is ahead, and `FIRE` in `aiInput` says when a rival uses each.
+  To add one, give it odds, an effect, a rival rule, an icon in `hud.js`, a sound in `audio.js` and a name in `strings.js`.
+- `tracks.js`: a track is data (control points, width, look, scenery kind) plus optional boost `pads`, `grip` and drift
+  `charge`; its colours and light are in `THEMES` in `world.js` and its plants and buildings in `scenery.js`.
 - `drivers.js`: `driverCanvas(doc, characterId, look, size)` draws a pet with the shared canvas renderer and `driverKey`
   keys the cached texture; `world.js` shows it as a sprite on each vehicle.
 

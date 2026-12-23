@@ -10,18 +10,41 @@ export const MODES = ['race', 'trial'];
 export const MAX_DT = 0.05;
 const BOX_RESPAWN = 6;
 const SPIN_TIME = 1.1;
-const ITEMS = ['turbo', 'shell', 'banana'];
+// Item odds in percent for the leader and for the last kart; the places between get a blend. Each column adds up to 100.
+const ODDS = {
+  turbo: [24, 10],
+  shell: [8, 24],
+  banana: [40, 2],
+  bubble: [28, 6],
+  paint: [0, 10],
+  triple: [0, 16],
+  star: [0, 14],
+  bolt: [0, 10],
+  winged: [0, 8],
+};
+export const ITEMS = Object.keys(ODDS);
+const TRIPLE_USES = 3;
+const STAR_TIME = 6;
+const BUBBLE_TIME = 12;
+const SHRINK_TIME = 4;
+const PAINT_TIME = 5;
+const PAD_BOOST = 0.9;
+const PAD_RADIUS = 3;
+const WINGED_SPEED = 85;
+const WINGED_DIVE = 45; // progress units from its target at which a winged shell leaves the road line and dives
+const WINGED_BLAST = 6; // karts this close to the kart it hits spin too
+const OFFROAD = 0.5;
 const HOLD_BEFORE_USE = 0.8; // seconds a rival keeps an item before it may use it
 const SHELL_RANGE = 120; // a rival fires a shell when a kart is this far ahead (progress units) or closer
-const BANANA_RANGE = 40; // and drops a banana when a kart is this close behind
+const BANANA_RANGE = 40; // and drops a banana, or raises a bubble, when a kart is this close behind
 const AVOID_RANGE = 14; // a rival looks this far ahead for an armed banana
 const AVOID_SHIFT = 6; // lateral distance from the banana to aim for
 const AVOID_LOOK = 8; // look-ahead distance while dodging
 const TURBO_HEADING = 0.15; // heading error under which a rival is "on a straight"
 const RUBBER_SPAN = 600;
 const RUBBER_MAX = 0.04;
-const RIVAL_VEHICLES = ['kart', 'bike', 'float'];
-const RIVAL_SKILL = [0.93, 0.8, 1]; // kart, bike, float: effective top speeds end up within ~7% of each other
+// Share of its top speed a rival uses with each vehicle: effective top speeds end up within ~7% of each other.
+const RIVAL_SKILL = { kart: 0.93, bike: 0.8, float: 1, buggy: 0.95, unicorn: 0.86, rocket: 0.76 };
 const DRIFT_START = 0.6; // fraction of top speed needed to start a drift
 const DRIFT_END = 0.4; // below this fraction the drift ends
 const DRIFT_TURN = 1.35;
@@ -61,12 +84,10 @@ function random(state) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-// ---- Item odds by place: the leader gets banana/turbo, the last kart shell/turbo, in between a blend ----
+// ---- Item odds by place: the leader gets defence, the last kart the strong items ----
 export function itemWeights(place, total) {
   const t = total > 1 ? clamp((place - 1) / (total - 1), 0, 1) : 0;
-  const shell = 10 + 40 * t;
-  const banana = 50 - 40 * t;
-  return { turbo: 100 - shell - banana, shell, banana };
+  return Object.fromEntries(ITEMS.map((item) => [item, ODDS[item][0] + (ODDS[item][1] - ODDS[item][0]) * t]));
 }
 
 // Mild rubber band: a rival far behind the player gains up to 4% speed, far ahead loses up to 4%.
@@ -106,18 +127,24 @@ function makeKart(track, id, racerId, vehicleId, slot, extra = {}) {
     id, racerId, characterId: racer.characterId, name: racer.name, palette: racer.palette, vehicle: racer.vehicle,
     x: p.x + p.nx * lat, z: p.z + p.nz * lat, heading: Math.atan2(p.tx, p.tz),
     speed: 0, lap: 0, index, s: p.s, progress: p.s, place: 1,
-    boost: 0, drift: 0, driftCharge: 0, spin: 0, invuln: 0, item: null, itemHold: 0, offTrack: false,
+    boost: 0, drift: 0, driftCharge: 0, spin: 0, invuln: 0, item: null, uses: 0, itemHold: 0, offTrack: false,
+    star: 0, bubble: 0, shrink: 0, paint: 0, // seconds left of each effect
     finished: false, finishTime: null, skill: 1, lane: 0, ...extra,
   };
 }
 
-export function startRace(state) {
+export function startRace(from) {
+  const state = { ...from };
   const trial = state.mode === 'trial';
   const track = trackById(state.trackId).track;
   const karts = [makeKart(track, 'player', state.racerId, state.vehicleId, trial ? 0 : 2, { player: true })];
   if (!trial) {
-    const others = racers.list().filter((r) => r.id !== state.racerId); // the two pets the player did not pick: a, b, a over kart, bike, float
-    [0, 1, 3].forEach((slot, i) => karts.push(makeKart(track, `rival${i + 1}`, others[i % others.length].id, RIVAL_VEHICLES[i], slot, { skill: RIVAL_SKILL[i], lane: (i - 1) * 3 })));
+    const others = racers.list().filter((r) => r.id !== state.racerId); // the two pets the player did not pick: a, b, a
+    const garage = vehicles.list().map((v) => v.id); // each rival drives a different vehicle
+    [0, 1, 3].forEach((slot, i) => {
+      const [vehicleId] = garage.splice(Math.floor(random(state) * garage.length), 1);
+      karts.push(makeKart(track, `rival${i + 1}`, others[i % others.length].id, vehicleId, slot, { skill: RIVAL_SKILL[vehicleId], lane: (i - 1) * 3 }));
+    });
   }
   const boxes = [];
   if (!trial) for (const frac of [0.12, 0.35, 0.58, 0.8]) for (const lat of [-5, 0, 5]) {
@@ -143,7 +170,7 @@ export function aiInput(state, kart) {
   const fz = Math.cos(kart.heading);
   const limit = track.width / 2 - 2;
   let lane = kart.lane;
-  const banana = state.race.obstacles
+  const banana = kart.star <= 0 && state.race.obstacles
     .filter((o) => o.armed <= 0 && (o.x - kart.x) * fx + (o.z - kart.z) * fz > 0 && (o.x - kart.x) * fx + (o.z - kart.z) * fz <= AVOID_RANGE && Math.abs((o.x - kart.x) * fz - (o.z - kart.z) * fx) < 4)
     .sort((a, b) => Math.hypot(a.x - kart.x, a.z - kart.z) - Math.hypot(b.x - kart.x, b.z - kart.z))[0];
   if (banana) {
@@ -158,18 +185,36 @@ export function aiInput(state, kart) {
   const ahead = (max) => others.some((o) => o.progress > kart.progress && o.progress - kart.progress <= max);
   const behind = (max) => others.some((o) => o.progress < kart.progress && kart.progress - o.progress <= max);
   const ready = kart.itemHold >= HOLD_BEFORE_USE;
-  const fire = kart.item === 'shell' ? ahead(SHELL_RANGE)
-    : kart.item === 'banana' ? behind(BANANA_RANGE)
-      : kart.item === 'turbo' ? kart.boost <= 0 && Math.abs(diff) < TURBO_HEADING : false;
+  const onStraight = () => kart.boost <= 0 && Math.abs(diff) < TURBO_HEADING;
+  const FIRE = {
+    shell: () => ahead(SHELL_RANGE),
+    banana: () => behind(BANANA_RANGE),
+    bubble: () => behind(BANANA_RANGE),
+    turbo: onStraight,
+    triple: onStraight,
+    star: () => true,
+    bolt: () => ahead(Infinity),
+    paint: () => ahead(Infinity),
+    winged: () => ahead(Infinity),
+  };
+  const fire = FIRE[kart.item]?.() ?? false;
+  const sway = kart.paint > 0 ? Math.sin(state.race.time * 5 + kart.lane) * 0.35 : 0; // paint in the eyes
   return {
-    steer: clamp(-diff * 2.2, -1, 1),
+    steer: clamp(-diff * 2.2 + sway, -1, 1),
     throttle: Math.abs(diff) > 1 && kart.speed > 14 ? 0.3 : 1,
     item: ready && fire,
   };
 }
 
+// Something hits a kart. True when the thing is used up: a star or a bubble takes the hit, otherwise the kart spins.
 function spinOut(k) {
+  if (k.star > 0) return true;
   if (k.invuln > 0 || k.finished) return false;
+  if (k.bubble > 0) {
+    k.bubble = 0;
+    k.invuln = 0.8;
+    return true;
+  }
   k.spin = SPIN_TIME;
   k.invuln = SPIN_TIME + 1.2;
   k.boost = 0;
@@ -179,7 +224,7 @@ function spinOut(k) {
 }
 
 // Drift: hold drift while steering fast to bank charge; releasing it pays out a mini-turbo.
-function updateDrift(k, c, dt) {
+function updateDrift(k, c, dt, charge = 1) {
   const top = k.vehicle.stats.topSpeed;
   const ok = k.spin <= 0 && !k.offTrack && !k.finished;
   if (k.drift !== 0 && (!c.drift || !ok || k.speed < top * DRIFT_END)) {
@@ -189,7 +234,7 @@ function updateDrift(k, c, dt) {
   } else if (k.drift === 0 && c.drift && ok && c.steer && k.speed >= top * DRIFT_START) {
     k.drift = Math.sign(c.steer);
   }
-  if (k.drift !== 0) k.driftCharge += dt;
+  if (k.drift !== 0) k.driftCharge += dt * charge;
 }
 
 function driveKart(k, c, dt, TRACK, skill = k.skill) {
@@ -200,8 +245,10 @@ function driveKart(k, c, dt, TRACK, skill = k.skill) {
   k.invuln = Math.max(0, k.invuln - dt);
   k.itemHold = k.item ? k.itemHold + dt : 0;
   k.offTrack = Math.abs(project(k.x, k.z, TRACK).lateral) > TRACK.width / 2;
-  updateDrift(k, c, dt);
-  const cap = v.topSpeed * skill * (k.boost > 0 ? 1.5 : 1) * (k.offTrack ? 0.5 : 1);
+  for (const effect of ['star', 'bubble', 'shrink', 'paint']) k[effect] = Math.max(0, k[effect] - dt);
+  if (TRACK.pads.some((p) => Math.hypot(k.x - p.x, k.z - p.z) < PAD_RADIUS) && k.spin <= 0) k.boost = Math.max(k.boost, PAD_BOOST);
+  updateDrift(k, c, dt, TRACK.charge);
+  const cap = v.topSpeed * skill * (k.boost > 0 ? 1.5 : k.star > 0 ? 1.3 : 1) * (k.offTrack && k.star <= 0 ? v.offroad ?? OFFROAD : 1) * (k.shrink > 0 ? 0.7 : 1);
   if (k.spin > 0) {
     k.speed *= Math.max(0, 1 - 3 * dt);
     k.heading += 9 * dt;
@@ -212,7 +259,7 @@ function driveKart(k, c, dt, TRACK, skill = k.skill) {
     if (c.brake) k.speed -= v.accel * 2 * dt;
     k.speed = Math.max(-8, k.speed);
     const steer = k.drift ? k.drift * (0.6 + 0.4 * clamp(clamp(c.steer ?? 0, -1, 1) * k.drift, 0, 1)) * DRIFT_TURN : clamp(c.steer ?? 0, -1, 1);
-    k.heading -= steer * (1.1 + v.grip * 0.14) * clamp(k.speed / 10, -1, 1) * dt; // steer +1 = right
+    k.heading -= steer * (1.1 + v.grip * 0.14) * TRACK.grip * clamp(k.speed / 10, -1, 1) * dt; // steer +1 = right
   }
   if (k.speed > cap) k.speed = Math.max(cap, k.speed - 50 * dt);
   k.x += Math.sin(k.heading) * k.speed * dt;
@@ -234,24 +281,63 @@ function driveKart(k, c, dt, TRACK, skill = k.skill) {
   k.progress = k.lap * TRACK.length + pr.s;
 }
 
+// Paint and the winged shell need a kart ahead; the leader keeps them until there is one.
+export const canUse = (race, k) => Boolean(k.item) && (!['paint', 'winged'].includes(k.item) || race.karts.some((o) => o !== k && !o.finished && o.progress > k.progress));
+
 function useItem(s, k) {
   const item = k.item;
-  k.item = null;
-  if (item === 'turbo') k.boost = 1.6;
+  k.uses -= 1;
+  k.itemHold = 0;
+  if (k.uses <= 0) k.item = null;
+  const rivals = s.race.karts.filter((o) => o !== k && !o.finished);
+  if (item === 'turbo' || item === 'triple') k.boost = 1.6;
+  else if (item === 'star') { k.star = STAR_TIME; k.spin = 0; k.shrink = 0; }
+  else if (item === 'bubble') k.bubble = BUBBLE_TIME;
+  else if (item === 'paint') { for (const o of rivals) if (o.progress > k.progress && o.star <= 0) o.paint = PAINT_TIME; }
+  else if (item === 'bolt') {
+    for (const o of rivals) {
+      if (o.star > 0) continue;
+      if (o.bubble > 0) { o.bubble = 0; continue; }
+      o.shrink = SHRINK_TIME;
+      o.boost = 0;
+    }
+  } else if (item === 'winged') {
+    const leader = rivals.reduce((a, b) => (b.progress > a.progress ? b : a));
+    s.race.shells.push({ kind: 'winged', x: k.x, z: k.z, heading: k.heading, owner: k.id, target: leader.id, ttl: 20, grace: 0.5 });
+  }
   else if (item === 'banana') s.race.obstacles.push({ x: k.x - Math.sin(k.heading) * 3.5, z: k.z - Math.cos(k.heading) * 3.5, owner: k.id, armed: 0.5 });
   else if (item === 'shell') {
     const ahead = s.race.karts.filter((o) => o !== k && o.progress > k.progress).sort((a, b) => a.progress - b.progress)[0];
-    s.race.shells.push({ x: k.x, z: k.z, heading: k.heading, owner: k.id, target: ahead?.id ?? null, ttl: 6, grace: 0.5 });
+    s.race.shells.push({ kind: 'shell', x: k.x, z: k.z, heading: k.heading, owner: k.id, target: ahead?.id ?? null, ttl: 6, grace: 0.5 });
   }
 }
 
-function updateWorld(s, dt) {
+// A winged shell flies along the road over everybody, dives at its target and spins whoever is next to it.
+// Returns false once it is used up.
+function flyWinged(s, sh, dt, track) {
+  const { karts } = s.race;
+  const target = karts.find((k) => k.id === sh.target);
+  if (!target || target.finished) return false;
+  const here = project(sh.x, sh.z, track);
+  const gap = (((target.s - here.s) % track.length) + track.length) % track.length;
+  const aim = gap < WINGED_DIVE || track.length - gap < WINGED_DIVE ? target : track.points[(here.index + Math.ceil(12 / (track.length / track.points.length))) % track.points.length];
+  sh.heading = Math.atan2(aim.x - sh.x, aim.z - sh.z);
+  const left = Math.hypot(aim.x - sh.x, aim.z - sh.z);
+  const go = Math.min(left, WINGED_SPEED * dt);
+  sh.x += Math.sin(sh.heading) * go;
+  sh.z += Math.cos(sh.heading) * go;
+  if (Math.hypot(target.x - sh.x, target.z - sh.z) >= 2.4) return true;
+  for (const k of karts) if (k === target || (k.id !== sh.owner && Math.hypot(k.x - target.x, k.z - target.z) < WINGED_BLAST)) spinOut(k);
+  return false;
+}
+
+function updateWorld(s, dt, track) {
   const { karts, boxes, shells, obstacles } = s.race;
   for (const box of boxes) {
     box.timer = Math.max(0, box.timer - dt);
     if (box.timer > 0) continue;
     const taker = karts.length > 1 && karts.find((k) => !k.item && !k.finished && Math.hypot(k.x - box.x, k.z - box.z) < 3);
-    if (taker) { taker.item = pickItem(s, taker.place); box.timer = BOX_RESPAWN; }
+    if (taker) { taker.item = pickItem(s, taker.place); taker.uses = taker.item === 'triple' ? TRIPLE_USES : 1; box.timer = BOX_RESPAWN; }
   }
   for (const o of obstacles) o.armed = Math.max(0, o.armed - dt);
   s.race.obstacles = obstacles.filter((o) => {
@@ -261,17 +347,20 @@ function updateWorld(s, dt) {
   for (const sh of shells) {
     sh.ttl -= dt;
     sh.grace = Math.max(0, sh.grace - dt);
+    if (sh.kind === 'winged') { if (!flyWinged(s, sh, dt, track)) sh.ttl = 0; continue; }
     const target = karts.find((k) => k.id === sh.target);
     if (target) sh.heading += clamp(wrap(Math.atan2(target.x - sh.x, target.z - sh.z) - sh.heading), -6 * dt, 6 * dt);
     sh.x += Math.sin(sh.heading) * 70 * dt;
     sh.z += Math.cos(sh.heading) * 70 * dt;
   }
-  s.race.shells = shells.filter((sh) => sh.ttl > 0 && !karts.some((k) => (k.id !== sh.owner || sh.grace <= 0) && Math.hypot(k.x - sh.x, k.z - sh.z) < 2.4 && (spinOut(k) || k.invuln > 0)));
+  s.race.shells = shells.filter((sh) => sh.ttl > 0 && (sh.kind === 'winged' || !karts.some((k) => (k.id !== sh.owner || sh.grace <= 0) && Math.hypot(k.x - sh.x, k.z - sh.z) < 2.4 && (spinOut(k) || k.invuln > 0))));
   for (let i = 0; i < karts.length; i += 1) for (let j = i + 1; j < karts.length; j += 1) { // bumps: the lighter kart is pushed more
     const a = karts[i];
     const b = karts[j];
     const d = Math.hypot(b.x - a.x, b.z - a.z);
     if (d >= 2.4 || d === 0) continue;
+    if (a.star > 0 && b.star <= 0) spinOut(b);
+    if (b.star > 0 && a.star <= 0) spinOut(a);
     const nx = (b.x - a.x) / d;
     const nz = (b.z - a.z) / d;
     const wa = a.vehicle.stats.weight;
@@ -302,9 +391,9 @@ export function step(state, input = {}, dt = 0) {
     if (k.finished) { k.speed *= Math.max(0, 1 - 2 * dt); k.x += Math.sin(k.heading) * k.speed * dt; k.z += Math.cos(k.heading) * k.speed * dt; continue; }
     const c = k.player ? input : aiInput(s, k);
     driveKart(k, c, dt, track, k.player ? k.skill : k.skill * rubberBand(r.karts[0].progress - k.progress));
-    if (c.item && k.item && k.spin <= 0) useItem(s, k);
+    if (c.item && k.spin <= 0 && canUse(r, k)) useItem(s, k);
   }
-  updateWorld(s, dt);
+  updateWorld(s, dt, track);
   for (const k of r.karts) {
     if (!k.finished && k.lap >= LAPS) { k.finished = true; k.finishTime = r.time; k.drift = 0; k.driftCharge = 0; r.finishCount += 1; k.place = r.finishCount; }
   }
@@ -320,12 +409,23 @@ export function step(state, input = {}, dt = 0) {
   return s;
 }
 
-// What the player just felt between two steps of the same race.
+// What the player just felt between two steps of the same race. `used` is the item the player spent, or null.
+const CALM = { miniTurbo: false, pickup: false, hit: false, boost: false, lap: false, used: null, blocked: false, shrunk: false, painted: false };
 export function feedbackEvents(before, after) {
   const a = before.race?.karts[0];
   const b = after.race?.karts[0];
-  if (!a || !b || before.status === 'select') return { pickup: false, hit: false, boost: false, lap: false, miniTurbo: false };
-  return { miniTurbo: a.driftCharge >= 1 && b.driftCharge === 0 && b.boost > a.boost, pickup: !a.item && Boolean(b.item), hit: a.spin <= 0 && b.spin > 0, boost: a.boost <= 0 && b.boost > 0, lap: b.lap > a.lap };
+  if (!a || !b || before.status === 'select') return { ...CALM };
+  return {
+    miniTurbo: a.driftCharge >= 1 && b.driftCharge === 0 && b.boost > a.boost,
+    pickup: !a.item && Boolean(b.item),
+    hit: a.spin <= 0 && b.spin > 0,
+    boost: a.boost <= 0 && b.boost > 0,
+    lap: b.lap > a.lap,
+    used: a.item && b.uses < a.uses ? a.item : null,
+    blocked: a.bubble > 0.1 && b.bubble === 0,
+    shrunk: a.shrink <= 0 && b.shrink > 0,
+    painted: a.paint <= 0 && b.paint > 0,
+  };
 }
 
 export const driftLevel = (kart) => (kart.driftCharge >= 2 ? 2 : kart.driftCharge >= 1 ? 1 : 0);

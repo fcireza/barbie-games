@@ -6,9 +6,9 @@ import { vehicles } from '../src/game/kart-racer/vehicles.js';
 
 const HEX = ['sky', 'fog', 'ground', 'road', 'curbA', 'curbB', 'sun', 'ambient'];
 
-test('there are exactly three tracks, in order, each with a name, look and scenery', () => {
-  assert.deepEqual(TRACKS.map((t) => t.id), ['meadow', 'beach', 'night']);
-  assert.deepEqual(TRACKS.map((t) => t.scenery), ['trees', 'palms', 'lamps']);
+test('there are exactly six tracks, in order, each with a name, look and scenery', () => {
+  assert.deepEqual(TRACKS.map((t) => t.id), ['meadow', 'beach', 'night', 'snow', 'candy', 'rainbow']);
+  assert.deepEqual(TRACKS.map((t) => t.scenery), ['trees', 'palms', 'lamps', 'snow', 'candy', 'stars']);
   for (const t of TRACKS) {
     assert.ok(t.name.es && t.name.en);
     for (const k of HEX) assert.ok(Number.isInteger(t.look[k]) && t.look[k] >= 0 && t.look[k] <= 0xffffff, `${t.id}.${k}`);
@@ -52,3 +52,11 @@ for (const def of TRACKS) {
     }
   });
 }
+
+test('boost pads lie on the road of the new tracks; the first three tracks keep none, so their best times still compare', () => {
+  assert.deepEqual(TRACKS.map((t) => t.track.pads.length), [0, 0, 0, 2, 3, 4]);
+  for (const { track } of TRACKS) for (const pad of track.pads) {
+    assert.ok(track.points.some((p) => Math.hypot(p.x - pad.x, p.z - pad.z) < track.width / 2 - 2));
+    assert.ok(Number.isFinite(pad.heading));
+  }
+});

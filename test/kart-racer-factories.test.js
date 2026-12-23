@@ -4,10 +4,10 @@ import { createVehicleFactory, vehicleBuilder, vehicles } from '../src/game/kart
 import { characters } from '../src/game/characters/index.js';
 import { createRacerFactory, racerBuilder, racers } from '../src/game/kart-racer/racers.js';
 
-test('the vehicle factory ships three vehicle types with distinct stats', () => {
-  assert.deepEqual(vehicles.list().map((v) => v.id), ['kart', 'bike', 'float']);
+test('the vehicle factory ships six vehicle types with distinct stats', () => {
+  assert.deepEqual(vehicles.list().map((v) => v.id), ['kart', 'bike', 'float', 'buggy', 'unicorn', 'rocket']);
   const tops = new Set(vehicles.list().map((v) => v.stats.topSpeed));
-  assert.equal(tops.size, 3);
+  assert.equal(tops.size, 6);
 });
 
 test('vehicles.create returns a fresh instance of the type, never a shared object', () => {

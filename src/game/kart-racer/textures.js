@@ -350,3 +350,52 @@ export const boxCanvas = (doc) => paint(doc, 128, 128, (g) => {
   g.fillStyle = '#ffffff';
   g.fillText('?', 64, 70);
 });
+
+// Fresh snow: soft blue dents and a few glints.
+export const snowCanvas = (doc, { base }) => paint(doc, 512, 512, (g, w, h) => {
+  g.fillStyle = css(base);
+  g.fillRect(0, 0, w, h);
+  const rand = seeded(29);
+  for (let i = 0; i < 120; i += 1) {
+    g.fillStyle = i % 2 ? 'rgba(170,205,240,0.16)' : 'rgba(255,255,255,0.4)';
+    g.beginPath();
+    g.ellipse(50 + rand() * (w - 100), 30 + rand() * (h - 60), 14 + rand() * 34, 5 + rand() * 12, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 160; i += 1) g.fillRect(rand() * w, rand() * h, 2, 2);
+});
+
+// Seven stripes across the road with a glitter of small stars.
+export const rainbowCanvas = (doc) => paint(doc, 512, 512, (g, w, h) => {
+  const colors = [0xff4d6d, 0xff9a3d, 0xffe14a, 0x4fd07a, 0x3fb8ff, 0x5a6bff, 0xb35aff];
+  const step = w / colors.length;
+  colors.forEach((c, i) => {
+    g.fillStyle = css(c);
+    g.fillRect(i * step, 0, step + 1, h);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(i * step, 0, 4, h);
+  });
+  const rand = seeded(17);
+  g.fillStyle = 'rgba(255,255,255,0.8)';
+  for (let i = 0; i < 90; i += 1) {
+    const [x, y, r] = [rand() * w, 6 + rand() * (h - 12), 2 + rand() * 5];
+    g.beginPath();
+    g.moveTo(x, y - r); g.lineTo(x + r * 0.3, y); g.lineTo(x, y + r); g.lineTo(x - r * 0.3, y);
+    g.fill();
+    g.fillRect(x - r, y - 1, r * 2, 2);
+  }
+});
+
+// A boost pad: bright arrows that point along +v.
+export const padCanvas = (doc) => paint(doc, 128, 128, (g, w, h) => {
+  g.fillStyle = '#ff7a1f';
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2; i += 1) {
+    const y = i * 64;
+    g.fillStyle = '#fff06a';
+    g.beginPath();
+    g.moveTo(8, y + 56); g.lineTo(64, y + 8); g.lineTo(120, y + 56); g.lineTo(120, y + 34); g.lineTo(64, y - 12); g.lineTo(8, y + 34);
+    g.fill();
+  }
+});

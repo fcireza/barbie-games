@@ -1,6 +1,6 @@
 // Kart Racer: input, HUD and select screen on the page's 2D canvas; the 3D view (three.js, rendered off screen
 // and copied onto it) lives in world.js, the 2D screens in hud.js and the rules in logic.js. Text comes from data-strings on #game.
-import { createGame, choose, startRace, step, isPaused, setPaused, feedbackEvents, MODES } from './logic.js';
+import { createGame, choose, startRace, step, canUse, isPaused, setPaused, feedbackEvents, MODES } from './logic.js';
 import { TRACKS } from './tracks.js';
 import { createAudio, soundsFor, readMuted, writeMuted } from './audio.js';
 import { racers } from './racers.js';
@@ -24,7 +24,7 @@ const HINT_KEYS = ['pickHint', 'resumeHint', 'againHint'];
 const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
-// Best times by mode and track ({race: {meadow, beach, night}, trial: {...}}, seconds); anything unreadable counts as
+// Best times by mode and track ({race: {meadow, beach, ...}, trial: {...}}, seconds); anything unreadable counts as
 // "no time yet". The old flat shape ({race, trial}) belonged to the only track then, the meadow.
 export function readBest(storage) {
   const ok = (v) => (Number.isFinite(v) && v > 0 ? v : null);
@@ -49,9 +49,13 @@ export function writeBest(storage, best) {
 }
 
 // Select screen hit boxes: three racer cards, the vehicle cards, the track cards, the mode toggle and the start button.
-const RACER_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 74, w: 270, h: 106 }));
-const VEHICLE_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 192, w: 270, h: 108 }));
-const TRACK_CARDS = [0, 1, 2].map((i) => ({ x: 60 + i * 285, y: 312, w: 270, h: 96 }));
+const row = (count, y, h, gap) => { // `count` cards across the 840 units between the margins
+  const w = (840 - gap * (count - 1)) / count;
+  return Array.from({ length: count }, (_, i) => ({ x: 60 + i * (w + gap), y, w, h }));
+};
+const RACER_CARDS = row(3, 70, 106, 15);
+const VEHICLE_CARDS = row(vehicles.list().length, 186, 124, 9);
+const TRACK_CARDS = row(TRACKS.length, 320, 92, 9);
 const MODE_BTN = { x: 60, y: 450, w: 330, h: 52 };
 const START_BTN = { x: 570, y: 444, w: 330, h: 64 };
 const MUTE_BTN = { x: W - 190, y: 16, w: 44, h: 44 }; // left of the page pause/fullscreen buttons, clear of the title
@@ -224,7 +228,7 @@ async function start() {
     itemPressed = false;
     if (state !== before && state.race) {
       const fx = feedbackEvents(before, state);
-      if (fx.hit && !reduced()) trauma = addTrauma(trauma, 0.5);
+      if ((fx.hit || fx.shrunk) && !reduced()) trauma = addTrauma(trauma, 0.5);
       for (const name of soundsFor(fx)) audio.play(name);
     }
     if (state.race) {
@@ -265,6 +269,7 @@ async function start() {
       boxes: BOXES, strings: shownStrings(strings, input, HINT_KEYS), lg, looks, time: clock, reduced: still,
       portrait: world.portrait, touch: input.touch(), layout: LAYOUT, bestAtStart,
       floor: H - page.reserveBottom,
+      usable: Boolean(state.race) && canUse(state.race, state.race.karts[0]),
       best: state.race ? state.best[state.mode][state.race.trackId] : null,
     });
     drawMute(ctx, MUTE_BTN, muted);

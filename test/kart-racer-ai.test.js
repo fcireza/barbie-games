@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, choose, startRace, step, aiInput, itemWeights, rubberBand } from '../src/game/kart-racer/logic.js';
+import { createGame, choose, startRace, step, aiInput, itemWeights, rubberBand, ITEMS } from '../src/game/kart-racer/logic.js';
 import { TRACKS, trackById } from '../src/game/kart-racer/tracks.js';
 
 const start = (patch = {}, seed = 7) => startRace(choose(createGame({ seed }), patch));
@@ -14,18 +14,23 @@ const at = (track, s, lat = 0) => { // a point `s` along the lap, `lat` off the 
   return { x: p.x + p.nx * lat, z: p.z + p.nz * lat, heading: Math.atan2(p.tx, p.tz), index: track.points.indexOf(p), s: p.s };
 };
 
-test('itemWeights: sums to 100, leader gets banana/turbo, last gets shell/turbo, and the odds are monotone', () => {
+test('itemWeights: sums to 100, the leader gets defence, the last kart the strong items, and the odds are monotone', () => {
   for (const total of [2, 3, 4]) {
     let prev = null;
     for (let place = 1; place <= total; place += 1) {
       const w = itemWeights(place, total);
-      assert.ok(Math.abs(w.turbo + w.shell + w.banana - 100) < 1e-9);
-      assert.ok(w.turbo >= 0 && w.shell >= 0 && w.banana >= 0);
-      if (prev) { assert.ok(w.shell >= prev.shell); assert.ok(w.banana <= prev.banana); }
+      assert.deepEqual(Object.keys(w), ITEMS);
+      assert.ok(Math.abs(Object.values(w).reduce((a, b) => a + b, 0) - 100) < 1e-9);
+      assert.ok(Object.values(w).every((n) => n >= 0));
+      if (prev) {
+        for (const item of ['shell', 'paint', 'triple', 'star', 'bolt', 'winged']) assert.ok(w[item] >= prev[item], item);
+        for (const item of ['banana', 'bubble', 'turbo']) assert.ok(w[item] <= prev[item], item);
+      }
       prev = w;
     }
-    assert.deepEqual(itemWeights(1, total), { turbo: 40, shell: 10, banana: 50 });
-    assert.deepEqual(itemWeights(total, total), { turbo: 40, shell: 50, banana: 10 });
+    const leader = itemWeights(1, total);
+    for (const item of ['paint', 'triple', 'star', 'bolt', 'winged']) assert.equal(leader[item], 0, item);
+    assert.ok(Object.values(itemWeights(total, total)).every((n) => n > 0));
   }
 });
 
@@ -37,7 +42,7 @@ test('over many seeded pickups the last place gets more shells than the leader, 
       const box = s.race.boxes[0];
       Object.assign(s.race.karts[0], { x: box.x, z: box.z, item: null, place });
       const after = step(s, {}, 0.05);
-      assert.ok(['turbo', 'shell', 'banana'].includes(after.race.karts[0].item));
+      assert.ok(ITEMS.includes(after.race.karts[0].item));
       if (after.race.karts[0].item === 'shell') n += 1;
     }
     return n;
