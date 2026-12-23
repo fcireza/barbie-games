@@ -1,5 +1,6 @@
 // Rainbow Beat rules: pure, no DOM and no audio. Songs are deterministic note charts
 // (time in seconds, lane 0-3, MIDI pitch) composed for this game; main.js plays them.
+import { MUTED_KEY } from '../sound.js';
 
 export const LANES = 4;
 export const PERFECT_WINDOW = 0.05; // seconds either side of the note
@@ -8,6 +9,8 @@ export const PASS_RATIO = 0.7;
 export const POINTS = { perfect: 100, good: 50 };
 export const MAX_MULTIPLIER = 4;
 const EPS = 1e-9;
+const CLEAN_EXTRAS = 0.1; // three stars: extras up to this share of the notes
+const TIDY_EXTRAS = 0.5; // two stars
 
 export const LANE_KEYS = {
   d: 0, f: 1, j: 2, k: 3,
@@ -71,22 +74,28 @@ export function createRun(song) {
   return {
     songId: song.id,
     notes: song.notes.map((n) => ({ ...n, result: null })),
-    score: 0, combo: 0, maxCombo: 0, perfect: 0, good: 0, miss: 0,
+    score: 0, combo: 0, maxCombo: 0, perfect: 0, good: 0, miss: 0, extra: 0,
   };
 }
 
 const multiplier = (combo) => Math.min(MAX_MULTIPLIER, 1 + Math.floor(combo / 10));
 
-// Returns { run, judgement }: judgement is 'perfect' | 'good' or null when nothing was hit.
+// Returns { run, judgement, extra }: judgement is 'perfect' | 'good' or null when nothing was hit. A press with no note in its
+// window is an extra: it breaks the combo but is no miss. Before the first note's window and once every note is resolved,
+// a press is only a press (the song has not started or is over), so the run is returned as it was.
 export function pressLane(run, lane, time) {
   const i = run.notes.findIndex((n) => n.result === null && n.lane === lane && Math.abs(time - n.time) <= GOOD_WINDOW + EPS);
-  if (i < 0) return { run, judgement: null };
+  if (i < 0) {
+    const playing = time >= run.notes[0].time - GOOD_WINDOW - EPS && run.notes.some((n) => n.result === null);
+    return playing ? { run: { ...run, combo: 0, extra: run.extra + 1 }, judgement: null, extra: true } : { run, judgement: null, extra: false };
+  }
   const judgement = judgeDelta(time - run.notes[i].time);
   const combo = run.combo + 1;
   const notes = run.notes.slice();
   notes[i] = { ...notes[i], result: judgement };
   return {
     judgement,
+    extra: false,
     run: {
       ...run,
       notes,
@@ -119,8 +128,9 @@ export function summary(run) {
   const hits = run.perfect + run.good;
   const ratio = hits / total;
   const passed = ratio >= PASS_RATIO - EPS;
-  const stars = !passed ? 0 : run.miss === 0 ? 3 : ratio >= 0.85 ? 2 : 1;
-  return { hits, total, ratio, passed, stars, score: run.score, maxCombo: run.maxCombo };
+  const extras = run.extra / total;
+  const stars = !passed ? 0 : run.miss === 0 && extras <= CLEAN_EXTRAS + EPS ? 3 : ratio >= 0.85 && extras <= TIDY_EXTRAS + EPS ? 2 : 1;
+  return { hits, total, ratio, passed, stars, score: run.score, maxCombo: run.maxCombo, extra: run.extra };
 }
 
 // Page pause button (S4): only a song in progress pauses; menus (dog, songs) and results have nothing to pause.
@@ -161,4 +171,31 @@ export const touchSize = (canvasW, clientW, min = 44) => (clientW > 0 ? (min * c
 export function laneAt(x, x0, laneW, lanes, slack = 0) {
   if (!(x >= x0 - slack && x <= x0 + lanes * laneW + slack)) return null;
   return Math.max(0, Math.min(lanes - 1, Math.floor((x - x0) / laneW)));
+}
+
+// --- Records and mute (pure: storage and the records object are injected) ----------
+export const recordFields = (songId) => ({ score: `${songId}-score`, stars: `${songId}-stars` });
+
+// Submits a finished song to records.js; a new record is a better score or a better star count than an earlier result.
+export function submitRecords(records, songId, { score, stars }) {
+  const f = recordFields(songId);
+  const a = records.submit(f.score, score);
+  const b = records.submit(f.stars, stars);
+  return { best: { score: a.best, stars: b.best }, isNew: a.isNew || b.isNew };
+}
+
+export const readMuted = (storage) => {
+  try {
+    return storage?.getItem(MUTED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+export function writeMuted(storage, muted) {
+  try {
+    storage?.setItem(MUTED_KEY, muted ? '1' : '0');
+  } catch {
+    // the choice lasts for this visit
+  }
 }

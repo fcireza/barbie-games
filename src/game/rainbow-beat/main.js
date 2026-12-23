@@ -4,7 +4,9 @@ import { mix, circle, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
-import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt } from './logic.js';
+import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt, submitRecords, recordFields, readMuted, writeMuted } from './logic.js';
+import { createRecords } from '../records.js';
+import { createEndGuard } from '../end-guard.js';
 import { bindPause } from '../pause.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
@@ -33,7 +35,7 @@ const JUDGE_LOOKS = {
 const FLOOR_Y = 505; // where the podium and speakers stand
 
 // Feedback state (game-feel): effects live here, never in the run, so the rules stay pure.
-const fx = { reduced: false, trauma: 0, parts: [], laneAt: [-9, -9, -9, -9], missAt: [-9, -9, -9, -9], milestone: null };
+const fx = { reduced: false, trauma: 0, parts: [], laneAt: [-9, -9, -9, -9], missAt: [-9, -9, -9, -9], extraAt: [-9, -9, -9, -9], milestone: null };
 let reserve = 0; // canvas units kept free at the top right: the page's pause and fullscreen buttons float over it
 const MAX_PARTS = 80;
 let clientW = W; // CSS width of the canvas, from the runtime: a 44 CSS px target is touchSize(W, clientW) units
@@ -69,7 +71,7 @@ function layoutButtons() {
 }
 
 export function createUi(dog = 0) {
-  return { screen: 'dog', dog, song: 0, run: null, time: 0, muted: false, hold: [-9, -9, -9, -9], popup: null, finishedAt: null, result: null };
+  return { screen: 'dog', dog, song: 0, run: null, time: 0, muted: false, hold: [-9, -9, -9, -9], popup: null, finishedAt: null, result: null, bests: {}, isNew: false };
 }
 
 const inside = (r, p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
@@ -168,10 +170,12 @@ function drawSongs(ctx, ui, strings, looks, time) {
     const y = card.y - (on ? 6 : 0);
     baker.draw(ctx, `sleeve:${i}:${on}`, card.x, y, card.w, card.h, (g) => paintSleeve(g, card.w, card.h, i, on), 24);
     const cx = card.x + card.w / 2;
-    text(ctx, strings.songNames[i], cx, y + 111, 25, 'center', '#ffffff', card.w - 24);
-    text(ctx, strings.songLevels[i], cx, y + 144, 21, 'center', p.neon, card.w - 24);
-    text(ctx, `${song.notes.length} ${strings.notes} · ${song.bpm} BPM`, cx, y + 176, 17, 'center', '#d9cdf5', card.w - 24);
-    for (let k = 0; k <= i; k++) heart(ctx, cx + (k - i / 2) * 34, y + 204, 12, '#ff5fa8');
+    text(ctx, strings.songNames[i], cx, y + 106, 25, 'center', '#ffffff', card.w - 24);
+    text(ctx, strings.songLevels[i], cx, y + 133, 21, 'center', p.neon, card.w - 24);
+    text(ctx, `${song.notes.length} ${strings.notes} · ${song.bpm} BPM`, cx, y + 159, 18, 'center', '#d9cdf5', card.w - 24);
+    const best = ui.bests[song.id];
+    text(ctx, best ? `${strings.best}: ${best.score}` : `${strings.best}: —`, cx, y + 185, 18, 'center', best ? '#ffd23f' : '#d9cdf5', card.w - 24);
+    for (let k = 0; k < 3; k++) heart(ctx, cx + (k - 1) * 34, y + 210, 11, best && k < best.stars ? '#ff5fa8' : 'rgba(255,255,255,0.22)'); // best stars
     if (on) { // a pointer as well as the gold frame
       ctx.beginPath();
       ctx.moveTo(cx - 13, y - 14);
@@ -232,6 +236,13 @@ function drawLanes(ctx, ui, strings, now, pulse) {
     const cx = x + LANE_W / 2;
     const hit = (now - fx.laneAt[l]) / 0.25;
     const miss = (now - fx.missAt[l]) / 0.3;
+    const extra = (now - fx.extraAt[l]) / 0.35;
+    if (extra >= 0 && extra < 1) { // a soft cue for a press with nothing to hit: a pale lane glow, steady under reduced motion
+      ctx.globalAlpha = (fx.reduced ? 0.12 : 0.22) * (1 - extra);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 4, HIT_Y - 120, LANE_W - 8, 160);
+      ctx.globalAlpha = 1;
+    }
     if (!fx.reduced && hit >= 0 && hit < 1) lightUp(ctx, l, x, 0.6 * (1 - hit));
     if (!fx.reduced && miss >= 0 && miss < 1) { ctx.globalAlpha = 0.3 * (1 - miss); ctx.fillStyle = '#6b5b7b'; ctx.fillRect(x + 4, 14, LANE_W - 8, H - 28); ctx.globalAlpha = 1; }
     const age = now - ui.hold[l];
@@ -378,8 +389,10 @@ function drawResults(ctx, ui, strings, looks, now) {
   }
   text(ctx, `${strings.score}: ${r.score}`, W / 2, 250, 32, 'center', '#ffd23f', 500);
   text(ctx, `${strings.hits}: ${r.hits}/${r.total} (${Math.round(r.ratio * 100)}%)`, W / 2, 292, 23, 'center', '#ffffff', 500);
-  text(ctx, `${strings.bestCombo}: ${r.maxCombo}`, W / 2, 328, 23, 'center', '#ffffff', 500);
-  text(ctx, `${strings.perfect} ${ui.run.perfect} · ${strings.good} ${ui.run.good} · ${strings.miss} ${ui.run.miss}`, W / 2, 364, 19, 'center', '#d9cdf5', 520);
+  text(ctx, `${strings.bestCombo}: ${r.maxCombo} · ${strings.extra}: ${r.extra}`, W / 2, 328, 23, 'center', '#ffffff', 500);
+  text(ctx, `${strings.perfect} ${ui.run.perfect} · ${strings.good} ${ui.run.good} · ${strings.miss} ${ui.run.miss}`, W / 2, 362, 19, 'center', '#d9cdf5', 520);
+  const top = ui.bests[SONGS[ui.song].id];
+  if (top) text(ctx, ui.isNew ? `${strings.newRecord} ${top.score} · ${top.stars}/3` : `${strings.best}: ${top.score} · ${top.stars}/3`, W / 2, 394, 20, 'center', ui.isNew ? '#ffd23f' : '#d9cdf5', 500);
   const primary = r.passed && ui.song < SONGS.length - 1 ? strings.next : strings.retry;
   [strings.back, primary].forEach((label, i) => {
     const b = RESULT_BTNS[i];
@@ -499,6 +512,17 @@ function start() {
   const storage = getStorage();
   const looks = loadLooks(storage);
   const ui = createUi(Math.max(0, DOGS.indexOf(loadDog(storage))));
+  const records = createRecords(storage, 'rainbow-beat');
+  const guard = createEndGuard(); // the press that ended the song must not skip the result
+  const refreshBests = () => {
+    for (const song of SONGS) {
+      const f = recordFields(song.id);
+      const score = records.best(f.score);
+      ui.bests[song.id] = score === null ? null : { score, stars: records.best(f.stars) ?? 0 };
+    }
+  };
+  refreshBests();
+  ui.muted = readMuted(storage);
   let audio = null;
 
   const ensureAudio = () => {
@@ -510,6 +534,7 @@ function start() {
   };
   const setMuted = (m) => {
     ui.muted = m;
+    writeMuted(storage, m);
     if (audio) audio.master.gain.value = m ? 0 : 0.5;
   };
   const stopSong = () => {
@@ -528,6 +553,8 @@ function start() {
     fx.milestone = null;
     fx.laneAt.fill(-9);
     fx.missAt.fill(-9);
+    fx.extraAt.fill(-9);
+    ui.isNew = false;
     ui.time = -COUNTDOWN;
     ui.screen = 'play';
     if (audio) {
@@ -574,6 +601,7 @@ function start() {
     ui.hold[lane] = now;
     if (ui.time < 0) return;
     const out = pressLane(ui.run, lane, songTime());
+    if (out.extra) { ui.run = out.run; fx.extraAt[lane] = now; return; }
     if (!out.judgement) return;
     ui.run = out.run;
     ui.popup = { kind: out.judgement, at: now };
@@ -599,7 +627,7 @@ function start() {
   const confirm = () => {
     if (ui.screen === 'dog') chooseDog(ui.dog);
     else if (ui.screen === 'songs') startSong();
-    else if (ui.screen === 'results') finishPrimary();
+    else if (ui.screen === 'results') { if (guard.ready()) finishPrimary(); }
     else if (ui.screen === 'paused') resume();
   };
 
@@ -620,7 +648,7 @@ function start() {
       if (ui.screen === 'play') pause();
       else if (ui.screen === 'paused') resume();
       else if (k === 'escape' && ui.screen === 'songs') ui.screen = 'dog';
-      else if (k === 'escape' && ui.screen === 'results') ui.screen = 'songs';
+      else if (k === 'escape' && ui.screen === 'results' && guard.ready()) ui.screen = 'songs';
     } else if (k === 'enter' || k === ' ') confirm();
     else if (ui.screen === 'dog' && (k === 'arrowleft' || k === 'arrowright')) ui.dog = Math.max(0, Math.min(DOG_CARDS.length - 1, ui.dog + (k === 'arrowleft' ? -1 : 1)));
     else if (ui.screen === 'songs' && (k === 'arrowleft' || k === 'arrowright')) ui.song = Math.max(0, Math.min(SONGS.length - 1, ui.song + (k === 'arrowleft' ? -1 : 1)));
@@ -645,6 +673,7 @@ function start() {
       if (lane !== null) press(lane, now);
     } else if (ui.screen === 'paused') resume();
     else if (ui.screen === 'results') {
+      if (!guard.ready()) return;
       if (inside(RESULT_BTNS[0], p)) ui.screen = 'songs';
       else if (inside(RESULT_BTNS[1], p)) finishPrimary();
     }
@@ -670,11 +699,14 @@ function start() {
         if (ui.finishedAt === null) ui.finishedAt = ui.time;
         else if (ui.time - ui.finishedAt > RESULT_DELAY) {
           ui.result = summary(ui.run);
+          ui.isNew = submitRecords(records, SONGS[ui.song].id, ui.result).isNew;
+          refreshBests();
           ui.screen = 'results';
           stopSong();
         }
       }
     }
+    guard.update(ui.screen === 'results', dt);
   };
   const draw = (nowMs, view) => {
     clientW = view.clientWidth || W;

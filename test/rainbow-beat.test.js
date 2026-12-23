@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createRecords } from '../src/game/records.js';
+import { MUTED_KEY } from '../src/game/sound.js';
 import { es as stringsEs, en as stringsEn } from '../src/game/rainbow-beat/strings.js';
 import {
   LANES, GOOD_WINDOW, PERFECT_WINDOW, PASS_RATIO, LANE_KEYS, SONGS,
   pausedScreen, resumedScreen, laneForKey, judgeDelta, createRun, pressLane, advance, isFinished, meter, summary,
-  dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt,
+  dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt, recordFields, submitRecords, readMuted, writeMuted,
 } from '../src/game/rainbow-beat/logic.js';
 
 const mini = (times) => ({
@@ -34,12 +36,15 @@ test('timing windows: perfect inside 50 ms, good inside 120 ms, miss beyond (bou
   assert.equal(judgeDelta(-GOOD_WINDOW - 0.001), 'miss');
 });
 
-test('pressing a lane judges the note; a stray press changes nothing', () => {
-  const run = createRun(mini([[1, 2]]));
-  const stray = pressLane(run, 2, 0.5);
+test('pressing a lane judges the note; a press with no note in its window is an extra, not a judgement', () => {
+  const run = createRun(mini([[1, 2], [3, 0]]));
+  const stray = pressLane(run, 2, 2);
   assert.equal(stray.judgement, null);
+  assert.equal(stray.extra, true);
   assert.equal(stray.run.score, 0);
   assert.equal(stray.run.combo, 0);
+  assert.equal(stray.run.extra, 1);
+  assert.equal(run.extra, 0, 'input run is not mutated');
   const wrongLane = pressLane(run, 1, 1);
   assert.equal(wrongLane.judgement, null);
   const hit = pressLane(run, 2, 1.03);
@@ -267,4 +272,115 @@ test('every touch string exists in es and en and names no key', () => {
       }
     }
   }
+});
+
+const press = (run, lane, time) => pressLane(run, lane, time).run;
+
+test('an extra press breaks the combo but is not a miss and keeps the score', () => {
+  let run = createRun(mini([[1, 0], [2, 0], [4, 1]]));
+  run = press(press(run, 0, 1), 0, 2);
+  assert.equal(run.combo, 2);
+  const out = pressLane(run, 3, 3);
+  assert.equal(out.extra, true);
+  assert.equal(out.run.combo, 0);
+  assert.equal(out.run.maxCombo, 2);
+  assert.equal(out.run.miss, 0);
+  assert.equal(out.run.score, run.score);
+});
+
+test('presses before the first note window and after the last note is resolved are not extras', () => {
+  const run = createRun(mini([[1, 0], [2, 1]]));
+  const early = pressLane(run, 3, 1 - GOOD_WINDOW - 0.01);
+  assert.equal(early.extra, false);
+  assert.equal(early.run, run);
+  assert.equal(pressLane(run, 3, 1 - GOOD_WINDOW + 0.01).extra, true, 'inside the first window it counts');
+  const done = press(press(run, 0, 1), 1, 2);
+  const late = pressLane(done, 2, 2.5);
+  assert.equal(late.extra, false);
+  assert.equal(late.run.extra, 0);
+  assert.equal(late.run, done);
+  const missedAll = advance(run, 99);
+  assert.equal(pressLane(missedAll, 0, 100).extra, false);
+});
+
+test('stars: three need no miss and extras up to 10% of the notes, two need 85% hit and extras up to 50%', () => {
+  const run = (hits, extra) => {
+    const times = Array.from({ length: 10 }, (_, i) => [i + 1, 0]);
+    let r = createRun(mini(times));
+    for (let i = 0; i < hits; i++) r = press(r, 0, i + 1);
+    return { ...advance(r, 99), extra };
+  };
+  assert.equal(summary(run(10, 0)).stars, 3);
+  assert.equal(summary(run(10, 1)).stars, 3);
+  assert.equal(summary(run(10, 2)).stars, 2);
+  assert.equal(summary(run(10, 5)).stars, 2);
+  assert.equal(summary(run(10, 6)).stars, 1);
+  assert.equal(summary(run(9, 0)).stars, 2);
+  assert.equal(summary(run(9, 6)).stars, 1);
+  assert.equal(summary(run(7, 0)).stars, 1);
+  assert.equal(summary(run(6, 0)).stars, 0);
+  assert.equal(summary(run(6, 9)).stars, 0, 'passing does not change');
+  assert.equal(summary(run(10, 3)).extra, 3);
+});
+
+test('mashing all four lanes eight times a second for a whole song never reaches three stars; a clean run does', () => {
+  for (const song of SONGS) {
+    let run = createRun(song);
+    const end = song.notes.at(-1).time + 1;
+    for (let t = 0, i = 0; t <= end; t = (++i) / 8) {
+      for (let lane = 0; lane < LANES; lane++) run = press(run, lane, t);
+      run = advance(run, t);
+    }
+    run = advance(run, end + 5);
+    assert.ok(summary(run).stars < 3, `${song.id}: ${summary(run).stars}`);
+    let clean = createRun(song);
+    for (const n of song.notes) clean = press(clean, n.lane, n.time);
+    assert.equal(summary(clean).stars, 3);
+    assert.equal(summary(clean).extra, 0);
+  }
+});
+
+test('records: per song score and stars, higher wins, a new record only when it beats an earlier result', () => {
+  assert.deepEqual(recordFields('nube'), { score: 'nube-score', stars: 'nube-stars' });
+  const data = new Map();
+  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  const records = createRecords(storage, 'rainbow-beat');
+  const first = submitRecords(records, 'nube', { score: 900, stars: 2 });
+  assert.deepEqual(first, { best: { score: 900, stars: 2 }, isNew: false });
+  const better = submitRecords(records, 'nube', { score: 1200, stars: 2 });
+  assert.deepEqual(better, { best: { score: 1200, stars: 2 }, isNew: true });
+  const worse = submitRecords(records, 'nube', { score: 100, stars: 1 });
+  assert.deepEqual(worse, { best: { score: 1200, stars: 2 }, isNew: false });
+  const stars = submitRecords(records, 'nube', { score: 50, stars: 3 });
+  assert.deepEqual(stars, { best: { score: 1200, stars: 3 }, isNew: true });
+  assert.deepEqual(submitRecords(records, 'brisa', { score: 10, stars: 0 }).best, { score: 10, stars: 0 });
+  assert.equal(records.best('nube-score'), 1200);
+});
+
+test('a first result is stored, even a failed one, and is not a record', () => {
+  const data = new Map();
+  const records = createRecords({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) }, 'rainbow-beat');
+  const out = submitRecords(records, 'nube', { score: 0, stars: 0 });
+  assert.equal(out.isNew, false);
+  assert.equal(data.size, 1, 'a first result is stored, even a zero');
+});
+
+test('the mute is read and saved under the shared MUTED_KEY', () => {
+  const data = new Map();
+  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  assert.equal(readMuted(storage), false);
+  writeMuted(storage, true);
+  assert.equal(data.get(MUTED_KEY), '1');
+  assert.equal(readMuted(storage), true);
+  writeMuted(storage, false);
+  assert.equal(data.get(MUTED_KEY), '0');
+  assert.equal(readMuted({ getItem() { throw new Error('blocked'); } }), false);
+  assert.doesNotThrow(() => writeMuted({ setItem() { throw new Error('full'); } }, true));
+  assert.equal(readMuted(null), false);
+});
+
+test('record and extra strings exist in es and en, inside the cards', () => {
+  assert.equal(stringsEs.game.newRecord, '¡Nuevo récord!');
+  assert.equal(stringsEn.game.newRecord, 'New record!');
+  for (const k of ['best', 'extra', 'newRecord']) assert.ok(stringsEs.game[k] && stringsEn.game[k], k);
 });
