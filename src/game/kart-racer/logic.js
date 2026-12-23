@@ -52,6 +52,8 @@ const GRID_START = 44; // distance along the lap of the front row
 const GRID_ROW = 7.5; // distance between grid rows
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// A per-frame factor tuned at 60 fps, as a per-second rate: the same slowdown at 30, 60 or 120 frames a second.
+export const damp = (factor, dt) => factor ** (dt * 60);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ---- Tracks live in tracks.js; every rule takes the active track ----
@@ -250,7 +252,7 @@ function driveKart(k, c, dt, TRACK, skill = k.skill) {
   updateDrift(k, c, dt, TRACK.charge);
   const cap = v.topSpeed * skill * (k.boost > 0 ? 1.5 : k.star > 0 ? 1.3 : 1) * (k.offTrack && k.star <= 0 ? v.offroad ?? OFFROAD : 1) * (k.shrink > 0 ? 0.7 : 1);
   if (k.spin > 0) {
-    k.speed *= Math.max(0, 1 - 3 * dt);
+    k.speed *= damp(0.95, dt);
     k.heading += 9 * dt;
   } else {
     const throttle = clamp(c.throttle ?? 0, 0, 1);
@@ -271,7 +273,7 @@ function driveKart(k, c, dt, TRACK, skill = k.skill) {
     const shift = pr.lateral - Math.sign(pr.lateral) * limit;
     k.x -= p.nx * shift;
     k.z -= p.nz * shift;
-    k.speed *= 0.92;
+    k.speed *= damp(0.92, dt);
   }
   // Lap counting: crossing the start line forward adds one, crossing it back takes it away.
   if (k.index > N * 0.75 && pr.index < N * 0.25) k.lap += 1;
@@ -370,8 +372,8 @@ function updateWorld(s, dt, track) {
     a.z -= nz * push * (wb / (wa + wb));
     b.x += nx * push * (wa / (wa + wb));
     b.z += nz * push * (wa / (wa + wb));
-    a.speed *= 0.97;
-    b.speed *= 0.97;
+    a.speed *= damp(0.97, dt);
+    b.speed *= damp(0.97, dt);
   }
 }
 
@@ -388,7 +390,7 @@ export function step(state, input = {}, dt = 0) {
   }
   r.time += dt;
   for (const k of r.karts) {
-    if (k.finished) { k.speed *= Math.max(0, 1 - 2 * dt); k.x += Math.sin(k.heading) * k.speed * dt; k.z += Math.cos(k.heading) * k.speed * dt; continue; }
+    if (k.finished) { k.speed *= damp(1 - 2 / 60, dt); k.x += Math.sin(k.heading) * k.speed * dt; k.z += Math.cos(k.heading) * k.speed * dt; continue; }
     const c = k.player ? input : aiInput(s, k);
     driveKart(k, c, dt, track, k.player ? k.skill : k.skill * rubberBand(r.karts[0].progress - k.progress));
     if (c.item && k.spin <= 0 && canUse(r, k)) useItem(s, k);
@@ -404,7 +406,7 @@ export function step(state, input = {}, dt = 0) {
     s.status = 'finished';
     r.result = { place: me.place, time: me.finishTime };
     const times = s.best[s.mode];
-    if (s.mode === 'trial' || me.place === 1) times[r.trackId] = times[r.trackId] === null ? me.finishTime : Math.min(times[r.trackId], me.finishTime);
+    times[r.trackId] = times[r.trackId] === null ? me.finishTime : Math.min(times[r.trackId], me.finishTime);
   }
   return s;
 }

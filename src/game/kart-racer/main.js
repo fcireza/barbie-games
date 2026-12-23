@@ -13,6 +13,7 @@ import { getStorage, loadLooks } from '../look.js';
 import { bindPause } from '../pause.js';
 import { addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createInputMode } from '../input-mode.js';
+import { createEndGuard } from '../end-guard.js';
 import { readGamepad, mergeInputs, edgePressed, touchLayout, touchAction } from './input.js';
 
 const W = 960;
@@ -70,12 +71,11 @@ export function standings(race) {
   }));
 }
 
-// previousBest is the best time of this mode and track before the race began (null: none yet). As in logic.js, a race
-// only records a first place.
+// previousBest is the best time of this mode and track before the race began (null: none yet). As in logic.js, a
+// finished race records its time in any place.
 export function resultFlags(state, previousBest) {
   const { place, time } = state.race.result;
-  const eligible = state.mode === 'trial' || place === 1;
-  return { newRecord: eligible && (previousBest === null || time < previousBest), mode: state.mode, place };
+  return { newRecord: previousBest === null || time < previousBest, mode: state.mode, place };
 }
 
 // Draws the screen that the state calls for over the 3D view (or the select backdrop).
@@ -137,10 +137,11 @@ async function start() {
     return;
   }
 
+  const guard = createEndGuard(); // the press that ended the race must not skip the results
   const begin = () => { state = startRace(state); };
   const confirm = () => {
     if (state.status === 'select') begin();
-    else if (state.status === 'finished') state = choose(state, {});
+    else if (state.status === 'finished') { if (guard.ready()) state = choose(state, {}); }
   };
   const cycle = (list, current, d) => list[(list.findIndex((x) => x === current) + d + list.length) % list.length];
   const ids = { racer: racers.list().map((r) => r.id), vehicle: vehicles.list().map((v) => v.id), track: TRACKS.map((t) => t.id) };
@@ -225,6 +226,7 @@ async function start() {
     else if (!bestCaptured && state.race) { bestAtStart = state.best[state.mode][state.race.trackId]; bestCaptured = true; }
     const before = state;
     state = step(state, drive, dt);
+    guard.update(state.status === 'finished', dt);
     pausePressed = false;
     itemPressed = false;
     if (state !== before && state.race) {

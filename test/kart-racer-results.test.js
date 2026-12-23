@@ -44,10 +44,10 @@ test('resultFlags: a trial time beats null and slower bests but not faster or eq
   assert.equal(resultFlags(s, 59).newRecord, false);
 });
 
-test('resultFlags: in race mode only a first place can set a record', () => {
+test('resultFlags: in race mode any place can set a record', () => {
   const base = raceOf();
   assert.deepEqual(resultFlags(finish(base, { place: 1, time: 80 }), null), { newRecord: true, mode: 'race', place: 1 });
-  assert.deepEqual(resultFlags(finish(base, { place: 2, time: 80 }), null), { newRecord: false, mode: 'race', place: 2 });
+  assert.deepEqual(resultFlags(finish(base, { place: 2, time: 80 }), null), { newRecord: true, mode: 'race', place: 2 });
   assert.equal(resultFlags(finish(base, { place: 1, time: 80 }), 79).newRecord, false);
 });
 
