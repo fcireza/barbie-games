@@ -6,6 +6,7 @@ import { DELTA, isScrolled, nextState } from './header-scroll.js';
 import { initFullscreen } from './fullscreen.js';
 import { initPauseButton } from './pause-button.js';
 import { initGameLauncher } from './game-launcher.js';
+import { PAUSE_REQUEST } from '../game/pause.js';
 import { filterCards, isFiltering, readParams, showFavoritesEmpty } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -110,11 +111,15 @@ if (game) {
 const burger = $('menu-toggle');
 const panel = $('menu-panel');
 const overlay = $('menu-overlay');
+// While it is open the rest of the page is inert, so Tab and a late focus() of the game cannot leave the panel.
+const behind = [...document.body.children].filter((el) => el !== panel && el !== overlay);
 function setMenu(open) {
+  if (open) $('game')?.dispatchEvent(new CustomEvent(PAUSE_REQUEST, { detail: 'pause' })); // the panel covers a running game
   burger.setAttribute('aria-expanded', String(open));
   burger.setAttribute('aria-label', open ? burger.dataset.close : burger.dataset.open);
   panel.hidden = overlay.hidden = !open;
   document.documentElement.classList.toggle('menu-open', open);
+  for (const el of behind) el.inert = open;
   updateHeader();
   (open ? panel : burger).focus();
 }
@@ -126,13 +131,19 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && menuOpen()) setMenu(false);
 });
 
+// The games listen to the keyboard on the window: what is typed in the search or the menu stops here.
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('.site-search, .menu-panel')) e.stopPropagation();
+});
+
 // The theme icon buttons show the mode in force (the system's until the user chooses), apply a change to the
-// whole page at once and remember it; other open pages pick it up on their next load.
+// whole page at once and remember it.
 const themeButtons = [...document.querySelectorAll('.theme-btn')];
 const markTheme = (mode) => {
   for (const b of themeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
 };
-markTheme(activeTheme(readTheme(storage), window.matchMedia('(prefers-color-scheme: dark)').matches));
+const showTheme = () => markTheme(activeTheme(readTheme(storage), window.matchMedia('(prefers-color-scheme: dark)').matches));
+showTheme();
 for (const b of themeButtons) {
   b.addEventListener('click', () => {
     document.documentElement.dataset.theme = b.dataset.mode;
@@ -140,6 +151,17 @@ for (const b of themeButtons) {
     markTheme(b.dataset.mode);
   });
 }
+
+// Another tab changed the favorites or the theme, or Back restored this page as it was left: show what is saved now.
+function readAgain() {
+  favorites.reload();
+  render();
+  const theme = readTheme(storage);
+  if (theme) document.documentElement.dataset.theme = theme;
+  showTheme();
+}
+window.addEventListener('storage', readAgain);
+window.addEventListener('pageshow', (e) => { if (e.persisted) readAgain(); });
 
 // S11 adds a .scrolled class (phones shrink the header past about 10px from the top, whatever compact is).
 // S10: scrolling down leaves only the search pinned; scrolling up, the top of the page or an open menu bring the full

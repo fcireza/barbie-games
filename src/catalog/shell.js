@@ -34,7 +34,7 @@ export const stopControl = (t) => `<button type="button" class="player-stop" hid
 export const pauseControl = (t) => `<button type="button" class="pause-toggle" aria-pressed="false" aria-label="${escapeHtml(t.pause)}" data-pause="${escapeHtml(t.pause)}" data-resume="${escapeHtml(t.resume)}">${svg('<path d="M9 5v14M15 5v14"/>', 'pause-bars')}${svg('<path d="M8 5l11 7-11 7z"/>', 'pause-play')}</button>`;
 
 // The pause card of the original games (pause-button.js shows it): Restart and Menu appear only in the games that offer them.
-export const pauseCard = (t, controlsHtml) => `<div class="pause-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.pause)}" hidden>
+export const pauseCard = (t, controlsHtml) => `<div class="pause-card" role="dialog" aria-label="${escapeHtml(t.pause)}" hidden>
 <div class="card-box">
 <p class="card-title">${escapeHtml(t.pause)}</p>
 <div class="card-buttons">
@@ -48,7 +48,7 @@ export const pauseCard = (t, controlsHtml) => `<div class="pause-card" role="dia
 </div>`;
 
 // On a phone held upright, Play opens this first (turn-card.js): the games are 16:9 and unreadable at that width.
-export const turnCard = (t) => `<div class="turn-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.turnTitle)}" hidden>
+export const turnCard = (t) => `<div class="turn-card" role="dialog" aria-label="${escapeHtml(t.turnTitle)}" hidden>
 <div class="card-box">
 ${svg('<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M17 12h.01"/>', 'turn-icon')}
 <p class="card-title">${escapeHtml(t.turnTitle)}</p>

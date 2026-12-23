@@ -709,7 +709,7 @@ test('every original game has a hidden pause card with its controls, and the tur
     if (!html.includes('id="game-canvas"')) continue;
     checked++;
     const es = !path.startsWith('en/');
-    const card = html.match(/<div class="pause-card" role="dialog" aria-modal="true" aria-label="[^"]+" hidden>([^]*?)<\/div>\n<\/div>/)?.[1];
+    const card = html.match(/<div class="pause-card" role="dialog" aria-label="[^"]+" hidden>([^]*?)<\/div>\n<\/div>/)?.[1];
     assert.ok(card, path);
     assert.deepEqual([...card.matchAll(/data-action="(\w+)"( hidden)?>([^<]+)</g)].map((m) => [m[1], Boolean(m[2]), m[3]]),
       es ? [['resume', false, 'Seguir'], ['restart', true, 'Reiniciar'], ['menu', true, 'Menú'], ['sound', true, 'Sonido: sí']] : [['resume', false, 'Keep playing'], ['restart', true, 'Restart'], ['menu', true, 'Menu'], ['sound', true, 'Sound: on']], path);
@@ -785,7 +785,7 @@ test('every catalog player has a poster with the cover, title and Jugar, a data-
       const iframe = f.match(/<iframe [^>]*>/)[0];
       assert.match(iframe, / data-(src|fallback)="https:\/\/archive\.org\/embed\/[^"]+"/, path);
       assert.doesNotMatch(iframe, /\ssrc=/, `${path}: the page itself loads no emulator; the launcher does`);
-      assert.match(iframe, / title="[^"]+" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen/, path);
+      assert.match(iframe, / title="[^"]+" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-downloads">/, path);
       const id = iframe.match(/embed\/([^"]+)"/)[1];
       const poster = f.match(/<div class="game-poster player-poster" data-state="idle"([^>]*)>([^]*?)<iframe /);
       assert.ok(poster, `${path}: poster before the iframe`);

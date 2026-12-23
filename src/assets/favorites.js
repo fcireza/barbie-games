@@ -48,6 +48,15 @@ export function createFavorites(storage) {
     },
     list: () => [...items],
     has: (id) => items.includes(id),
+    // Reads again what another page saved; a storage that fails keeps the list as it is.
+    reload() {
+      if (!persistent) return;
+      try {
+        items = readStored();
+      } catch {
+        persistent = false;
+      }
+    },
     // Returns whether `id` is a favorite afterwards.
     toggle(id) {
       if (persistent) {

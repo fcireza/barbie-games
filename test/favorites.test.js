@@ -101,3 +101,18 @@ test('a storage that starts failing during a toggle keeps the list in memory and
   assert.equal(favorites.persistent, false);
   assert.equal(data[KEY], JSON.stringify(['original:cloud-glide']));
 });
+
+test('reload shows what another page saved, so the next tap toggles what is seen', () => {
+  const data = new Map();
+  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  const favorites = createFavorites(storage);
+  data.set(KEY, '["a"]');
+  assert.equal(favorites.has('a'), false);
+  favorites.reload();
+  assert.equal(favorites.has('a'), true);
+  data.set(KEY, '["b"]');
+  storage.getItem = () => { throw new Error('blocked'); };
+  favorites.reload();
+  assert.deepEqual(favorites.list(), ['a'], 'a failing storage keeps the list');
+  assert.equal(favorites.persistent, false);
+});

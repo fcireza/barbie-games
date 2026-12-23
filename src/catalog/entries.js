@@ -39,6 +39,9 @@ function ownPlayer(id, t) {
   return null;
 }
 
+// A player may run and keep its saves, but not open windows or take the visitor to another page.
+const SANDBOX = 'allow-scripts allow-same-origin allow-pointer-lock allow-downloads';
+
 function gamePage(game, t, prefix) {
   // prefix is '' for Spanish and 'en/' for English; the page lives at <prefix>games/<id>/.
   const up = prefix ? '../../../' : '../../';
@@ -57,7 +60,7 @@ function gamePage(game, t, prefix) {
 <a class="poster-open" href="${escapeHtml(p.url)}" rel="noopener" hidden>${t.open}</a>
 </div>
 </div>
-<iframe ${own ? `data-src="${up}${escapeHtml(own.src)}" data-fallback="${escapeHtml(p.embedUrl)}"` : `data-src="${escapeHtml(p.embedUrl)}"`} title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+<iframe ${own ? `data-src="${up}${escapeHtml(own.src)}" data-fallback="${escapeHtml(p.embedUrl)}"` : `data-src="${escapeHtml(p.embedUrl)}"`} title="${escapeHtml(game.title)} (${escapeHtml(p.emulator)})" width="800" height="600" allow="autoplay; fullscreen; gamepad" allowfullscreen sandbox="${SANDBOX}"></iframe>
 ${stopControl(t)}
 ${fullscreenControls(t)}
 <figcaption>${escapeHtml(own ? own.note : fill(t.emulator, { e: p.emulator }))} <a href="${escapeHtml(p.url)}" rel="noopener">${t.open}</a></figcaption>
