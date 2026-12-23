@@ -29,8 +29,8 @@ async function keep(store, url, bytes) {
 // address ignores ranges, so a cut file starts again.
 export async function download(url, win, onProgress = () => {}) {
   const store = await win.caches?.open(STORE).catch(() => undefined); // only on https and localhost
-  const kept = await store?.match(url).catch(() => undefined);
-  if (kept) return new Uint8Array(await kept.arrayBuffer());
+  const kept = await store?.match(url).then((response) => response?.arrayBuffer()).catch(() => undefined); // a damaged copy is asked for again
+  if (kept) return new Uint8Array(kept);
   for (let left = TRIES - 1; ; left -= 1) {
     try {
       const response = await win.fetch(url);

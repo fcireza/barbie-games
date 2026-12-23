@@ -32,6 +32,14 @@ test('without a browser cache, or with a full or broken one, the game still arri
   await settled();
 });
 
+test('a kept file that cannot be read is asked for again', async () => {
+  const caches = cacheStorage();
+  caches.kept.set('a', { clone: () => ({ arrayBuffer: async () => { throw new Error('damaged'); } }) });
+  assert.equal(text(await download('a', { caches, fetch: async () => new Response('GAME') })), 'GAME');
+  await settled();
+  assert.equal(text(await download('a', { caches, fetch: async () => assert.fail('the good copy replaced it') })), 'GAME');
+});
+
 test('only the last games stay in the browser', async () => {
   const caches = cacheStorage();
   for (let i = 0; i < KEPT + 3; i++) { await download(`game${i}`, { caches, fetch: async () => new Response('x') }); await settled(); }
