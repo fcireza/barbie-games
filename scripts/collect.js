@@ -1,11 +1,12 @@
 // Fetches every source, merges them and writes data/games.json.
 // A failing source aborts the run so a partial catalog never replaces a complete one.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { collectWikipedia } from '../src/sources/wikipedia.js';
 import { collectWikidata } from '../src/sources/wikidata.js';
 import { collectArchive } from '../src/sources/archive.js';
 import { mergeCatalog } from '../src/merge.js';
 import { validateGame } from '../src/schema.js';
+import { awaitingReview } from '../src/review.js';
 
 const OUTPUT = new URL('../data/games.json', import.meta.url);
 
@@ -25,3 +26,10 @@ if (invalid.length) {
 
 await writeFile(OUTPUT, `${JSON.stringify(games, null, 2)}\n`);
 console.log(`catalog: ${games.length} games, ${games.filter((g) => g.play.length).length} playable in the browser`);
+
+const review = JSON.parse(await readFile(new URL('../data/review.json', import.meta.url), 'utf8'));
+const waiting = awaitingReview(games, review);
+if (waiting.length) {
+  console.log(`not published until someone plays them and adds them to data/review.json (approved or hidden): ${waiting.length}`);
+  for (const { title, identifier } of waiting) console.log(`  ${identifier}  "${title}"`);
+}

@@ -7,6 +7,7 @@ import { renderSite } from '../src/site.js';
 import { flashPage } from '../src/catalog/flash.js';
 import { SYSTEMS, retroPage } from '../src/catalog/retro.js';
 import { validateGame } from '../src/schema.js';
+import { publishable } from '../src/review.js';
 import { GAMES } from '../src/game/registry.js';
 import { rewriteAssets } from './rewrite-assets.js';
 
@@ -72,6 +73,7 @@ async function buildEmulatorJs(dist) {
   for (const core of new Set(Object.values(SYSTEMS).map((system) => system.core))) {
     const engine = new URL(`core-${core}/`, from);
     for (const file of [`${core}-wasm.data`, `${core}-legacy-wasm.data`]) await copyFile(new URL(file, engine), new URL(`cores/${file}`, to));
+    await copyFile(new URL(`src/assets/licenses/${core}.txt`, root), new URL(`cores/LICENSE-${core}.txt`, to)); // the packages carry none
     await copyFile(new URL(`reports/${core}.json`, engine), new URL(`cores/reports/${core}.json`, to));
   }
   return folder;
@@ -82,6 +84,8 @@ export async function build(dist) {
   const games = JSON.parse(await readFile(new URL('data/games.json', root), 'utf8'));
   const invalid = games.flatMap((g) => validateGame(g).map((e) => `${g.id}: ${e}`));
   if (invalid.length) throw new Error(invalid.join('\n'));
+
+  const review = JSON.parse(await readFile(new URL('data/review.json', root), 'utf8'));
 
   await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
@@ -119,7 +123,7 @@ export async function build(dist) {
 
   bundles.set('emulatorjs/loader.js', { file: `${await buildEmulatorJs(dist)}loader.js`, preload: [] });
 
-  const pages = [...renderSite(games), flashPage(), retroPage()];
+  const pages = [...renderSite(publishable(games, review)), flashPage(), retroPage()];
   const files = new Set([...copies.keys(), ...pages.map(({ path }) => path)]);
   for (const { path, html } of pages) {
     const file = new URL(path, dist);

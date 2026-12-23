@@ -259,7 +259,9 @@ from disk does not run the original games: browsers do not load JavaScript modul
 <https://fcireza.github.io/barbie-games/>. `main` is protected by the `protect-main` ruleset: only the
 repository admin can update it, and nobody can delete it or force-push.
 
-Run `pnpm collect` and commit `data/games.json` to refresh the catalog.
+Run `pnpm collect` and commit `data/games.json` to refresh the catalog. The Internet Archive takes uploads from anyone, so a new item is
+not published by itself: `collect` lists those that wait, and a person plays each one and adds its identifier to `approved` or `hidden`
+in `data/review.json`.
 
 ## Requirements
 
