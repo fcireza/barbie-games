@@ -210,9 +210,9 @@ function kartBody(T, paint, glow, body, trim) {
     glow.add(blob(0.17, 0.17, 0.1, 1, 10, 6), 0xfff6c0, [side * 0.55, 0.82, 2.38]); // headlight
     glow.add(blob(0.2, 0.11, 0.06, 0.5, 10, 6), 0xff2d55, [side * 0.55, 1.02, -1.98]); // tail light
   }
-  paint.add(blob(0.95, 0.24, 0.12, 0.3), DARK, [0, 0.72, -1.86]); // rear diffuser and number disc
-  paint.add(blob(0.33, 0.33, 0.07, 1, 16, 8), WHITE, [0, 1.02, -1.92]);
-  paint.add(blob(0.17, 0.17, 0.06, 1, 10, 6), trim, [0, 1.02, -1.98]);
+  // from behind, where the player sees it all the race: the tail lights are eyes over a smile
+  const grin = (i) => [((i - 4) / 4) * 0.42, 0.68 + ((i - 4) / 4) ** 2 * 0.2, -2.1];
+  for (let i = 0; i < 8; i += 1) paint.add(limb(grin(i), grin(i + 1), 0.055, 0.055, 7), WHITE);
   paint.add(blob(1.28, 0.09, 0.34, 0.4), body, [0, 1.66, -2.05]); // wing
   paint.add(blob(1.3, 0.07, 0.13, 0.4), WHITE, [0, 1.72, -2.3]);
   paint.add(blob(0.16, 0.05, 0.75, 0.5), WHITE, [0, 1.12, 1.45], [0.1, 0, 0]); // racing stripe

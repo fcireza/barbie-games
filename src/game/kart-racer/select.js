@@ -3,8 +3,9 @@
 // games share (../pet-picker.js), which lies over the free band of the first step.
 //
 //   STEPS -> the steps in order. BAND -> { top, bottom } of the free band.
-//   boxesOf(step) -> { steps, cards, back, next, mode }: what the step shows (null: not there).
-//   hitSelect(step, point) -> { kind: 'step' | 'card' | 'back' | 'next' | 'mode', i } or null.
+//   boxesOf(step) -> { steps, cards, back, next, mode, level }: what the step shows (null: not there).
+//   hitSelect(step, point) -> { kind: 'step' | 'card' | 'back' | 'next' | 'mode' | 'level', i } or null.
+//   RESULT -> { again, choose }: the buttons of the results.
 //   moveCard(i, key, count) -> the card reached from card i of `count` with an arrow key: left and right go through all of them, up and down change the row.
 export const STEPS = ['racer', 'vehicle', 'track'];
 export const BAND = { top: 122, bottom: 470 };
@@ -20,19 +21,23 @@ const grid = (count) => {
 };
 const steps = STEPS.map((_, i) => ({ x: 164 + i * 214, y: 70, w: 204, h: 42 }));
 const cards = { vehicle: grid(CARS), track: grid(COURSES) };
-const back = { x: 60, y: 446, w: 200, h: 62 };
-const next = { x: 628, y: 446, w: 272, h: 62 };
-const mode = { x: 274, y: 446, w: 340, h: 62 };
+const back = { x: 60, y: 446, w: 150, h: 62 };
+const next = { x: 660, y: 446, w: 240, h: 62 };
+const level = { x: 220, y: 446, w: 210, h: 62 };
+const mode = { x: 440, y: 446, w: 210, h: 62 };
+export const RESULT = { choose: { x: 40, y: 448, w: 210, h: 58 }, again: { x: 264, y: 448, w: 316, h: 58 } };
+// The results of a race against the clock have their panel in the middle, so the buttons go at the sides.
+export const TRIAL_RESULT = { choose: { x: 40, y: 448, w: 210, h: 58 }, again: { x: 660, y: 448, w: 260, h: 58 } };
 
 export function boxesOf(step) {
-  if (step === 'racer') return { steps, cards: null, back: null, next: null, mode: null };
-  return { steps, cards: cards[step], back, next, mode: step === 'track' ? mode : null };
+  if (step === 'racer') return { steps, cards: null, back: null, next: null, mode: null, level: null };
+  return { steps, cards: cards[step], back, next, mode: step === 'track' ? mode : null, level: step === 'track' ? level : null };
 }
 
-const inside = (b, p) => Boolean(b) && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+export const inside = (b, p) => Boolean(b) && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 export function hitSelect(step, p) {
   const boxes = boxesOf(step);
-  for (const kind of ['back', 'next', 'mode']) if (inside(boxes[kind], p)) return { kind, i: 0 };
+  for (const kind of ['back', 'next', 'mode', 'level']) if (inside(boxes[kind], p)) return { kind, i: 0 };
   for (const [kind, list] of [['card', boxes.cards ?? []], ['step', boxes.steps]]) {
     const i = list.findIndex((b) => inside(b, p));
     if (i >= 0) return { kind, i };

@@ -13,12 +13,13 @@ export function racerBuilder(id) {
     name(name) { spec.name = name; return api; },
     palette(palette) { spec.palette = palette; return api; },
     defaultVehicle(vehicleId) { spec.defaultVehicle = vehicleId; return api; },
+    guest() { spec.guest = true; return api; }, // drives as a rival only
     build() {
       if (!spec.name?.es || !spec.name?.en) throw new Error(`racer "${id}": name needs es and en`);
       if (!spec.characterId) throw new Error(`racer "${id}": characterId is required`);
       if (!spec.palette) throw new Error(`racer "${id}": palette is required`);
       if (!spec.defaultVehicle) throw new Error(`racer "${id}": defaultVehicle is required`);
-      return Object.freeze({ id, characterId: spec.characterId, name: Object.freeze({ ...spec.name }), palette: Object.freeze({ ...spec.palette }), defaultVehicle: spec.defaultVehicle });
+      return Object.freeze({ id, characterId: spec.characterId, name: Object.freeze({ ...spec.name }), palette: Object.freeze({ ...spec.palette }), defaultVehicle: spec.defaultVehicle, guest: spec.guest === true });
     },
   };
   return api;
@@ -41,7 +42,8 @@ export function createRacerFactory({ vehicles = defaultVehicles } = {}) {
       return racer;
     },
     get,
-    list: () => [...byId.values()],
+    list: () => [...byId.values()].filter((r) => !r.guest), // who can be chosen
+    guests: () => [...byId.values()].filter((r) => r.guest),
     create(id, vehicleId) {
       const racer = get(id);
       return { id: racer.id, characterId: racer.characterId, name: racer.name, palette: racer.palette, vehicle: vehicles.create(vehicleId ?? racer.defaultVehicle) };
@@ -59,3 +61,8 @@ for (const { id, name, palette } of characters.list({ role: 'player' })) {
     .palette({ main: rgb(palette.bow), accent: rgb(palette.hi), hair: rgb(palette.ear), skin: rgb(palette.fur) })
     .defaultVehicle(DEFAULT_VEHICLES[id]).build());
 }
+
+// Coco the rabbit of Paw Valley completes the grid, so no pet races against its own twin.
+export const GUEST_LOOK = { bow: 'mint', wings: 'gold', collar: 'none', accessory: 'none' };
+racers.register(racerBuilder('coco').characterId('coco').name(characters.get('coco').name)
+  .palette({ main: 0x2fae78, accent: 0xfff2dc, hair: 0xb98a5e, skin: 0xe6cba6 }).defaultVehicle('buggy').guest().build());

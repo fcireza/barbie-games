@@ -34,19 +34,19 @@ test('the select screen picks a racer, a vehicle and a mode, and rejects unknown
   assert.throws(() => choose(g, { mode: 'battle' }), /unknown mode/);
 });
 
-test('a race has the player and three rivals: the two other pets, one of them twice, each in a different vehicle', () => {
+test('a race has the player and three rivals: the two other pets and Coco, each in a different vehicle', () => {
   const s = start({ racerId: 'barbie', vehicleId: 'float' });
   assert.equal(s.status, 'racing');
   assert.equal(s.race.karts.length, 4);
   assert.equal(player(s).racerId, 'barbie');
   assert.equal(player(s).vehicle.type, 'float');
   const rivals = s.race.karts.slice(1);
-  assert.deepEqual(rivals.map((k) => k.racerId), ['lula', 'milo', 'lula']);
+  assert.deepEqual(rivals.map((k) => k.racerId), ['lula', 'milo', 'coco']);
   assert.equal(new Set(rivals.map((k) => k.vehicle.type)).size, 3);
   const seen = new Set();
   for (let seed = 1; seed <= 40; seed += 1) for (const k of start({}, seed).race.karts.slice(1)) seen.add(k.vehicle.type);
   assert.equal(seen.size, 6, 'every vehicle shows up among the rivals');
-  assert.deepEqual(start({ racerId: 'milo' }).race.karts.slice(1).map((k) => k.racerId), ['barbie', 'lula', 'barbie']);
+  assert.deepEqual(start({ racerId: 'milo' }).race.karts.slice(1).map((k) => k.racerId), ['barbie', 'lula', 'coco']);
 });
 
 test('the countdown holds every kart on the grid, then the race starts', () => {

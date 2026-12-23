@@ -3,10 +3,20 @@
 import { racers } from './racers.js';
 import { vehicles } from './vehicles.js';
 import { TRACKS, trackById } from './tracks.js';
+import { RACES, award, cupById, cupOf, newCup } from './cups.js';
 
 export const LAPS = 3;
 export const COUNTDOWN = 3;
-export const MODES = ['race', 'trial'];
+export const MODES = ['race', 'cup', 'trial'];
+export const timesOf = (mode) => (mode === 'trial' ? 'trial' : 'race'); // the list a mode keeps its best times in
+// How the rivals drive. pace: share of their usual speed; wait: how much slower at most when the player is `span` units behind; chase: how
+// much faster at most when the player is ahead; hold: seconds they keep an item before using it. guide: how hard the wheel of the player is
+// turned back when the kart nears the edge of the road (0: never).
+export const LEVELS = {
+  easy: { pace: 0.8, wait: 0.45, chase: 0, span: 90, hold: 4, guide: 0.75 },
+  normal: { pace: 0.86, wait: 0.36, chase: 0.03, span: 130, hold: 2, guide: 0.4 },
+  hard: { pace: 1, wait: 0.04, chase: 0.04, span: 600, hold: 0.8, guide: 0 },
+};
 export const MAX_DT = 0.05;
 const BOX_RESPAWN = 6;
 const SPIN_TIME = 1.1;
@@ -34,15 +44,12 @@ const WINGED_SPEED = 85;
 const WINGED_DIVE = 45; // progress units from its target at which a winged shell leaves the road line and dives
 const WINGED_BLAST = 6; // karts this close to the kart it hits spin too
 const OFFROAD = 0.5;
-const HOLD_BEFORE_USE = 0.8; // seconds a rival keeps an item before it may use it
 const SHELL_RANGE = 120; // a rival fires a shell when a kart is this far ahead (progress units) or closer
 const BANANA_RANGE = 40; // and drops a banana, or raises a bubble, when a kart is this close behind
 const AVOID_RANGE = 14; // a rival looks this far ahead for an armed banana
 const AVOID_SHIFT = 6; // lateral distance from the banana to aim for
 const AVOID_LOOK = 8; // look-ahead distance while dodging
 const TURBO_HEADING = 0.15; // heading error under which a rival is "on a straight"
-const RUBBER_SPAN = 600;
-const RUBBER_MAX = 0.04;
 // Share of its top speed a rival uses with each vehicle: effective top speeds end up within ~7% of each other.
 const RIVAL_SKILL = { kart: 0.93, bike: 0.8, float: 1, buggy: 0.95, unicorn: 0.86, rocket: 0.76 };
 const DRIFT_START = 0.6; // fraction of top speed needed to start a drift
@@ -94,8 +101,12 @@ export function itemWeights(place, total) {
   return Object.fromEntries(ITEMS.map((item) => [item, ODDS[item][0] + (ODDS[item][1] - ODDS[item][0]) * t]));
 }
 
-// Mild rubber band: a rival far behind the player gains up to 4% speed, far ahead loses up to 4%.
-export const rubberBand = (delta) => 1 + clamp(delta / RUBBER_SPAN, -1, 1) * RUBBER_MAX; // linear up to RUBBER_SPAN units, then capped
+// Rubber band: the speed of a rival by how far ahead of it the player is (negative: behind). Linear up to the span of the level.
+export const rubberBand = (delta, level = 'hard') => {
+  const { pace, wait, chase, span } = LEVELS[level];
+  const t = clamp(delta / span, -1, 1);
+  return pace * (1 + t * (t < 0 ? wait : chase));
+};
 
 function pickItem(s, place) {
   const w = itemWeights(place, s.race.karts.length);
@@ -108,17 +119,19 @@ function pickItem(s, place) {
 }
 
 // ---- Game state machine: select -> racing <-> paused -> finished ----
-export function createGame({ seed = 1, best = {} } = {}) {
+// The rules start at 'hard', the race the tests measure; main.js opens the game at the level the player used last ('easy' at first).
+export function createGame({ seed = 1, best = {}, level = 'hard' } = {}) {
   const bestOf = (mode) => Object.fromEntries(TRACKS.map((t) => [t.id, best[mode]?.[t.id] ?? null]));
-  return { status: 'select', mode: 'race', trackId: TRACKS[0].id, racerId: racers.list()[0].id, vehicleId: racers.list()[0].defaultVehicle, seed, best: { race: bestOf('race'), trial: bestOf('trial') }, race: null };
+  return { status: 'select', mode: 'race', level, cup: null, trackId: TRACKS[0].id, racerId: racers.list()[0].id, vehicleId: racers.list()[0].defaultVehicle, seed, best: { race: bestOf('race'), trial: bestOf('trial') }, race: null };
 }
 
-export function choose(state, { racerId = state.racerId, vehicleId = state.vehicleId, mode = state.mode, trackId = state.trackId } = {}) {
+export function choose(state, { racerId = state.racerId, vehicleId = state.vehicleId, mode = state.mode, trackId = state.trackId, level = state.level } = {}) {
   racers.get(racerId);
   vehicles.get(vehicleId);
   if (!MODES.includes(mode)) throw new Error(`unknown mode "${mode}"`);
+  if (!Object.hasOwn(LEVELS, level)) throw new Error(`unknown level "${level}"`);
   trackById(trackId);
-  return { ...state, racerId, vehicleId, mode, trackId, status: 'select', race: null };
+  return { ...state, racerId, vehicleId, mode, trackId, level, status: 'select', race: null, cup: null };
 }
 
 function makeKart(track, id, racerId, vehicleId, slot, extra = {}) {
@@ -139,15 +152,21 @@ function makeKart(track, id, racerId, vehicleId, slot, extra = {}) {
 
 export function startRace(from) {
   const state = { ...from };
+  if (state.mode === 'cup') { // the first race of a cup, or the next one
+    state.cup ??= newCup(cupOf(state.trackId).id);
+    state.trackId = cupById(state.cup.id).tracks[state.cup.race];
+  } else state.cup = null;
   const trial = state.mode === 'trial';
   const track = trackById(state.trackId).track;
   const karts = [makeKart(track, 'player', state.racerId, state.vehicleId, trial ? 0 : 2, { player: true })];
   if (!trial) {
-    const others = racers.list().filter((r) => r.id !== state.racerId); // the two pets the player did not pick: a, b, a
+    const others = [...racers.list().filter((r) => r.id !== state.racerId), ...racers.guests()]; // the two pets the player did not pick and the guest
+    const known = from.race?.karts && from.cup ? from.race.karts.slice(1).map((k) => k.vehicle.type) : null; // in a cup everybody keeps the car
     const garage = vehicles.list().map((v) => v.id); // each rival drives a different vehicle
     [0, 1, 3].forEach((slot, i) => {
-      const [vehicleId] = garage.splice(Math.floor(random(state) * garage.length), 1);
-      karts.push(makeKart(track, `rival${i + 1}`, others[i % others.length].id, vehicleId, slot, { skill: RIVAL_SKILL[vehicleId], lane: (i - 1) * 3 }));
+      const [drawn] = garage.splice(Math.floor(random(state) * garage.length), 1);
+      const vehicleId = known?.[i] ?? drawn;
+      karts.push(makeKart(track, `rival${i + 1}`, others[i].id, vehicleId, slot, { skill: RIVAL_SKILL[vehicleId], lane: (i - 1) * 3 }));
     });
   }
   const boxes = [];
@@ -156,6 +175,15 @@ export function startRace(from) {
     boxes.push({ x: p.x + p.nx * lat, z: p.z + p.nz * lat, timer: 0 });
   }
   return { ...state, status: 'racing', race: { trackId: state.trackId, karts, boxes, shells: [], obstacles: [], countdown: COUNTDOWN, time: 0, finishCount: 0, result: null } };
+}
+
+// What the main button of the results does: race again, or in a cup the next race, then its final table, then choose again.
+export function goOn(state) {
+  if (state.status !== 'finished') return state;
+  if (!state.cup) return startRace(state);
+  if (state.cup.done) return choose(state, { trackId: cupById(state.cup.id).tracks[0] });
+  if (state.cup.race === RACES - 1) return { ...state, cup: { ...state.cup, done: true } };
+  return startRace({ ...state, cup: { ...state.cup, race: state.cup.race + 1 } });
 }
 
 export const isPaused = (state) => state.status === 'paused';
@@ -188,7 +216,7 @@ export function aiInput(state, kart) {
   const others = state.race.karts.filter((o) => o !== kart);
   const ahead = (max) => others.some((o) => o.progress > kart.progress && o.progress - kart.progress <= max);
   const behind = (max) => others.some((o) => o.progress < kart.progress && kart.progress - o.progress <= max);
-  const ready = kart.itemHold >= HOLD_BEFORE_USE;
+  const ready = kart.itemHold >= LEVELS[state.level ?? 'hard'].hold;
   const onStraight = () => kart.boost <= 0 && Math.abs(diff) < TURBO_HEADING;
   const FIRE = {
     shell: () => ahead(SHELL_RANGE),
@@ -218,6 +246,19 @@ export function roadHelp(state, k, c) {
   const n = track.points.length;
   const p = track.points[(k.index + Math.round(HELP_LOOK / (track.length / n))) % n];
   return clamp(-wrap(Math.atan2(p.x - k.x, p.z - k.z) - k.heading) * 2, -HELP_STEER, HELP_STEER);
+}
+
+// The wheel as the player holds it, turned back towards the road near its edge when the level guides. A drift is left alone.
+export function guided(state, k, steer) {
+  const { guide } = LEVELS[state.level ?? 'hard'];
+  if (!guide || k.drift || k.spin > 0) return steer;
+  const track = activeTrack(state);
+  const side = Math.abs(project(k.x, k.z, track).lateral) / (track.width / 2);
+  if (side < 0.5) return steer;
+  const p = track.points[(k.index + Math.round(HELP_LOOK / (track.length / track.points.length))) % track.points.length];
+  const back = clamp(-wrap(Math.atan2(p.x - k.x, p.z - k.z) - k.heading) * 2, -1, 1);
+  const t = guide * Math.min(1, (side - 0.5) * 2);
+  return clamp(steer * (1 - t) + back * t, -1, 1);
 }
 
 // Something hits a kart. True when the thing is used up: a star or a bubble takes the hit, otherwise the kart spins.
@@ -404,8 +445,8 @@ export function step(state, input = {}, dt = 0) {
   r.time += dt;
   for (const k of r.karts) {
     if (k.finished) { k.speed *= damp(1 - 2 / 60, dt); k.x += Math.sin(k.heading) * k.speed * dt; k.z += Math.cos(k.heading) * k.speed * dt; continue; }
-    const c = k.player ? { ...input, steer: input.steer || roadHelp(s, k, input) } : aiInput(s, k);
-    driveKart(k, c, dt, track, k.player ? k.skill : k.skill * rubberBand(r.karts[0].progress - k.progress));
+    const c = k.player ? { ...input, steer: input.steer ? guided(s, k, input.steer) : roadHelp(s, k, input) } : aiInput(s, k);
+    driveKart(k, c, dt, track, k.player ? k.skill : k.skill * rubberBand(r.karts[0].progress - k.progress, s.level));
     if (c.item && k.spin <= 0 && canUse(r, k)) useItem(s, k);
   }
   updateWorld(s, dt, track);
@@ -418,7 +459,8 @@ export function step(state, input = {}, dt = 0) {
   if (me.finished) {
     s.status = 'finished';
     r.result = { place: me.place, time: me.finishTime };
-    const times = s.best[s.mode];
+    if (s.cup) s.cup = award(s.cup, r.karts);
+    const times = s.best[timesOf(s.mode)];
     times[r.trackId] = times[r.trackId] === null ? me.finishTime : Math.min(times[r.trackId], me.finishTime);
   }
   return s;

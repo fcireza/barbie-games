@@ -2,11 +2,12 @@
 // units. Static art is baked at the current backing scale; drawing only, the rules live in logic.js.
 import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, roundRect, vertical, polygon, withShadow, paintSky, paintSun, paintRidge, paintCloud, pseudo, DISPLAY_FONT } from '../art.js';
 import { drawPet, driverKey } from './drivers.js';
-import { formatTime, driftLevel, LAPS } from './logic.js';
+import { formatTime, driftLevel, timesOf, LAPS } from './logic.js';
 import { TRACKS, trackById } from './tracks.js';
 import { racers } from './racers.js';
 import { vehicles } from './vehicles.js';
-import { STEPS, boxesOf } from './select.js';
+import { RESULT, STEPS, TRIAL_RESULT, boxesOf } from './select.js';
+import { CUPS, RACES, cupById, cupOf } from './cups.js';
 
 const W = 960;
 const H = 540;
@@ -363,21 +364,56 @@ function stepBar(ctx, boxes, now, labels) {
   });
 }
 
-// view: { step (a place in STEPS), strings, lg, portrait }. The first step only paints its back: the shared picker shows the pets over it.
-export function drawSelect(ctx, s, { step, strings, lg, portrait }) {
+// A medal: gold, silver or bronze by place.
+function medalAt(ctx, x, y, r, place) {
+  const [light, dark] = PLACE_FILL[place - 1];
+  polygon(ctx, [[x - r * 0.7, y - r * 1.7], [x - r * 0.1, y - r * 1.7], [x + r * 0.25, y - r * 0.5], [x - r * 0.35, y - r * 0.5]], '#e0218a');
+  polygon(ctx, [[x + r * 0.7, y - r * 1.7], [x + r * 0.1, y - r * 1.7], [x - r * 0.25, y - r * 0.5], [x + r * 0.35, y - r * 0.5]], '#4a8af0');
+  disc(ctx, x, y, r, dark, INK, Math.max(1.5, r * 0.12));
+  disc(ctx, x, y, r * 0.72, light);
+  fitLabel(ctx, String(place), x, y + 1, r * 1.15, INK, { weight: 900, font: DISPLAY_FONT });
+}
+
+// In cup mode each row of cards is one: the name of the cup, the maps of its three tracks and the medal won at this level.
+function cupCard(ctx, cards, cup, { on, lg, medal }) {
+  const [a, , c] = cards;
+  const b = { x: a.x, y: a.y, w: c.x + c.w - a.x, h: a.h };
+  baker.draw(ctx, `cup:${cup.id}`, b.x, b.y, b.w, b.h, (g) => {
+    drawPanel(g, 0, 0, b.w, b.h, { top: '#ffffff', bottom: '#eadcff' });
+    cup.tracks.forEach((id, i) => {
+      const def = trackById(id);
+      g.save();
+      g.translate(272 + i * 188, 7);
+      paintTrackArt(g, def, 178, b.h - 32);
+      g.restore();
+      fitLabel(g, def.name[lg], 361 + i * 188, b.h - 12, 16, INK, { maxWidth: 172, weight: 800 });
+    });
+  }, 22);
+  fitLabel(ctx, cup.name[lg], b.x + (medal ? 158 : 134), b.y + b.h / 2 + 1, 28, '#8a1258', { maxWidth: medal ? 190 : 236, weight: 900, font: DISPLAY_FONT });
+  if (medal) medalAt(ctx, b.x + 36, b.y + b.h / 2 + 8, 21, medal);
+  selectFrame(ctx, b, on);
+}
+
+// view: { step (a place in STEPS), strings, lg, portrait, medals }. The first step only paints its back: the shared picker shows the pets over it.
+export function drawSelect(ctx, s, { step, strings, lg, portrait, medals }) {
   const kind = STEPS[step];
   const boxes = boxesOf(kind);
   baker.draw(ctx, 'select', 0, 0, W, H, paintSelectBack);
-  drawTitle(ctx, [strings.pickRacer, strings.pickVehicle, strings.pickTrack][step], W / 2, 38, 40, { maxWidth: 520 });
+  drawTitle(ctx, [strings.pickRacer, strings.pickVehicle, s.mode === 'cup' ? strings.pickCup : strings.pickTrack][step], W / 2, 38, 40, { maxWidth: 520 });
   const driver = racers.get(s.racerId);
   const chosen = [driver.name[lg], vehicles.get(s.vehicleId).name[lg], ''];
   stepBar(ctx, boxes.steps, step, [strings.racer, strings.vehicle, strings.track].map((label, i) => (i < step ? chosen[i] : label)));
   if (kind === 'racer') { drawHint(ctx, strings.racerHint, W / 2, 492, { size: 18 }); return; }
   if (kind === 'vehicle') vehicles.list().forEach((v, i) => vehicleCard(ctx, boxes.cards[i], v, { on: v.id === s.vehicleId, name: v.name[lg], art: portrait(v.model.shape, v.model.body, driver.palette.main) }));
-  else TRACKS.forEach((t, i) => trackCard(ctx, boxes.cards[i], t, { on: t.id === s.trackId, name: t.name[lg], best: s.best[s.mode][t.id] }));
+  else {
+    const cup = s.mode === 'cup';
+    if (!cup) TRACKS.forEach((t, i) => trackCard(ctx, boxes.cards[i], t, { on: t.id === s.trackId, name: t.name[lg], best: s.best[timesOf(s.mode)][t.id] }));
+    else CUPS.forEach((c, i) => cupCard(ctx, boxes.cards.slice(i * RACES, (i + 1) * RACES), c, { on: c === cupOf(s.trackId), lg, medal: medals?.[c.id]?.[s.level] }));
+  }
   const button = (b, label, color, size) => drawButton(ctx, b.x, b.y, b.w, b.h, label, { color, size });
-  button(boxes.back, `◀  ${strings.back}`, '#5b3fc4', 24);
-  if (boxes.mode) button(boxes.mode, `${strings.mode}: ${strings.modes[s.mode]}`, '#1272c4', 24);
+  button(boxes.back, `◀ ${strings.back}`, '#5b3fc4', 22);
+  if (boxes.level) button(boxes.level, strings.levels[s.level], { easy: '#1f8a3c', normal: '#a85a00', hard: '#b3261e' }[s.level], 25);
+  if (boxes.mode) button(boxes.mode, strings.modes[s.mode], '#1272c4', 25);
   button(boxes.next, kind === 'track' ? `${strings.go}  ▶` : `${strings.next}  ▶`, '#d11a80', kind === 'track' ? 32 : 28);
 }
 
@@ -673,22 +709,25 @@ function drawBadge(ctx, strings, x, y) {
   fitLabel(ctx, strings.newRecord, x, y + 1, 25, INK, { maxWidth: 178, weight: 900, font: DISPLAY_FONT });
 }
 
-// view: { strings, lg, looks, time, reduced, rows, flags, bestAtStart }
+// view: { strings, lg, looks, time, reduced, rows (the table: of the race, or of the cup when it is over), flags, bestAtStart }
 export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced, rows, flags, bestAtStart }) {
   const r = s.race;
   baker.draw(ctx, `results:${s.mode}`, 0, 0, W, H, (g) => {
     g.fillStyle = vertical(g, 0, H, [[0, 'rgba(52,20,104,0.9)'], [1, 'rgba(120,24,104,0.82)']]);
     g.fillRect(0, 0, W, H);
-    const cx = s.mode === 'race' ? 764 : W / 2;
+    const cx = s.mode !== 'trial' ? 764 : W / 2;
     for (let i = 0; i < 18; i += 1) {
       const a = (i / 18) * TAU;
       polygon(g, [[cx, 250], [cx + Math.cos(a) * 900, 250 + Math.sin(a) * 900], [cx + Math.cos(a + 0.17) * 900, 250 + Math.sin(a + 0.17) * 900]], 'rgba(255,220,240,0.07)');
     }
   });
   drawConfetti(ctx, time, reduced);
-  drawTitle(ctx, strings.finished, W / 2, 46, 42, { bottom: '#ffd23f', maxWidth: 620 });
-  if (s.mode === 'race') {
-    fitLabel(ctx, strings.standingsTitle, 46, 96, 21, '#ffd0ea', { align: 'left', maxWidth: 300, weight: 800 });
+  const won = s.cup?.done && rows[0].player;
+  const title = s.cup?.done ? (won ? strings.cupWon : strings.cupDone).replace('{cup}', cupById(s.cup.id).name[lg]) : strings.finished;
+  drawTitle(ctx, title, W / 2, 46, 42, { bottom: '#ffd23f', maxWidth: 560 });
+  const { cup } = s;
+  if (s.mode !== 'trial') {
+    fitLabel(ctx, cup ? `${cupById(cup.id).name[lg]}${cup.done ? '' : ` · ${strings.race} ${cup.race + 1}/${RACES}`}` : strings.standingsTitle, 46, 96, 21, '#ffd0ea', { align: 'left', maxWidth: 420, weight: 800 });
     rows.forEach((row, i) => {
       const y = 114 + i * 68;
       const racer = racers.get(row.racerId);
@@ -699,7 +738,13 @@ export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced,
       petAt(ctx, racer.characterId, 126, y + 29, 22, { look: looks[racer.characterId], sheets });
       fitLabel(ctx, racer.name[lg], 156, y + 21, 22, INK, { align: 'left', maxWidth: 170, weight: 900, font: DISPLAY_FONT });
       fitLabel(ctx, vehicles.get(row.vehicleType).name[lg], 156, y + 43, 15, SOFT, { align: 'left', maxWidth: 170 });
-      fitLabel(ctx, row.finished ? formatTime(row.time) : '—', 560, y + 30, 27, INK, { align: 'right', maxWidth: 200, weight: 800 });
+      const total = cup && `${cup.points[row.id] ?? 0} ${strings.points}`;
+      if (!cup) fitLabel(ctx, row.finished ? formatTime(row.time) : '—', 560, y + 30, 27, INK, { align: 'right', maxWidth: 200, weight: 800 });
+      else if (cup.done) fitLabel(ctx, total, 560, y + 30, 27, INK, { align: 'right', maxWidth: 200, weight: 900 });
+      else {
+        fitLabel(ctx, `+${cup.gained[row.id] ?? 0}`, 420, y + 30, 27, '#1f7a3c', { align: 'right', maxWidth: 70, weight: 900 });
+        fitLabel(ctx, total, 560, y + 30, 21, INK, { align: 'right', maxWidth: 124, weight: 800 });
+      }
     });
     fitLabel(ctx, strings.podiumTitle, 764, 96, 22, '#ffd0ea', { maxWidth: 300, weight: 800 });
     const base = 392;
@@ -724,7 +769,9 @@ export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced,
       const id = racers.get(row.racerId).characterId;
       petAt(ctx, id, blk.x + 6, base - blk.h - 40 - hop, 36, { look: looks[id], sheets, pose: 'happy', time: reduced ? 0 : time });
     }
-    if (flags.newRecord) drawBadge(ctx, strings, 764, 436);
+    const mine = cup?.done ? rows.find((row) => row.player).place : 0;
+    if (mine >= 1 && mine <= 3) medalAt(ctx, 764, 456, 32, mine);
+    else if (cup?.done) { /* no medal this time: the button offers another go */ } else if (flags.newRecord) drawBadge(ctx, strings, 764, 436);
     else if (bestAtStart !== null) drawHint(ctx, `${strings.best}: ${formatTime(s.best.race[r.trackId])}`, 764, 436, { size: 18 });
   } else {
     baker.draw(ctx, 'trial', 250, 100, 460, 320, (g) => drawPanel(g, 0, 0, 460, 320, { r: 26, top: '#ffffff', bottom: '#eadcff', stroke: GOLD, line: 5 }), 24);
@@ -734,5 +781,8 @@ export function drawResults(ctx, s, { strings, lg, looks, sheets, time, reduced,
     petAt(ctx, racers.get(s.racerId).characterId, W / 2, 350, 42, { look: looks[racers.get(s.racerId).characterId], sheets, pose: 'happy', time: reduced ? 0 : time });
     if (flags.newRecord) drawBadge(ctx, strings, W / 2, 440);
   }
-  drawHint(ctx, strings.againHint, W / 2, 490, { size: 19 });
+  const at = s.mode === 'trial' ? TRIAL_RESULT : RESULT;
+  const main = !cup ? strings.again : cup.done ? strings.otherCup : cup.race === RACES - 1 ? strings.seeCup : strings.nextRace;
+  if (!cup?.done) drawButton(ctx, at.choose.x, at.choose.y, at.choose.w, at.choose.h, strings.chooseAgain, { color: '#5b3fc4', size: 24 });
+  drawButton(ctx, at.again.x, at.again.y, at.again.w, at.again.h, `${main}  ▶`, { color: '#d11a80', size: 27 });
 }

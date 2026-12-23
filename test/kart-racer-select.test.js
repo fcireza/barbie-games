@@ -19,7 +19,7 @@ test('the choices come one at a time: driver, car, track', () => {
 test('every box is on the canvas, none covers another and the taps find them', () => {
   for (const step of STEPS) {
     const b = boxesOf(step);
-    const all = [...b.steps.map((box, i) => ['step', i, box]), ...(b.cards ?? []).map((box, i) => ['card', i, box]), ...['back', 'next', 'mode'].filter((k) => b[k]).map((k) => [k, 0, b[k]])];
+    const all = [...b.steps.map((box, i) => ['step', i, box]), ...(b.cards ?? []).map((box, i) => ['card', i, box]), ...['back', 'next', 'mode', 'level'].filter((k) => b[k]).map((k) => [k, 0, b[k]])];
     for (const [kind, i, box] of all) {
       assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.w <= 960 && box.y + box.h <= 510, `${step} ${kind} ${i}`);
       assert.deepEqual(hitSelect(step, middle(box)), { kind, i });
