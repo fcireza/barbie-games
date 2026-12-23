@@ -63,8 +63,8 @@ ${svg('<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M17 12h.01"/>',
 export const fullscreenControls = (t) => `<button type="button" class="fs-toggle" aria-pressed="false" aria-label="${escapeHtml(t.fullscreen)}" data-enter="${escapeHtml(t.fullscreen)}" data-exit="${escapeHtml(t.exitFullscreen)}">${svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'fs-expand')}${svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>', 'fs-compress')}</button>
 <div class="fs-hint">${t.rotateHint}</div>`;
 
-// The filter controls of the panel (home page only). `facets` is { platforms, decades } built from the listed entries.
-function filterControls(t, { platforms, decades }) {
+// The filter controls of the panel (home page only). `facets` is { platforms, consoles: [{ id, name }], decades } built from the listed entries.
+function filterControls(t, { platforms, consoles, decades }) {
   const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
   const cats = [['all', t.catAll], ['original', t.catOriginal], ['catalog', t.catCatalog]];
   return `<div class="menu-middle">
@@ -72,6 +72,7 @@ function filterControls(t, { platforms, decades }) {
 <div class="menu-filters">
 <select id="cat" name="cat" aria-label="${escapeHtml(t.category)}">${cats.map(([v, l]) => option(v, l)).join('')}</select>
 <select id="platform" name="platform" aria-label="${escapeHtml(t.platform)}"><option value="">${escapeHtml(t.allPlatforms)}</option>${platforms.map((p) => option(p, p)).join('')}</select>
+<select id="console" name="console" aria-label="${escapeHtml(t.consoleLabel)}"><option value="">${escapeHtml(t.allConsoles)}</option>${consoles.map((c) => option(c.id, c.name)).join('')}</select>
 <select id="decade" name="decade" aria-label="${escapeHtml(t.decadeLabel)}"><option value="">${escapeHtml(t.allDecades)}</option>${decades.map((d) => option(d, fill(t.decade, { d }))).join('')}</select>
 <label class="switch"><input type="checkbox" id="fav" name="fav" role="switch"><span class="switch-track" aria-hidden="true"></span><span>${escapeHtml(t.favoritesOnly)}</span></label>
 </div>

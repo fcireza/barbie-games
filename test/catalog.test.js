@@ -61,7 +61,7 @@ test('the Fairytopia group picks catalog games by their own data, not by positio
 test('a catalog-game entry has one card and a page per language', () => {
   const entry = createEntryFactory().create('catalog-game', game);
   const card = entry.card(tFor('es'));
-  assert.match(card, /^<li class="game" data-kind="catalog" data-id="barbie-race-and-ride" data-title="barbie race ride usa" data-platforms="PlayStation" data-decade="1990">\n<a href="games\/barbie-race-and-ride\/">/);
+  assert.match(card, /^<li class="game" data-kind="catalog" data-id="barbie-race-and-ride" data-title="barbie race ride usa" data-platforms="PlayStation" data-decade="1990" data-consoles="psx">\n<a href="games\/barbie-race-and-ride\/">/);
   assert.match(card, /Barbie: Race &amp; Ride &lt;USA&gt;/);
   assert.equal(entry.group, 'catalog');
   assert.equal(createEntryFactory().create('catalog-game', { ...game, title: 'Barbie Fairytopia' }).group, 'fairytopia');

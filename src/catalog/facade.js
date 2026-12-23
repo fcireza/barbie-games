@@ -1,6 +1,7 @@
 // The only entry point of the catalog: hides the entry factory, the registry, the strings,
 // the home order and the page shell.
 import { GAMES } from '../game/registry.js';
+import { CONSOLES } from './consoles.js';
 import { createEntryFactory } from './entries.js';
 import { escapeHtml, fill, page } from './shell.js';
 import { STRINGS } from './strings.js';
@@ -23,6 +24,7 @@ const GROUPS = [
 function homePage(entries, t, prefix, lead) {
   const platforms = [...new Set(entries.flatMap((e) => e.facets?.platforms ?? []))].sort((a, b) => a.localeCompare(b));
   const decades = [...new Set(entries.map((e) => e.facets?.decade).filter(Boolean))].sort();
+  const consoles = CONSOLES.filter((c) => entries.some((e) => e.facets?.consoles?.includes(c.id))); // only those with games
   const isLead = (e) => e.slug === lead;
   // Every entry is rendered once, in its group; the lead goes first in its own.
   const groups = GROUPS.map(([id, title, list]) => {
@@ -45,7 +47,7 @@ ${cards.join('\n')}
 ${groups}
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: t.siteTitle, description: fill(t.homeDescription, { n: entries.length }), path: '', root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, facets: { platforms, decades } });
+  return page({ t, title: t.siteTitle, description: fill(t.homeDescription, { n: entries.length }), path: '', root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, facets: { platforms, consoles, decades } });
 }
 
 // The sources of the site today: Rainbow Paws, each registry game, then the playable catalog games (S8).

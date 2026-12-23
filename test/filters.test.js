@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES, filterCards, isFiltering, isVisible, normalize, readParams, showFavoritesEmpty } from '../src/assets/filters.js';
 
-const card = (over = {}) => ({ id: 'original:rainbow-paws', kind: 'original', title: normalize('Patitas del Arcoíris'), platforms: [], decade: '', ...over });
+const card = (over = {}) => ({ id: 'original:rainbow-paws', kind: 'original', title: normalize('Patitas del Arcoíris'), platforms: [], consoles: [], decade: '', ...over });
 const none = new Set();
 
 test('normalize ignores case, accents and punctuation', () => {
@@ -84,7 +84,7 @@ test('the favorites empty state shows only with favorites-only on and no favorit
 });
 
 test('readParams reads ?q=&cat=&platform=&decade=&fav=1 from another page; unknown values fall back', () => {
-  const base = { q: '', cat: 'all', platform: '', decade: '', fav: false };
+  const base = { q: '', cat: 'all', platform: '', console: '', decade: '', fav: false };
   assert.deepEqual(readParams('?q=arcoiris&cat=original'), { ...base, q: 'arcoiris', cat: 'original' });
   assert.deepEqual(readParams('?q=Patitas+del&platform=Mac&decade=2000&fav=1'), { ...base, q: 'Patitas del', platform: 'Mac', decade: '2000', fav: true });
   assert.deepEqual(readParams('?cat=nope'), base);
@@ -93,4 +93,15 @@ test('readParams reads ?q=&cat=&platform=&decade=&fav=1 from another page; unkno
   assert.deepEqual(readParams('?fav=0'), base);
   assert.deepEqual(readParams('?fav=true'), base);
   assert.deepEqual(readParams(''), base);
+});
+
+test('the console must match the card, together with the rest of the filter', () => {
+  const c = card({ kind: 'catalog', platforms: ['PlayStation 2', 'Game Boy Advance'], consoles: ['gba'], decade: '2000' });
+  const favorites = new Set();
+  assert.equal(isVisible(c, { console: 'gba', favorites }), true);
+  assert.equal(isVisible(c, { console: 'psx', favorites }), false);
+  assert.equal(isVisible(c, { console: 'gba', decade: '1990', favorites }), false);
+  assert.equal(isVisible(card(), { console: 'gba', favorites }), false, 'our own games are on no console');
+  assert.equal(isFiltering({ console: 'gba' }), true);
+  assert.equal(readParams('?console=gba').console, 'gba');
 });

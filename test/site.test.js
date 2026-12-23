@@ -59,7 +59,7 @@ test('the index lists only playable games with filter data', () => {
   assert.match(html, /<html lang="es">/);
   assert.match(html, /12 juegos para jugar en el navegador\./);
   assert.doesNotMatch(html, /Rainbow Adventure/);
-  assert.match(html, /<li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia" data-title="barbie fairytopia mermaidia" data-platforms="Web \(Flash\)" data-decade="2000">/);
+  assert.match(html, /<li class="game" data-kind="catalog" data-id="barbie-fairytopia-mermaidia" data-title="barbie fairytopia mermaidia" data-platforms="Web \(Flash\)" data-decade="2000" data-consoles="">/);
   assert.match(html, /<option value="1990">Década de 1990<\/option>/);
   assert.match(html, /<p id="count" aria-live="polite" data-template="\{shown\} de \{total\} juegos" data-all="12 juegos para jugar en el navegador\.">12 juegos para jugar en el navegador\.<\/p>/);
   assert.match(html, /<a href="en\/" hreflang="en" lang="en">ENG<\/a>/);

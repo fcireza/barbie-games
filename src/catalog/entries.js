@@ -1,5 +1,5 @@
 // Entry factory: each kind of catalog entry knows its home-page card and its pages.
-// An entry is { group, card(t, { lead }), pages(t, prefix) } plus, optionally, facets { platforms, decade } (the home
+// An entry is { group, card(t, { lead }), pages(t, prefix) } plus, optionally, facets { platforms, consoles, decade } (the home
 // filters) and slug (originals: what the lead is chosen by). `group` is the home group that shows it, 'original',
 // 'fairytopia' or 'catalog'; the home page renders each entry once, in that group.
 // A new kind is registered with register(kind, create) and added to the sources given to createCatalog(),
@@ -7,6 +7,7 @@
 import { normalize } from '../assets/filters.js'; // the same rule the home page applies to what you type
 import { ORIGINAL_COVER, POSTER, card, favButton, homeRoot } from './card.js';
 import { flashSource, swfUrl } from './flash.js';
+import { consolesOf } from './consoles.js';
 import { cartridge, retroSource } from './retro.js';
 import { escapeHtml, fill, fullscreenControls, page, pauseCard, pauseControl, stopControl, turnCard } from './shell.js';
 import { CARD_LINES, GAME_STRINGS } from './strings.js';
@@ -96,7 +97,7 @@ function catalogGame(game) {
   return {
     kind: 'catalog',
     group: FAIRYTOPIA.test(game.title) ? 'fairytopia' : 'catalog',
-    facets: { platforms: game.platforms, decade: decade(game.year) },
+    facets: { platforms: game.platforms, consoles: consolesOf(game), decade: decade(game.year) },
     card: (t) =>
       card(t, {
         kind: 'catalog',
@@ -105,7 +106,7 @@ function catalogGame(game) {
         title: game.title,
         meta: [game.year, game.platforms.join(', ')].filter(Boolean).join(' · '),
         cover: coverUrl(game),
-        filter: ` data-title="${escapeHtml(normalize(game.title))}" data-platforms="${escapeHtml(game.platforms.join('|'))}" data-decade="${decade(game.year)}"`,
+        filter: ` data-title="${escapeHtml(normalize(game.title))}" data-platforms="${escapeHtml(game.platforms.join('|'))}" data-decade="${decade(game.year)}" data-consoles="${consolesOf(game).join('|')}"`,
       }),
     pages: (t, prefix) => [{ path: `${prefix}games/${game.id}/index.html`, html: gamePage(game, t, prefix) }],
   };
@@ -172,7 +173,7 @@ function playEntry({ slug, dir, script, strings }) {
         cover: `${homeRoot(t)}covers/${slug}${lead ? '-poster' : ''}.webp`,
         size: lead ? POSTER : ORIGINAL_COVER,
         lead,
-        filter: ` data-title="${escapeHtml(normalize(title))}" data-platforms="" data-decade=""`,
+        filter: ` data-title="${escapeHtml(normalize(title))}" data-platforms="" data-decade="" data-consoles=""`,
       });
     },
     pages: (t, prefix) => [{ path: `${prefix}${dir}index.html`, html: playPage(t, prefix, { dir, script, slug, id, ...strings(t) }) }],

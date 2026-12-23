@@ -22,11 +22,11 @@ const favorites = createFavorites(storage);
 const home = $('count');
 // Every game has one card in the page, in one of the groups; the filter reads what the build wrote on each.
 const items = home ? [...document.querySelectorAll('.games .game')] : [];
-const cards = items.map(({ dataset: d }) => ({ id: d.id, kind: d.kind, title: d.title, platforms: d.platforms.split('|'), decade: d.decade }));
+const cards = items.map(({ dataset: d }) => ({ id: d.id, kind: d.kind, title: d.title, platforms: d.platforms.split('|'), consoles: d.consoles.split('|'), decade: d.decade }));
 const showcase = document.querySelector('.showcase');
 
 function apply() {
-  const filter = { q: $('q').value, cat: $('cat').value, platform: $('platform').value, decade: $('decade').value, fav: $('fav').checked, favorites };
+  const filter = { q: $('q').value, cat: $('cat').value, platform: $('platform').value, console: $('console').value, decade: $('decade').value, fav: $('fav').checked, favorites };
   const filtering = isFiltering(filter);
   const { visible, shown, favoriteCount } = filterCards(cards, filter);
   items.forEach((li, i) => { li.hidden = !visible[i]; });
@@ -72,8 +72,9 @@ if (home) {
   $('cat').value = params.cat;
   $('platform').value = params.platform;
   $('decade').value = params.decade;
+  $('console').value = params.console;
   $('fav').checked = params.fav;
-  for (const id of ['q', 'cat', 'platform', 'decade', 'fav']) $(id).addEventListener('input', apply);
+  for (const id of ['q', 'cat', 'platform', 'console', 'decade', 'fav']) $(id).addEventListener('input', apply);
   document.querySelector('.site-search').addEventListener('submit', (e) => e.preventDefault());
 }
 render();
