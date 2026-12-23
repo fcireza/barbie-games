@@ -40,3 +40,14 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
   times in Easy. Chrome: levels, cups, three races, the table, the medal, race again. The fourth racer is Coco the rabbit of Paw Valley.
 - L5 (T2 evidence): Chrome: pets seen from behind in the race, facing the player at the red lights and after a power, the winner twirls. The three driver
   pictures of before weighed 680 kB, the four of now 460 kB. A phone starts at 0.75 of the pixels and a 512 shadow: not measured on a real one.
+- L6 (slices): 1 = `7a5143e` levels and cups, 2 = `18e4bb7` drivers. One more per task T4, T5, T6. Delivery shape: decided when publishing.
+- L7 (design of T4, decided):
+  - Ball. In the Sala the ball is dragged and let go: it flies with the speed of the finger, bounces on the floor and walls and rolls to a stop. The pet runs to
+    it, takes it in the mouth and trots back to the ball's place. A tap or Enter still throws it by itself. A throw goes through `act(state, 'play')` when that is
+    allowed (points and heart as today). When it is refused (full, cooldown) and she is awake, she still fetches, for fun: no points, no heart, no needs, no refusal
+    message. Asleep: refused as today. Reduced motion: as today.
+  - Tricks. `sit`, `paw`, `spin`, each learnt after 5 practices, kept in the save as the optional field `tricks` { sit, paw, spin } (0..5), VERSION stays 1, an
+    old save reads as zeros. They belong to the pet: `adopt` starts again. Practising never changes needs or cooldowns; learning one gives 3 hearts once. While
+    learning she sometimes does something else or tilts her head (a funny try), and the practice still counts. Learnt: she always does it, happy.
+    Asked with a treat jar on the free left side of the Sala floor that opens three big buttons with stars of progress, or with keys 1, 2, 3.
+  - The poses come from the 3D models: new cells in the sheets of the three dogs (standing, giving the paw, turning round), not squashed drawings.
