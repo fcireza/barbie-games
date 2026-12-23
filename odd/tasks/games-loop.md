@@ -55,12 +55,12 @@ from `main` (3fd1b3e). Local work-unit commits; push is the user's decision. Tes
 - [x] P1 (S2) Cloud Glide: hover until the first press, gaps close by stage (240, 205, 170), a stage gives a heart back. Route: inline
 - [x] P2 (S2) Pet Home: a pet that just arrived is awake and wants every care. Route: inline
 - [x] Base (S5-S7) end-guard.js, records.js, sound.js, `sound` action on the pause card. Route: inline
-- [ ] P3 (S5), P4 (S6), P5 (S7), P6 (S8), P7 (S9). Route: four writers in parallel, disjoint surfaces
-  - [ ] A Rainbow Paws and Cloud Glide
-  - [ ] B Color Workshop and Crystal Memory
-  - [ ] C Paw Valley and Paw Wardrobe
-  - [ ] D Rainbow Beat and Kart Racer
-- [ ] P8 the worst thing found on the replay
+- [x] P3 (S5), P4 (S6), P5 (S7), P6 (S8), P7 (S9). Route: four writers in parallel, disjoint surfaces
+  - [x] A Rainbow Paws and Cloud Glide. Commit: 54394ed
+  - [x] B Color Workshop and Crystal Memory. Commit: 07b2b7b
+  - [x] C Paw Valley and Paw Wardrobe. Commit: b289b12
+  - [x] D Rainbow Beat and Kart Racer. Commits: 5c248de, 9160a99
+- [x] P8 Kart Racer: a player who does not steer is led back to the road (`roadHelp`). Route: inline
 
 ## Log
 
@@ -79,3 +79,16 @@ from `main` (3fd1b3e). Local work-unit commits; push is the user's decision. Tes
   only for first place and its wall slows per frame. Flashes of the fast song: low risk (no full-screen flash, 2.2 pulses/s). Karts
   do not cross fences: an invisible wall stops them before.
 - L6 (base): RED 4 files, then 964/964.
+- L7 (P3-P7 review and replay): Chrome found that choosing a pup made no sound in Rainbow Paws and Cloud Glide (the press changes the
+  state between frames, so the per-frame comparison missed it); fixed. Paw Valley played win and record at once; fixed.
+- L8 (P8): a player who holds the throttle and never steers, 240 s on each of the six tracks: before, 0.16 to 0.22 laps and 98 % of the
+  time on the grass; after, finishes the three laps in 95 to 181 s, always last. Tests cover all six tracks.
+- L9 (full replays, Chrome phone 844x390 with touch, zero page errors): Color Workshop, Crystal Memory, Rainbow Beat, Paw Valley and
+  Kart Racer played to their result; bests stored. Pressing all lanes all the time: 97 % hits, 893 extras, 1 star. Kart without
+  steering: 4th in 1:29.68, time saved. Paw Valley won in 2:16. Two defects of the bigger errand bar found and fixed: its last row was
+  cut by the rim, and it covered Olmo's book (moved from tile 13,2 to 13,5; a test keeps the bar clear of everything to find).
+- L10 (not checked): the sound by ear (only that notes start), a real phone, a gamepad. Rainbow Paws was not played to its win
+  screen, only to game over; Cloud Glide's "new record" card was not seen. Native assess of the range: medium, no review due.
+- L11 (close): 8 of 8 passes. 1028/1028 tests. Left for later: small text (12-15 canvas px) in Style Chests and Pet Home.
+
+Risk: item 3 (shared `pause.js`, pause card and page strings): the new action is opt-in and the earlier behaviour keeps its tests.

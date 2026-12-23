@@ -108,6 +108,7 @@ six vehicle types, on six tracks (Meadow, Beach, Night, Snow, Candy, Rainbow). T
 - Items: `ODDS` in `logic.js` lists the nine powers with their odds for the leader and for the last kart; `useItem` applies
   them, `canUse` holds back paint and the winged shell while nobody is ahead, and `FIRE` in `aiInput` says when a rival uses each.
   To add one, give it odds, an effect, a rival rule, an icon in `hud.js`, a sound in `audio.js` and a name in `strings.js`.
+- `roadHelp` in `logic.js` turns a player who is on the grass and not steering gently back to the road; it stops as soon as they steer.
 - `tracks.js`: a track is data (control points, width, look, scenery kind) plus optional boost `pads`, `grip` and drift
   `charge`; its colours and light are in `THEMES` in `world.js` and its plants and buildings in `scenery.js`.
 - `drivers.js`: `driverCanvas(doc, characterId, look, size)` draws a pet with the shared canvas renderer and `driverKey`
@@ -147,6 +148,15 @@ something. Call `wake()` after any other change, and use `idleInterval` when rea
 Shared pause (`src/game/pause.js`, tested in `test/pause.test.js`): a game calls `bindPause` with `isPaused`, `pause` and
 `resume`, plus `restart` and `menu` if it can do them, and draws nothing: the page shows the pause card
 (`src/assets/pause-button.js`). `src/assets/turn-card.js` decides how a game starts on a phone.
+
+Shared play pieces, each with its test:
+
+- `src/game/sound.js`: `createSound({ storage })` plays short synthesised effects (`play('collect', { streak })`). Pass it to
+  `bindPause({ sound })` and the pause card gets the sound switch. The mute is kept under `barbie-games-muted`, which Rainbow
+  Beat reads too; Style Chests, Pet Home and Dream Karts keep their own mute.
+- `src/game/records.js`: `createRecords(storage, slug)` keeps personal bests under `barbie-games-records`; `submit()` says
+  whether the result is a new record.
+- `src/game/end-guard.js`: result screens ignore presses for 0.7 s, so the tap that ended a run never skips them.
 
 Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in
 `test/<slug>.test.js`. `src/game/registry.js` lists the nine slugs; `src/site.js` builds both pages of each from its
