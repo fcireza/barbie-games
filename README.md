@@ -216,8 +216,10 @@ server to turn them around. `atlas.html` renders the poses, expressions and bows
 `window.atlas({ dog })` resolves to the picture (`src/assets/pets/<dog>.webp`) and its numbers (`src/game/pet-home/<dog>-art.js`). Paw Home
 draws them with it (`rig.js`), with the wardrobe over them; a dog whose picture does not arrive keeps the drawn art.
 
-`window.turn({ dog })` renders a whole turn in 36 pictures (`src/assets/pets/turn-<dog>.webp`) for the pick screen that eight games share,
-`src/game/pet-picker.js`: one big pet that turns with the finger, arrows for the others and a button to play. It lies over the canvas; each
+`window.turn({ dog })` renders a whole turn in 36 pictures (`src/assets/pets/turn-<dog>.webp`) for the pick screen of Paw Home.
+
+Eight games share the pick screen `src/game/pet-picker.js`: one big pet, arrows for the others and a button to play. The pet is the one of the
+game: the drawn art with its wardrobe, or in Paw Home (`turns: true`) the 3D model, which turns with the finger. It lies over the canvas; each
 game keeps its background, keys and choice, and calls `sync()` once a frame. Kart Racer and Paw Wardrobe choose their dog in their own way.
 
 ### Flash games in our own Ruffle

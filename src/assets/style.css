@@ -370,9 +370,10 @@ html.fs-lock { overflow: hidden; }
    is too small for text, and only the frame on large ones. Real text and 44px buttons at every size. */
 /* The pick screen of the games (src/game/pet-picker.js): it lies over a band of the canvas, so its sizes follow its own width (cqw). */
 .pet-picker { position: absolute; container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; column-gap: 0.25rem; padding: 0 0.5rem; box-sizing: border-box; }
-.pet-turn { grid-row: 1; height: 100%; min-height: 0; aspect-ratio: 1; cursor: grab; touch-action: none; }
+.pet-turn { grid-row: 1; height: 100%; min-height: 0; aspect-ratio: 1; }
 .game-frame canvas.pet-turn { grid-row: auto; grid-column: auto; width: auto; height: 100%; aspect-ratio: 1; }
-.pet-turn:active { cursor: grabbing; }
+.pet-turn.turns { cursor: grab; }
+.pet-turn.turns:active { cursor: grabbing; }
 .pet-card { display: grid; gap: 0.6cqw; justify-items: start; padding: 1.4cqw 1.8cqw; border-radius: 1.8cqw; background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--ink); }
 .pet-picker p { margin: 0; }
 .pet-picker .pet-name { font-size: clamp(1rem, 4.2cqw, 3rem); font-weight: 800; line-height: 1.05; color: var(--accent); }

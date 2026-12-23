@@ -19,7 +19,7 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 - [x] T4 (L10) Milo, model and Casa de Patitas. Route: inline
 - [x] T5 (L13) Shared pick screen `src/game/pet-picker.js` in eight games. Route: inline
 - [x] T6 (L14) Lula, model, Casa de Patitas and picker. Route: inline
-- [ ] T7 The dogs inside the other games and the covers still are the drawn ones.
+- [x] T7 (L16) The other games keep their drawn dogs, on the pick screen too. Route: inline
 
 ## Log
 
@@ -49,3 +49,5 @@ Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and 
 - L15 (evidence): 1047 tests. Chrome at 1200x800 and 844x390: the picker in the eight games, no text cut, buttons of 44 px or more, the button starts
   each game with the pet shown; dragging turns it, arrow keys and Enter still choose. The turn is pictures, not live 3D: 290 to 620 kB per
   pet, asked for when it is looked at. The picker shows each pet's own bow, not the colour of the wardrobe. Not checked: a real phone.
+- L16 (request, verbatim): "Para los juegos que no usan el 3d mantén el mismo design de los personajes del juego". Only Casa de Patitas shows the 3D
+  models; the other seven show their drawn dogs in the shared picker, with the colours of the wardrobe. Covers stay as they are.

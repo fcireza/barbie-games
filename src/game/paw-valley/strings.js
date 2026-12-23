@@ -11,7 +11,7 @@ export const es = {
     title: 'Valle de las Patitas',
     pickTitle: 'Elegí con quién jugar',
     pickHint: '← → para elegir · Enter para empezar',
-    pickHintTouch: 'Tocá los costados para ver a las demás y arrastrá para girar',
+    pickHintTouch: 'Tocá los costados para ver a las demás mascotas',
     quests: {
       rufo: 'Rufo: la cuchara',
       tina: 'Tina: la carta',
@@ -88,7 +88,7 @@ export const en = {
     title: 'Paw Valley',
     pickTitle: 'Choose who to play',
     pickHint: '← → to choose · Enter to start',
-    pickHintTouch: 'Tap the sides to see the others and drag to turn',
+    pickHintTouch: 'Tap the sides to see the other pups',
     quests: {
       rufo: 'Rufo: the spoon',
       tina: 'Tina: the letter',

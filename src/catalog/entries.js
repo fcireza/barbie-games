@@ -112,7 +112,7 @@ function catalogGame(game) {
   };
 }
 
-const NO_PETS = ['kart-racer', 'paw-wardrobe']; // these choose their dog in their own way and ask for no picture
+const MODELS = ['pet-home']; // the games that play with the 3D models of the dogs
 
 // The original browser games (src/game/): one page per language, the game module is imported by game-launcher.js after the Jugar click (data-game-module; the CSP forbids inline scripts).
 // `dir` is the folder under the site root ('play/' or 'play/<slug>/').
@@ -128,7 +128,7 @@ function playPage(t, prefix, { dir, script, slug, id, title, line, howTo, contro
 ${favButton(t, id)}
 </div>
 <p class="rotate-hint">${t.rotateHint}</p>
-<div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}" data-game-module="${root}${script}"${NO_PETS.includes(slug) ? '' : ` data-art="${root}pets/barbie.webp"`}>
+<div class="game-frame" id="game" data-strings="${escapeHtml(JSON.stringify(game))}" data-game-module="${root}${script}"${MODELS.includes(slug) ? ` data-art="${root}pets/barbie.webp"` : ''}>
 <div class="game-poster" data-state="idle" data-loading="${escapeHtml(t.loading)}" data-load-error="${escapeHtml(t.loadError)}" data-play="${escapeHtml(t.play)}" data-retry="${escapeHtml(t.retry)}">
 <img class="poster-art" src="${root}covers/${slug}-poster.webp" alt="" width="${POSTER.width}" height="${POSTER.height}">
 <div class="poster-body">

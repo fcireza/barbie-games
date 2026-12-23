@@ -307,7 +307,7 @@ test('every original game has a Spanish and an English page with the shared shel
       assert.match(html, new RegExp(`<html lang="${lang}">`));
       assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src 'self' https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org"/);
       assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script src="${root}theme-init.js">`, `<script type="module" src="${root}app.js">`]);
-      assert.match(html, new RegExp(`<div class="game-frame" id="game" data-strings="[^"]*" data-game-module="${root}game/${slug}/main.js"${!['kart-racer', 'paw-wardrobe'].includes(slug) ? ` data-art="${root}pets/barbie.webp"` : ''}>`));
+      assert.match(html, new RegExp(`<div class="game-frame" id="game" data-strings="[^"]*" data-game-module="${root}game/${slug}/main.js"${slug === 'pet-home' ? ` data-art="${root}pets/barbie.webp"` : ''}>`));
       assert.match(html, /<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="[^"]+"><\/canvas>/);
       assert.match(html, new RegExp(`<title>${TITLES[slug][i]} — `));
       const raw = html.match(/<div class="game-frame" id="game" data-strings="([^"]*)"/)?.[1];

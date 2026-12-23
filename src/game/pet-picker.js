@@ -1,20 +1,24 @@
-// The pick screen shared by the games: one big pet that turns with the finger, arrows to see the others and a button to play with it.
+// The pick screen shared by the games: one big pet, arrows to see the others and a button to play with it. The pet is
+// the one of the game: the drawn art with its wardrobe, or, in a game that plays with the 3D models, one that turns with the finger.
 // It lies over the canvas while a game is on its select screen; the game keeps its own background, title, keys and choice.
 //
-//   createPetPicker({ root, canvas, onChange(i), onPick(i), adopt }) -> { sync({ visible, index, top, bottom }) }
-//       root: #game; its data-art names the pictures (pets/barbie.webp; the turns are next to it). onChange: another pet is looked at;
+//   createPetPicker({ root, canvas, onChange(i), onPick(i), turns, adopt }) -> { sync({ visible, index, top, bottom }) }
+//       root: #game. turns: the game plays with the 3D models; its data-art names the pictures (pets/barbie.webp; the turns are next
+//       to it). onChange: another pet is looked at;
 //       onPick: the button. adopt: the button says 'adopt' and not 'play'. Call sync once a frame: index is a place in PETS, top and
 //       bottom the free band of the canvas in its 960 x 540 units.
 //   frameAt(angle) -> the picture of a turn for an angle in radians (dragging to the right turns the pet to the right). PURE.
 //   PETS -> the ids of the players, in order.
 // A turn is 36 pictures of the 3D model (design/pets-3d/atlas.html). A pet whose pictures do not come shows the drawn art, which does not turn.
 import { characters } from './characters/index.js';
+import { portraitRadius } from './art.js';
 import { ellipse } from './dog.js';
 import { loadLooks, getStorage } from './look.js';
 import { reducedMotion } from './feel.js';
 
 const PLAYERS = characters.list({ role: 'player' });
 export const PETS = PLAYERS.map((p) => p.id);
+const MAX_SCALE = Math.max(...PLAYERS.map((p) => p.scale));
 const FRAMES = 36;
 const PER_ROW = 6;
 const FLOOR = 0.93; // where the paws are in a picture, from the top
@@ -32,7 +36,7 @@ export const frameAt = (angle) => ((Math.round((-angle / TAU) * FRAMES) % FRAMES
 
 const element = (tag, className, props = {}) => Object.assign(document.createElement(tag), { className, ...props });
 
-export function createPetPicker({ root, canvas, onChange, onPick, adopt = false }) {
+export function createPetPicker({ root, canvas, onChange, onPick, turns: turning = false, adopt = false }) {
   const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
   const text = TEXT[lang];
   const box = element('div', 'pet-picker', { hidden: true });
@@ -52,7 +56,9 @@ export function createPetPicker({ root, canvas, onChange, onPick, adopt = false 
   const act = element('div', 'pet-act');
   const pick = element('button', 'card-button pet-pick', { type: 'button', onclick: () => { const i = shown; canvas.focus({ preventScroll: true }); onPick(i); } });
   const hint = element('p', 'pet-hint', { textContent: `↻ ${text.turn}` });
-  act.append(pick, hint);
+  act.append(pick);
+  if (turning) act.append(hint);
+  view.classList.toggle('turns', turning);
   box.append(card, arrow(-1, text.prev, '‹'), view, arrow(1, text.next, '›'), act);
   canvas.after(box);
   const ctx = view.getContext('2d');
@@ -67,14 +73,14 @@ export function createPetPicker({ root, canvas, onChange, onPick, adopt = false 
   const turns = new Map(); // id -> the pictures, or null while they come (or if they fail)
 
   const ask = (id) => {
-    if (turns.has(id) || !root.dataset.art) return;
+    if (!turning || turns.has(id)) return;
     turns.set(id, null);
     const image = new Image();
     image.src = root.dataset.art.replace(/barbie(?=\.webp$)/, `turn-${id}`);
     image.decode().then(() => { turns.set(id, image); helloAt = performance.now(); }, () => { turns.set(id, false); hint.hidden = true; }); // false: the drawn art
   };
 
-  view.addEventListener('pointerdown', (e) => { finger = { id: e.pointerId, x: e.clientX }; helloAt = 0; view.setPointerCapture?.(e.pointerId); });
+  if (turning) view.addEventListener('pointerdown', (e) => { finger = { id: e.pointerId, x: e.clientX }; helloAt = 0; view.setPointerCapture?.(e.pointerId); });
   view.addEventListener('pointermove', (e) => {
     if (finger?.id !== e.pointerId) return;
     angle += ((e.clientX - finger.x) / view.clientWidth) * Math.PI * 1.3;
@@ -113,13 +119,14 @@ export function createPetPicker({ root, canvas, onChange, onPick, adopt = false 
     const turn = turns.get(id);
     if (turn === null) { if (drawn !== 'wait') { ctx.clearRect(0, 0, view.width, view.height); drawn = 'wait'; } return; }
     let a = angle;
-    if (helloAt) { // it comes in turning once, and stops looking at the player
+    if (helloAt && turn) { // it comes in turning once, and stops looking at the player
       const t = reducedMotion() ? 1 : (performance.now() - helloAt) / (HELLO_S * 1000);
       if (t >= 1) helloAt = 0;
       else a -= TAU * (1 - t) ** 3;
     }
     const k = turn ? frameAt(a) : -1;
-    const key = `${id}:${k}`;
+    const time = turn || reducedMotion() ? 0 : performance.now() / 1000; // the drawn art flaps its wings
+    const key = `${id}:${k}:${time}`;
     if (key === drawn) return;
     drawn = key;
     const s = view.width;
@@ -131,9 +138,9 @@ export function createPetPicker({ root, canvas, onChange, onPick, adopt = false 
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(turn, (k % PER_ROW) * side, Math.floor(k / PER_ROW) * side, side, side, 0, 0, s, s);
     } else {
-      const r = s * 0.33;
+      const r = portraitRadius(PLAYERS[shown].scale, MAX_SCALE, s * 0.38);
       looks ??= loadLooks(getStorage());
-      characters.drawFitted(ctx, id, s / 2, s * FLOOR - r * 1.1, r, 0, looks[id]);
+      characters.drawFitted(ctx, id, s / 2, s * FLOOR - r * 1.1, r, time, looks[id]);
     }
   };
 
