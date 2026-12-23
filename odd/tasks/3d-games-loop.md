@@ -57,3 +57,14 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
   looks and every saved look stay. `wings: 'none'`: no wings anywhere. `accessory: 'sweater'`: the owner's pink fleece sweater of the 3D model (`sweater: true` in
   model.js). Drawn dogs get it drawn on the body (dog.js). In Paw Home and Kart Racer it is part of the picture: a second sheet per dog with the sweater
   (`<dog>-sweater.webp`, `drive-<dog>-sweater.webp`), loaded only when it is worn; until it arrives she shows without it. Same cells and numbers as the plain sheet.
+- L10 (design of T6, decided):
+  - Garden: fifth room `jardin`, last in the bar ("Jardín" / "Garden"), one screen, painted like the others (rooms.js), with the sky of the real hour (day, sunset, night
+    with the same night tint and small lights). She strolls and trots where the floor is tapped, as in the Sala. A butterfly flies about by day: tapped, she runs after it.
+  - Its object is a watering can (right side, Enter or tap). Watering grows the flower bed once per local day: three waterings make one flower bloom, up to seven flowers;
+    kept in the save as the optional `garden` { day, water } (0..21), VERSION stays 1, an old save reads as an empty bed. It is the player's, like the house: `adopt` keeps
+    it. No hearts, no needs. A second watering on the same day says the flowers already drank today. Asleep: watering works (it is the player who waters).
+  - Visits: every day from 10:00 to 19:00 local one of the two other dogs is in the garden, alternating by the local day (pure function of the day, nothing saved). It wears
+    its own look and strolls with the same behaviour machine. The two greet when she comes in, and now and then sit side by side. Tapping the visitor: they run round
+    together and hop; it is a play through `act(state, 'play')` when allowed (points and heart as today), only fun when refused, nothing while she sleeps. The room button
+    shows a small paw while there is a visitor. Reduced motion: both stand side by side, still.
+  - The garden has no shop items; the shop button there says so and stays closed. No warning dot of its own.
