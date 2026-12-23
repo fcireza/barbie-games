@@ -21,6 +21,8 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 - [x] T6 (L14) Lula, model, Casa de Patitas and picker. Route: inline
 - [x] T7 (L16) The other games keep their drawn dogs, on the pick screen too. Route: inline
 
+- [x] T8 (L17) Kart Racer's pets from the models; the drawn dogs with the traits of the models; new covers. Route: inline
+
 ## Log
 
 - L1 (request, verbatim): "Ella es Barbie mejoremos lo hablado en emgram, mejorar su design más realista 2d/3d. Genera los modelos primero" (nine photos)
@@ -53,3 +55,7 @@ Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and 
   models; the other seven show their drawn dogs in the shared picker, with the colours of the wardrobe. Covers stay as they are.
 - L17 (request, verbatim): "ahora en base al 3d, actualiza los 3d / ahora en base al 3d, actualiza los 2d". Read as: Kart Racer (the other 3D game) takes its
   drivers from the models, and the drawn dogs of the 2D games get the traits of the models in their own drawing style.
+- L18 (evidence): 1047 tests. Chrome: Kart Racer's select, start and race with the three models; Rainbow Paws, Cloud Glide, Paw Valley, Rainbow Beat and
+  Paw Wardrobe with the new drawn dogs; no page errors. Nine games have new covers and posters (Style Chests shows no dog), captured from the games
+  with their panels off. Kart Racer now asks for the three sheets (about 680 kB) before the race. Drivers always face the camera, as before.
+  Not checked: a real phone.

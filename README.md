@@ -214,7 +214,9 @@ Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only
 `design/pets-3d/` holds 3D models of the real dogs, built in code (`model.js`; `DOGS` has what makes each one). Open its `index.html` through a local
 server to turn them around. `atlas.html` renders the poses, expressions and bows of a dog into one sheet for the games:
 `window.atlas({ dog })` resolves to the picture (`src/assets/pets/<dog>.webp`) and its numbers (`src/game/pets/<dog>-art.js`). Paw Home
-draws them with it (`rig.js`), with the wardrobe over them; a dog whose picture does not arrive keeps the drawn art.
+and Kart Racer draw them with it (`src/game/pets/sheet.js`), with the wardrobe over them; a dog whose picture does not arrive keeps the drawn
+art. The drawn dogs of the 2D games (`src/game/dog.js`, `parts` and `palette` in `characters/definitions.js`) follow the same traits: ears, tail,
+face and collar of each one; `design/pets-3d/drawn.html` shows them side by side.
 
 `window.turn({ dog })` renders a whole turn in 36 pictures (`src/assets/pets/turn-<dog>.webp`) for the pick screen of Paw Home.
 
