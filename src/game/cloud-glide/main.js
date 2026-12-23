@@ -130,8 +130,10 @@ function drawFeedback(ctx, fx) {
   ctx.globalAlpha = 1;
 }
 
-export function render(ctx, s, strings, chosen, time, looks, fx = NO_FX) {
-  if (s.status === 'select') return drawSelect(ctx, strings, chosen, time, looks, fx.reduced);
+export function render(ctx, run, strings, chosen, time, looks, fx = NO_FX) {
+  if (run.status === 'select') return drawSelect(ctx, strings, chosen, time, looks, fx.reduced);
+  // Waiting for the first press: the dog bobs in place (drawing only, the rules keep it still).
+  const s = run.waiting && !fx.reduced ? { ...run, y: run.y + Math.sin(time * 3) * 10 } : run;
   const stage = STAGES[s.stage];
   ctx.save();
   ctx.translate(fx.shake.x, fx.shake.y);
@@ -163,6 +165,7 @@ export function render(ctx, s, strings, chosen, time, looks, fx = NO_FX) {
   if (s.status === 'stageComplete') overlay(ctx, strings.stageComplete, [tally[0]], strings.nextHint, { ...end, party: true });
   else if (s.status === 'won') overlay(ctx, strings.won, tally, strings.againHint, { ...end, party: true });
   else if (s.status === 'gameover') overlay(ctx, strings.gameOver, tally, strings.againHint, { ...end, sorry: true });
+  else if (s.waiting) drawHint(ctx, strings.riseHint, W / 2 + 60, H / 2, { size: 28, maxWidth: 620 });
   else if (s.distance < 400 && s.stage === 0) drawHint(ctx, strings.riseHint, W / 2, H - 50, { size: 20 });
 }
 

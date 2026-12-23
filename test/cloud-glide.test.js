@@ -10,7 +10,7 @@ const seeded = (seed = 1) => () => {
   seed = (seed * 16807) % 2147483647;
   return (seed - 1) / 2147483646;
 };
-const playing = (over = {}) => ({ ...startGame(createGame({ random: () => 0.5 }), 'lula'), ...over });
+const playing = (over = {}) => ({ ...startGame(createGame({ random: () => 0.5 }), 'lula'), waiting: false, ...over });
 const none = { rise: false, pause: false };
 const rise = { rise: true, pause: false };
 
@@ -37,13 +37,36 @@ test('holding rise lifts the dog and releasing makes it sink', () => {
   assert.ok(s.y > top, 'sank');
 });
 
+test('a run hovers until the first press: nothing moves and no heart is lost while the player reads the hint', () => {
+  let s = startGame(createGame({ random: () => 0.5 }), 'milo');
+  assert.equal(s.waiting, true);
+  for (let i = 0; i < 400; i++) s = step(s, none, 0.05); // 20 seconds
+  assert.equal(s.y, H / 2);
+  assert.equal(s.distance, 0);
+  assert.equal(s.hearts, MAX_HEARTS);
+  assert.deepEqual(s.columns, []);
+  const p = setPaused(s, true);
+  assert.equal(p.status, 'paused');
+  assert.equal(setPaused(p, false).waiting, true, 'resuming still waits');
+  s = step(s, rise, 0.05);
+  assert.equal(s.waiting, false);
+  assert.ok(s.y < H / 2 && s.distance > 0, 'the first press starts the flight and lifts the dog');
+  assert.equal(step(s, none, 0.05).waiting, false, 'letting go does not go back to hovering');
+});
+
+test('every stage starts hovering again', () => {
+  const s = nextStage(playing({ status: 'stageComplete', stage: 0 }));
+  assert.equal(s.waiting, true);
+  assert.equal(s.y, H / 2);
+});
+
 test('columns scroll in from the right with a gap that fits inside the screen', () => {
   let s = playing({ y: 270 });
   for (let i = 0; i < 40; i++) s = step({ ...s, y: 270, vy: 0 }, none, 0.05);
   assert.ok(s.columns.length >= 1);
   const c = s.columns[0];
-  assert.equal(c.gapH, GAP);
-  assert.ok(c.gapY - GAP / 2 > 0 && c.gapY + GAP / 2 < H);
+  assert.equal(c.gapH, STAGES[0].gap);
+  assert.ok(c.gapY - c.gapH / 2 > 0 && c.gapY + c.gapH / 2 < H);
   const x0 = c.x;
   s = step({ ...s, y: 270, vy: 0 }, none, 0.05);
   assert.ok(s.columns.find((k) => k.id === c.id).x < x0);
@@ -89,6 +112,17 @@ test('speed rises across the three stages (dawn, afternoon, night)', () => {
   const a = step(playing({ y: 270, vy: 0 }), none, 0.05);
   const b = step(playing({ y: 270, vy: 0, stage: 1 }), none, 0.05);
   assert.ok(b.distance > a.distance);
+});
+
+test('the gaps close stage by stage: dawn is the widest and night keeps the original gap', () => {
+  assert.ok(STAGES[0].gap > STAGES[1].gap && STAGES[1].gap > STAGES[2].gap);
+  assert.equal(STAGES[2].gap, GAP);
+  for (const [stage, { gap }] of STAGES.entries()) assert.equal(step(playing({ stage }), none, 0.01).columns[0].gapH, gap);
+});
+
+test('a finished stage gives one heart back, never more than the maximum', () => {
+  assert.equal(nextStage(playing({ status: 'stageComplete', hearts: 1 })).hearts, 2);
+  assert.equal(nextStage(playing({ status: 'stageComplete', hearts: MAX_HEARTS })).hearts, MAX_HEARTS);
 });
 
 test('finishing stage 1 or 2 shows stage-complete and nextStage continues', () => {
@@ -156,21 +190,21 @@ test('any dog the factory knows is accepted; unknown ids fall back to Barbie', (
 
 test('Milo flies with a double radius and a taller gap with the same clearance as the small dogs', () => {
   const gapOf = (dog) => {
-    let s = startGame(createGame({ random: () => 0.5 }), dog);
+    let s = { ...startGame(createGame({ random: () => 0.5 }), dog), waiting: false };
     for (let i = 0; i < 40; i++) s = step({ ...s, y: 270, vy: 0 }, none, 0.05);
     return s.columns[0];
   };
   const milo = gapOf('milo');
-  assert.equal(milo.gapH, GAP + 2 * DOG_R * GAP_HITBOX);
+  assert.equal(milo.gapH, STAGES[0].gap + 2 * DOG_R * GAP_HITBOX);
   assert.ok(milo.gapY - milo.gapH / 2 > 0 && milo.gapY + milo.gapH / 2 < H);
-  assert.equal(gapOf('barbie').gapH, GAP);
-  assert.equal(gapOf('lula').gapH, GAP);
+  assert.equal(gapOf('barbie').gapH, STAGES[0].gap);
+  assert.equal(gapOf('lula').gapH, STAGES[0].gap);
   const clearance = (gapH, r) => gapH - 2 * r * GAP_HITBOX;
-  assert.ok(Math.abs(clearance(milo.gapH, DOG_R * 2) - clearance(GAP, DOG_R)) < 1e-9);
+  assert.ok(Math.abs(clearance(milo.gapH, DOG_R * 2) - clearance(STAGES[0].gap, DOG_R)) < 1e-9);
 });
 
 test('Milo hits the column and the screen edges with the scaled radius', () => {
-  const miloAt = (over) => ({ ...startGame(createGame({ random: () => 0.5 }), 'milo'), ...over });
+  const miloAt = (over) => ({ ...startGame(createGame({ random: () => 0.5 }), 'milo'), waiting: false, ...over });
   const R = DOG_R * 2;
   let s = step(miloAt({ y: R - 5, vy: -100 }), none, 0.01);
   assert.equal(s.hearts, 2);

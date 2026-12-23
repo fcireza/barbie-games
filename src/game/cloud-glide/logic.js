@@ -15,19 +15,20 @@ export const STAR_POINTS = 10;
 export const STAR_R = 16;
 export const STAGE_LENGTH = 3200;
 export const STAGES = [
-  { id: 'dawn', speed: 170 },
-  { id: 'afternoon', speed: 230 },
-  { id: 'night', speed: 290 },
+  { id: 'dawn', speed: 170, gap: GAP + 70 },
+  { id: 'afternoon', speed: 230, gap: GAP + 35 },
+  { id: 'night', speed: 290, gap: GAP },
 ];
 const RISE_ACCEL = -1500;
 const SINK_ACCEL = 1000;
 const MAX_VY = 380;
 const HITBOX = 0.8;
 
+// `waiting`: a run (and every stage) hovers in place until the first press, so nobody loses a heart reading the hint.
 export function createGame({ random = Math.random, best = 0 } = {}) {
   return {
     status: 'select', random, dog: 'barbie', stage: 0, distance: 0, y: H / 2, vy: 0,
-    hearts: MAX_HEARTS, invuln: 0, score: 0, best, columns: [], nextId: 1,
+    hearts: MAX_HEARTS, invuln: 0, waiting: true, score: 0, best, columns: [], nextId: 1,
   };
 }
 
@@ -38,12 +39,12 @@ export function startGame(state, dog) {
 
 export function nextStage(state) {
   if (state.status !== 'stageComplete') return state;
-  return { ...state, status: 'playing', stage: state.stage + 1, distance: 0, columns: [], y: H / 2, vy: 0 };
+  return { ...state, status: 'playing', stage: state.stage + 1, hearts: Math.min(MAX_HEARTS, state.hearts + 1), distance: 0, columns: [], y: H / 2, vy: 0, waiting: true };
 }
 
 const radiusOf = (dog) => DOG_R * characters.get(dog).scale;
 // The gap grows with the dog so every dog keeps the clearance Barbie has (S6).
-const gapFor = (dog) => GAP + 2 * DOG_R * HITBOX * (characters.get(dog).scale - 1);
+const gapFor = (dog, stage) => STAGES[stage].gap + 2 * DOG_R * HITBOX * (characters.get(dog).scale - 1);
 
 function hitsColumn(y, col, dog) {
   const r = radiusOf(dog) * HITBOX;
@@ -59,9 +60,10 @@ export function step(state, input, dt) {
   if (state.status === 'paused') return input.pause ? { ...state, status: 'playing' } : state;
   if (state.status !== 'playing') return state;
   if (input.pause) return { ...state, status: 'paused' };
+  if (state.waiting && !input.rise) return state;
 
   const speed = STAGES[state.stage].speed;
-  let s = { ...state };
+  let s = { ...state, waiting: false };
   s.vy = Math.max(-MAX_VY, Math.min(MAX_VY, s.vy + (input.rise ? RISE_ACCEL : SINK_ACCEL) * dt));
   s.y += s.vy * dt;
   s.distance += speed * dt;
@@ -71,7 +73,7 @@ export function step(state, input, dt) {
     .filter((c) => c.x + COL_W > 0);
   const last = columns[columns.length - 1];
   if (!last || last.x <= W - COL_SPACING) {
-    const gapH = gapFor(s.dog);
+    const gapH = gapFor(s.dog, s.stage);
     const span = H - 2 * GAP_MARGIN - gapH;
     const gapY = GAP_MARGIN + gapH / 2 + Math.round(s.random() * span);
     columns.push({ id: s.nextId, x: W, gapY, gapH, star: { taken: false } });
