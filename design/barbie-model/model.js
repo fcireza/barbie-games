@@ -449,6 +449,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     }));
   }
   tail.rotation.set(...B.tail.turn);
+  tail.scale.setScalar(2 / 3);
   group.add(tail);
 
   head.scale.setScalar(0.88);

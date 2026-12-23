@@ -25,3 +25,4 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 - L4 (request, verbatim): "Pasame la url de tailscale, pero hazle un poco mas corto el pelo". `TRIM` in model.js.
 - L5 (request, verbatim): "el rabo (la cola) mas separada, que se note. Mismo las orejas, mas estilo maltes / el collar rosado".
 - L6 (request, verbatim): "Más corta las orejas".
+- L7 (request, verbatim): "Achica la cola 1/3".
