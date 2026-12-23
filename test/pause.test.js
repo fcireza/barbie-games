@@ -115,3 +115,17 @@ test('a game that can restart or go to its menu says so, and does it only while 
   plain.request('menu');
   assert.deepEqual(plain.state.calls, ['pause'], 'a game without them ignores the request');
 });
+
+test('a game with sound offers it on the pause card: the request toggles it, keeps the pause and reports the new state', () => {
+  let muted = false;
+  const { container, state, api, request } = setup({ sound: { muted: () => muted, toggle: () => { muted = !muted; } } });
+  request('sound');
+  assert.equal(muted, false, 'only from the pause');
+  state.paused = true;
+  api.sync();
+  assert.deepEqual(container.sent.at(-1).detail, { paused: true, actions: ['sound'], muted: false });
+  request('sound');
+  assert.equal(muted, true);
+  assert.equal(state.paused, true);
+  assert.deepEqual(container.sent.at(-1).detail, { paused: true, actions: ['sound'], muted: true });
+});

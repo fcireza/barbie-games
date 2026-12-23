@@ -712,7 +712,7 @@ test('every original game has a hidden pause card with its controls, and the tur
     const card = html.match(/<div class="pause-card" role="dialog" aria-modal="true" aria-label="[^"]+" hidden>([^]*?)<\/div>\n<\/div>/)?.[1];
     assert.ok(card, path);
     assert.deepEqual([...card.matchAll(/data-action="(\w+)"( hidden)?>([^<]+)</g)].map((m) => [m[1], Boolean(m[2]), m[3]]),
-      es ? [['resume', false, 'Seguir'], ['restart', true, 'Reiniciar'], ['menu', true, 'Menú']] : [['resume', false, 'Keep playing'], ['restart', true, 'Restart'], ['menu', true, 'Menu']], path);
+      es ? [['resume', false, 'Seguir'], ['restart', true, 'Reiniciar'], ['menu', true, 'Menú'], ['sound', true, 'Sonido: sí']] : [['resume', false, 'Keep playing'], ['restart', true, 'Restart'], ['menu', true, 'Menu'], ['sound', true, 'Sound: on']], path);
     assert.ok(card.includes(html.match(/<p class="game-controls">([^]*?)<\/p>/)[1]), `${path}: the same controls`);
     assert.equal(/<div class="turn-card"[^>]* hidden>/.test(html), !path.includes('paw-wardrobe'), path);
   }

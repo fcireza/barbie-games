@@ -27,6 +27,8 @@ export function initPauseButton(doc) {
       const paused = Boolean(event.detail?.paused);
       button.setAttribute('aria-pressed', String(paused));
       button.setAttribute('aria-label', paused ? button.dataset.resume : button.dataset.pause);
+      const sound = card?.querySelector('[data-action="sound"]');
+      if (sound) sound.textContent = event.detail?.muted ? sound.dataset.off : sound.dataset.on;
       if (!card || card.hidden === !paused) return;
       for (const el of card.querySelectorAll('[data-action]')) el.hidden = el.dataset.action !== 'resume' && !event.detail.actions?.includes(el.dataset.action);
       card.hidden = !paused;

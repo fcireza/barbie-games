@@ -41,6 +41,7 @@ export const pauseCard = (t, controlsHtml) => `<div class="pause-card" role="dia
 <button type="button" class="card-button" data-action="resume">${escapeHtml(t.keepPlaying)}</button>
 <button type="button" class="card-button card-button-secondary" data-action="restart" hidden>${escapeHtml(t.restart)}</button>
 <button type="button" class="card-button card-button-secondary" data-action="menu" hidden>${escapeHtml(t.menu)}</button>
+<button type="button" class="card-button card-button-secondary" data-on="${escapeHtml(t.soundOn)}" data-off="${escapeHtml(t.soundOff)}" data-action="sound" hidden>${escapeHtml(t.soundOn)}</button>
 </div>
 <p class="card-text">${controlsHtml}</p>
 </div>
