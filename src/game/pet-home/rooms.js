@@ -706,6 +706,32 @@ export function paintBowl(g, s, kibble) {
 }
 
 // The ball in two layers: the pattern turns, the light stays put.
+// The treat jar of the tricks: a glass jar of bone biscuits with a pink lid and a paw on its label, on an s x s square.
+export function paintJar(g, s) {
+  const cx = s / 2;
+  const top = s * 0.24;
+  const foot = s * 0.94;
+  const w = s * 0.66;
+  shadow(g, cx, foot, w * 0.62, s * 0.07, 0.3);
+  box(g, cx - w / 2, top, w, foot - top, s * 0.16, 'rgba(225,245,255,0.82)', '#5a8fb8', 2.5);
+  for (const [x, y, turn] of [[-0.14, 0.82, 0.5], [0.12, 0.78, -0.7], [-0.02, 0.68, 0.1], [0.14, 0.45, 0.9], [-0.13, 0.42, -0.4]]) {
+    g.save();
+    g.translate(cx + x * s, y * s);
+    g.rotate(turn);
+    g.fillStyle = '#c98a4b';
+    g.fillRect(-s * 0.09, -s * 0.028, s * 0.18, s * 0.056);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) circle(g, sx * s * 0.09, sy * s * 0.028, s * 0.036, '#c98a4b');
+    g.restore();
+  }
+  box(g, cx - w * 0.56, s * 0.1, w * 1.12, s * 0.17, s * 0.06, '#ff7eb6', '#b2276f', 2.5);
+  circle(g, cx, s * 0.09, s * 0.055, '#ffd23f');
+  circle(g, cx, s * 0.6, s * 0.17, '#fff6d0');
+  circle(g, cx, s * 0.63, s * 0.065, '#c4337a');
+  for (const [dx, dy] of [[-0.085, -0.035], [-0.03, -0.085], [0.04, -0.085], [0.09, -0.035]]) circle(g, cx + dx * s, s * 0.61 + dy * s, s * 0.03, '#c4337a');
+  g.fillStyle = 'rgba(255,255,255,0.6)';
+  g.fillRect(cx - w * 0.38, top + s * 0.08, s * 0.05, s * 0.42);
+}
+
 export function paintBall(g, r) {
   circle(g, r, r, r, '#ffd23f');
   g.save();

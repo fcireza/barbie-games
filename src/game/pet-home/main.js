@@ -1,7 +1,8 @@
 // Casa de Patitas: drawing and input. Rules live in logic.js, layout/timing in view.js, the pet's art in rig.js (the art slot);
 // strings come from data-strings on #game (Spanish phrases that change with the dog's gender are picked by strings.js `localize`).
 // The hearts shop (shop.js) decorates the rooms: owned props are painted right after the room sprite (flat fills, no gradients) and the
-// shop panel is a modal over the stage. Static art (rooms.js: the four rooms, the objects, the tub and the bed; the panels and buttons) is
+// shop panel is a modal over the stage. In the Sala the ball can be thrown with the finger and she brings it back
+// (ball.js), and the treat jar asks her for a trick (tricks.js; keys 1, 2, 3). Static art (rooms.js: the four rooms, the objects, the tub and the bed; the panels and buttons) is
 // baked at the backing scale, lazily (rooms ONE per frame), and the pet is a baked sprite: the frame loop creates no gradients. REAL TIME: the pet's clock is Date.now(). `tick` advances the rules once per second (never
 // per frame) and the pause overlay only freezes animation and input: the clock keeps running (a paused page does not silently
 // age the pet beyond real time, and does not stop it either). SOUND (sound.js: synthesized cues, the mute in its own key): this file only
@@ -12,8 +13,10 @@ import { createPetPicker, PETS } from '../pet-picker.js';
 import { heart, sparkle } from '../dog.js';
 import { createBaker, fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawHint, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
 import {
-  FLOOR_Y, paintRoom, paintNightLights, paintBowl, paintBall, paintBallShine, paintSponge, paintShelf, paintLamp, paintPiece,
+  FLOOR_Y, paintRoom, paintNightLights, paintBowl, paintBall, paintBallShine, paintSponge, paintShelf, paintLamp, paintPiece, paintJar,
 } from './rooms.js';
+import { TRICKS, PRACTICES, LEARN_HEARTS, tricksOf, practise, trickShow } from './tricks.js';
+import { flingOf, throwBall, stepFetch } from './ball.js';
 import { characters } from '../characters/index.js';
 import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, DOGS } from '../look.js';
@@ -27,13 +30,13 @@ import { genderOf, localize } from './strings.js';
 import { CATALOG, buy, canBuy, ownedIds, decorOf, missing as missingFor, nextGoal, drawItem } from './shop.js';
 import { createSave, parseSave, KEY } from './save.js';
 import { giftStatus, claimGift } from './gift.js';
-import { drawPet, prewarmPet, artReady, poseFor, stageScale } from './rig.js';
+import { drawPet, prewarmPet, artReady, poseFor, stageScale, mouthOffset } from './rig.js';
 import { createBehavior, stepBehavior, callTo, placeAt, enterRoom, poseHint, isSettled } from './behavior.js';
 import {
   W, H, ROOMS, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget, moveRoom, petStep,
   scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary, soonHint, roomTier, refuseText, floorRect, floorSpots, toFloor, fromFloor,
   wakeTap, tapReset, arcAt, floatAt, approach, stepCounter, fitText, pickScreen, hitPick,
-  shopLayout, shopControlsOf, hitShop, decorRects, goalHint, dropCounter,
+  shopLayout, shopControlsOf, hitShop, trickLayout, hitTricks, decorRects, goalHint, dropCounter,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -339,8 +342,9 @@ function start() {
     screen: saved ? 'game' : 'pick', pickBack: false, room: 'sala', clock: 0, paused: false, showFocus: false, chosen: Math.max(0, DOGS.indexOf(state.dog)),
     toast: null, armedReset: 0, wakeArmed: 0, anim: null, petX: 0, petY: 0, lift: 0, f: null, spots: null, errand: null, ts: 44, reserve: 0, reserveBottom: 0, l: null, hour: localHour(t0),
     sponge: { x: 0, y: 0 }, lastPress: -9, giftReady: false, giftNext: 1, giftStreak: 0, giftBubble: null, shopOpen: false, shopFocus: 0, shopNote: null, sl: null, decor: null,
+    ball: null, tricksOpen: false, tl: null,
   };
-  const pointer = { id: null, x: -1, y: -1, down: false, start: null, x0: -1, y0: -1 };
+  const pointer = { id: null, x: -1, y: -1, down: false, start: null, x0: -1, y0: -1, samples: [] }; // samples: the finger's last moves
   const hover = { x: -1, y: -1, on: false }; // a mouse over the canvas (no button): she looks at it
   // The pet's life (behavior.js): one state per open room, a remembered spot per room, and the context the machine reads each frame.
   let beh = null;
@@ -424,6 +428,8 @@ function start() {
     beh = null;
     behRoom = null;
     ui.errand = null;
+    ui.ball = null;
+    ui.tricksOpen = false;
     for (const k of Object.keys(mem)) delete mem[k];
   };
   // The house may be open in another tab: its newer save replaces this copy before anything is done or written here.
@@ -431,6 +437,7 @@ function start() {
     if (!save.changed(now)) return;
     const { dog, cooldowns } = state;
     state = save.load(now);
+    ui.ball = null; // the other tab changed her: the ball is back at its place
     if (state.dog === dog) state = { ...state, cooldowns }; // they are not saved
     lastSave = now;
     lastSig = sig();
@@ -459,9 +466,10 @@ function start() {
   const releasePointer = () => {
     pointer.id = null; pointer.down = false; pointer.start = null; acc = { t: 0, done: false }; petProgress = 0;
     scrubAcc = { t: 0, done: false }; scrubProgress = 0; scrubbing = false; scrubChecked = false; scrubBlocked = false;
+    if (ui.ball?.phase === 'held') ui.ball = null;
   };
   const releaseKeys = () => { keyHeld = false; pressAcc = null; };
-  const pause = () => { if (ui.screen === 'game') { ui.paused = true; releasePointer(); releaseKeys(); sound.sync(); pauseBinding.sync(); } };
+  const pause = () => { if (ui.screen === 'game') { ui.paused = true; ui.ball = null; releasePointer(); releaseKeys(); sound.sync(); pauseBinding.sync(); } };
   const resume = () => { ui.paused = false; sound.sync(); pauseBinding.sync(); };
   const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
 
@@ -601,6 +609,8 @@ function start() {
     if (ui.screen !== 'game') return;
     ui.shopOpen = true;
     ui.shopNote = null;
+    ui.tricksOpen = false;
+    ui.ball = null;
     ui.shopFocus = firstBuyable();
     ui.armedReset = 0;
     releasePointer();
@@ -637,17 +647,100 @@ function start() {
     ui.pickBack = false;
     tick(Date.now(), true);
   };
+  // ---- The ball thrown with the finger (ball.js) ----
+  const ballRadius = (l) => l.object.w * 0.28;
+  const ballBox = (l) => { const rad = ballRadius(l); return { x0: l.stage.x + rad, x1: l.stage.x + l.stage.w - rad, y0: l.status.y + l.status.h + rad, y1: ballHome(l).y }; };
+  const holdBall = (p) => {
+    if (reduced || state.asleep || ui.shopOpen || ui.ball || ui.room !== 'sala') return;
+    ui.anim = null;
+    ui.errand = null;
+    ui.tricksOpen = false;
+    ui.ball = { phase: 'held', x: p.x, y: p.y };
+  };
+  const moveBall = (p) => {
+    const box = ballBox(ui.l);
+    ui.ball.x = Math.min(box.x1, Math.max(box.x0, p.x));
+    ui.ball.y = Math.min(box.y1, Math.max(box.y0, p.y));
+  };
+  // Let go: a play when the rules allow it; refused (full, cooldown) she fetches all the same, for fun, and nothing is said.
+  const letGo = (velocity) => {
+    const now = Date.now();
+    tick(now, true);
+    if (state.asleep || !ui.ball) { ui.ball = null; return; }
+    const r = act(state, 'play', now);
+    if (r.ok) {
+      state = r.state;
+      persist(now);
+      reward(ui.l, 'play');
+      sound.play('heart', { delay: 0.16 });
+    }
+    sound.play('play');
+    ui.ball = throwBall(ui.ball, velocity);
+  };
+  // Where her paws must be for her mouth to reach the ball.
+  const toBall = (l, b) => {
+    const facing = b.x < ui.petX ? -1 : 1;
+    const m = mouthOffset(state.dog, 0, { stage: stage(state), facing, reduced }, l.pet.r);
+    return toFloor(ui.f, { x: b.x - m.x, y: l.pet.feetY });
+  };
+  const stepBall = (l, dt) => {
+    if (!ui.ball || ui.ball.phase === 'held') return;
+    const m = mouthOffset(state.dog, ui.clock, { stage: stage(state), facing: beh.facing, reduced }, l.pet.r);
+    const was = ui.ball.phase;
+    ui.ball = stepFetch(ui.ball, dt, { box: ballBox(l), arrived: beh.state !== 'fetch' && beh.state !== 'follow', mouth: { x: ui.petX + m.x, y: ui.petY + m.y }, home: ballHome(l) });
+    const b = ui.ball;
+    if (!b) { sound.play('heart'); return; }
+    if (b.phase === 'fly' || (b.phase === 'chase' && was === 'fly')) beh = callTo(beh, toBall(l, b), fillCtx(), 'fetch');
+    else if (b.phase === 'carry' && was === 'chase') beh = callTo(beh, ui.spots.ball, fillCtx()); // she trots back with it
+  };
+
+  // ---- The tricks (tricks.js) ----
+  const askTrick = (id) => {
+    if (ui.screen !== 'game' || ui.room !== 'sala') return;
+    ui.tricksOpen = false;
+    if (ui.anim?.kind === 'trick') return; // one at a time
+    const now = Date.now();
+    tick(now, true);
+    const r = practise(state, id, Math.random);
+    if (!r.ok) { if (r.reason === 'asleep') { say(strings.refuse.asleep, 2.2); sound.play('cant'); } return; }
+    const known = r.state === state; // learnt before: nothing to keep
+    state = r.state;
+    if (!known) persist(now);
+    ui.ball = null;
+    ui.errand = null;
+    if (beh) beh = placeAt(beh, beh.x, beh.y); // she stops where she is
+    ui.anim = { kind: 'trick', act: r.act, age: 0, dur: trickShow(r.act, 0, reduced).dur };
+    const words = { trick: strings.tricks.names[id], n: r.count };
+    if (r.learnt) {
+      say(fill(strings.tricks.learnt, words), 4);
+      sound.play('levelUp');
+      const y = ui.petY - 2.1 * ui.l.pet.r;
+      fx.floats.push({ x: ui.petX, y, age: 0, life: 1.6, text: `+${LEARN_HEARTS}` });
+      shown.pulse = 1;
+      if (!reduced) popHearts(ui.petX, y + 20, 7);
+      return;
+    }
+    if (!known) say(fill(r.act === id ? strings.tricks.practice : strings.tricks.funny, words), 2.8);
+    sound.play(r.act === id ? 'play' : 'greet');
+  };
+
   const activate = (id) => {
     if (ui.screen === 'pick') { if (id === 'cancel') cancelPick(); else if (id) adoptDog(id); return; }
+    if (id.startsWith('trick:')) { askTrick(id.slice(6)); return; }
+    if (id === 'panel') return;
+    if (id === 'jar') {
+      if (state.asleep) { say(strings.refuse.asleep, 2.2); sound.play('cant'); } else ui.tricksOpen = !ui.tricksOpen;
+      return;
+    }
+    ui.tricksOpen = false;
     if (id.startsWith('room:')) { ui.room = id.slice(5); if (ui.shopOpen) { ui.shopNote = null; ui.shopFocus = 0; } return; }
     if (id === 'sound') { toggleSound(); return; }
     if (id === 'gift') { openGift(); return; }
     if (id === 'shop') { if (ui.shopOpen) closeShop(); else openShop(); return; }
     if (id === 'shop-close') { closeShop(); return; }
     if (id.startsWith('buy:')) { buyItem(Number(id.slice(4))); return; }
-    if (id === 'panel') return;
     if (id === 'bowl') doAction('feed');
-    else if (id === 'ball') doAction('play');
+    else if (id === 'ball') { if (!ui.ball) doAction('play'); } // (not while it is out)
     else if (id === 'sponge') say(strings.spongeTip, 2.4); // a tap only shows how: the sponge is dragged
     else if (id === 'lamp') doNap();
     else if (id === 'reset') {
@@ -686,7 +779,7 @@ function start() {
       const id = hitTarget(ui.l, p, ui.petX, ui.petY);
       return id && (id === 'shop' || id === 'gift' || id.startsWith('room:')) ? id : null;
     }
-    return hitTarget(ui.l, p, ui.petX, ui.petY);
+    return (ui.tricksOpen ? hitTricks(ui.tl, p) : null) ?? hitTarget(ui.l, p, ui.petX, ui.petY);
   };
 
   window.addEventListener('keydown', (e) => {
@@ -696,9 +789,9 @@ function start() {
     if (k === 'm') { toggleSound(); return; }
     if (k === 'p') { if (isPaused()) resume(); else pause(); return; }
     if (k === 'escape' && ui.screen === 'pick' && ui.pickBack && !isPaused()) { e.preventDefault(); cancelPick(); return; }
-    if (k === 'escape') { if (ui.shopOpen && !isPaused()) { e.preventDefault(); closeShop(); } return; }
+    if (k === 'escape') { if ((ui.shopOpen || ui.tricksOpen) && !isPaused()) { e.preventDefault(); ui.tricksOpen = false; closeShop(); } return; }
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
-    if (!['arrowleft', 'arrowright', 'enter', ' ', 's', 'g', 'c'].includes(k)) return;
+    if (!['arrowleft', 'arrowright', 'enter', ' ', 's', 'g', 'c', '1', '2', '3'].includes(k)) return;
     e.preventDefault();
     if (isPaused()) { resume(); return; }
     ui.showFocus = true;
@@ -707,7 +800,7 @@ function start() {
     if (ui.screen === 'pick') {
       if (k === 'arrowleft') ui.chosen = Math.max(0, ui.chosen - 1);
       else if (k === 'arrowright') ui.chosen = Math.min(DOGS.length - 1, ui.chosen + 1);
-      else if (k !== 's') activate(DOGS[ui.chosen]);
+      else if (k === 'enter' || k === ' ') activate(DOGS[ui.chosen]);
       return;
     }
     if (k === 's') { if (ui.shopOpen) closeShop(); else openShop(); return; }
@@ -718,6 +811,7 @@ function start() {
       else activate(list[Math.min(ui.shopFocus, list.length - 1)].id);
       return;
     }
+    if (k >= '1' && k <= '3') { askTrick(TRICKS[Number(k) - 1]); return; }
     if (k === 'arrowleft') ui.room = moveRoom(ui.room, -1);
     else if (k === 'arrowright') ui.room = moveRoom(ui.room, 1);
     else if (ui.room === 'bano') scrubKey(); // Enter and Space both scrub in the Baño
@@ -738,6 +832,7 @@ function start() {
     pointer.y0 = p.y;
     pointer.down = true;
     pointer.start = targetAt(p);
+    pointer.samples = [{ x: p.x, y: p.y, t: e.timeStamp / 1000 }];
     ui.showFocus = false;
     if (ui.screen === 'pick' && DOGS.includes(pointer.start)) ui.chosen = DOGS.indexOf(pointer.start);
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
@@ -748,6 +843,10 @@ function start() {
     const p = toCanvas(e);
     pointer.x = p.x;
     pointer.y = p.y;
+    if (pointer.start !== 'ball') return;
+    pointer.samples = [...pointer.samples.slice(-11), { x: p.x, y: p.y, t: e.timeStamp / 1000 }];
+    if (Math.hypot(p.x - pointer.x0, p.y - pointer.y0) >= TAP_SLOP) holdBall(p);
+    if (ui.ball?.phase === 'held') moveBall(p);
   });
   canvas.addEventListener('pointerup', (e) => {
     if (e.pointerId !== pointer.id) return;
@@ -755,8 +854,22 @@ function start() {
     const start = pointer.start;
     const wasDone = acc.done;
     const tapped = Math.hypot(p.x - pointer.x0, p.y - pointer.y0) < TAP_SLOP && petProgress === 0 && scrubProgress === 0;
+    // a drag that started on the ball throws it (under reduced motion it stays a plain tap, as before)
+    const t = e.timeStamp / 1000;
+    const thrown = start === 'ball' && !reduced && (!tapped || ui.ball?.phase === 'held');
+    const velocity = thrown ? flingOf([...pointer.samples, { x: p.x, y: p.y, t }], t) : null;
+    if (thrown) {
+      if (state.asleep) doAction('play'); // refused (or woken) like a tap
+      else holdBall(p); // (when no move came between down and up)
+    }
+    const held = ui.ball?.phase === 'held' ? ui.ball : null;
     releasePointer();
+    if (thrown) {
+      if (held) { ui.ball = held; moveBall(p); letGo(velocity); }
+      return;
+    }
     const end = targetAt(p);
+    if (ui.tricksOpen && !start && !end) { ui.tricksOpen = false; return; } // a tap outside the buttons closes them
     if (start === null && end === null && tapped) callToFloor(p); // a tap on the empty floor: she trots there
     if (!start || end !== start) return;
     if (start === 'pet') {
@@ -769,7 +882,7 @@ function start() {
   canvas.addEventListener('lostpointercapture', releasePointer);
   window.addEventListener('blur', () => { releasePointer(); releaseKeys(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { releasePointer(); flush(); sound.sync(); } else { looks = loadLooks(storage); tick(Date.now(), true); syncWatch(); sound.sync(); }
+    if (document.visibilityState === 'hidden') { ui.ball = null; releasePointer(); flush(); sound.sync(); } else { looks = loadLooks(storage); tick(Date.now(), true); syncWatch(); sound.sync(); }
   });
   window.addEventListener('pagehide', flush);
 
@@ -782,6 +895,7 @@ function start() {
       ui.f = floorRect(ui.l); // where her paws may stand, and the normalized places she waits at
       ui.spots = floorSpots(ui.l);
       ui.sl = shopLayout(ui.l);
+      ui.tl = trickLayout(ui.l);
       ui.decor = decorRects(ui.l);
     }
     return ui.l;
@@ -800,13 +914,13 @@ function start() {
     const src = pointer.id !== null ? pointer : hover.on ? hover : null;
     if (src && ui.f) { const n = toFloor(ui.f, src); bptr.x = n.x; bptr.y = n.y; bptr.down = pointer.down; c.pointer = bptr; } else c.pointer = null;
     const hands = (pointer.down && (pointer.start === 'pet' || pointer.start === 'sponge')) || scrubbing || keyHeld || petProgress > 0;
-    c.busy = hands || (ui.anim !== null && !(beh && beh.state === 'follow'));
+    c.busy = hands || (ui.anim !== null && !(beh && (beh.state === 'follow' || beh.state === 'fetch')));
     return c;
   };
   // A tap on empty floor (not on a control or on her, not a drag, not while she sleeps or an animation plays): she trots there.
   const callToFloor = (p) => {
     const l = ui.l;
-    if (!l || !beh || state.asleep || ui.anim || ui.errand || ui.shopOpen || isPaused()) return;
+    if (!l || !beh || state.asleep || ui.anim || ui.errand || ui.ball || ui.shopOpen || isPaused()) return;
     if (p.y < FLOOR_Y || p.x < l.stage.x || p.x > l.stage.x + l.stage.w) return;
     beh = callTo(beh, toFloor(ui.f, p), fillCtx());
   };
@@ -833,7 +947,7 @@ function start() {
       if (ui.anim.age >= ui.anim.dur) { if (ui.anim.kind === 'feed') sound.play('eatDone'); ui.anim = null; }
     }
     // drag over the pet: 0.9 s of continuous drag is one pet
-    const over = !ui.shopOpen && pointer.down && (pointer.start === null || pointer.start === 'pet') && hitTarget(l, pointer, ui.petX, ui.petY) === 'pet' && !state.asleep;
+    const over = !ui.shopOpen && !ui.tricksOpen && pointer.down && (pointer.start === null || pointer.start === 'pet') && hitTarget(l, pointer, ui.petX, ui.petY) === 'pet' && !state.asleep;
     const r = petStep(acc, { down: pointer.down, over }, dt);
     acc = r.acc;
     petProgress = r.progress;
@@ -878,6 +992,8 @@ function start() {
       if (behRoom !== null && !state.asleep) sound.play('greet');
       if (beh) mem[behRoom] = { x: beh.x, y: beh.y, facing: beh.facing };
       ui.errand = null;
+      ui.ball = null;
+      ui.tricksOpen = false;
       beh = enterRoom(createBehavior(mem[ui.room] ?? ui.spots.home), fillCtx());
       behRoom = ui.room;
     }
@@ -885,6 +1001,8 @@ function start() {
       ui.errand.t += dt;
       if (beh.state !== 'follow' || ui.errand.t > 4) { ui.errand = null; startFeed(l); }
     }
+    if (state.asleep || reduced) { ui.ball = null; if (state.asleep) ui.tricksOpen = false; }
+    stepBall(l, dt);
     beh = stepBehavior(beh, dt, fillCtx(), Math.random);
     const at = fromFloor(ui.f, beh);
     ui.petX = at.x;
@@ -911,6 +1029,7 @@ function start() {
   const ballSpot = (l) => ({ x: l.stage.x + l.pet.r * 1.0, y: l.pet.feetY - l.pet.r * 0.2 });
   const ballAtNow = (l) => {
     const home = ballHome(l);
+    if (ui.ball) return { x: ui.ball.x, y: ui.ball.y, air: ui.ball.phase !== 'carry' && ui.ball.y < home.y - 2 };
     if (ui.anim?.kind !== 'play' || reduced) return { ...home, air: 0 };
     const a = ui.anim.age;
     const spot = ballSpot(l);
@@ -920,6 +1039,40 @@ function start() {
   };
 
   // ---- Drawing ----
+  const drawTheBall = (l) => {
+    const b = ballAtNow(l);
+    if (b.air) { ctx.beginPath(); ctx.ellipse(b.x, l.pet.feetY, 16, 5, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(60,20,90,0.2)'; ctx.fill(); }
+    drawBall(ctx, b.x, b.y, ballRadius(l), reduced ? 0 : b.x * 0.05);
+  };
+  // In the finger or in her mouth the ball is in front of her.
+  const ballInFront = () => ['held', 'carry', 'drop'].includes(ui.ball?.phase);
+  const star = (cx, cy, rad, filled) => {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const k = i % 2 ? rad * 0.48 : rad;
+      ctx.lineTo(cx + Math.cos(a) * k, cy + Math.sin(a) * k);
+    }
+    ctx.closePath();
+    ctx.fillStyle = filled ? '#ffc61a' : '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = filled ? '#9a6400' : '#8a6aa8';
+    ctx.stroke();
+  };
+  // The three trick buttons: the name, her doing it, and a star per practice.
+  const drawTricks = () => {
+    const counts = tricksOf(state);
+    plate(ctx, ui.tl.panel, 0.9, 20);
+    for (const c of ui.tl.items) {
+      candy(ctx, c, counts[c.trick] >= PRACTICES ? 'gift' : 'cream');
+      text(ctx, strings.tricks.names[c.trick], c.x + c.w / 2, c.y + 17, 20, INK, 'center', c.w - 10);
+      const r = Math.max(12, (c.h - 56) / 2.5);
+      drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose: c.trick === 'sit' ? 'idle' : c.trick, t: 0, stage: 'adulta', reduced: true, dpx: artScale }, c.x + c.w / 2, c.y + c.h - 28, r);
+      const gap = Math.min(20, (c.w - 16) / PRACTICES);
+      for (let i = 0; i < PRACTICES; i += 1) star(c.x + c.w / 2 + (i - (PRACTICES - 1) / 2) * gap, c.y + c.h - 16, gap * 0.48, i < counts[c.trick]);
+    }
+  };
   const drawFx = () => {
     for (const p of fx.parts) {
       if (p.kind === 'fly') { if (p.age >= 0) { ctx.globalAlpha = 1; heart(ctx, p.x, p.y, p.size, PINK); } continue; }
@@ -962,6 +1115,8 @@ function start() {
     const m = state.asleep && !asleepNow ? 'contenta' : mood(state);
     let pose = poseFor({ mood: m, asleep: asleepNow, action: scrubProgress > 0 ? 'wash' : petProgress > 0 ? 'pet' : kind }, ui.clock, { calm: reduced });
     if (!asleepNow && kind === 'grumpy') pose = 'sad';
+    const show = kind === 'trick' && !asleepNow ? trickShow(ui.anim.act, ui.anim.age, reduced) : null;
+    if (show) pose = show.pose;
     // her life shows through the pose when no care animation, sleep or mood decides it: walking and begging win, resting sits, the rest is idle
     const hint = poseHint(beh);
     if (!kind && !(scrubProgress > 0) && !(petProgress > 0) && !asleepNow && (pose === 'idle' || pose === 'happy' || pose === 'sad')) {
@@ -979,7 +1134,7 @@ function start() {
       ctx.fillStyle = 'rgba(60,20,90,0.2)';
       ctx.fill();
     }
-    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced, facing: beh?.facing, gaze: beh?.lookX, inBed: bed, dpx: artScale }, ui.petX, feet, l.pet.r);
+    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: show ? show.t : ui.clock, stage: st, mood: m, reduced, facing: show ? 1 : beh?.facing, gaze: show ? 0 : beh?.lookX, inBed: bed, dpx: artScale }, ui.petX, feet, l.pet.r);
     if (bath) drawPiece(ctx, 'tubFront', l.pet.r, l.pet.home, l.pet.feetY);
     if (bed && ui.lift > 0.2 * l.pet.r) drawPiece(ctx, 'bedFront', l.pet.r, l.pet.home, l.pet.feetY);
     const ring = scrubProgress > 0 ? scrubProgress : petProgress;
@@ -1115,7 +1270,7 @@ function start() {
     if (gk !== goalKey) { goalKey = gk; goalText = goalHint(state, strings); }
     // after a claim, 'Regalo de mañana: racha K+1' takes one turn in three of the idle line (never under reduced motion: that line stays still)
     const giftLine = ui.giftReady ? inputMode.hint(strings.gift, 'hint') : !reduced && ui.giftStreak > 0 && Math.floor(ui.clock / 4) % 3 === 2 ? fill(strings.gift.next, { k: ui.giftNext }) : null;
-    const hintText = state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? (ui.giftReady ? giftLine : null) ?? goalText ?? giftLine ?? roomHint;
+    const hintText = ui.tricksOpen ? inputMode.hint(strings.tricks, 'hint') : state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? (ui.giftReady ? giftLine : null) ?? goalText ?? giftLine ?? roomHint;
     plate(ctx, l.hint, 0.95, 12);
     textBox(ctx, hintText, l.hint, hint?.tier === 'warn' ? '#8a3f00' : INK, 18);
     const st = fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] });
@@ -1238,15 +1393,13 @@ function start() {
     roomArt(ctx, ui.room);
     if (ui.room !== 'bano') drawMotes(ctx, ui.clock, { count: 14, color: ui.room === 'dormitorio' ? '#ffe9a8' : '#fff6dc', size: 1.8, speed: 5, reduced });
     for (const it of decorOf(state, ui.room)) drawItem(ctx, it.id, ui.decor[it.id]); // what she bought, behind her and the objects
+    const jar = l.jar;
+    if (jar) baker.draw(ctx, `jar:${Math.round(jar.w)}`, jar.x, jar.y, jar.w, jar.h, (g) => paintJar(g, jar.w), 8);
     const o = l.object;
     if (o.id === 'bowl') drawBowl(ctx, o, Math.ceil(state.needs.food / 14));
     else if (o.id === 'sponge') drawShelf(ctx, o, !spongeOut(l).out);
     else if (o.id === 'lamp') drawLamp(ctx, o, !state.asleep);
-    else {
-      const b = ballAtNow(l);
-      if (b.air) { ctx.beginPath(); ctx.ellipse(b.x, l.pet.feetY, 16, 5, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(60,20,90,0.2)'; ctx.fill(); }
-      drawBall(ctx, b.x, b.y, o.w * 0.28, reduced ? 0 : b.x * 0.05);
-    }
+    else if (!ballInFront()) drawTheBall(l);
     if (ui.showFocus) {
       roundRect(ctx, o.x - 4, o.y - 4, o.w + 8, o.h + 8, 16);
       ctx.lineWidth = 4;
@@ -1256,6 +1409,7 @@ function start() {
       ctx.setLineDash([]);
     }
     drawPetScene(l);
+    if (ballInFront()) drawTheBall(l);
     drawFx();
     drawHandSponge(l);
     const dark = roomDark(ui.room, ui.hour, state.asleep, reduced);
@@ -1267,6 +1421,7 @@ function start() {
       ctx.globalAlpha = 1;
     }
     drawHud(l);
+    if (ui.tricksOpen) drawTricks();
     if (ui.shopOpen) drawShop(l);
   };
 

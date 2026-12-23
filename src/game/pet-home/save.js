@@ -18,11 +18,14 @@
 // gift (the daily gift, gift.js; optional like `owned`: the v0.13.0 and the shop-era shapes have none and load with no `gift` key) is kept
 // only as { day, streak }: a real 'YYYY-MM-DD' (a bad one drops the whole field), the streak floored and clamped 1..9999, and a day
 // beyond TOMORROW (a clock jump) dropped, so one wrong clock cannot block the gift for months. reset(dog) keeps the gift like logic.adopt.
+// tricks (tricks.js; optional and additive like the others) is kept only as { sit, paw, spin } 0..5 and only when something was
+// practised. They belong to the pet: reset(dog) drops them like logic.adopt. VERSION stays 1.
 import { DOGS } from '../look.js';
 import { NEEDS, MAX, FLOOR, CARE_DAYS_KEEP, HEARTS_MAX } from './data.js';
 import { newPet, cleanName, dayKey } from './logic.js';
 import { giftOf, isDayKey } from './gift.js';
 import { ownedIds as ownedOf } from './shop.js';
+import { tricksOf } from './tricks.js';
 
 export const KEY = 'barbie-games-pet';
 export const VERSION = 1;
@@ -49,6 +52,7 @@ export function sanitize(data, now) {
   const st = data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats) ? data.stats : {};
   const asleep = data.asleep === true;
   const gift = giftOfSave(data.gift, now);
+  const tricks = tricksOf(data);
   return {
     dog,
     name: cleanName(data.name, dog),
@@ -63,6 +67,7 @@ export function sanitize(data, now) {
     cooldowns: {},
     owned: ownedOf(data),
     ...(gift ? { gift } : {}),
+    ...(Object.values(tricks).some(Boolean) ? { tricks } : {}),
     stats: {
       actions: count(st.actions),
       wakes: count(st.wakes),

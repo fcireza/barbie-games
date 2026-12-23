@@ -17,7 +17,8 @@ const TIE_DROP = { eat: 0.38, sad: 0.26 }; // model units: with the head down, a
 // Paints a sprite with the look on g, over a square of `size`.
 export function paintSheet(g, dog, sheet, name, look, size) {
   const ART = SHEETS[dog];
-  const { cell, floor, head, crown, neck, back } = ART.poses[name];
+  // front: how much of the face a standing view shows (the turned cells of the spin); under 0 it is seen from behind
+  const { cell, floor, head, crown, neck, back, front = 1 } = ART.poses[name];
   const r = size / ART.units / UNIT[dog]; // the radius of the drawn dog at this size
   const on = (m, k, draw) => { // on a flat piece of the dog: x right, y down, k model units per 1
     g.save();
@@ -25,17 +26,24 @@ export function paintSheet(g, dog, sheet, name, look, size) {
     draw();
     g.restore();
   };
-  g.save();
-  g.translate(back[0] * size, back[1] * size);
-  drawWings(g, r, look);
-  g.restore();
+  const wings = () => {
+    g.save();
+    g.translate(back[0] * size, back[1] * size);
+    g.scale(Math.max(0.35, Math.abs(front)), 1);
+    drawWings(g, r, look);
+    g.restore();
+  };
+  if (front >= 0) wings();
   g.drawImage(sheet, (cell % ART.cols) * ART.cell, Math.floor(cell / ART.cols) * ART.cell, ART.cell, ART.cell, 0, 0, size, size);
   // drawn at 100 so that no line gets the 1 px minimum, then scaled: eyes on eyes, collar on collar
-  if (look.collar !== 'none' || look.accessory === 'scarf') on(neck, ART.neck / 31, () => { g.translate(0, -42); drawNeckWear(g, 100, look); });
-  on(head, ART.eye / 24, () => { g.translate(0, 30); drawHeadWear(g, 100, look); });
+  if (front > 0.15) {
+    if (look.collar !== 'none' || look.accessory === 'scarf') on(neck, ART.neck / 31, () => { g.translate(0, -42); drawNeckWear(g, 100, look); });
+    on(head, ART.eye / 24, () => { g.translate(0, 30); drawHeadWear(g, 100, look); });
+  }
   const [left, bottom, side] = ART.bowBox;
   const [bx, by, bs] = ART.bows[look.bow];
-  on(ART.tie ? neck : crown, 1, () => g.drawImage(sheet, bx, by, bs, bs, left, -bottom - side + (ART.tie ? TIE_DROP[name] ?? 0 : 0), side, side));
+  if (!ART.tie || front > 0.1) on(ART.tie ? neck : crown, 1, () => g.drawImage(sheet, bx, by, bs, bs, left, -bottom - side + (ART.tie ? TIE_DROP[name] ?? 0 : 0), side, side));
+  if (front < 0) wings();
 }
 
 const loads = new Map(); // kind and dog -> { promise, image }

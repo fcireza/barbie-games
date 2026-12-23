@@ -23,7 +23,7 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
 - [x] T1 (S2, S3) Difficulty, race again, rivals, happy karts. Route: inline
 - [x] T2 (S4, S6) Drivers that face the road, lighter phones. Route: inline
 - [x] T3 (S5) Cups. Route: inline
-- [ ] T4 (S7, S8) Ball and tricks. Route: inline
+- [x] T4 (S7, S8) Ball and tricks. Route: inline
 - [ ] T5 (S10) Sweater and no wings. Route: inline
 - [ ] T6 (S9, S11) Garden and visits. Route: inline
 - [ ] T7 Full replay, build, docs. Route: inline
@@ -51,3 +51,9 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
     learning she sometimes does something else or tilts her head (a funny try), and the practice still counts. Learnt: she always does it, happy.
     Asked with a treat jar on the free left side of the Sala floor that opens three big buttons with stars of progress, or with keys 1, 2, 3.
   - The poses come from the 3D models: new cells in the sheets of the three dogs (standing, giving the paw, turning round), not squashed drawings.
+- L8 (T4 evidence): 1087 tests pass. Chrome at 1200x800 (mouse) and 844x390 (touch): thrown, chased, carried back at the mouth; a refused throw changes nothing;
+  the three tricks, learning one, asleep, reduced motion. Not checked: a real finger, sound by ear, another tab in the middle of a fetch.
+- L9 (design of T5, decided): two new choices of the shared look (look.js), free from the start in every wardrobe (nothing to unlock), for the three dogs; the default
+  looks and every saved look stay. `wings: 'none'`: no wings anywhere. `accessory: 'sweater'`: the owner's pink fleece sweater of the 3D model (`sweater: true` in
+  model.js). Drawn dogs get it drawn on the body (dog.js). In Paw Home and Kart Racer it is part of the picture: a second sheet per dog with the sweater
+  (`<dog>-sweater.webp`, `drive-<dog>-sweater.webp`), loaded only when it is worn; until it arrives she shows without it. Same cells and numbers as the plain sheet.

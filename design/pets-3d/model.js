@@ -202,7 +202,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false, collar = DOGS[dog].collar, bow = true, bowColor = DOGS[dog].bow, density = 1, eyes = 'open', mouth = 'smile', look = null, step = 0, around = false } = {}) {
+export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false, collar = DOGS[dog].collar, bow = true, bowColor = DOGS[dog].bow, density = 1, eyes = 'open', mouth = 'smile', look = null, step = 0, around = false, paw: giving = false } = {}) {
   const D = DOGS[dog];
   const mz = D.muzzle;
   const group = new THREE.Group();
@@ -242,7 +242,8 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
 
   // ---- Head, around its own centre ----
   // around: seen from every side, so the tail of the sit pose starts at the middle of the back and not at the hip that a front view shows
-  // eyes 'open' | 'closed', mouth 'smile' | 'open' | 'sad', look: the turn of the head, step: -1..1, the stride of the stand pose
+  // eyes 'open' | 'closed', mouth 'smile' | 'open' | 'sad', look: the turn of the head, step: -1..1, the stride of the stand pose,
+  // paw: sitting, one front leg is held up to shake hands
   const asleep = pose === 'sleep';
   const closed = asleep || eyes === 'closed';
   const head = new THREE.Group();
@@ -401,13 +402,17 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
 
   // ---- Body, by pose ----
   const leg = { kind: 'leg' }, paw = { kind: 'paw', dense: 1.4 }, torso = { kind: 'torso' };
+  // a front leg of the sit pose: on the floor, or held up and out to the side so that it reads at a small size
+  const foreLeg = (x) => (giving && x < 0
+    ? [L([0.43 * x, 1.5, 0.42], [0.92 * x, 1.12, 0.85], 0.31, 0.21, leg), L([0.92 * x, 1.12, 0.85], [1.28 * x, 1.86, 1.2], 0.19, 0.16, leg), E([1.33 * x, 2.1, 1.3], [0.27, 0.3, 0.18], paw)]
+    : [L([0.43 * x, 1.5, 0.42], [0.5 * x, 0.72, 0.66], 0.31, 0.23, leg), L([0.5 * x, 0.72, 0.66], [0.52 * x, 0.2, 0.74], 0.23, 0.2, leg), E([0.52 * x, 0.15, 0.9], [0.25, 0.16, 0.31], paw)]);
   const pair = (make) => [make(-1), make(1)].flat();
   const BODIES = {
     sit: {
       head: [0, 3.04, 0.5], look: [0.06, 0, 0],
       parts: [
         E([0, 2.2, 0.2], [0.5, 0.55, 0.48], torso), E([0, 1.68, 0.18], [0.66, 0.72, 0.6], torso), E([0, 1.0, -0.25], [0.8, 0.8, 0.82], torso), E([0, 0.6, -0.5], [0.8, 0.55, 0.72], torso),
-        ...pair((x) => [L([0.43 * x, 1.5, 0.42], [0.5 * x, 0.72, 0.66], 0.31, 0.23, leg), L([0.5 * x, 0.72, 0.66], [0.52 * x, 0.2, 0.74], 0.23, 0.2, leg), E([0.52 * x, 0.15, 0.9], [0.25, 0.16, 0.31], paw),
+        ...pair((x) => [...foreLeg(x),
           E([0.72 * x, 0.56, -0.05], [0.36, 0.48, 0.62], leg), E([0.84 * x, 0.16, 0.5], [0.23, 0.16, 0.4], paw)]),
       ],
       tail: { at: [0.98, 0.84, -0.6], turn: [-0.2, 0, -0.95] }, back: [0, 1.85, -0.3], collar: [[0, 2.27, 0.27], 0.54, 0.2],
@@ -497,7 +502,12 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
   }));
 
   // Toes: a hint of dark claws under the hair
-  for (const s of B.parts.filter((q) => q.fur.kind === 'paw')) for (const k of [-1.2, -0.4, 0.4, 1.2]) ball(group, [s.c[0] + k * 0.085, 0.085, s.c[2] + s.r[2] * (0.99 - 0.07 * k * k)], [0.02, 0.026, 0.05], solid(0x2b211e, 0.45));
+  for (const s of B.parts.filter((q) => q.fur.kind === 'paw' && q.c[1] > 1)) { // the held up paw shows its pads
+    const pad = solid(0xf08aa0, 0.55);
+    ball(group, [s.c[0], s.c[1] - 0.07, s.c[2] + s.r[2] + 0.17], [0.13, 0.105, 0.06], pad);
+    for (const [dx, dy] of [[-0.14, 0.07], [-0.05, 0.14], [0.06, 0.14], [0.15, 0.07]]) ball(group, [s.c[0] + dx, s.c[1] + dy, s.c[2] + s.r[2] + 0.16], [0.052, 0.06, 0.045], pad);
+  }
+  for (const s of B.parts.filter((q) => q.fur.kind === 'paw' && q.c[1] <= 1)) for (const k of [-1.2, -0.4, 0.4, 1.2]) ball(group, [s.c[0] + k * 0.085, 0.085, s.c[2] + s.r[2] * (0.99 - 0.07 * k * k)], [0.02, 0.026, 0.05], solid(0x2b211e, 0.45));
 
   // Tail: Barbie's is short, a tuft that stands clear of the back; Milo's is a plume
   const tail = new THREE.Group();
@@ -550,7 +560,7 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
   return {
     // The lamp goes round with the viewer (turn in radians), so a pet seen from behind is not in its own shadow.
     lightFrom(turn) { const [x, y, z] = LIGHT; furMaterial.uniforms.lamp.value.set(x * Math.cos(turn) + z * Math.sin(turn), y, z * Math.cos(turn) - x * Math.sin(turn)); },
-    group, head, ribbon, ring, eye: EYE, neck: B.collar[1] + 0.14, tie: D.tie, back: B.back,
+    group, head, ribbon, ring, eye: EYE, mouth: [0, -0.4 - mz * 0.2, 1.2 + mz], neck: B.collar[1] + 0.14, tie: D.tie, back: B.back,
     update(t) {
       const calm = asleep ? 0.25 : 1;
       group.scale.set(1 + Math.sin(t * 2) * 0.004, 1 + Math.sin(t * 2) * 0.006, 1 + Math.sin(t * 2) * 0.004);

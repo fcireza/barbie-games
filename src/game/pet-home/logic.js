@@ -8,7 +8,8 @@
 //     hearts, careDays: ['YYYY-MM-DD', ...] (ascending, unique), cooldowns: { feed|play|pet|wash: ms of the last success },
 //     stats: { actions, wakes, todayKey: 'YYYY-MM-DD'|null, todayCount },
 //     owned: string[] (decor ids bought with hearts, see shop.js; optional: a v0.13.0 save has none and reads as []),
-//     gift: { day: 'YYYY-MM-DD', streak } (the daily gift, see gift.js; optional: absent until the first claim; the player's, so `adopt` keeps it) }
+//     gift: { day: 'YYYY-MM-DD', streak } (the daily gift, see gift.js; optional: absent until the first claim; the player's, so `adopt` keeps it),
+//     tricks: { sit, paw, spin } (what she learnt, see tricks.js; optional: absent until the first practice; the pet's, so `adopt` drops it) }
 //
 // API
 //   newPet({ dog, name, now, tzMin, owned, gift }) -> state (unknown dog -> 'barbie'; all needs 100; awake unless it is night; owned [] by

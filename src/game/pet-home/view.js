@@ -9,7 +9,11 @@
 //       the bar row, or under the bar when four buttons leave no room for it), panel + rows (the five needs, each with icon, label,
 //       bar), hint (the line under the panel), status (name, stage, mood), stage, floorY, object (the room's ball, bowl, sponge or
 //       lamp, a control), pet { r, home, near, feetY, rect } (home = where it stands, near = next to the object, rect = its hit
-//       box at home), reset ('Adoptar otra perrita'), toast (the message line beside it)
+//       box at home), reset ('Adoptar otra perrita'), toast (the message line beside it), jar (the treat jar of the tricks, >= ts, only
+//       in the Sala, else null: on the free left side of the floor; above the ball when she would have to shrink for it; at the top
+//       left, beside the status plate, when neither fits)
+//   trickLayout(layout) -> { panel, items [{ id 'trick:<id>', trick, x, y, w, h }] } the three trick buttons, under the status plate;
+//       hitTricks(tl, point) -> an item id | 'panel' | null
 //   (the shop button 'shop': a bag icon, ts x ts, next to the hearts counter: left of it on the bar row; when the hearts sit under the bar,
 //       right of them when the left column still fits, else in the bottom row after the reset button)
 //   (the speaker 'sound' (mute), ts x ts, same logic as the shop button: left of it on the bar row when the room buttons leave the room,
@@ -66,6 +70,7 @@ import { characters } from '../characters/index.js';
 import { easeOutBack } from '../feel.js';
 import { NEEDS, WARN_AT, MOOD_HAPPY_AT } from './data.js';
 import { CATALOG, nextGoal, missing } from './shop.js';
+import { TRICKS } from './tricks.js';
 
 export const W = 960;
 export const H = 540;
@@ -89,6 +94,7 @@ const PAD = 20;
 const GAP = 8;
 const PANEL_W = 250;
 const HINT_H = 34;
+const JAR_S = 80;
 const HINT_TALL = 46; // two lines of 18 units, when the column has the height
 export const ROOM_LABEL_W = 150; // a room button this wide or more shows its name (ts 44 + 106: the icon square and the name)
 const ROOM_LABEL_EXTRA = ROOM_LABEL_W - 44;
@@ -270,7 +276,7 @@ export function layout({ ts, right, bottom = 0, room = 'sala', gift = false } = 
   });
   const hint = { x: PAD, y: panel.y + panel.h + 6, w: PANEL_W, h: hintH };
   const stage = { x: sx, y: stageTop, w: R - sx, h: yD - GAP - stageTop };
-  const status = { x: stage.x, y: stage.y, w: stage.w, h: 28 };
+  let status = { x: stage.x, y: stage.y, w: stage.w, h: 28 };
   const floorY = stage.y + stage.h - 8;
   const objS = Math.max(u, 88);
   const kitchen = where === 'cocina';
@@ -279,25 +285,42 @@ export function layout({ ts, right, bottom = 0, room = 'sala', gift = false } = 
   const restX1 = stage.x + stage.w - (kitchen ? 0 : objS + GAP);
   const feetY = floorY - 6;
   // (the width bound leaves room to walk: a pet that fills the whole resting width could not take a step)
-  const r = clamp(Math.min((feetY - (status.y + status.h + 6)) / 2.45, (restX1 - restX0) / 2.4, 130), 20, 130);
+  let r = clamp(Math.min((feetY - (status.y + status.h + 6)) / 2.45, (restX1 - restX0) / 2.4, 130), 20, 130);
+  let jar = null;
+  let walkX0 = restX0; // where her walk starts: the jar on the floor keeps its own corner
+  if (where === 'sala') {
+    const s = Math.max(u, JAR_S);
+    const above = object.y - GAP - s;
+    const clear = stage.x + s + GAP;
+    if (restX1 - clear >= 2.8 * r) {
+      jar = { id: 'jar', x: stage.x, y: floorY - s, w: s, h: s };
+      walkX0 = clear;
+    } else if (above >= status.y + status.h + 6) jar = { id: 'jar', x: stage.x + stage.w - s, y: above, w: s, h: s };
+    else {
+      jar = { id: 'jar', x: stage.x, y: stage.y, w: s, h: s };
+      status = { ...status, x: stage.x + s + GAP, w: stage.w - s - GAP };
+      r = Math.min(r, (feetY - (jar.y + s)) / 2.45);
+    }
+  }
   const half = 0.95 * r;
-  const home = (restX0 + restX1) / 2;
+  const home = (walkX0 + restX1) / 2;
   const near = kitchen ? restX0 + half : restX1 - half;
-  const pet = { r, home, near, feetY, walk: [restX0 + half, restX1 - half], rect: { x: home - half, y: feetY - 2.3 * r, w: 2 * half, h: 2.35 * r } };
+  const pet = { r, home, near, feetY, walk: [walkX0 + half, restX1 - half], rect: { x: home - half, y: feetY - 2.3 * r, w: 2 * half, h: 2.35 * r } };
   const reset = { id: 'reset', x: PAD, y: yD, w: resetW, h: u };
   const toast = { x: toastX, y: yD, w: R - toastX, h: u };
-  return { ts: u, right: R, bottom: B, room: where, rooms, labels, hearts, shop, sound, gift: giftRect, panel, rows, hint, status, stage, floorY, object, pet, reset, toast };
+  return { ts: u, right: R, bottom: B, room: where, rooms, labels, hearts, shop, sound, gift: giftRect, panel, rows, hint, status, stage, floorY, object, jar, pet, reset, toast };
 }
 
 const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
-export const controlsOf = (l) => [...l.rooms.map(rect), rect(l.shop), rect(l.sound), ...(l.gift ? [rect(l.gift)] : []), rect(l.object), rect(l.reset)];
+export const controlsOf = (l) => [...l.rooms.map(rect), rect(l.shop), rect(l.sound), ...(l.gift ? [rect(l.gift)] : []), rect(l.object), ...(l.jar ? [rect(l.jar)] : []), rect(l.reset)];
 export const petRect = (l, x = l.pet.home, feetY = l.pet.feetY) => ({ ...l.pet.rect, x: x - l.pet.rect.w / 2, y: l.pet.rect.y + (feetY - l.pet.feetY) });
 
 // Where her paws may stand (see the header): normalized x 0..1 spans `pet.walk`, y 1 is the front line (feetY), y 0 the back.
 export function floorRect(l) {
   const { r, feetY, walk } = l.pet;
   const x0 = Math.min(walk[0], walk[1]);
-  const headClear = l.status.y + l.status.h + 6 + 2.3 * r; // the lowest her paws go back so the head clears the status plate
+  const jarAbove = l.jar && l.jar.y === l.stage.y; // the jar at the top left
+  const headClear = Math.max(l.status.y + l.status.h + 6, jarAbove ? l.jar.y + l.jar.h : 0) + 2.3 * r; // the lowest her paws go back so the head clears the status plate
   const depth = clamp(feetY - headClear, 0, 0.5 * r);
   return { x: x0, y: feetY - depth, w: Math.max(0, walk[1] - walk[0]), h: depth };
 }
@@ -380,6 +403,25 @@ export function hitShop(sl, point) {
   return within(sl.panel, point) ? 'panel' : null;
 }
 
+// ---- The three trick buttons (under the status plate): a row, or a 2 x 2 grid on a narrow stage ----
+export function trickLayout(l) {
+  const u = l.ts;
+  const S = l.stage;
+  const cols = S.w >= 3 * Math.max(u, 110) + 4 * GAP ? 3 : 2;
+  const rows = Math.ceil(TRICKS.length / cols);
+  const y0 = l.status.y + l.status.h + GAP;
+  const w = Math.min(180, (S.w - (cols + 1) * GAP) / cols);
+  const h = Math.min(Math.max(u, 120), Math.floor((H - l.bottom - y0 - rows * GAP) / rows));
+  const panelW = cols * w + (cols + 1) * GAP;
+  const panel = { x: S.x + (S.w - panelW) / 2, y: y0 - GAP, w: panelW, h: rows * (h + GAP) + GAP };
+  const items = TRICKS.map((trick, i) => ({ id: `trick:${trick}`, trick, x: panel.x + GAP + (i % cols) * (w + GAP), y: y0 + Math.floor(i / cols) * (h + GAP), w, h }));
+  return { panel, items };
+}
+export function hitTricks(tl, point) {
+  if (!tl || !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  return tl.items.find((c) => within(c, point))?.id ?? (within(tl.panel, point) ? 'panel' : null);
+}
+
 // ---- Decor: where each prop of the room is drawn (see the header) ----
 export function decorRects(l) {
   const items = CATALOG.filter((it) => it.room === l.room);
@@ -396,7 +438,7 @@ export function decorRects(l) {
   const out = {};
   const stands = items.find((it) => it.kind === 'floor');
   if (stands) { // the one prop that stands on the floor, in the margin beside her walking area
-    const m0 = kitchen ? f.x + f.w + 4 : S.x + 4;
+    const m0 = kitchen ? f.x + f.w + 4 : l.jar && l.jar.x === S.x && l.jar.y > S.y ? l.jar.x + l.jar.w + 4 : S.x + 4;
     const m1 = kitchen ? S.x + S.w - 4 : f.x - 4;
     const w = Math.max(0, Math.min(m1 - m0, 0.9 * r));
     const h = w * 1.15;
@@ -408,10 +450,15 @@ export function decorRects(l) {
       const w = Math.min(slotW, 150);
       const x = wx0 + wall * (slotW + GAP) + (slotW - w) / 2;
       let bottom = wy1;
-      const st = stands && out[stands.id];
-      if (st && x < st.x + st.w + 4 && st.x < x + w + 4) bottom = Math.min(bottom, st.y - 4); // above the prop that stands under it
-      const h = Math.max(0, Math.min(bottom - wy0, w * 0.95, 130));
-      out[it.id] = { x, y: wy0 + Math.min(10, (bottom - wy0 - h) / 2), w, h };
+      let top = wy0;
+      const under = (o) => o && x < o.x + o.w + 4 && o.x < x + w + 4;
+      for (const o of [stands && out[stands.id], l.jar]) {
+        if (!under(o)) continue;
+        if (o === l.jar && o.y === S.y) top = Math.max(top, o.y + o.h + 4); // below the jar at the top left
+        else bottom = Math.min(bottom, o.y - 4); // above what stands under it
+      }
+      const h = Math.max(0, Math.min(bottom - top, w * 0.95, 130));
+      out[it.id] = { x, y: top + Math.min(10, (bottom - top - h) / 2), w, h };
       wall += 1;
     } else if (it.kind === 'flat') {
       const h = f.h + 10;

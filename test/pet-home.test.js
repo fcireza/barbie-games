@@ -651,7 +651,7 @@ const newStats = () => ({ gradients: 0, calls: [] });
 
 // ---- rig.js ----
 test('rig: the poses of the art slot (the seven of the first slice, then walk, beg and rest) and the stage scales (cachorra 0.78, joven 0.92, adulta 1)', () => {
-  assert.deepEqual(POSES, ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest']);
+  assert.deepEqual(POSES, ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest', 'stand', 'paw', 'spin']);
   assert.deepEqual(STAGE_SCALE, { cachorra: 0.78, joven: 0.92, adulta: 1 });
   assert.equal(stageScale('cachorra'), 0.78);
   assert.equal(stageScale('adulta'), 1);
@@ -842,7 +842,7 @@ test('layout: room buttons, the room object and the reset button are at least ts
   for (const s of SWEEP) {
     const l = layout(s);
     const list = controlsOf(l);
-    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'shop', 'sound', ROOM_OBJECT[s.room], 'reset']);
+    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'shop', 'sound', ROOM_OBJECT[s.room], ...(s.room === 'sala' ? ['jar'] : []), 'reset']);
     for (const c of list) assert.ok(c.w >= s.ts - 1e-9 && c.h >= s.ts - 1e-9, `${c.id} ${c.w}x${c.h} too small at ${tag(s)}`);
     list.forEach((a, i) => list.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${a.id} overlaps ${b.id} at ${tag(s)}`)));
     for (const spot of [l.pet.home, l.pet.near]) {
@@ -906,7 +906,7 @@ test('hitTarget: controls answer first, then the pet; outside, NaN and null answ
   }
   const l = layout({ ts: 44, right: 940, bottom: 0, room: 'sala' });
   assert.equal(hitTarget(l, { x: l.pet.near, y: l.pet.rect.y + 40 }, l.pet.near), 'pet', 'the pet hit box follows the pet when it walks');
-  assert.equal(hitTarget(l, { x: l.pet.home, y: l.pet.rect.y + 40 }, l.pet.near), null, 'and leaves the place it left');
+  assert.equal(hitTarget(l, { x: l.pet.walk[0], y: l.pet.rect.y + 40 }, l.pet.near), null, 'and leaves the place it left');
 });
 
 test('moveRoom: arrows step through the four rooms and stop at the ends', () => {
@@ -1682,7 +1682,7 @@ test('hitTarget: the pet is hit where she IS now (x and y), controls still win, 
 test('behavior: the constants of the spec (0.18 walk, 0.3 trot, seek under 60, idle and rest 2-6 s) and the state data', () => {
   assert.deepEqual([WALK_SPEED, TROT_SPEED, SEEK_BELOW, MAX_STEP_DT], [0.18, 0.3, 60, 0.1]);
   assert.deepEqual(HOLD_S, [2, 6]);
-  assert.deepEqual(Object.keys(STATES).sort(), ['follow', 'greet', 'idle', 'rest', 'seek', 'sleepSpot', 'wander']);
+  assert.deepEqual(Object.keys(STATES).sort(), ['fetch', 'follow', 'greet', 'idle', 'rest', 'seek', 'sleepSpot', 'wander']);
   assert.deepEqual(SEEK, {
     cocina: [{ need: 'food', object: 'bowl' }], sala: [{ need: 'play', object: 'ball' }], bano: [{ need: 'clean', object: 'sponge' }], dormitorio: [{ need: 'sleep', object: 'lamp' }],
   });

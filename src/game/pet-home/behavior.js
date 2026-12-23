@@ -27,16 +27,18 @@
 //         target and SNAPS at ARRIVE_R: no jitter, no orbit; facing follows the horizontal movement;
 //       - reduced motion: she never wanders, trots or hops; she faces and looks toward the finger; a need she seeks puts her at its
 //         spot at once (a snap, like the old code did), nothing else moves her.
-//   callTo(b, point, ctx) -> the player touched the floor at point (normalized): she turns and trots there (state 'follow'), then idles.
+//   callTo(b, point, ctx, state = 'follow') -> the player touched the floor at point (normalized): she turns and trots there, then
+//       idles. With state 'fetch' she runs there at FETCH_SPEED (after the ball).
 //       Ignored while asleep and in the Baño (she only turns); under reduced motion she only turns.
 //   placeAt(b, x, y) -> she is there now (idle). Used for reduced motion and to restore a room's remembered spot.
 //   enterRoom(b, ctx) -> a room just opened: she trots to the middle (or to what she needs) and does a small hop (state 'greet'); asleep
 //       she is on her sleep spot at once; in the Baño she hops in place; under reduced motion she only stands.
 //   lookAt(b, pointer) -> -1..1, the head turn toward the finger (0 without one); poseHint(b) -> 'idle' | 'walk' | 'rest' | 'beg'
 //   isSettled(b) -> true when she lies on her sleep spot (the drawing shows the sleep pose and the bed only then)
-//   STATES, SEEK, WALK_SPEED, TROT_SPEED, MAX_STEP_DT, ARRIVE_R, SEEK_BELOW, HOLD_S, HOP_S, MIN_WANDER
+//   STATES, SEEK, WALK_SPEED, TROT_SPEED, FETCH_SPEED, MAX_STEP_DT, ARRIVE_R, SEEK_BELOW, HOLD_S, HOP_S, MIN_WANDER
 export const WALK_SPEED = 0.18;
 export const TROT_SPEED = 0.3;
+export const FETCH_SPEED = 0.7; // after the ball
 export const MAX_STEP_DT = 0.1;
 export const ARRIVE_R = 0.003; // floor widths: inside this she is there (and snaps)
 export const SEEK_BELOW = 60;
@@ -61,6 +63,7 @@ export const STATES = {
   rest: { pose: 'rest', hold: HOLD_S },
   seek: { pose: 'walk', arrivedPose: 'beg', speed: WALK_SPEED },
   follow: { pose: 'walk', speed: TROT_SPEED },
+  fetch: { pose: 'walk', speed: FETCH_SPEED },
   greet: { pose: 'walk', arrivedPose: 'beg', speed: TROT_SPEED },
   sleepSpot: { pose: 'walk', arrivedPose: 'rest', speed: WALK_SPEED },
 };
@@ -242,7 +245,7 @@ export function stepBehavior(b, dt, ctx, random = Math.random) {
   updateLook(s, d, c, random);
   if (c.busy) { s.speed = 0; s.age -= d; return s; }
 
-  if (c.reduced && (s.state === 'wander' || s.state === 'follow' || s.state === 'greet')) stand(s, 'idle', random); // motion was switched off mid-walk
+  if (c.reduced && (s.state === 'wander' || s.state === 'follow' || s.state === 'fetch' || s.state === 'greet')) stand(s, 'idle', random); // motion was switched off mid-walk
   const want = seekOf(c);
   switch (s.state) {
     case 'idle':
@@ -265,7 +268,8 @@ export function stepBehavior(b, dt, ctx, random = Math.random) {
       if (!s.arrived) { if (c.reduced) { s.x = s.tx; s.y = s.ty; s.speed = 0; s.arrived = true; } else walkTo(s, d, STATES.seek.speed, c.aspect); }
       break;
     case 'follow':
-      if (walkTo(s, d, STATES.follow.speed, c.aspect)) stand(s, 'idle', random);
+    case 'fetch':
+      if (walkTo(s, d, STATES[s.state].speed, c.aspect)) stand(s, 'idle', random);
       break;
     case 'greet':
       if (!s.arrived) { if (walkTo(s, d, STATES.greet.speed, c.aspect)) { s.hop = true; s.timer = HOP_S; } break; }
@@ -287,15 +291,15 @@ function beginSeek(s, want, c) {
   if (c.reduced || c.pin) { s.x = s.tx; s.y = s.ty; s.speed = 0; s.arrived = true; }
 }
 
-// The player touched the floor at `p` (normalized): she turns toward it and trots there.
-export function callTo(b, p, ctx) {
+// The player touched the floor at `p` (normalized): she turns toward it and trots there ('fetch': she runs, after the ball).
+export function callTo(b, p, ctx, state = 'follow') {
   const c = readCtx(ctx);
   const s = sane(b);
   const t = point(p);
   if (!t || c.asleep) return s;
   if (Math.abs(t.x - s.x) > 0.01) s.facing = t.x > s.x ? 1 : -1;
   if (c.pin || c.reduced) return s;
-  s.state = 'follow';
+  s.state = state;
   s.age = 0;
   s.hop = false;
   setTarget(s, t.x, t.y);

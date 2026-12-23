@@ -22,7 +22,9 @@
 //       'come here, I need this') and rest (sitting low and still, breathing slowly) come from behavior.js poseHint. `drops` (the wash pose only) asks for the
 //       water-drop shimmer drawn around the pet: the head shake is `rot`; under reduced motion the drops are still. dx, dy are in radii (dy > 0
 //       is down), the transform is anchored at the paws, so squash and breathing never lift the pet off the floor.
-//   artSprite(pose, t, { eyes, reduced }) -> the name of the sprite of a sheet for a pose. PURE.
+//   artSprite(pose, t, { eyes, reduced }) -> the name of the sprite of a sheet for a pose. PURE. 'stand', 'paw' and 'spin' are the
+//       tricks: 'spin' goes round the eight standing views once every SPIN_S seconds of t.
+//   mouthOffset(dog, t, { stage, facing, reduced }, r) -> { x, y } from her paws to her mouth while she walks. PURE.
 //   createRig({ makeCanvas, art }) -> { drawPet, prewarm(opts) }: a rig with its own sprite cache (tests inject the canvas maker and
 //       `art`, a function that answers the sheet of a dog once it can be drawn, null before).
 //       prewarm({ dog, look, stage, r, dpx }) bakes at most ONE missing sprite per call and answers whether another is still missing:
@@ -36,7 +38,10 @@ import { characters } from '../characters/index.js';
 import { DOGS, parseLook } from '../look.js';
 import { SHEETS, UNIT, paintSheet, sheetOf } from '../pets/sheet.js';
 
-export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest'];
+export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest', 'stand', 'paw', 'spin'];
+const SPIN_S = 1; // seconds of one turn of the spin trick
+const SPIN_VIEWS = 8; // 'stand' and turn1..turn7
+const SPIN_STILL = 3; // the view reduced motion shows: three quarters from behind
 const GAZE_SHIFT = 0.03; // radii of sideways shift at full gaze
 const GAZE_LEAN = 0.03; // radians of lean at full gaze
 export const STAGE_SCALE = { cachorra: 0.78, joven: 0.92, adulta: 1 };
@@ -65,10 +70,14 @@ export function poseTransform(pose, t, { reduced = false, facing = 1, gaze = 0 }
   const m = reduced || !Number.isFinite(t) ? 0 : 1;
   const time = m ? t : 0;
   const out = { sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, eyes: 'open', zs: false, drops: false };
-  if (k === 'idle') {
+  if (k === 'idle' || k === 'stand') {
     out.sy = 1 + 0.02 * Math.sin(time * 2.2) * m; // breathing
     out.sx = 1 - 0.008 * Math.sin(time * 2.2) * m;
     if (m && time % BLINK_EVERY < BLINK_FOR) out.eyes = 'closed';
+  } else if (k === 'paw') {
+    out.rot = 0.025 * Math.sin(time * 7) * m; // she shakes it
+  } else if (k === 'spin') {
+    out.dy = -0.08 * Math.abs(Math.sin((time * Math.PI * 4) / SPIN_S)) * m; // little steps
   } else if (k === 'happy') {
     out.dy = -0.05 - 0.3 * Math.abs(Math.sin(time * 5)) * m;
     out.sy = 1 + 0.03 * Math.cos(time * 10) * m;
@@ -118,8 +127,25 @@ const SQUASH = { sleep: [1.12, 0.7], rest: [1.05, 0.88], sad: [0.94, 0.95] };
 export function artSprite(pose, t, { eyes = 'open', reduced = false } = {}) {
   if (pose === 'walk') return !reduced && Math.sin((Number.isFinite(t) ? t : 0) * STRIDE) < 0 ? 'walkB' : 'walkA';
   if (pose === 'play') return 'happy';
+  if (pose === 'spin') {
+    const k = reduced ? SPIN_STILL : Math.floor(((((Number.isFinite(t) ? t : 0) / SPIN_S) % 1) + 1) % 1 * SPIN_VIEWS);
+    return k ? `turn${k}` : 'stand';
+  }
   if ((pose === 'idle' || pose === 'rest') && eyes === 'closed') return `${pose}Blink`;
   return Object.hasOwn(SHEETS.barbie.poses, pose) ? pose : 'idle';
+}
+
+// Where her mouth is while she walks, from the paws (canvas units): the ball she brings back rides there.
+export function mouthOffset(dog, t, { stage, facing = 1, reduced = false } = {}, r = 0) {
+  const d = Object.hasOwn(SHEETS, dog) ? dog : 'barbie';
+  const { mouth, floor } = SHEETS[d].poses[artSprite('walk', t, { reduced })];
+  const scaled = r * stageScale(stage);
+  const size = scaled * UNIT[d] * SHEETS[d].units;
+  const f = facing < 0 ? -1 : 1;
+  const tf = poseTransform('walk', t, { reduced, facing: f });
+  const x = (mouth[0] - floor[0]) * size * f;
+  const y = (mouth[1] - floor[1]) * size;
+  return { x: tf.dx * scaled + x * Math.cos(tf.rot) - y * Math.sin(tf.rot), y: tf.dy * scaled + x * Math.sin(tf.rot) + y * Math.cos(tf.rot) };
 }
 
 // ---- sprites ----
