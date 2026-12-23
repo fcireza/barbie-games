@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { es as stringsEs, en as stringsEn } from '../src/game/color-workshop/strings.js';
 import {
   RECIPES, STRIPE_ORDER, STRIPES, createGame, addDrop, mixBowl, emptyBowl, pauseGame, resumeGame, matchRecipe, mixedColor, starsFor, currentTarget,
-  MAX_DROPS, POTS, mixHint, approach, blendHex, touchSize, pickPot, changePupRect, hitChangePup, potBadge,
+  MAX_DROPS, POTS, cueOf, nextStreak, mixHint, approach, blendHex, touchSize, pickPot, changePupRect, hitChangePup, potBadge,
 } from '../src/game/color-workshop/logic.js';
 
 const pour = (state, pots) => pots.reduce((s, p) => addDrop(s, p), state);
@@ -241,4 +241,46 @@ test('the change-pup button covers no paint pot, no bowl and no Mix or Empty but
 test('the pot key badge shows on a keyboard and is hidden on touch', () => {
   assert.deepEqual(POTS.map((p) => potBadge(p, false)), ['1', '2', '3']);
   for (const p of POTS) assert.equal(potBadge(p, true), null);
+});
+
+// ---- S5-S7, S11: sounds follow what the rules report; records; text ----
+test('cueOf reports step on a drop and on emptying a bowl with paint, nothing on blocked or idle input', () => {
+  const s = createGame();
+  const dropped = addDrop(s, 'red');
+  assert.equal(cueOf(s, dropped), 'step');
+  assert.equal(cueOf(dropped, emptyBowl(dropped)), 'step');
+  assert.equal(cueOf(s, emptyBowl(s)), null, 'an empty bowl emptied is no change');
+  assert.equal(cueOf(s, addDrop(s, 'green')), null);
+  const full = pour(s, Array(MAX_DROPS).fill('red'));
+  assert.equal(cueOf(full, addDrop(full, 'red')), null);
+  const paused = pauseGame(dropped);
+  assert.equal(cueOf(paused, addDrop(paused, 'blue')), null);
+  assert.equal(cueOf(s, mixBowl(s)), null, 'mixing an empty bowl does nothing');
+});
+
+test('cueOf reports match on a right mix, miss on a wrong one and win on the last stripe, never two at once', () => {
+  const s = createGame();
+  assert.equal(cueOf(pour(s, ['red']), mixBowl(pour(s, ['red']))), 'match');
+  assert.equal(cueOf(pour(s, ['blue']), mixBowl(pour(s, ['blue']))), 'miss');
+  let last = createGame();
+  for (const id of STRIPE_ORDER.slice(0, 6)) last = mixBowl(pour(last, POTS.flatMap((p) => Array(RECIPES[id][p] ?? 0).fill(p))));
+  const ready = pour(last, ['red', 'blue']);
+  assert.equal(cueOf(ready, mixBowl(ready)), 'win');
+  const wrongLast = pour(last, ['red']);
+  assert.equal(cueOf(wrongLast, mixBowl(wrongLast)), 'miss');
+});
+
+test('the match streak grows with right mixes and a wrong one starts it over', () => {
+  assert.equal(nextStreak(0, 'match'), 1);
+  assert.equal(nextStreak(2, 'match'), 3);
+  assert.equal(nextStreak(2, 'win'), 3);
+  assert.equal(nextStreak(3, 'miss'), 0);
+  assert.equal(nextStreak(3, 'step'), 3);
+  assert.equal(nextStreak(3, null), 3);
+});
+
+test('the record strings exist in both languages', () => {
+  assert.equal(stringsEs.game.newRecord, '¡Nuevo récord!');
+  assert.equal(stringsEn.game.newRecord, 'New record!');
+  for (const { game } of [stringsEs, stringsEn]) assert.ok(game.best?.length > 0);
 });

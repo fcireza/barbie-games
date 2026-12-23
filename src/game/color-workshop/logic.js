@@ -66,6 +66,18 @@ export function resumeGame(state) {
   return state.paused ? { ...state, paused: false } : state;
 }
 
+// What a change did, for sound only: 'step' (a drop landed or a bowl with paint was emptied), 'match', 'miss', 'win' or null.
+export function cueOf(before, after) {
+  if (after === before) return null;
+  if (after.lastResult === 'match') return after.status === 'won' ? 'win' : 'match';
+  if (after.lastResult === 'mismatch') return 'miss';
+  const paint = (b) => POTS.reduce((n, p) => n + b[p], 0);
+  return paint(after.bowl) !== paint(before.bowl) ? 'step' : null;
+}
+
+// Right mixes in a row: a wrong mix starts over, anything else leaves it alone.
+export const nextStreak = (streak, cue) => (cue === 'match' || cue === 'win' ? streak + 1 : cue === 'miss' ? 0 : streak);
+
 export function starsFor(mistakes) {
   return mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
 }

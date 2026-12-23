@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { characters } from '../src/game/characters/index.js';
 import { es, en } from '../src/game/crystal-memory/strings.js';
-import { BOARDS, FACES, FLIP_BACK_DELAY, shuffle, createBoard, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, starsFor, flipResult, nextStreak, STREAK_MIN, fitCard, burst } from '../src/game/crystal-memory/logic.js';
+import { BOARDS, FACES, FLIP_BACK_DELAY, shuffle, createBoard, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, starsFor, flipResult, nextStreak, STREAK_MIN, fitCard, burst, cueOf, totalMoves, totalStars } from '../src/game/crystal-memory/logic.js';
 
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const fresh = (seed) => createGame({ random: seeded(seed) });
@@ -75,15 +75,14 @@ test('two different cards flip back after the delay', () => {
   assert.deepEqual(s.open, []);
 });
 
-test('a third flip is ignored while two cards are open', () => {
+test('a third flip during the wait never leaves three cards open and counts no move', () => {
   let s = fresh();
   const j = mismatchOf(s, 0);
   s = flip(flip(s, 0), j);
   const k = s.cards.findIndex((c) => c.state === 'down');
   const after = flip(s, k);
-  assert.equal(after.cards[k].state, 'down');
+  assert.equal(after.cards.filter((c) => c.state === 'open').length, 1);
   assert.equal(after.moves, 1);
-  assert.deepEqual(after.open, s.open);
 });
 
 test('flipping an open or matched card is ignored', () => {
@@ -255,4 +254,82 @@ test('hitCard counts half the gap around a card, so every board card is a 44 CSS
     const { w, h } = fitCard({ cols: b.cols, rows: b.rows, availW: 880, availH: 462, gap: 12 });
     assert.ok((w + 12) * scale >= 44 && (h + 12) * scale >= 44, `${b.cols}x${b.rows}: ${w}x${h}`);
   }
+});
+
+// ---- S5-S7, S11: fairness, sounds that follow the rules, records ----
+test('a mismatch waits 1.2 s before the cards turn back', () => {
+  assert.equal(FLIP_BACK_DELAY, 1.2);
+  const s = fresh();
+  const open = flip(flip(s, 0), mismatchOf(s, 0));
+  assert.equal(tick(open, 1.1).open.length, 2);
+  assert.equal(tick(tick(open, 1.1), 0.2).open.length, 0);
+});
+
+test('a tap on a third face-down card during the wait closes the two open ones and turns the tapped one', () => {
+  const s = fresh(2);
+  const j = mismatchOf(s, 0);
+  const waiting = flip(flip(s, 0), j);
+  const k = waiting.cards.findIndex((c) => c.state === 'down');
+  const after = flip(waiting, k);
+  assert.equal(after.cards[0].state, 'down');
+  assert.equal(after.cards[j].state, 'down');
+  assert.equal(after.cards[k].state, 'open');
+  assert.deepEqual(after.open, [k]);
+  assert.equal(after.moves, waiting.moves, 'turning the first card of a pair is not a move');
+  assert.equal(after.wait, 0);
+  assert.equal(tick(after, 5).cards[k].state, 'open', 'the tapped card stays open');
+  assert.equal(flipResult(waiting, after).kind, 'first');
+  // it then pairs normally
+  const pair = pairOf(after, k);
+  const matched = flip(after, pair);
+  assert.equal(matched.cards[k].state, 'matched');
+});
+
+test('taps on open cards or a paused board during the wait change nothing', () => {
+  const s = fresh(2);
+  const waiting = flip(flip(s, 0), mismatchOf(s, 0));
+  assert.equal(flip(waiting, 0), waiting);
+  const paused = pauseGame(waiting);
+  assert.equal(flip(paused, waiting.cards.findIndex((c) => c.state === 'down')), paused);
+});
+
+test('cueOf: step on a first card, miss on a mismatch, match on a pair, stage on boardDone, win on the last board', () => {
+  const s = fresh(5);
+  const one = flip(s, 0);
+  assert.equal(cueOf(s, one), 'step');
+  assert.equal(cueOf(one, flip(one, mismatchOf(s, 0))), 'miss');
+  assert.equal(cueOf(one, flip(one, pairOf(s, 0))), 'match');
+  assert.equal(cueOf(one, flip(one, 0)), null);
+  const nearly = (st) => { // everything matched but one pair
+    const cards = st.cards.map((c) => ({ ...c, state: 'matched' }));
+    const i = 0;
+    const j = pairOf(st, i);
+    cards[i] = { ...cards[i], state: 'down' };
+    cards[j] = { ...cards[j], state: 'down' };
+    return { ...st, cards };
+  };
+  const a = flip(nearly(s), 0);
+  assert.equal(cueOf(a, flip(a, pairOf(s, 0))), 'stage');
+  const last = { ...fresh(5), boardIndex: 2 };
+  const b = flip(nearly(last), 0);
+  assert.equal(cueOf(b, flip(b, pairOf(last, 0))), 'win');
+});
+
+test('records count the stars and the moves of the three boards', () => {
+  let s = fresh();
+  assert.equal(totalMoves(s), 0);
+  assert.equal(totalStars(s), 0);
+  for (let i = 0; i < 3; i += 1) {
+    s = solve(s);
+    if (i < 2) s = nextBoard(s, seeded(i + 1));
+  }
+  assert.equal(s.status, 'won');
+  assert.equal(totalMoves(s), 6 + 8 + 12);
+  assert.equal(totalStars(s), 9);
+});
+
+test('the record strings exist in both languages', () => {
+  assert.equal(es.game.newRecord, '¡Nuevo récord!');
+  assert.equal(en.game.newRecord, 'New record!');
+  for (const { game } of [es, en]) assert.ok(game.best?.length > 0);
 });

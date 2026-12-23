@@ -19,6 +19,7 @@ export const es = {
     red: 'Rojo', orange: 'Naranja', yellow: 'Amarillo', green: 'Verde', blue: 'Azul', indigo: 'Índigo', violet: 'Violeta',
     star: 'Estrella', heart: 'Corazón', moon: 'Luna',
     streak: 'Racha',
+    best: 'Mejor', newRecord: '¡Nuevo récord!',
   },
 };
 
@@ -41,5 +42,6 @@ export const en = {
     red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', blue: 'Blue', indigo: 'Indigo', violet: 'Violet',
     star: 'Star', heart: 'Heart', moon: 'Moon',
     streak: 'Streak',
+    best: 'Best', newRecord: 'New record!',
   },
 };

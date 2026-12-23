@@ -9,10 +9,13 @@ import { createGameRuntime } from '../runtime.js';
 import { createBaker, fitLabel, drawTitle, drawPickCard, drawPanel, drawButton, drawHint, drawMotes, roundRect, DISPLAY_FONT } from '../art.js';
 import { paintAtelier, paintEasel, paintPot, paintBowlBack, paintBowlFront, drawLiquid, drawDrop, drawStroke, splat } from './atelier.js';
 import { createInputMode, hintFor } from '../input-mode.js';
+import { createEndGuard } from '../end-guard.js';
+import { createRecords } from '../records.js';
+import { createSound } from '../sound.js';
 import {
   POTS, STRIPE_ORDER, STRIPES, RECIPES, POT_COLORS, STRIPE_COLORS,
   createGame, addDrop, mixBowl, emptyBowl, pauseGame, resumeGame, currentTarget, mixedColor, starsFor,
-  mixHint, approach, blendHex, touchSize, pickPot, potBadge, changePupRect, hitChangePup,
+  cueOf, nextStreak, mixHint, approach, blendHex, touchSize, pickPot, potBadge, changePupRect, hitChangePup,
 } from './logic.js';
 
 const W = 960;
@@ -280,13 +283,15 @@ function drawWon(ctx, g, strings, time) {
   dust(ctx, time, g.reduced);
   drawTitle(ctx, strings.winTitle, safeCx(280), 60, 46, { maxWidth: 500, top: '#fff6c8', bottom: '#ffc933' });
   const stars = starsFor(s.mistakes);
-  paper(ctx, 330, 272, 300, 102);
-  text(ctx, `${strings.winStars}: ${stars}/3`, W / 2, 297, 22, 'center', INK);
+  const rec = g.record;
+  paper(ctx, 290, 258, 380, 122);
+  text(ctx, `${strings.winStars}: ${stars}/3${rec ? ` · ${strings.best}: ${rec.stars.best}` : ''}`, W / 2, 281, 20, 'center', INK, 350);
   for (let i = 0; i < 3; i++) {
     const on = i < stars;
-    sparkle(ctx, W / 2 - 60 + i * 60, 324, on ? 24 : 16, on ? '#f2a900' : 'rgba(140,110,90,0.35)');
+    sparkle(ctx, W / 2 - 60 + i * 60, 309, on ? 24 : 16, on ? '#f2a900' : 'rgba(140,110,90,0.35)');
   }
-  text(ctx, `${strings.winMistakes}: ${s.mistakes}`, W / 2, 364, 18);
+  text(ctx, `${strings.winMistakes}: ${s.mistakes}${rec ? ` · ${strings.best}: ${rec.mistakes.best}` : ''}`, W / 2, 343, 18, 'center', INK, 350);
+  if (rec && (rec.stars.isNew || rec.mistakes.isNew)) text(ctx, strings.newRecord, W / 2, 365, 18, 'center', '#a3146f', 350);
   // every player cheers; the chosen dog bounces a little higher
   RESULT_DOGS.forEach((d, i) => {
     const lift = d.id === dog && !g.reduced ? Math.abs(Math.sin(time * 4)) * 12 : 0;
@@ -311,8 +316,16 @@ function start() {
     hover: null, popT: POP_TIME, bits: [], splash: [], stir: 0, trauma: 0, ripple: 0, reduced: false, view: { level: 0, color: '#ffffff', from: '#ffffff', to: '#ffffff', t: 1 } };
 
   const mode = createInputMode(document);
+  const sound = createSound({ storage });
+  const records = createRecords(storage, 'color-workshop');
+  const guard = createEndGuard();
+  let streak = 0;
   const toSelect = () => { g.screen = 'select'; g.hover = null; };
+  const waiting = () => g.screen === 'won' && !guard.ready(); // the press that ended the run never skips the result
   const pickDog = () => {
+    streak = 0;
+    g.record = null;
+    sound.play('pick');
     g.dog = CARDS[chosen].id;
     saveDog(storage, g.dog);
     g.looks = looks[g.dog];
@@ -338,7 +351,7 @@ function start() {
     g.s = resumeGame(g.s);
     pauseBinding.sync();
   };
-  const pauseBinding = bindPause({ container: root, isPaused, pause, resume, restart: pickDog, menu: toSelect });
+  const pauseBinding = bindPause({ container: root, isPaused, pause, resume, restart: pickDog, menu: toSelect, sound });
   const press = (key) => { g.pressed[key] = POT_PRESS; };
   // Droplets thrown up from the bowl (never under reduced motion).
   const spray = (color, count, speed) => {
@@ -354,6 +367,7 @@ function start() {
     const next = addDrop(g.s, pot);
     press(pot);
     if (next !== g.s) g.drop = { pot, t: 0 };
+    if (cueOf(g.s, next)) sound.play('step');
     g.s = next;
     g.message = '';
   };
@@ -361,6 +375,8 @@ function start() {
     press('mix');
     const next = mixBowl(g.s);
     if (next === g.s) return;
+    const cue = cueOf(g.s, next);
+    streak = nextStreak(streak, cue);
     const id = currentTarget(g.s);
     const prev = g.s;
     g.s = next;
@@ -387,9 +403,22 @@ function start() {
       g.messageKind = 'wrong';
       if (!g.reduced) g.trauma = addTrauma(g.trauma, 0.45);
     }
-    if (next.status === 'won') g.screen = 'won';
+    if (next.status === 'won') {
+      g.screen = 'won';
+      const stars = records.submit('stars', starsFor(next.mistakes));
+      const mistakes = records.submit('mistakes', next.mistakes, { lower: true });
+      g.record = { stars, mistakes };
+      sound.play(stars.isNew || mistakes.isNew ? 'record' : 'win'); // one sound ends the run
+    } else if (cue === 'match') sound.play('match', { streak: streak - 1 });
+    else sound.play('miss');
   };
-  const doEmpty = () => { press('empty'); g.s = emptyBowl(g.s); g.message = ''; };
+  const doEmpty = () => {
+    press('empty');
+    const next = emptyBowl(g.s);
+    if (cueOf(g.s, next)) sound.play('step');
+    g.s = next;
+    g.message = '';
+  };
 
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -420,7 +449,8 @@ function start() {
       else if (k === 'enter') doMix();
       else if (k === 'backspace' || k === 'e') doEmpty();
       else handled = false;
-    } else if (k === 'enter' || k === ' ') pickDog();
+    } else if (waiting()) handled = false;
+    else if (k === 'enter' || k === ' ') pickDog();
     else if (k === 'escape') toSelect();
     else handled = false;
     if (handled) e.preventDefault();
@@ -457,7 +487,8 @@ function start() {
       else if (hit === 'mix') doMix();
       else if (hit === 'empty') doEmpty();
       else if (hit === 'change') toSelect();
-    } else if (hitChangePup('won', p, canvas.getBoundingClientRect().width / W)) toSelect();
+    } else if (waiting()) return;
+    else if (hitChangePup('won', p, canvas.getBoundingClientRect().width / W)) toSelect();
     else pickDog();
   });
 
@@ -496,6 +527,7 @@ function start() {
     v.color = blendHex(v.from, v.to, v.t);
     v.level = approach(v.level, mixed ? 26 + POTS.reduce((n, p) => n + g.s.bowl[p], 0) * 9 : 0, dt, g.stir > 0 ? 3 : 10); // a mix drains as it swirls
     touch = mode.touch();
+    guard.update(g.screen === 'won', dt);
   };
   const draw = (now, view) => {
     const time = clock;

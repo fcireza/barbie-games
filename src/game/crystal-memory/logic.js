@@ -11,7 +11,7 @@ export const BOARDS = [
 export const GEMS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
 export const FACES = [...GEMS, ...characters.list({ role: 'player' }).map((c) => c.id), 'star', 'heart', 'moon'];
 
-export const FLIP_BACK_DELAY = 0.8;
+export const FLIP_BACK_DELAY = 1.2;
 // Moves allowed for 3 stars and for 2 stars, per board; more moves give 1 star.
 export const STAR_LIMITS = [[9, 13], [12, 18], [20, 28]];
 
@@ -30,7 +30,7 @@ export function createBoard(index, random) {
   return { cols, rows, cards: shuffle([...faces, ...faces], random) };
 }
 
-function startBoard(index, random, stars) {
+function startBoard(index, random, stars, done = []) {
   const board = createBoard(index, random);
   return {
     status: 'playing',
@@ -44,6 +44,7 @@ function startBoard(index, random, stars) {
     wait: 0,
     cursor: 0,
     stars,
+    done,
   };
 }
 
@@ -58,7 +59,11 @@ export function starsFor(boardIndex, moves) {
 
 export function flip(state, index) {
   const card = state.cards[index];
-  if (state.status !== 'playing' || state.paused || !card || card.state !== 'down' || state.open.length >= 2) return state;
+  if (state.status !== 'playing' || state.paused || !card || card.state !== 'down') return state;
+  if (state.open.length >= 2) { // a tap during the wait: close the two open cards at once and turn this one
+    const cards = state.cards.map((c, i) => (i === index ? { ...c, state: 'open' } : state.open.includes(i) ? { ...c, state: 'down' } : c));
+    return { ...state, cards, open: [index], wait: 0 };
+  }
   const cards = state.cards.map((c, i) => (i === index ? { ...c, state: 'open' } : c));
   const open = [...state.open, index];
   if (open.length === 1) return { ...state, cards, open };
@@ -68,7 +73,7 @@ export function flip(state, index) {
   const next = { ...state, cards, open: [], moves };
   if (!cards.every((c) => c.state === 'matched')) return next;
   const stars = [...state.stars, starsFor(state.boardIndex, moves)];
-  return { ...next, stars, status: state.boardIndex === BOARDS.length - 1 ? 'won' : 'boardDone' };
+  return { ...next, stars, done: [...state.done, moves], status: state.boardIndex === BOARDS.length - 1 ? 'won' : 'boardDone' };
 }
 
 export function tick(state, dt) {
@@ -81,7 +86,7 @@ export function tick(state, dt) {
 
 export function nextBoard(state, random) {
   if (state.status !== 'boardDone' || state.paused) return state;
-  return startBoard(state.boardIndex + 1, random, state.stars);
+  return startBoard(state.boardIndex + 1, random, state.stars, state.done);
 }
 
 export function moveCursor(state, dx, dy) {
@@ -106,6 +111,19 @@ export function flipResult(before, after) {
   if (after.moves === before.moves) return { kind: 'first', cards: [] };
   const matched = after.cards.map((c, i) => (c.state === 'matched' && before.cards[i].state !== 'matched' ? i : -1)).filter((i) => i >= 0);
   return matched.length ? { kind: 'match', cards: matched } : { kind: 'mismatch', cards: [...after.open] };
+}
+
+// Totals of the boards finished so far, for the records.
+export const totalMoves = (state) => state.done.reduce((a, b) => a + b, 0);
+export const totalStars = (state) => state.stars.reduce((a, b) => a + b, 0);
+
+// What a flip did, for sound only: 'step', 'match', 'miss', 'stage' (board done), 'win' or null.
+export function cueOf(before, after) {
+  const { kind } = flipResult(before, after);
+  if (kind === 'none') return null;
+  if (kind === 'first') return 'step';
+  if (kind === 'mismatch') return 'miss';
+  return after.status === 'won' ? 'win' : after.status === 'boardDone' ? 'stage' : 'match';
 }
 
 // Matches in a row: a mismatch starts over, anything else leaves it alone. Nothing is taken away besides the count.

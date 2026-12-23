@@ -7,9 +7,12 @@ import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { easeInOutQuad, easeOutBack, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
 import { createInputMode } from '../input-mode.js';
+import { createEndGuard } from '../end-guard.js';
+import { createRecords } from '../records.js';
+import { createSound } from '../sound.js';
 import { createBaker, fitLabel, drawHint, drawTitle, drawPanel, drawPickCard, drawMotes, vertical, DISPLAY_FONT } from '../art.js';
 import { paintCave, paintBack } from './cave.js';
-import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst, hitCard } from './logic.js';
+import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst, hitCard, cueOf, totalMoves, totalStars } from './logic.js';
 
 export const W = 960;
 const H = 540;
@@ -272,7 +275,7 @@ function renderBoard(ctx, view, strings, time) {
   if (view.showCursor && state.status === 'playing') drawCursor(ctx, rects[state.cursor], time);
 }
 
-function renderOverlay(ctx, state, strings) {
+function renderOverlay(ctx, state, strings, record) {
   ctx.fillStyle = 'rgba(12,4,40,0.62)';
   ctx.fillRect(0, 0, W, H);
   baker.draw(ctx, 'result', 220, 112, 520, 316, (g) => {
@@ -283,9 +286,11 @@ function renderOverlay(ctx, state, strings) {
   drawTitle(ctx, won ? strings.won : strings.boardDone, W / 2, 164, 36, { maxWidth: 450 });
   const last = state.stars[state.stars.length - 1];
   drawStars(ctx, won ? Math.round(state.stars.reduce((a, b) => a + b, 0) / state.stars.length) : last, W / 2, 238, 54);
-  text(ctx, `${strings.moves}: ${state.moves}`, W / 2, 298, 22, '#3a1a5a');
-  if (won) fitLabel(ctx, state.stars.map((s, i) => `${strings.board} ${i + 1}: ${'★'.repeat(s)}`).join('   '), W / 2, 332, 17, '#3a1a5a', { maxWidth: 460 });
-  fitLabel(ctx, won ? strings.again : strings.next, W / 2, 384, 19, '#a3146f', { maxWidth: 460 });
+  const total = won ? totalMoves(state) : state.moves;
+  fitLabel(ctx, `${strings.moves}: ${total}${won && record ? ` · ${strings.best}: ${record.moves.best}` : ''}`, W / 2, 290, 22, '#3a1a5a', { maxWidth: 460 });
+  if (won) fitLabel(ctx, state.stars.map((s, i) => `${strings.board} ${i + 1}: ${'★'.repeat(s)}`).join('   '), W / 2, 322, 18, '#3a1a5a', { maxWidth: 460 });
+  if (won && record && (record.moves.isNew || record.stars.isNew)) fitLabel(ctx, strings.newRecord, W / 2, 354, 22, '#a3146f', { maxWidth: 460 });
+  fitLabel(ctx, won ? strings.again : strings.next, W / 2, 392, 19, '#a3146f', { maxWidth: 460 });
 }
 
 // Sparkle bursts and floating cheers. `fx` = { particles, floats }; under reduced motion text stays put and there are no particles.
@@ -329,7 +334,7 @@ export function render(ctx, view, strings, time) {
     return;
   }
   renderBoard(ctx, view, strings, time);
-  if (view.state.status !== 'playing') renderOverlay(ctx, view.state, strings);
+  if (view.state.status !== 'playing') renderOverlay(ctx, view.state, strings, view.record);
   if (view.fx) drawFx(ctx, view.fx, view.reduced);
 }
 
@@ -343,6 +348,10 @@ function start() {
   const storage = getStorage();
   const looks = loadLooks(storage);
   const random = Math.random;
+  const sound = createSound({ storage });
+  const records = createRecords(storage, 'crystal-memory');
+  const guard = createEndGuard();
+  let record = null; // { stars, moves } of the finished run
   let screen = 'select';
   let chosen = Math.max(0, DOGS.indexOf(loadDog(storage)));
   let state = createGame({ random });
@@ -366,9 +375,16 @@ function start() {
   // Every flip goes through here so feedback follows what the rules reported.
   const play = (next) => {
     const r = flipResult(state, next);
+    const cue = cueOf(state, next);
     state = next;
     streak = nextStreak(streak, r.kind);
+    if (r.kind === 'first') pending = null; // a tap that closed an unfinished wait leaves no feedback behind
     if (r.kind === 'match' || r.kind === 'mismatch') pending = { ...r, streak };
+    if (cue === 'win') {
+      record = { stars: records.submit('stars', totalStars(state)), moves: records.submit('moves', totalMoves(state), { lower: true }) };
+      sound.play(record.stars.isNew || record.moves.isNew ? 'record' : 'win'); // one sound ends the run
+    } else if (cue === 'match') sound.play('match', { streak: streak - 1 });
+    else if (cue) sound.play(cue); // step, miss, stage
     if (state.status !== 'playing' && !reduced) spawn(fx, W / 2, 190, 36, 320);
   };
   const rects = () => layout(state.cols, state.rows);
@@ -389,6 +405,8 @@ function start() {
 
   const begin = () => {
     saveDog(storage, DOGS[chosen]);
+    sound.play('pick');
+    record = null;
     state = createGame({ random });
     streak = 0;
     resetBoardFx();
@@ -411,7 +429,7 @@ function start() {
     state = resumeGame(state);
     pauseBinding.sync();
   };
-  const pauseBinding = bindPause({ container: root, isPaused, pause, resume, restart: () => begin(), menu: () => { screen = 'select'; } });
+  const pauseBinding = bindPause({ container: root, isPaused, pause, resume, restart: () => begin(), menu: () => { screen = 'select'; }, sound });
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
@@ -434,7 +452,7 @@ function start() {
       else if (k === 'arrowright') chosen = Math.min(SELECT_CARDS.length - 1, chosen + 1);
       else if (k === 'enter' || k === ' ') begin();
     } else if (state.status !== 'playing') {
-      if (k === 'enter' || k === ' ') advance();
+      if ((k === 'enter' || k === ' ') && guard.ready()) advance();
     } else if (k in dirs) {
       showCursor = true;
       state = moveCursor(state, ...dirs[k]);
@@ -454,12 +472,14 @@ function start() {
     if (screen === 'select') {
       const i = SELECT_CARDS.findIndex(inside);
       if (i >= 0) { chosen = i; begin(); }
-    } else if (state.status !== 'playing') advance();
-    else {
+    } else if (state.status !== 'playing') {
+      if (guard.ready()) advance();
+    } else {
       const i = hitCard(layout(state.cols, state.rows), p, CARD_GAP);
       if (i >= 0) {
         showCursor = false;
-        play(flip({ ...state, cursor: i }, i));
+        state = { ...state, cursor: i }; // so a tap the rules ignore reports no change
+        play(flip(state, i));
       }
     }
   });
@@ -480,6 +500,7 @@ function start() {
       pop = pop.map((v) => Math.max(0, v - dt * 2.5));
     }
     if (!isPaused()) stepFx(fx, dt);
+    guard.update(screen === 'game' && state.status !== 'playing', isPaused() ? 0 : dt);
   };
   const draw = (now, view) => {
     const cardFx = screen === 'game' ? state.cards.map((_, i) => ({
@@ -489,7 +510,7 @@ function start() {
       ring: pop[i],
     })) : null;
     baker.setScale(view.scale);
-    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, reserve: view.reserveRight, cardFx, fx: screen === 'game' ? fx : null, reduced }, shownStrings(strings, input, HINT_KEYS), clock);
+    render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, record, reserve: view.reserveRight, cardFx, fx: screen === 'game' ? fx : null, reduced }, shownStrings(strings, input, HINT_KEYS), clock);
   };
   // Every effect runs on the game clock, so a paused board is a still picture.
   createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle: isPaused, maxDt: MAX_DT }).start();
