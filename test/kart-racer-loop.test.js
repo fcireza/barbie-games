@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, choose, startRace, step, damp } from '../src/game/kart-racer/logic.js';
-import { trackById } from '../src/game/kart-racer/tracks.js';
+import { createGame, choose, startRace, step, damp, roadHelp } from '../src/game/kart-racer/logic.js';
+import { TRACKS, trackById } from '../src/game/kart-racer/tracks.js';
 import { resultFlags, readBest } from '../src/game/kart-racer/main.js';
 
 const start = (patch = {}) => startRace(choose(createGame({ seed: 5 }), patch));
@@ -103,4 +103,38 @@ test('old saved times still load: the flat shape belongs to the meadow, bad valu
   assert.equal(old.race.meadow, 61.2);
   assert.equal(old.trial.meadow, 44);
   assert.equal(readBest(store('{"race":{"meadow":-3}}')).race.meadow, null);
+});
+
+// ---- Road help: a small child who holds the throttle and does not steer ----
+const drive = (trackId, input, seconds) => {
+  let s = start({ trackId });
+  for (let i = 0; i < seconds * 60 && s.status === 'racing'; i += 1) s = step(s, input, 1 / 60);
+  return s;
+};
+
+test('a player who never steers is led back to the road and gets round every track', () => {
+  for (const { id, track } of TRACKS) {
+    const me = drive(id, { throttle: 1 }, 100).race.karts[0];
+    assert.ok(me.progress > track.length, `${id}: ${(me.progress / track.length).toFixed(2)} laps`);
+  }
+});
+
+test('road help only acts off the road, with the throttle on and no steering, and never for a drift or a spin', () => {
+  const s = afterCountdown(start());
+  const me = { ...s.race.karts[0], offTrack: true, speed: 10 };
+  me.heading += 1;
+  assert.notEqual(roadHelp(s, me, { throttle: 1 }), 0);
+  assert.equal(Math.sign(roadHelp(s, me, { throttle: 1 })), 1, 'heading too far left: turns right');
+  for (const [kart, input] of [
+    [{ ...me, offTrack: false }, { throttle: 1 }], [me, { throttle: 0 }], [me, { throttle: 1, brake: true }], [me, {}],
+    [me, { throttle: 1, steer: 0.1 }], [me, { throttle: 1, steer: -1 }], [{ ...me, drift: 1 }, { throttle: 1 }], [{ ...me, spin: 0.5 }, { throttle: 1 }],
+  ]) assert.equal(roadHelp(s, kart, input), 0);
+});
+
+test('a player who does not steer never beats the rivals', () => {
+  for (const { id } of TRACKS) {
+    const s = drive(id, { throttle: 1 }, 300);
+    const ahead = s.race.karts.slice(1).filter((k) => k.finished || k.progress > s.race.karts[0].progress).length;
+    assert.equal(s.race.result ? s.race.result.place : ahead + 1, s.race.karts.length, id);
+  }
 });

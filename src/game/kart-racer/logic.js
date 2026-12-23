@@ -48,6 +48,8 @@ const RIVAL_SKILL = { kart: 0.93, bike: 0.8, float: 1, buggy: 0.95, unicorn: 0.8
 const DRIFT_START = 0.6; // fraction of top speed needed to start a drift
 const DRIFT_END = 0.4; // below this fraction the drift ends
 const DRIFT_TURN = 1.35;
+const HELP_LOOK = 22; // units ahead on the road that the help for a stray player aims at
+const HELP_STEER = 0.6; // and how hard it turns, as a share of full steering
 const GRID_START = 44; // distance along the lap of the front row
 const GRID_ROW = 7.5; // distance between grid rows
 
@@ -206,6 +208,16 @@ export function aiInput(state, kart) {
     throttle: Math.abs(diff) > 1 && kart.speed > 14 ? 0.3 : 1,
     item: ready && fire,
   };
+}
+
+// A hand for a player on the grass who is not steering: turns the kart gently towards the road ahead (steer, + = right).
+// It is 0 as soon as they steer, brake, drift or let go of the throttle, and on the road, so it never fights a driver.
+export function roadHelp(state, k, c) {
+  if (!k.offTrack || k.spin > 0 || k.drift || c.steer || c.brake || c.drift || !(c.throttle > 0)) return 0;
+  const track = activeTrack(state);
+  const n = track.points.length;
+  const p = track.points[(k.index + Math.round(HELP_LOOK / (track.length / n))) % n];
+  return clamp(-wrap(Math.atan2(p.x - k.x, p.z - k.z) - k.heading) * 2, -HELP_STEER, HELP_STEER);
 }
 
 // Something hits a kart. True when the thing is used up: a star or a bubble takes the hit, otherwise the kart spins.
@@ -391,7 +403,7 @@ export function step(state, input = {}, dt = 0) {
   r.time += dt;
   for (const k of r.karts) {
     if (k.finished) { k.speed *= damp(1 - 2 / 60, dt); k.x += Math.sin(k.heading) * k.speed * dt; k.z += Math.cos(k.heading) * k.speed * dt; continue; }
-    const c = k.player ? input : aiInput(s, k);
+    const c = k.player ? { ...input, steer: input.steer || roadHelp(s, k, input) } : aiInput(s, k);
     driveKart(k, c, dt, track, k.player ? k.skill : k.skill * rubberBand(r.karts[0].progress - k.progress));
     if (c.item && k.spin <= 0 && canUse(r, k)) useItem(s, k);
   }
