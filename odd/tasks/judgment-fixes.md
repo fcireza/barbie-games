@@ -39,3 +39,6 @@ user's decision. Tests: `node --test`; build: `node scripts/build.js`.
   inside the sandbox. The approved list is every item published before minus the three: nobody played them one by one.
 
 Risk: item 1 (when a tab replaces or writes stored progress) and item 3 (shared page script and frames).
+
+- L5 (independent verification): no progress lost. Fixed what it found with two tabs: Style Chests erasing took the other tab's dog, its
+  sound could stay silent, a chest piece erased elsewhere could be worn, Paw Home cooldowns restarted. The hidden games also left the Flash list.

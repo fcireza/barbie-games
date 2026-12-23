@@ -5,7 +5,7 @@
 //     load()   -> a validated state (wrong shape or version -> fresh state); never throws
 //     changed() -> boolean: another tab saved a valid state since this one last read or wrote
 //     save(s)  -> boolean: whether it reached storage (the memory copy is always updated)
-//     reset()  -> a fresh state (keeps the current dog and the sound setting), saved; returns it
+//     reset({ dog, muted }) -> a fresh state (keeps that dog and sound setting, by default the last saved ones), saved; returns it
 //     persistent (getter) -> false once storage is missing or has failed (memory fallback)
 //   parseSave(raw) -> validated state or null (null: not JSON, wrong shape or version)
 import { DOGS } from '../look.js';
@@ -94,8 +94,8 @@ export function createSave(storage) {
       current = sanitize({ v: VERSION, ...state }) ?? newState(current.dog);
       return write(current);
     },
-    reset() {
-      current = { ...newState(current.dog), muted: current.muted }; // erasing progress keeps the sound setting
+    reset({ dog, muted } = current) {
+      current = { ...newState(dog), muted }; // erasing progress keeps the sound setting
       write(current);
       return structuredClone(current);
     },

@@ -2132,3 +2132,15 @@ test('a tab knows when another one saved, and nothing else counts as a change', 
   assert.equal(a.changed(), false, 'a damaged save never replaces the one in memory');
   assert.equal(createSave(null).changed(), false);
 });
+
+test('erasing keeps the dog and the sound of this tab, whatever another tab saved last', () => {
+  const m = new Map();
+  const st = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  const a = createSave(st);
+  const mine = { ...a.load(), dog: 'barbie', muted: true };
+  createSave(st).save({ ...mine, dog: 'lula', muted: false, brillos: 4 });
+  a.load();
+  const erased = a.reset(mine);
+  assert.deepEqual([erased.dog, erased.muted, erased.brillos], ['barbie', true, 0]);
+  assert.equal(JSON.parse(m.get(KEY)).dog, 'barbie');
+});

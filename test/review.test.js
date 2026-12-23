@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { awaitingReview, publishable } from '../src/review.js';
+import { FLASH } from '../src/catalog/flash.js';
+import { RETRO } from '../src/catalog/retro.js';
 import { createCatalog } from '../src/catalog/facade.js';
 
 const read = async (file) => JSON.parse(await readFile(new URL(`../data/${file}`, import.meta.url), 'utf8'));
@@ -22,5 +24,6 @@ test('the site leaves out the games hidden for children and keeps the others', a
     assert.ok(!paths.some((path) => path.includes(id)), id);
   }
   assert.ok(paths.includes('games/barbie-game-girl/index.html'));
+  for (const id of review.hidden) assert.ok(!Object.hasOwn(FLASH, id) && !Object.hasOwn(RETRO, id), `${id} has no player of ours either`);
   assert.deepEqual(review.approved.filter((id) => review.hidden.includes(id)), []);
 });

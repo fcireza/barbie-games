@@ -477,11 +477,12 @@ function start() {
 
   const say = (message, seconds = 3) => { ui.toast = { text: message, until: ui.clock + seconds }; };
   const persist = () => { if (!save.save(state) && !save.persistent) say(strings.storageOff, 5); };
-  // The game may be open in another tab: its newer save replaces this copy before anything is done or written here. The dog stays.
+  // The game may be open in another tab: its newer save replaces this copy before anything is done or written here. The dog and
+  // the sound of this tab stay.
   const takeNewer = () => {
     if (!save.changed()) return;
     const owned = state.owned.length;
-    state = { ...save.load(), dog: state.dog };
+    state = { ...save.load(), dog: state.dog, muted: state.muted };
     if (state.owned.length < owned) ui.look = { ...DEFAULTS }; // erased there: nothing here may stay dressed in lost pieces
   };
   window.addEventListener('storage', takeNewer);
@@ -600,7 +601,7 @@ function start() {
     if (id === 'equip') {
       const piece = ui.reveal.roll.piece;
       if (revealKind(piece) === 'scene') ui.themeId = themeForScene(piece.option) ?? ui.themeId; // 'Ver en la pasarela': that theme's runway
-      else {
+      else if (state.owned.includes(piece.id)) { // not when another tab erased it meanwhile
         ui.look = { ...ui.look, [piece.slot]: piece.option };
         pop.slots[piece.slot] = 1;
       }
@@ -615,7 +616,7 @@ function start() {
       const r = tapReset(ui.armedUntil, ui.clock * 1000);
       ui.armedUntil = r.armedUntil;
       if (r.fire) {
-        state = save.reset();
+        state = save.reset(state);
         ui.look = { ...DEFAULTS };
         ui.themeId = nextTheme(state);
         resetCounters();

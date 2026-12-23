@@ -428,8 +428,9 @@ function start() {
   // The house may be open in another tab: its newer save replaces this copy before anything is done or written here.
   const takeNewer = (now) => {
     if (!save.changed(now)) return;
-    const { dog } = state;
+    const { dog, cooldowns } = state;
     state = save.load(now);
+    if (state.dog === dog) state = { ...state, cooldowns }; // they are not saved
     lastSave = now;
     lastSig = sig();
     if (state.dog !== dog) freshBody();
