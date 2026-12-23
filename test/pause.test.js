@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PAUSE_REQUEST, PAUSE_STATE, bindPause, drawPauseOverlay, nextPauseAction } from '../src/game/pause.js';
+import { PAUSE_REQUEST, PAUSE_STATE, bindPause, nextPauseAction } from '../src/game/pause.js';
 
 test('the event names are the documented protocol', () => {
   assert.equal(PAUSE_REQUEST, 'game:pause-request');
@@ -14,6 +14,10 @@ test('nextPauseAction: toggle flips, pause/resume act only when they change some
   assert.equal(nextPauseAction('pause', true), null);
   assert.equal(nextPauseAction('resume', true), 'resume');
   assert.equal(nextPauseAction('resume', false), null);
+  for (const request of ['restart', 'menu']) {
+    assert.equal(nextPauseAction(request, true), request);
+    assert.equal(nextPauseAction(request, false), null, 'only from the pause');
+  }
   assert.equal(nextPauseAction('other', false), null);
   assert.equal(nextPauseAction(undefined, true), null);
 });
@@ -80,7 +84,7 @@ test('sync reports the current state on the container', () => {
   state.paused = true;
   api.sync();
   const sent = container.sent.map((e) => [e.type, e.detail]);
-  assert.deepEqual(sent, [[PAUSE_STATE, { paused: false }], [PAUSE_STATE, { paused: true }]]);
+  assert.deepEqual(sent, [[PAUSE_STATE, { paused: false, actions: [] }], [PAUSE_STATE, { paused: true, actions: [] }]]);
 });
 
 test('dispose removes every listener', () => {
@@ -92,13 +96,22 @@ test('dispose removes every listener', () => {
   assert.deepEqual(state.calls, []);
 });
 
-test('drawPauseOverlay paints a translucent veil over the frame and the centered label', () => {
+
+test('a game that can restart or go to its menu says so, and does it only while paused, then reports the new state', () => {
   const calls = [];
-  const ctx = new Proxy({}, { get: (_, k) => (typeof k === 'string' && ['fillRect', 'fillText', 'save', 'restore'].includes(k) ? (...a) => calls.push([k, ...a]) : undefined), set: (_, k, v) => (calls.push(['set', k, v]), true) });
-  drawPauseOverlay(ctx, 960, 540, 'Pausa');
-  assert.deepEqual(calls.find((c) => c[0] === 'fillRect'), ['fillRect', 0, 0, 960, 540]);
-  assert.ok(calls.some((c) => c[0] === 'set' && c[1] === 'fillStyle' && /^rgba\(/.test(c[2])));
-  assert.ok(calls.some((c) => c[0] === 'set' && c[1] === 'font' && /system-ui/.test(c[2])));
-  assert.ok(calls.some((c) => c[0] === 'set' && c[1] === 'textAlign' && c[2] === 'center'));
-  assert.deepEqual(calls.find((c) => c[0] === 'fillText'), ['fillText', 'Pausa', 480, 270]);
+  const { container, state, api, request } = setup({ restart: () => { calls.push('restart'); state.paused = false; }, menu: () => { calls.push('menu'); state.paused = false; } });
+  request('restart');
+  assert.deepEqual(calls, []);
+  request('pause');
+  request('restart');
+  assert.deepEqual(container.sent.at(-1).detail, { paused: false, actions: ['restart', 'menu'] });
+  request('pause');
+  request('menu');
+  assert.deepEqual(calls, ['restart', 'menu']);
+  api.sync();
+  const plain = setup();
+  plain.request('pause');
+  plain.request('restart');
+  plain.request('menu');
+  assert.deepEqual(plain.state.calls, ['pause'], 'a game without them ignores the request');
 });

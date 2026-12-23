@@ -4,7 +4,7 @@ import { createGame, choose, startRace, step, canUse, isPaused, setPaused, feedb
 import { TRACKS } from './tracks.js';
 import { createAudio, soundsFor, readMuted, writeMuted } from './audio.js';
 import { racers } from './racers.js';
-import { setHudScale, drawSelect, drawHud, drawPause, drawResults, drawMute, drawSpeedLines } from './hud.js';
+import { setHudScale, drawSelect, drawHud, drawResults, drawMute, drawSpeedLines } from './hud.js';
 import { fitCanvas, drawHint } from '../art.js';
 import { createGameRuntime } from '../runtime.js';
 import { createWorld } from './world.js';
@@ -20,7 +20,7 @@ const H = 540;
 const MAX_DT = 0.05;
 const PAUSE_SETTLE = 2; // seconds the camera and the shake take to come to rest behind the pause card
 const BEST_KEY = 'kart-racer-best';
-const HINT_KEYS = ['pickHint', 'resumeHint', 'againHint'];
+const HINT_KEYS = ['pickHint', 'againHint'];
 const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
@@ -82,8 +82,7 @@ export function resultFlags(state, previousBest) {
 function drawFrame(ctx, s, view) {
   if (s.status === 'select') return drawSelect(ctx, s, view);
   if (s.status !== 'finished') drawHud(ctx, s, view); // the results screen replaces the HUD
-  if (s.status === 'paused') drawPause(ctx, view.strings);
-  else if (s.status === 'finished') drawResults(ctx, s, { ...view, rows: standings(s.race), flags: resultFlags(s, view.bestAtStart) });
+  if (s.status === 'finished') drawResults(ctx, s, { ...view, rows: standings(s.race), flags: resultFlags(s, view.bestAtStart) });
 }
 
 async function start() {
@@ -116,6 +115,8 @@ async function start() {
     isPaused: () => isPaused(state),
     pause: () => { state = setPaused(state, true); binding.sync(); },
     resume: () => { state = setPaused(state, false); binding.sync(); },
+    restart: () => { state = startRace(state); lastStatus = 'select'; }, // as from the menu: the music waits for the green light
+    menu: () => { state = choose(state, {}); },
   });
   let reported = false;
   let bestAtStart = null; // best time of this mode and track when the race began, so the new-record mark can compare

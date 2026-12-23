@@ -8,7 +8,7 @@ import { normalize } from '../assets/filters.js'; // the same rule the home page
 import { ORIGINAL_COVER, POSTER, card, favButton, homeRoot } from './card.js';
 import { flashSource, swfUrl } from './flash.js';
 import { cartridge, retroSource } from './retro.js';
-import { escapeHtml, fill, fullscreenControls, page, pauseControl, stopControl } from './shell.js';
+import { escapeHtml, fill, fullscreenControls, page, pauseCard, pauseControl, stopControl, turnCard } from './shell.js';
 import { CARD_LINES, GAME_STRINGS } from './strings.js';
 
 // The user's star franchise: its own group, above the rest of the catalog (S7).
@@ -133,6 +133,8 @@ ${favButton(t, id)}
 </div>
 <canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="${escapeHtml(canvasLabel)}"></canvas>
 <p class="game-controls">${controlsHtml}</p>
+${pauseCard(t, controlsHtml)}
+${slug === 'paw-wardrobe' ? '' : turnCard(t)}
 ${pauseControl(t)}
 ${fullscreenControls(t)}
 </div>

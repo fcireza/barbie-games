@@ -113,7 +113,7 @@ export const es = {
     storageOff: 'Este navegador no deja guardar: la mascota no recordará esta visita',
     soundOn: 'Sonido: sí', soundOff: 'Sonido: no',
     soundHint: 'M activa o silencia', soundHintTouch: 'Tocá el parlante para cambiarlo',
-    paused: 'Pausa', resume: 'Tocá o P para seguir', resumeTouch: 'Tocá para seguir',
+    
   },
 };
 
@@ -204,6 +204,6 @@ export const en = {
     storageOff: 'This browser will not save: the pup will not remember this visit',
     soundOn: 'Sound: on', soundOff: 'Sound: off',
     soundHint: 'M turns it on or off', soundHintTouch: 'Tap the speaker to change it',
-    paused: 'Paused', resume: 'Tap or P to resume', resumeTouch: 'Tap to resume',
+    
   },
 };

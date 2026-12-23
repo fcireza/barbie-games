@@ -140,10 +140,6 @@ test('pause is a no-op when the level is finished', () => {
   assert.equal(pauseGame(won), won);
 });
 
-test('game strings carry the pause labels in both languages', () => {
-  for (const { game } of [stringsEs, stringsEn]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
-});
-
 // ---- Polish rules (game-polish T18) ----
 test('every level is solvable: each recipe is distinct, fits the bowl and a perfect run wins with no mistakes', () => {
   const keys = STRIPE_ORDER.map((id) => POTS.map((p) => RECIPES[id][p] ?? 0).join(','));
@@ -208,7 +204,7 @@ const touchKeys = (game) => Object.keys(game).filter((k) => k.endsWith('Touch'))
 
 test('touch strings exist in es and en, replace every text that names a key, and name no key', () => {
   assert.deepEqual(touchKeys(stringsEs.game), touchKeys(stringsEn.game));
-  for (const key of ['pickHint', 'keysHint', 'again', 'resume']) assert.ok(touchKeys(stringsEs.game).includes(`${key}Touch`), key);
+  for (const key of ['pickHint', 'keysHint', 'again']) assert.ok(touchKeys(stringsEs.game).includes(`${key}Touch`), key);
   for (const { game } of [stringsEs, stringsEn]) {
     for (const key of touchKeys(game)) {
       assert.ok(game[key].length > 0, key);

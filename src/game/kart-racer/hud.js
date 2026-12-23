@@ -646,15 +646,6 @@ export function drawMute(ctx, b, muted) {
 
 // ---- Overlays ----
 
-export function drawPause(ctx, strings) {
-  ctx.fillStyle = 'rgba(24,8,48,0.6)';
-  ctx.fillRect(0, 0, W, H);
-  baker.draw(ctx, 'pausePanel', 240, 140, 480, 270, (g) => drawPanel(g, 0, 0, 480, 270, { top: '#5a2a9a', bottom: '#2a1458', stroke: GOLD, line: 4, sheen: 'rgba(255,255,255,0.25)' }), 24);
-  drawTitle(ctx, strings.paused, W / 2, 212, 60, { maxWidth: 420 });
-  fitLabel(ctx, strings.pausedHint, W / 2, 288, 24, '#ffe9f8', { maxWidth: 420 });
-  drawHint(ctx, strings.resumeHint, W / 2, 358, { size: 19, maxWidth: 420, fill: 'rgba(0,0,0,0.45)' });
-}
-
 const PODIUM = [{ place: 2, x: 662, h: 72, fill: '#c9d6ea' }, { place: 1, x: 764, h: 118, fill: '#ffd23f' }, { place: 3, x: 866, h: 48, fill: '#e59a5c' }];
 const CONFETTI = ['#ff5fa8', '#ffd23f', '#4fd2ff', '#7be06a', '#c08aff'];
 

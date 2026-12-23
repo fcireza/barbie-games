@@ -1437,13 +1437,10 @@ test('mute button: it is a control on every game view and modal, last in focus o
   assert.equal(hitControl(list, { x: frame({ ts: 44, right: 850 }).mute.x + 5, y: 20 }), 'mute');
 });
 
-test('sound strings: on/off labels and the hint exist in es and en, fill nothing, and the touch hint names no key', () => {
+test('sound strings: on/off labels exist in es and en, and only the keyboard controls name M', () => {
   for (const [lang, on, off] of [[strings.es.game, 'Sonido: sí', 'Sonido: no'], [strings.en.game, 'Sound: on', 'Sound: off']]) {
     assert.equal(lang.soundOn, on);
     assert.equal(lang.soundOff, off);
-    assert.ok(lang.soundHint.length > 0 && lang.soundHintTouch.length > 0 && lang.soundHint !== lang.soundHintTouch);
-    assert.doesNotMatch(lang.soundHintTouch, /\b(Enter|Esc|Space|M|P|arrows?|flechas?|keys?|teclas?)\b|[←→↑↓]/);
-    assert.match(lang.soundHint, /\bM\b/);
   }
   assert.match(strings.es.controls, /\bM\b/);
   assert.doesNotMatch(strings.es.controlsTouch + strings.en.controlsTouch, /\bM\b/);

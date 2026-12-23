@@ -35,9 +35,6 @@ export const es = {
     again: 'Enter o tocá para jugar otra vez · Esc para cambiar de personaje',
     againTouch: 'Tocá para jugar otra vez',
     changePup: 'Cambiar de perrita',
-    paused: 'Pausa',
-    resume: 'Tocá o P para seguir',
-    resumeTouch: 'Tocá para seguir',
   },
 };
 
@@ -76,8 +73,5 @@ export const en = {
     again: 'Enter or tap to play again · Esc to change pup',
     againTouch: 'Tap to play again',
     changePup: 'Change pup',
-    paused: 'Paused',
-    resume: 'Tap or P to resume',
-    resumeTouch: 'Tap to resume',
   },
 };

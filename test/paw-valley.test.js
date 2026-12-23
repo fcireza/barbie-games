@@ -490,7 +490,7 @@ const touchKeys = (game) => Object.keys(game).filter((k) => k.endsWith('Touch'))
 
 test('touch strings exist in es and en, cover every on-canvas key prompt, and name no key', () => {
   assert.deepEqual(touchKeys(es.game), touchKeys(en.game));
-  for (const key of ['pickHint', 'talk', 'next', 'resume', 'again']) assert.ok(touchKeys(es.game).includes(`${key}Touch`), key);
+  for (const key of ['pickHint', 'talk', 'next', 'again']) assert.ok(touchKeys(es.game).includes(`${key}Touch`), key);
   for (const { game } of [es, en]) {
     for (const key of touchKeys(game)) {
       assert.ok(game[key].length > 0, key);
@@ -521,13 +521,13 @@ test('on touch the screens show the touch wording and no key names; on keyboard 
     const shown = (gs, extra) => { const t = []; render(fakeCtx(t), viewFor('barbie', gs, { lang, nearAge: 1, ...extra }), game, 0); return t; };
     for (const touch of [true, false]) {
       const runs = [shown(near, { touch }), shown(dialogue, { touch }), shown(createGame(), { screen: 'select', touch }),
-        shown(createGame(), { paused: true, touch }), shown({ ...createGame(), status: 'won' }, { touch })];
+        shown({ ...createGame(), status: 'won' }, { touch })];
       const all = runs.flat();
       if (touch) {
         for (const t of all) assert.equal(KEY_NAMES.test(t) || KEY_LETTERS.test(t), false, `${lang} touch: ${t}`);
-        for (const key of ['talk', 'next', 'resume', 'again', 'pickHint']) assert.ok(all.includes(game[`${key}Touch`]), `${lang} ${key}Touch`);
+        for (const key of ['talk', 'next', 'again', 'pickHint']) assert.ok(all.includes(game[`${key}Touch`]), `${lang} ${key}Touch`);
       } else {
-        for (const key of ['talk', 'next', 'resume', 'again', 'pickHint']) assert.ok(all.includes(game[key]), `${lang} ${key}`);
+        for (const key of ['talk', 'next', 'again', 'pickHint']) assert.ok(all.includes(game[key]), `${lang} ${key}`);
       }
     }
   }

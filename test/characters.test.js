@@ -94,9 +94,9 @@ test('default characters: three players then five creatures with the S4 data', (
   assert.equal(milo.scale, 2);
   assert.equal(milo.parts.bow, 'tie');
   assert.equal(milo.defaultLook.bow, 'sky');
-  assert.deepEqual(milo.description, { es: 'Perrito rubio y grandote, el doble de grande', en: 'Big blond pup, twice the size' });
+  assert.deepEqual(milo.description, { es: 'Rubio, el doble de grande', en: 'Big blond pup, twice the size' });
   assert.deepEqual(characters.get('barbie').description, { es: 'Maltés blanca y esponjosa', en: 'White, fluffy Maltese' });
-  assert.deepEqual(characters.get('lula').description, { es: 'Parecida a una maltés, de pelo negro', en: 'Maltese-like, with black hair' });
+  assert.deepEqual(characters.get('lula').description, { es: 'Casi maltés, de pelo negro', en: 'Maltese-like, with black hair' });
   assert.equal(characters.get('barbie').parts.bow, 'topknot');
   assert.equal(characters.get('lula').defaultLook.bow, 'violet');
   assert.deepEqual(characters.get('rufo').name, { es: 'Rufo', en: 'Rufo' });

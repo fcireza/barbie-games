@@ -258,7 +258,7 @@ test('every touch string exists in es and en and names no key', () => {
   const keyWords = /\b(Enter|Esc|Space|Espacio|WASD|flechas|arrows?)\b|(^|[\s,(])[PEM]([\s,.:)]|$)|D F J K|[←→↑↓]/;
   for (const table of [stringsEs.game, stringsEn.game]) {
     const touchKeys = Object.keys(table).filter((k) => k.endsWith('Touch'));
-    for (const k of ['pickHint', 'songsHint', 'pausedHint', 'resultsHint', 'soundOn', 'soundOff', 'laneKeys']) assert.ok(touchKeys.includes(`${k}Touch`), k);
+    for (const k of ['pickHint', 'songsHint', 'resultsHint', 'soundOn', 'soundOff', 'laneKeys']) assert.ok(touchKeys.includes(`${k}Touch`), k);
     for (const k of touchKeys) {
       assert.ok(Object.hasOwn(table, k.slice(0, -5)), `${k} has a plain twin`);
       for (const v of [].concat(table[k])) {

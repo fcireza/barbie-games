@@ -262,7 +262,7 @@ test('play pages have no inline script and pass the game strings as escaped data
     const raw = html.match(/data-strings="([^"]*)"/)?.[1];
     assert.ok(raw, 'data-strings missing');
     const strings = JSON.parse(raw.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
-    for (const key of ['title', 'choose', 'paused', 'gameover', 'won', 'levelComplete']) assert.ok(strings[key], key);
+    for (const key of ['title', 'choose', 'gameover', 'won', 'levelComplete']) assert.ok(strings[key], key);
     for (const key of ['barbie', 'lula', 'barbieDesc', 'lulaDesc']) assert.equal(key in strings, false, `${key} is read from the character definitions`);
     assert.equal(Object.keys(strings.colors).length, 7);
     const es = path === 'play/index.html';
@@ -701,6 +701,22 @@ test('every original game frame has the fullscreen toggle and the controls overl
     assert.ok(html.includes(`<div class="fs-hint">${FS[lang].hint}</div>\n</div>`), `${path}: in-game rotate hint last in the frame`);
   }
   assert.ok(checked >= 2 * GAMES.length + 2);
+});
+
+test('every original game has a hidden pause card with its controls, and the turn card too except Paw Wardrobe, which plays upright', () => {
+  let checked = 0;
+  for (const [path, html] of site()) {
+    if (!html.includes('id="game-canvas"')) continue;
+    checked++;
+    const es = !path.startsWith('en/');
+    const card = html.match(/<div class="pause-card" role="dialog" aria-modal="true" aria-label="[^"]+" hidden>([^]*?)<\/div>\n<\/div>/)?.[1];
+    assert.ok(card, path);
+    assert.deepEqual([...card.matchAll(/data-action="(\w+)"( hidden)?>([^<]+)</g)].map((m) => [m[1], Boolean(m[2]), m[3]]),
+      es ? [['resume', false, 'Seguir'], ['restart', true, 'Reiniciar'], ['menu', true, 'Menú']] : [['resume', false, 'Keep playing'], ['restart', true, 'Restart'], ['menu', true, 'Menu']], path);
+    assert.ok(card.includes(html.match(/<p class="game-controls">([^]*?)<\/p>/)[1]), `${path}: the same controls`);
+    assert.equal(/<div class="turn-card"[^>]* hidden>/.test(html), !path.includes('paw-wardrobe'), path);
+  }
+  assert.equal(checked, 20);
 });
 
 test('every catalog player figure has the fullscreen toggle and no controls overlay (S5, S6)', () => {

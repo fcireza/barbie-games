@@ -362,14 +362,6 @@ function drawPlay(ctx, ui, strings, looks, now) {
   }
 }
 
-function drawPaused(ctx, strings) {
-  ctx.fillStyle = 'rgba(8,3,24,0.62)';
-  ctx.fillRect(0, 0, W, H);
-  plate(ctx, W / 2 - 230, 186, 460, 156, { r: 30, stroke: '#ff6fc4', line: 3, top: '#3a2070', bottom: '#160a34' });
-  drawTitle(ctx, strings.paused, W / 2, 238, 50, { maxWidth: 420 });
-  text(ctx, strings.pausedHint, W / 2, 310, 21, 'center', '#ffffff', 420);
-}
-
 function drawResults(ctx, ui, strings, looks, now) {
   const r = ui.result;
   const bottom = RESULT_BTNS[0].y + RESULT_BTNS[0].h;
@@ -406,10 +398,7 @@ export function render(ctx, ui, strings, looks, now) {
   if (ui.screen === 'dog') drawDogPick(ctx, ui, strings, looks, now);
   else if (ui.screen === 'songs') drawSongs(ctx, ui, strings, looks, now);
   else if (ui.screen === 'results') drawResults(ctx, ui, strings, looks, now);
-  else {
-    drawPlay(ctx, ui, strings, looks, now);
-    if (ui.screen === 'paused') drawPaused(ctx, strings);
-  }
+  else drawPlay(ctx, ui, strings, looks, now);
   drawMuteButton(ctx, ui, strings);
 }
 
@@ -564,7 +553,7 @@ function start() {
     audio?.ctx.resume?.();
     binding?.sync();
   };
-  binding = bindPause({ container: root, isPaused: () => ui.screen === 'paused', pause, resume });
+  binding = bindPause({ container: root, isPaused: () => ui.screen === 'paused', pause, resume, restart: () => startSong(), menu: () => { stopSong(); audio?.ctx.resume?.(); ui.screen = 'songs'; } });
   const chooseDog = (i) => { ui.dog = i; saveDog(storage, DOGS[i]); ui.screen = 'songs'; };
   const finishPrimary = () => {
     if (ui.result.passed && ui.song < SONGS.length - 1) ui.song += 1;

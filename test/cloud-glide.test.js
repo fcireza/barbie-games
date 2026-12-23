@@ -252,7 +252,7 @@ import { hintFor } from '../src/game/input-mode.js';
 const keyWordsOnly = /\b(enter|esc|space|espacio|arrows?|flechas?|wasd)\b|\bP\b|\bA\/D\b|[←→↑↓]/;
 
 test('every Cloud Glide *Touch string exists in es and en and names no key', () => {
-  const keys = ['pickHint', 'riseHint', 'resumeHint', 'nextHint', 'againHint'];
+  const keys = ['pickHint', 'riseHint', 'nextHint', 'againHint'];
   for (const [name, game] of [['es', cgEs.game], ['en', cgEn.game]]) {
     for (const k of keys) {
       assert.ok(game[`${k}Touch`], `${name}.${k}Touch missing`);

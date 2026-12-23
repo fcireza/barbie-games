@@ -18,7 +18,7 @@ export const es = {
     nextTouch: 'Tocá para seguir', againTouch: 'Tocá para jugar de nuevo',
     red: 'Rojo', orange: 'Naranja', yellow: 'Amarillo', green: 'Verde', blue: 'Azul', indigo: 'Índigo', violet: 'Violeta',
     star: 'Estrella', heart: 'Corazón', moon: 'Luna',
-    paused: 'Pausa', resume: 'Tocá o P para seguir', resumeTouch: 'Tocá para seguir', streak: 'Racha',
+    streak: 'Racha',
   },
 };
 
@@ -40,6 +40,6 @@ export const en = {
     nextTouch: 'Tap to continue', againTouch: 'Tap to play again',
     red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', blue: 'Blue', indigo: 'Indigo', violet: 'Violet',
     star: 'Star', heart: 'Heart', moon: 'Moon',
-    paused: 'Paused', resume: 'Tap or P to resume', resumeTouch: 'Tap to resume', streak: 'Streak',
+    streak: 'Streak',
   },
 };

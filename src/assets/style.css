@@ -155,6 +155,7 @@ html.menu-open { overflow: hidden; }
   .menu-panel:not([hidden]) { animation: menu-in 0.18s ease-out; }
   .game-poster[data-state='loading'] .poster-status::before { animation: poster-spin 0.9s linear infinite; }
   .player-poster { transition: opacity 0.3s ease; }
+  .game-controls { transition: opacity 0.5s ease, visibility 0s 0.5s; }
   .poster-progress span { width: 40%; animation: poster-slide 1.2s ease-in-out infinite alternate; }
   .poster-progress[data-percent] span { animation: none; transition: width 0.2s linear; }
   .back a { transition: background-color 0.15s ease, transform 0.15s ease; }
@@ -364,6 +365,28 @@ html.fs-lock { overflow: hidden; }
 /* Our own players keep the proportions of each game by themselves, so they get the whole screen. */
 .player[data-own]:fullscreen iframe, .player[data-own].is-fullscreen iframe { width: 100vw; height: 100dvh; aspect-ratio: auto; }
 .player:fullscreen figcaption, .player.is-fullscreen figcaption { display: none; }
+
+/* The pause card and the turn-your-phone card: one box over a veil. They cover the window on small screens, where the frame
+   is too small for text, and only the frame on large ones. Real text and 44px buttons at every size. */
+.pause-card, .turn-card { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; overflow-y: auto; padding: 1rem; box-sizing: border-box; background: color-mix(in srgb, var(--player-bg) 65%, transparent); }
+.pause-card[hidden], .turn-card[hidden] { display: none; }
+.card-box { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; box-sizing: border-box; width: min(100%, 34rem); padding: 1.25rem; border: 3px solid var(--accent); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: center; }
+.card-box p.card-title { max-width: none; margin: 0; color: var(--accent); font-size: 1.8rem; font-weight: 700; line-height: 1.2; }
+.card-box p.card-text { max-width: 60ch; margin: 0; font-size: 0.95rem; line-height: 1.45; }
+.card-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+.card-button { min-width: 44px; min-height: 48px; padding: 0 1.5rem; border: 2px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.card-button[hidden] { display: none; }
+.card-button-secondary { background: var(--surface); color: var(--accent); }
+.card-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.turn-icon { width: 5rem; height: 5rem; color: var(--accent); }
+@media (min-width: 901px) and (min-height: 521px) {
+  .pause-card { position: absolute; z-index: auto; }
+}
+/* Where the strip lies over the game it steps aside once read; below the game (small screens) it stays. */
+.game-frame.is-fullscreen p.game-controls.is-read { visibility: hidden; opacity: 0; }
+@media (min-width: 901px) and (min-height: 521px) {
+  .game-frame p.game-controls.is-read { visibility: hidden; opacity: 0; }
+}
 
 /* Paw Wardrobe controls */
 .wardrobe { margin-top: 1rem; display: grid; gap: 0.75rem; }

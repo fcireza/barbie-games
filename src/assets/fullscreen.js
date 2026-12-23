@@ -52,9 +52,10 @@ export function initFullscreen(doc, win, onChange = ignore) {
     const request = requestOf(container);
     mode = chooseMode({ hasApi: Boolean(request) });
     if (mode === 'simulated') return show(container, true);
-    // The state follows the fullscreenchange event, so a refused request changes nothing.
+    // The state follows the fullscreenchange event. A refused request (the phone was turned with no tap) fills the window instead.
     Promise.resolve(request()).then(lock, () => {
-      mode = null;
+      mode = 'simulated';
+      show(container, true);
     });
   }
 

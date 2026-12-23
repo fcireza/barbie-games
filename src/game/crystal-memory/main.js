@@ -2,7 +2,7 @@
 import { mix, circle, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
-import { bindPause, drawPauseOverlay } from '../pause.js';
+import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { easeInOutQuad, easeOutBack, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
@@ -331,10 +331,6 @@ export function render(ctx, view, strings, time) {
   renderBoard(ctx, view, strings, time);
   if (view.state.status !== 'playing') renderOverlay(ctx, view.state, strings);
   if (view.fx) drawFx(ctx, view.fx, view.reduced);
-  if (view.state.paused) {
-    drawPauseOverlay(ctx, W, H, strings.paused);
-    text(ctx, strings.resume, W / 2, H / 2 + H / 10, 22, '#ffffff', 'center', W - 60);
-  }
 }
 
 function start() {
@@ -415,7 +411,7 @@ function start() {
     state = resumeGame(state);
     pauseBinding.sync();
   };
-  const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
+  const pauseBinding = bindPause({ container: root, isPaused, pause, resume, restart: () => begin(), menu: () => { screen = 'select'; } });
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };

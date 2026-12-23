@@ -190,7 +190,6 @@ export function render(ctx, s, strings, chosen, time, fx = NO_FX) {
     colors: COLORS.map((color) => ({ color, got: s.status !== 'gameover' || s.collected.includes(color) })),
     hero: (x, y) => characters.drawFitted(ctx, s.character, x, y, 46, fx.reduced ? 0 : time, looks[s.character]),
   });
-  if (s.status === 'paused') show('pause', [strings.paused, strings.resume]);
   if (s.status === 'levelComplete') {
     const nextTheme = LEVELS[s.level]?.theme;
     const lines = [strings.levelComplete];
@@ -204,7 +203,7 @@ export function render(ctx, s, strings, chosen, time, fx = NO_FX) {
 }
 
 // ---- Boot ----
-const HINT_KEYS = ['resume', 'next', 'restart']; // prompts that name keys: each has a `<key>Touch` twin
+const HINT_KEYS = ['next', 'restart']; // prompts that name keys: each has a `<key>Touch` twin
 // The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
 const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 
@@ -231,6 +230,8 @@ function start() {
     isPaused: () => isPaused(state),
     pause: () => { state = setPaused(state, true); binding.sync(); },
     resume: () => { state = setPaused(state, false); binding.sync(); },
+    restart: () => { state = selectCharacter(state, state.character); },
+    menu: () => { state = createGame({ random: Math.random, width: W, height: H }); },
   });
   let reported = false;
 

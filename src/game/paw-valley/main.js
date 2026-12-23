@@ -182,13 +182,6 @@ function dim(ctx) {
   ctx.fillRect(0, 0, W, H);
 }
 
-function pauseCard(ctx, strings, touch) {
-  dim(ctx);
-  parchment(ctx, W / 2 - 250, H / 2 - 92, 500, 184, { r: 26, rim: 9 });
-  drawTitle(ctx, strings.pause, W / 2, H / 2 - 30, 48, { top: '#ffffff', bottom: '#ffd1ec', maxWidth: 440 });
-  text(ctx, hintFor(strings, 'resume', touch), W / 2, H / 2 + 44, 22, 'center', INK, 440);
-}
-
 // The valley is saved: the dog with its five friends under the card.
 function winCard(ctx, strings, kind, look, lang, touch, time) {
   dim(ctx);
@@ -314,7 +307,6 @@ export function render(ctx, view, strings, time) {
   }
   if (gs.dialogue) dialoguePanel(ctx, gs, strings, lang, view.touch, time);
   if (gs.status === 'won') winCard(ctx, strings, view.kind, view.looks[view.kind], lang, view.touch, reduced ? 0 : time);
-  else if (view.paused) pauseCard(ctx, strings, view.touch);
 }
 
 function start() {
@@ -363,6 +355,8 @@ function start() {
     isPaused: () => view.paused && canPause(view.screen, view.gs),
     pause: () => { if (canPause(view.screen, view.gs)) { view.paused = true; binding.sync(); } },
     resume: () => { view.paused = false; binding.sync(); },
+    restart: () => begin(view.chosen),
+    menu: () => { view.paused = false; view.path = []; view.screen = 'select'; },
   });
 
   const begin = (i) => {

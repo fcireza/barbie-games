@@ -56,8 +56,7 @@ export const es = {
     best: 'Mejor resultado',
     complete: '¡Colección completa y 3 estrellas en todos los temas!',
     soundOn: 'Sonido: sí', soundOff: 'Sonido: no',
-    soundHint: 'M activa o silencia el sonido', soundHintTouch: 'Tocá el botón de sonido para activarlo o silenciarlo',
-    paused: 'Pausa', resume: 'Tocá o P para seguir', resumeTouch: 'Tocá para seguir',
+    
     slots: { bow: 'Moño', wings: 'Alas', collar: 'Collar', accessory: 'Accesorio', backdrop: 'Escenario' },
     scenes: { party: 'Fiesta', beach: 'Playa', snow: 'Nieve', garden: 'Jardín', night: 'Noche', rainbow: 'Arcoíris' },
     sceneOf: { party: 'Escenario de fiesta', beach: 'Escenario de la playa', snow: 'Escenario de la nieve', garden: 'Escenario del jardín', night: 'Escenario de la noche', rainbow: 'Escenario del arcoíris' },
@@ -126,8 +125,7 @@ export const en = {
     best: 'Best result',
     complete: 'Collection complete and 3 stars on every theme!',
     soundOn: 'Sound: on', soundOff: 'Sound: off',
-    soundHint: 'M turns the sound on or off', soundHintTouch: 'Tap the sound button to turn it on or off',
-    paused: 'Paused', resume: 'Tap or P to resume', resumeTouch: 'Tap to resume',
+    
     slots: { bow: 'Bow', wings: 'Wings', collar: 'Collar', accessory: 'Accessory', backdrop: 'Scene' },
     scenes: { party: 'Party', beach: 'Beach', snow: 'Snow', garden: 'Garden', night: 'Night', rainbow: 'Rainbow' },
     sceneOf: { party: 'Party scene', beach: 'Beach scene', snow: 'Snow scene', garden: 'Garden scene', night: 'Night scene', rainbow: 'Rainbow scene' },

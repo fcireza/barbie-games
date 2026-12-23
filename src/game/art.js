@@ -280,7 +280,7 @@ export function drawPickCard(ctx, baker, rect, { id, name, description = '', on 
   // the paws rest 1.1 radii below the centre, on the pedestal
   characters.drawFitted(ctx, id, x + w / 2, y + h * 0.705 - r * 1.1, r, on && !reduced ? time : 0, look);
   fitLabel(ctx, name, x + w / 2, y + h * (description ? 0.85 : 0.88), Math.min(28, h * 0.1), '#ffffff', { maxWidth: w - 28, weight: 800, font: DISPLAY_FONT });
-  if (description) fitLabel(ctx, description, x + w / 2, y + h * 0.935, Math.min(15, h * 0.055), '#ffffff', { maxWidth: w - 26, weight: 600 });
+  if (description) fitLabel(ctx, description, x + w / 2, y + h * 0.935, Math.min(18, h * 0.064), '#ffffff', { maxWidth: w - 22, weight: 600 });
   roundRect(ctx, x + 1, y + 1, w - 2, h - 2, 21);
   if (on) {
     ctx.lineWidth = 6;

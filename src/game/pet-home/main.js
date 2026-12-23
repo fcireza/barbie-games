@@ -14,7 +14,7 @@ import {
   FLOOR_Y, paintRoom, paintNightLights, paintBowl, paintBall, paintBallShine, paintSponge, paintShelf, paintLamp, paintPiece,
 } from './rooms.js';
 import { characters } from '../characters/index.js';
-import { bindPause, drawPauseOverlay } from '../pause.js';
+import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, DOGS } from '../look.js';
 import { reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
@@ -1280,10 +1280,6 @@ function start() {
   const render = () => {
     if (ui.screen === 'pick') drawPick();
     else drawGame();
-    if (isPaused()) {
-      drawPauseOverlay(ctx, W, H, strings.paused);
-      text(ctx, inputMode.hint(strings, 'resume'), W / 2, H / 2 + H / 10, 22, '#ffffff', 'center', W - 60);
-    }
   };
 
   const update = (dt, now, page) => {

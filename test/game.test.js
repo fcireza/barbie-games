@@ -447,7 +447,7 @@ test('popups: one "+points" per catch, ageing, expiring and capped', async () =>
 test('every Rainbow Paws *Touch string exists in es and en and names no key', async () => {
   const { STRINGS } = await import('../src/catalog/strings.js');
   const { hintFor } = await import('../src/game/input-mode.js');
-  const keys = ['resume', 'next', 'restart'];
+  const keys = ['next', 'restart'];
   for (const lang of ['es', 'en']) {
     const game = STRINGS[lang].game;
     for (const k of keys) {

@@ -30,7 +30,7 @@ const FLASH_SECONDS = 0.45; // red edges after a hit, at most one per invulnerab
 const POPUP_SECONDS = 0.8;
 const SPARK_SECONDS = 0.45;
 const NO_FX = { shake: { x: 0, y: 0 }, flash: 0, popups: [], sparks: [], reduced: false };
-const HINT_KEYS = ['pickHint', 'riseHint', 'resumeHint', 'nextHint', 'againHint']; // prompts that name keys: each has a `<key>Touch` twin
+const HINT_KEYS = ['pickHint', 'riseHint', 'nextHint', 'againHint']; // prompts that name keys: each has a `<key>Touch` twin
 // The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
 const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 let reserve = 0; // canvas units at the top-right kept free for the page's pause and fullscreen buttons
@@ -86,7 +86,7 @@ function drawHud(ctx, s, strings) {
   baker.draw(ctx, 'goal', px + 20 + bar + 4, 49, 26, 26, (g) => paintStar(g, 13, 13, 10));
 }
 
-// Pause, stage and end screens. `party` adds confetti around the card.
+// Stage and end screens. `party` adds confetti around the card.
 function overlay(ctx, title, lines, hint, { party = false, sorry = false, time = 0, reduced = false, dog, look } = {}) {
   ctx.fillStyle = 'rgba(20,8,46,0.5)';
   ctx.fillRect(0, 0, W, H);
@@ -160,8 +160,7 @@ export function render(ctx, s, strings, chosen, time, looks, fx = NO_FX) {
   drawHud(ctx, s, strings);
   const end = { time, reduced: fx.reduced, dog: s.dog, look: looks[s.dog] };
   const tally = [`${strings.score}: ${s.score}`, `${strings.best}: ${s.best}`];
-  if (s.status === 'paused') overlay(ctx, strings.paused, [strings.pausedHint], strings.resumeHint, end);
-  else if (s.status === 'stageComplete') overlay(ctx, strings.stageComplete, [tally[0]], strings.nextHint, { ...end, party: true });
+  if (s.status === 'stageComplete') overlay(ctx, strings.stageComplete, [tally[0]], strings.nextHint, { ...end, party: true });
   else if (s.status === 'won') overlay(ctx, strings.won, tally, strings.againHint, { ...end, party: true });
   else if (s.status === 'gameover') overlay(ctx, strings.gameOver, tally, strings.againHint, { ...end, sorry: true });
   else if (s.distance < 400 && s.stage === 0) drawHint(ctx, strings.riseHint, W / 2, H - 50, { size: 20 });
@@ -193,6 +192,8 @@ function start() {
     isPaused: () => isPaused(state),
     pause: () => { state = setPaused(state, true); binding.sync(); },
     resume: () => { state = setPaused(state, false); binding.sync(); },
+    restart: () => begin(),
+    menu: () => { state = createGame({ random: Math.random, best: state.best }); },
   });
   let reported = false;
 

@@ -2,7 +2,7 @@
 import { circle, ellipse, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
-import { bindPause, drawPauseOverlay } from '../pause.js';
+import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
@@ -338,7 +338,7 @@ function start() {
     g.s = resumeGame(g.s);
     pauseBinding.sync();
   };
-  const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
+  const pauseBinding = bindPause({ container: root, isPaused, pause, resume, restart: pickDog, menu: toSelect });
   const press = (key) => { g.pressed[key] = POT_PRESS; };
   // Droplets thrown up from the bowl (never under reduced motion).
   const spray = (color, count, speed) => {
@@ -505,10 +505,6 @@ function start() {
     if (g.screen === 'select') drawSelect(ctx, strings, chosen, time, looks, g.reduced);
     else if (g.screen === 'play') drawWorkshop(ctx, g, strings, time);
     else drawWon(ctx, g, strings, time);
-    if (isPaused()) {
-      drawPauseOverlay(ctx, W, H, strings.paused);
-      fitLabel(ctx, say(strings, 'resume'), W / 2, H / 2 + H / 10, 22, '#ffffff', { maxWidth: W - 60 });
-    }
   };
   // Every effect runs on the game clock, so a paused workshop is a still picture.
   const runtime = createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle: isPaused, maxDt: MAX_DT });

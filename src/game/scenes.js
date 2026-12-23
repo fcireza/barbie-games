@@ -660,7 +660,7 @@ export function drawConfetti(ctx, time, reduced) {
   }
 }
 
-// `kind`: 'party' (level complete, won), 'sorry' (game over) or 'pause'. `lines` = [title, ...rest]; the last one is the prompt.
+// `kind`: 'party' (level complete, won) or 'sorry' (game over). `lines` = [title, ...rest]; the last one is the prompt.
 export function drawScreen(ctx, baker, kind, lines, { time, reduced, colors, hero }) {
   const party = kind === 'party';
   ctx.fillStyle = kind === 'sorry' ? 'rgba(10,8,34,0.66)' : 'rgba(30,10,54,0.55)';
@@ -679,10 +679,9 @@ export function drawScreen(ctx, baker, kind, lines, { time, reduced, colors, her
     ctx.restore();
     drawConfetti(ctx, time, reduced);
   }
-  const pause = kind === 'pause';
-  const h = pause ? 170 : 340;
+  const h = 340;
   const x = 170;
-  const y = pause ? 185 : 112;
+  const y = 112;
   const sorry = kind === 'sorry';
   baker.draw(ctx, `screen:${kind}`, x, y, 620, h, (g) => {
     drawPanel(g, 0, 0, 620, h, { r: 34, top: sorry ? '#4a447e' : '#7b3ab4', bottom: sorry ? '#1f1c48' : '#35146a', stroke: sorry ? '#b9b4f0' : '#ffd46b', line: 5, sheen: 'rgba(255,255,255,0.3)' });
@@ -694,11 +693,6 @@ export function drawScreen(ctx, baker, kind, lines, { time, reduced, colors, her
   }, 30);
   const [title, ...rest] = lines;
   const prompt = rest.pop() ?? '';
-  if (pause) {
-    drawTitle(ctx, title, W / 2, y + 62, 54, { maxWidth: 520 });
-    drawHint(ctx, prompt, W / 2, y + 128, { size: 20, maxWidth: 520 });
-    return;
-  }
   hero?.(W / 2, y - 16);
   drawTitle(ctx, title, W / 2, y + 74, 46, { maxWidth: 540, rim: sorry ? '#5a4fb0' : '#c5167a', bottom: sorry ? '#d4d0ff' : '#ffe39a' });
   rest.forEach((str, i) => fitLabel(ctx, str, W / 2, y + 132 + i * 36, i ? 19 : 30, i ? '#f3e6ff' : '#ffe9a0', { maxWidth: 540, font: DISPLAY_FONT }));

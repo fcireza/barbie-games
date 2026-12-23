@@ -144,6 +144,10 @@ step, the canvas size and the strips under the page controls, and measures the p
 `update`, `render` and `idle()`; while `idle()` is true (paused and nothing moving) the loop sleeps until the player does
 something. Call `wake()` after any other change, and use `idleInterval` when real time matters during pause (Pet Home, Style Chests).
 
+Shared pause (`src/game/pause.js`, tested in `test/pause.test.js`): a game calls `bindPause` with `isPaused`, `pause` and
+`resume`, plus `restart` and `menu` if it can do them, and draws nothing: the page shows the pause card
+(`src/assets/pause-button.js`). `src/assets/turn-card.js` decides how a game starts on a phone.
+
 Folder convention: each game lives in `src/game/<slug>/{logic,main,strings}.js` with its tests in
 `test/<slug>.test.js`. `src/game/registry.js` lists the nine slugs; `src/site.js` builds both pages of each from its
 `strings.js` and lists them on the home page after Rainbow Paws.
@@ -177,7 +181,7 @@ Adding a character is one definition in `definitions.js`. Milo, the big blond pu
 ```js
 dog('milo')
   .name({ es: 'Milo', en: 'Milo' })
-  .description({ es: 'Perrito rubio y grandote, el doble de grande', en: 'Big blond pup, twice the size' })
+  .description({ es: 'Rubio, el doble de grande', en: 'Big blond pup, twice the size' })
   .palette({ fur: '#f5c35a', hi: '#ffe7a3', shade: '#d28f2c', ear: '#e8ab45', earShade: '#b97a1f', bow: '#4aa8ff', eye: '#5a3a1e', blush: '255,150,110', glow: '255,215,120', rim: 'rgba(214,160,70,0.7)' })
   .parts({ bow: 'tie' })
   .scale(2)

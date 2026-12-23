@@ -2,7 +2,7 @@
 // Rules and persistence live in logic.js; strings come from data-strings on #game.
 import { ellipse, sparkle } from '../dog.js';
 import { characters } from '../characters/index.js';
-import { bindPause, drawPauseOverlay } from '../pause.js';
+import { bindPause } from '../pause.js';
 import { getStorage, LOOK_OPTIONS, DOGS } from '../look.js';
 import { createGameRuntime } from '../runtime.js';
 import { createBaker, fitLabel, drawMotes } from '../art.js';
@@ -192,16 +192,6 @@ function start() {
       ctx.restore();
     }
     if (caption) drawChip(ctx, caption, view.reserveRight);
-    if (wardrobe.paused) {
-      drawPauseOverlay(ctx, W, H, strings.paused);
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 255, 255, 1)';
-      ctx.font = '600 22px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(strings.resume, W / 2, H / 2 + H / 10);
-      ctx.restore();
-    }
   }
   runtime.start();
 }

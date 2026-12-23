@@ -1,11 +1,13 @@
 // Start screen of the games: Play imports the game module (data-game-module) and the poster goes away once the
 // first frame is drawn. Thin DOM wiring with no test harness (the rules are in launcher-state.js, the markup in site.test.js).
 import { PLAYER_FAILED, PLAYER_HELLO, PLAYER_PLAY, PLAYER_READY } from './player-messages.js';
+import { prepareScreen } from './turn-card.js';
 import { GIVE_UP_MS, SLOW_MS, nextState, shouldPreload } from './launcher-state.js';
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 const FADE_MS = 300;
+const CONTROLS_MS = 8000; // the controls strip over a game steps aside after this long; the pause card has them too
 
 // A catalog player (figure.player): start() sets the iframe src from data-src, the poster stays over it until the iframe
 // fires load, then fades out; Stop clears the src and brings the poster back. Cross-origin failures cannot be detected,
@@ -206,14 +208,21 @@ export function initGameLauncher(doc) {
     send('loaded');
     poster.remove();
     frame.querySelector('canvas')?.focus();
+    doc.defaultView.setTimeout(() => frame.querySelector('.game-controls')?.classList.add('is-read'), CONTROLS_MS);
   }
 
-  button.addEventListener('click', () => {
+  let asking = false; // the turn card is open
+  button.addEventListener('click', async () => {
+    if (asking) return;
     // The hashed files of an old page are gone after a deploy, and browsers remember a failed import: a fresh page fixes both.
     if (state === 'error') {
       doc.defaultView.location.reload();
       return;
     }
+    asking = true;
+    preload();
+    await prepareScreen(frame, doc.defaultView);
+    asking = false;
     const before = state;
     send('play');
     if (state === 'loading' && before !== 'loading') load();

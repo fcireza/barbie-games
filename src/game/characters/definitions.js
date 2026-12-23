@@ -18,13 +18,13 @@ const DEFINITIONS = [
     .defaultLook(lookOf('pink')),
   dog('lula')
     .name({ es: 'Lula', en: 'Lula' })
-    .description({ es: 'Parecida a una maltés, de pelo negro', en: 'Maltese-like, with black hair' })
+    .description({ es: 'Casi maltés, de pelo negro', en: 'Maltese-like, with black hair' })
     .palette({ fur: '#2c2933', hi: '#5b6288', shade: '#16141b', ear: '#1d1b24', earShade: '#0f0e13', bow: '#b45ae8', eye: '#5a4a86', blush: '255,130,190', glow: '190,150,255', rim: 'rgba(120,130,190,0.6)' })
     .parts({ bow: 'topknot' })
     .defaultLook(lookOf('violet')),
   dog('milo')
     .name({ es: 'Milo', en: 'Milo' })
-    .description({ es: 'Perrito rubio y grandote, el doble de grande', en: 'Big blond pup, twice the size' })
+    .description({ es: 'Rubio, el doble de grande', en: 'Big blond pup, twice the size' })
     .palette({ fur: '#f5c35a', hi: '#ffe7a3', shade: '#d28f2c', ear: '#e8ab45', earShade: '#b97a1f', bow: '#4aa8ff', eye: '#5a3a1e', blush: '255,150,110', glow: '255,215,120', rim: 'rgba(214,160,70,0.7)' })
     .parts({ bow: 'tie' })
     .scale(2)

@@ -178,10 +178,6 @@ test('pause is a no-op when the board is finished', () => {
   assert.equal(pauseGame(done), done);
 });
 
-test('game strings carry the pause labels in both languages', () => {
-  for (const { game } of [es, en]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
-});
-
 test('flipResult tells first flips, matches and mismatches apart and ignores blocked flips', () => {
   const s = fresh(5);
   const j = pairOf(s, 0);
@@ -234,7 +230,7 @@ import { hintFor } from '../src/game/input-mode.js';
 import { hitCard } from '../src/game/crystal-memory/logic.js';
 
 test('every Crystal Memory *Touch string exists in es and en and names no key', () => {
-  const keys = ['pickHint', 'next', 'again', 'resume'];
+  const keys = ['pickHint', 'next', 'again'];
   for (const [name, game] of [['es', es.game], ['en', en.game]]) {
     for (const k of keys) {
       assert.ok(game[`${k}Touch`], `${name}.${k}Touch missing`);

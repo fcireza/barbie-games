@@ -33,6 +33,32 @@ export const stopControl = (t) => `<button type="button" class="player-stop" hid
 // S4: the pause toggle of the original game pages (pause-button.js flips aria-pressed and the label from the game's reports).
 export const pauseControl = (t) => `<button type="button" class="pause-toggle" aria-pressed="false" aria-label="${escapeHtml(t.pause)}" data-pause="${escapeHtml(t.pause)}" data-resume="${escapeHtml(t.resume)}">${svg('<path d="M9 5v14M15 5v14"/>', 'pause-bars')}${svg('<path d="M8 5l11 7-11 7z"/>', 'pause-play')}</button>`;
 
+// The pause card of the original games (pause-button.js shows it): Restart and Menu appear only in the games that offer them.
+export const pauseCard = (t, controlsHtml) => `<div class="pause-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.pause)}" hidden>
+<div class="card-box">
+<p class="card-title">${escapeHtml(t.pause)}</p>
+<div class="card-buttons">
+<button type="button" class="card-button" data-action="resume">${escapeHtml(t.keepPlaying)}</button>
+<button type="button" class="card-button card-button-secondary" data-action="restart" hidden>${escapeHtml(t.restart)}</button>
+<button type="button" class="card-button card-button-secondary" data-action="menu" hidden>${escapeHtml(t.menu)}</button>
+</div>
+<p class="card-text">${controlsHtml}</p>
+</div>
+</div>`;
+
+// On a phone held upright, Play opens this first (turn-card.js): the games are 16:9 and unreadable at that width.
+export const turnCard = (t) => `<div class="turn-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.turnTitle)}" hidden>
+<div class="card-box">
+${svg('<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M17 12h.01"/>', 'turn-icon')}
+<p class="card-title">${escapeHtml(t.turnTitle)}</p>
+<p class="card-text">${escapeHtml(t.turnText)}</p>
+<div class="card-buttons">
+<button type="button" class="card-button" data-action="fullscreen">${escapeHtml(t.turnPlay)}</button>
+<button type="button" class="card-button card-button-secondary" data-action="stay">${escapeHtml(t.turnStay)}</button>
+</div>
+</div>
+</div>`;
+
 export const fullscreenControls = (t) => `<button type="button" class="fs-toggle" aria-pressed="false" aria-label="${escapeHtml(t.fullscreen)}" data-enter="${escapeHtml(t.fullscreen)}" data-exit="${escapeHtml(t.exitFullscreen)}">${svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'fs-expand')}${svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>', 'fs-compress')}</button>
 <div class="fs-hint">${t.rotateHint}</div>`;
 

@@ -171,10 +171,6 @@ test('pausing the preview leaves the options usable', () => {
   assert.equal(w.look.bow, 'gold');
 });
 
-test('strings carry the pause labels in both languages', () => {
-  for (const { game } of [es, en]) for (const key of ['paused', 'resume']) assert.ok(game[key]?.length > 0, key);
-});
-
 // ---- feedback rules ----
 import { effectProgress, popScale, swapAlpha, burstParticle, chipLeft, captionFor, fillDog, BURST_COUNT } from '../src/game/paw-wardrobe/logic.js';
 

@@ -8,7 +8,7 @@ import {
   paintCabinet, paintShelfBoard, paintStage, paintAudience, paintPodium,
 } from './boutique-art.js';
 import { characters } from '../characters/index.js';
-import { bindPause, drawPauseOverlay } from '../pause.js';
+import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, saveLook, DOGS } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
@@ -1245,11 +1245,6 @@ function start() {
       drawFx(ctx, fx, reduced);
     }
     if (ui.toast) drawHint(ctx, ui.toast.text, W / 2, ui.screen === 'select' ? 446 : H - ui.reserveBottom - 6 - ui.ts - 10, { size: 17, fill: 'rgba(138,16,48,0.95)' });
-    if (isPaused()) {
-      drawPauseOverlay(ctx, W, H, strings.paused);
-      text(ctx, inputMode.hint(strings, 'resume'), W / 2, H / 2 + H / 10, 22, '#ffffff', 'center', W - 60);
-      text(ctx, inputMode.hint(strings, 'soundHint'), W / 2, H / 2 + H / 10 + 34, 18, '#ffffff', 'center', W - 60);
-    }
   };
 
   const update = (dt, now, page) => {
