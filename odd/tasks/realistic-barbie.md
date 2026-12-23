@@ -14,7 +14,9 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 ## Tasks
 
 - [x] T1 (S1-S3) 3D model with poses and outfits, viewer and 2D renders in `design/barbie-model/`. Route: inline
-- [ ] T2 Owner's review of the models, then which games use them.
+- [x] T2 Owner's review of the models: approved (L8).
+- [x] T3 (L8) Barbie in Casa de Patitas: `src/assets/pets/barbie.webp` and `barbie-art.js` made by `design/barbie-model/atlas.html`, drawn by `rig.js`. Route: inline
+- [ ] T4 Lula and Milo (photos pending), the other games, the covers.
 
 ## Log
 
@@ -26,3 +28,9 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 - L5 (request, verbatim): "el rabo (la cola) mas separada, que se note. Mismo las orejas, mas estilo maltes / el collar rosado".
 - L6 (request, verbatim): "Más corta las orejas".
 - L7 (request, verbatim): "Achica la cola 1/3".
+- L8 (request, verbatim): "Guarda en emgram y aplicalo". Applied to Casa de Patitas, where she is seen most. The wardrobe stays: wings, five bows
+  (rendered), collars and accessories are drawn over her. Her own pink collar is there when the wardrobe's collar is none.
+- L9 (evidence): 1046 tests. Chrome: pick card, walking, gift, eating, washing, asleep in bed, glasses and hearts collar; no page errors; phone
+  size 844x390 at 3x: 61 frames a second. The sheet weighs about 230 kB and is only asked for in this game. Not checked: a real phone.
+
+Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and the other games do not pass it.

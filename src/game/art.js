@@ -265,7 +265,7 @@ function paintPickCard(g, w, h, theme) {
 
 // A whole pick card in `rect`. `on` = selected: gold frame, a small lift, full light; the others are dimmed.
 // options: { id, name, description, on, time, look, reduced }
-export function drawPickCard(ctx, baker, rect, { id, name, description = '', on = false, time = 0, look, reduced = false }) {
+export function drawPickCard(ctx, baker, rect, { id, name, description = '', on = false, time = 0, look, reduced = false, paint = null }) {
   const { w, h } = rect;
   const theme = PICK_THEMES[id] || PICK_THEMES.barbie;
   const lift = on ? 6 + (reduced ? 0 : Math.sin(time * 3) * 1.5) : 0;
@@ -278,7 +278,8 @@ export function drawPickCard(ctx, baker, rect, { id, name, description = '', on 
   const r = portraitRadius(scale, maxScale, Math.min(w / 2.5, (h * 0.68) / 2.35));
   ellipse(ctx, x + w / 2, y + h * 0.7, r * 0.62, h * 0.022, 'rgba(20,5,45,0.35)');
   // the paws rest 1.1 radii below the centre, on the pedestal
-  characters.drawFitted(ctx, id, x + w / 2, y + h * 0.705 - r * 1.1, r, on && !reduced ? time : 0, look);
+  if (paint) paint(x + w / 2, y + h * 0.71, r);
+  else characters.drawFitted(ctx, id, x + w / 2, y + h * 0.705 - r * 1.1, r, on && !reduced ? time : 0, look);
   fitLabel(ctx, name, x + w / 2, y + h * (description ? 0.85 : 0.88), Math.min(28, h * 0.1), '#ffffff', { maxWidth: w - 28, weight: 800, font: DISPLAY_FONT });
   if (description) fitLabel(ctx, description, x + w / 2, y + h * 0.935, Math.min(18, h * 0.064), '#ffffff', { maxWidth: w - 22, weight: 600 });
   roundRect(ctx, x + 1, y + 1, w - 2, h - 2, 21);

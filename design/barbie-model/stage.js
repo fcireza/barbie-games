@@ -27,7 +27,7 @@ export function createStage(canvas) {
 
   let dog = null;
   return {
-    renderer, scene, camera,
+    renderer, scene, camera, shadow,
     show(options) {
       if (dog) { scene.remove(dog.group); dog.dispose(); }
       dog = createBarbie(THREE, options);

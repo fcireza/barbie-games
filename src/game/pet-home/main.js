@@ -26,7 +26,7 @@ import { genderOf, localize } from './strings.js';
 import { CATALOG, buy, canBuy, ownedIds, decorOf, missing as missingFor, nextGoal, drawItem } from './shop.js';
 import { createSave, parseSave, KEY } from './save.js';
 import { giftStatus, claimGift } from './gift.js';
-import { drawPet, prewarmPet, poseFor, stageScale } from './rig.js';
+import { drawPet, prewarmPet, artReady, poseFor, stageScale } from './rig.js';
 import { createBehavior, stepBehavior, callTo, placeAt, enterRoom, poseHint, isSettled } from './behavior.js';
 import {
   W, H, ROOMS, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget, moveRoom, petStep,
@@ -978,7 +978,7 @@ function start() {
       ctx.fillStyle = 'rgba(60,20,90,0.2)';
       ctx.fill();
     }
-    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced, facing: beh?.facing, gaze: beh?.lookX, dpx: artScale }, ui.petX, feet, l.pet.r);
+    drawPet(ctx, { dog: state.dog, look: looks[state.dog], pose, t: ui.clock, stage: st, mood: m, reduced, facing: beh?.facing, gaze: beh?.lookX, inBed: bed, dpx: artScale }, ui.petX, feet, l.pet.r);
     if (bath) drawPiece(ctx, 'tubFront', l.pet.r, l.pet.home, l.pet.feetY);
     if (bed && ui.lift > 0.2 * l.pet.r) drawPiece(ctx, 'bedFront', l.pet.r, l.pet.home, l.pet.feetY);
     const ring = scrubProgress > 0 ? scrubProgress : petProgress;
@@ -1282,7 +1282,8 @@ function start() {
     drawHint(ctx, strings.pickTitle, W / 2, 100, { size: 18 });
     ps.cards.forEach((c, i) => {
       const def = characters.get(c.id);
-      drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: ui.chosen === i, time: ui.clock, look: looks[c.id], reduced });
+      drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: ui.chosen === i, time: ui.clock, look: looks[c.id], reduced,
+        paint: c.id === 'barbie' && artReady() ? (x, y, r) => drawPet(ctx, { dog: c.id, look: looks[c.id], pose: 'idle', t: ui.clock, reduced, dpx: artScale }, x, y, r) : null });
     });
     const hh = Math.min(ps.hint.h, 48); // a slim pill, centred in its row
     const hint = { x: ps.hint.x, y: ps.hint.y + (ps.hint.h - hh) / 2, w: ps.hint.w, h: hh };
@@ -1311,7 +1312,7 @@ function start() {
     else if (ui.screen === 'game') currentLayout();
     if (ui.screen === 'game') {
       const l = currentLayout();
-      const key = `${state.dog}|${looks[state.dog]?.bow}|${stage(state)}|${Math.round(l.pet.r)}`;
+      const key = `${state.dog}|${looks[state.dog]?.bow}|${artReady()}|${stage(state)}|${Math.round(l.pet.r)}`;
       if (key !== warmKey) { warmKey = key; warming = true; }
       if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r, dpx: artScale }); // one sprite per frame
       else warmingRoom = warmSprites(ctx, l.pet.r); // then the rooms and the tub and bed pieces, one per frame

@@ -1,6 +1,6 @@
 // Points the local references of a rendered page to the built files. Pure: the pages are rendered with the source names
 // (app.js, game/<slug>/main.js), and only the build knows the hashed ones.
-const REFERENCE = /(\s)(src|href|srcset|data-game-module|data-emulator)="([^"]*)"/g;
+const REFERENCE = /(\s)(src|href|srcset|data-game-module|data-emulator|data-art)="([^"]*)"/g;
 const SITE = 'https://site.invalid/site/'; // a subpath, so that a reference that climbs above the site is caught
 
 // `site.bundles` maps a source name to { file, preload } (preload: every file its start needs); `site.files` holds the

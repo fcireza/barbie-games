@@ -97,10 +97,12 @@ export async function build(dist) {
 
   // Files copied as they are: site path -> source. The vendored code needs its LICENSE next to it (MIT asks for the notice).
   const covers = await readdir(new URL('src/assets/covers/', root));
+  const pets = await readdir(new URL('src/assets/pets/', root));
   const licenses = (await readdir(new URL('src/game/', root), { recursive: true })).filter((file) => /(^|[\\/])LICENSE$/.test(file));
   const copies = new Map([
     ...IMAGES.map((file) => [file, `src/assets/${file}`]),
     ...covers.map((file) => [`covers/${file}`, `src/assets/covers/${file}`]),
+    ...pets.map((file) => [`pets/${file}`, `src/assets/pets/${file}`]),
     ...licenses.map((file) => [`game/${file}`, `src/game/${file}`]),
   ]);
   for (const [path, source] of copies) {

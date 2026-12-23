@@ -3234,3 +3234,34 @@ test('a tab knows when another one saved the pet, and nothing else counts as a c
   assert.equal(a.changed(now), false, 'nor does an erased one');
   assert.equal(createSave(null).changed(now), false);
 });
+
+test('rig: Barbie is drawn from her sheet once it is there, before that and for the others the drawn dog stays', async () => {
+  const { artSprite } = await import('../src/game/pet-home/rig.js');
+  const { ART } = await import('../src/game/pet-home/barbie-art.js');
+  const { LOOK_OPTIONS } = await import('../src/game/look.js');
+  for (const pose of POSES) for (const eyes of ['open', 'closed']) assert.ok(ART.poses[artSprite(pose, 1, { eyes })], pose);
+  assert.equal(artSprite('idle', 1, { eyes: 'closed' }), 'idleBlink');
+  assert.notEqual(artSprite('walk', 0.2), artSprite('walk', 0.6), 'she steps');
+  assert.equal(artSprite('walk', 0.2, { reduced: true }), artSprite('walk', 0.6, { reduced: true }));
+  assert.deepEqual(Object.keys(ART.bows).sort(), [...LOOK_OPTIONS.bow].sort(), 'a bow for every colour of the wardrobe');
+
+  const stats = newStats();
+  const { makeCanvas } = fakeCanvasMaker(stats);
+  const ctx = fakeCtx(stats);
+  let sheet = null;
+  const rig = createRig({ makeCanvas, art: () => sheet });
+  const opts = { dog: 'barbie', look: {}, pose: 'idle', t: 1, stage: 'adulta' };
+  const uses = () => stats.calls.filter((c) => c[0] === 'drawImage' && c[1] === sheet).length;
+  rig.drawPet(ctx, opts, 300, 400, 90);
+  sheet = { sheet: true };
+  assert.equal(uses(), 0);
+  rig.drawPet(ctx, opts, 300, 400, 90);
+  assert.equal(uses(), 2, 'her and her bow');
+  rig.drawPet(ctx, opts, 300, 400, 90);
+  assert.equal(uses(), 2, 'baked once');
+  rig.drawPet(ctx, { ...opts, dog: 'lula' }, 300, 400, 90);
+  assert.equal(uses(), 2);
+  let frames = 1;
+  while (rig.prewarm({ dog: 'barbie', look: {}, stage: 'adulta', r: 90 })) frames += 1;
+  assert.ok(frames >= Object.keys(ART.poses).length - 2, 'one sprite per call');
+});

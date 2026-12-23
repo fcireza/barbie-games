@@ -7,7 +7,7 @@ const site = {
     ['app.js', { file: 'app-AAAA1111.js', preload: ['app-AAAA1111.js'] }],
     ['game/kart/main.js', { file: 'game/kart/main-BBBB2222.js', preload: ['game/kart/main-BBBB2222.js', 'chunks/chunk-CCCC3333.js'] }],
   ]),
-  files: new Set(['index.html', 'en/index.html', 'play/kart/index.html', 'favicon.svg', 'covers/a.webp', 'covers/b.webp']),
+  files: new Set(['pets/a.webp', 'index.html', 'en/index.html', 'play/kart/index.html', 'favicon.svg', 'covers/a.webp', 'covers/b.webp']),
 };
 const rewrite = (html, path = 'play/kart/index.html') => rewriteAssets(html, path, site);
 
@@ -36,6 +36,7 @@ test('a local reference with no built file fails and names the page and the refe
   for (const [html, ref] of [
     ['<script src="../../gone.js"></script>', '../../gone.js'],
     ['<div data-game-module="../../game/none/main.js">', '../../game/none/main.js'],
+    ['<div data-art="../../pets/none.webp">', '../../pets/none.webp'],
     ['<img srcset="../../covers/a.webp 1x, ../../covers/c.webp 2x">', '../../covers/c.webp'],
     ['<a href="../../nowhere/">', '../../nowhere/'],
     ['<a href="../../../favicon.svg">', '../../../favicon.svg'],

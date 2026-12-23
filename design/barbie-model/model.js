@@ -59,7 +59,7 @@ const LIGHT = V.norm([-0.55, 0.85, 0.75]);
 
 // ---- Strands: clumps of hair that share a line and close at the tip ----
 function growFur(parts, shape, { seed, count, fine = 1, flow, tint, reject, shadow = shape, perClump = 9 }) {
-  const rnd = random(seed);
+  let rnd = random(seed);
   const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 1.15;
   const area = parts.map((s) => (s.a ? 6.3 * (s.ra + s.rb) * 0.5 * (V.len(V.sub(s.b, s.a)) + s.ra + s.rb) : 12.6 * ((s.r[0] * s.r[1] + s.r[1] * s.r[2] + s.r[0] * s.r[2]) / 3)) * (s.fur.dense ?? 1));
   const total = area.reduce((a, b) => a + b, 0);
@@ -67,6 +67,7 @@ function growFur(parts, shape, { seed, count, fine = 1, flow, tint, reject, shad
   const pos = [], tan = [], nor = [], col = [], info = [], index = [];
   let made = 0;
   for (let tries = 0; made < count && tries < count * 3; tries += 1) {
+    rnd = random(seed * 7919 + tries * 104729);
     let pick = rnd() * total, i = 0;
     while (pick > area[i] && i < parts.length - 1) { pick -= area[i]; i += 1; }
     const s = parts[i];
@@ -177,7 +178,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = true, bow = true, density = 1 } = {}) {
+export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = true, bow = true, bowColor = 0xe01f68, density = 1, eyes = 'open', mouth = 'smile', look = null, step = 0 } = {}) {
   const group = new THREE.Group();
   const fine = density ** -0.6; // more strands, thinner strands
   const furMaterial = new THREE.ShaderMaterial({ vertexShader: FUR_VERTEX, fragmentShader: FUR_FRAGMENT, side: THREE.DoubleSide, uniforms: { lamp: { value: new THREE.Vector3(...LIGHT) } } });
@@ -214,7 +215,9 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
   const ball = (to, c, r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), material); m.position.set(...c); m.scale.set(...(Array.isArray(r) ? r : [r, r, r])); to.add(m); return m; };
 
   // ---- Head, around its own centre ----
+  // eyes 'open' | 'closed', mouth 'smile' | 'open' | 'sad', look: the turn of the head, step: -1..1, the stride of the stand pose
   const asleep = pose === 'sleep';
+  const closed = asleep || eyes === 'closed';
   const head = new THREE.Group();
   const EYE = [0.37, 0.05, 0.735];
   const NOSE = [0, -0.17, 1.2];
@@ -233,7 +236,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     const tears = 0.4 * smooth(0.17, 0.04, Math.hypot(side - 0.27, p[1] + 0.09, p[2] - 0.82));
     return V.mix(WHITE, RUST, clamp(lips * 0.7 + tears * 0.6));
   };
-  const nearEye = (q, r) => !asleep && Math.hypot(Math.abs(q[0]) - EYE[0], q[1] - EYE[1]) < r && q[2] > 0.3;
+  const nearEye = (q, r) => !closed && Math.hypot(Math.abs(q[0]) - EYE[0], q[1] - EYE[1]) < r && q[2] > 0.3;
   addSkin(head, headParts, headShape, headTint);
   addFur(head, growFur(headParts, headShape, {
     seed: 11, fine, count: Math.round(52000 * density), tint: headTint,
@@ -255,13 +258,13 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
       const dir = V.norm(V.add(V.add(V.mul(t, 1), V.mul(n, 0.42 + 0.3 * top)), [0, -0.3 * low - 0.25 * back, 0]));
       return { dir, len, fall: 0.14 + 0.35 * low + 0.3 * back - 0.08 * top, wave: 0.2 * (1 - front), messy: 0.8 + 0.4 * top, spread: front > 0.5 ? 0.045 : 0.07, width: front > 0.5 ? 0.0085 : 0.0115 };
     },
-    reject: (line) => line.some((q) => nearEye(q, 0.136) || (q[2] > 1.0 && Math.hypot(q[0] / 0.17, (q[1] - NOSE[1]) / 0.125) < 1) || (q[2] > 0.9 && Math.abs(q[0]) < 0.24 && Math.abs(q[1] - (-0.365 - 0.05 * Math.sin(Math.min(1, Math.abs(q[0]) / 0.2) * 3.14))) < 0.006)),
+    reject: (line) => line.some((q) => nearEye(q, 0.136) || (mouth === 'open' && q[2] > 0.95 && Math.hypot(q[0] / 0.13, (q[1] + 0.455) / 0.1) < 1) || (q[2] > 1.0 && Math.hypot(q[0] / 0.17, (q[1] - NOSE[1]) / 0.125) < 1) || (q[2] > 0.9 && Math.abs(q[0]) < 0.24 && Math.abs(q[1] - (-0.365 - 0.05 * Math.sin(Math.min(1, Math.abs(q[0]) / 0.2) * 3.14))) < 0.006)),
   }));
 
   // Eyes: almost black, wet, with dark rims
   for (const x of [-1, 1]) {
     const c = [EYE[0] * x, EYE[1], EYE[2]];
-    if (asleep) {
+    if (closed) {
       const lid = new THREE.CatmullRomCurve3([[-0.13, 0.02, 0.0], [-0.05, -0.035, 0.05], [0.05, -0.035, 0.05], [0.13, 0.02, 0.0]].map((q) => new THREE.Vector3(c[0] + q[0], c[1] + q[1], c[2] + 0.11 + q[2])));
       head.add(new THREE.Mesh(new THREE.TubeGeometry(lid, 20, 0.017, 8), solid(0x17100e, 0.6)));
       continue;
@@ -301,8 +304,14 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     head.add(nose);
   }
   // Mouth: the line under the nose and a small smile
+  const turnDown = mouth === 'sad' ? (p) => [p[0] * 0.8, -0.365 - (p[1] + 0.365) * 0.8 - 0.02, p[2]] : (p) => p;
   for (const pts of [[[0, -0.27, 1.235], [0, -0.365, 1.245]], [[0, -0.36, 1.245], [0.075, -0.405, 1.245], [0.16, -0.395, 1.215], [0.235, -0.345, 1.14]], [[0, -0.36, 1.245], [-0.075, -0.405, 1.245], [-0.16, -0.395, 1.215], [-0.235, -0.345, 1.14]]]) {
-    head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, 0.013, 8), solid(0x1d0f0d, 0.6)));
+    head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3((pts[0][1] === -0.27 ? pts : pts.map(turnDown)).map((p) => new THREE.Vector3(...p))), 24, 0.013, 8), solid(0x1d0f0d, 0.6)));
+  }
+
+  if (mouth === 'open') {
+    ball(head, [0, -0.45, 1.12], [0.115, 0.085, 0.09], solid(0x3a0f14, 0.7));
+    ball(head, [0, -0.485, 1.17], [0.075, 0.07, 0.07], solid(0xe8778f, 0.45, { clearcoat: 0.4 }));
   }
 
   // Ears: straight silky hair, down to the jaw, that hangs clear of the cheeks and swings on its own
@@ -321,9 +330,10 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
     return { ear, x };
   });
 
+  let ribbon = null;
   if (bow) { // a satin ribbon on her left, as in the photo
-    const satin = solid(0xe01f68, 0.34, { sheen: 0.6, sheenColor: new THREE.Color(0xffa8cc), side: THREE.DoubleSide });
-    const ribbon = new THREE.Group();
+    const satin = solid(bowColor, 0.34, { sheen: 0.6, sheenColor: new THREE.Color(0xffa8cc), side: THREE.DoubleSide });
+    ribbon = new THREE.Group();
     for (const x of [-1, 1]) {
       const g = new THREE.SphereGeometry(1, 36, 24);
       const a = g.attributes.position;
@@ -356,7 +366,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
         ...pair((x) => [L([0.43 * x, 1.5, 0.42], [0.5 * x, 0.72, 0.66], 0.31, 0.23, leg), L([0.5 * x, 0.72, 0.66], [0.52 * x, 0.2, 0.74], 0.23, 0.2, leg), E([0.52 * x, 0.15, 0.9], [0.25, 0.16, 0.31], paw),
           E([0.72 * x, 0.56, -0.05], [0.36, 0.48, 0.62], leg), E([0.84 * x, 0.16, 0.5], [0.23, 0.16, 0.4], paw)]),
       ],
-      tail: { at: [0.62, 0.62, -0.95], turn: [-0.35, 0, -0.85] }, collar: [[0, 2.27, 0.27], 0.54, 0.2],
+      tail: { at: [0.98, 0.84, -0.6], turn: [-0.2, 0, -0.95] }, back: [0, 1.85, -0.3], collar: [[0, 2.27, 0.27], 0.54, 0.2],
     },
     lie: {
       head: [0, 2.0, 0.95], look: [0.02, 0.18, 0.08],
@@ -365,16 +375,16 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
         ...pair((x) => [L([0.5 * x, 0.55, 0.6], [0.56 * x, 0.22, 1.35], 0.28, 0.21, leg), L([0.56 * x, 0.22, 1.35], [0.54 * x, 0.18, 1.8], 0.21, 0.19, leg), E([0.54 * x, 0.15, 2.0], [0.24, 0.155, 0.31], paw),
           E([0.75 * x + 0.1, 0.5, -1.1], [0.36, 0.45, 0.6], leg), E([0.92 * x + 0.1, 0.16, -0.55], [0.22, 0.15, 0.42], paw)]),
       ],
-      tail: { at: [0.32, 1.02, -1.72], turn: [-0.25, 0, -0.3] }, collar: [[0, 1.33, 0.66], 0.54, 0.3],
+      tail: { at: [0.32, 1.02, -1.72], turn: [-0.25, 0, -0.3] }, back: [0, 1.3, -0.1], collar: [[0, 1.33, 0.66], 0.54, 0.3],
     },
     stand: {
       head: [0, 2.75, 1.25], look: [0.05, 0, 0],
       parts: [
         L([0, 1.75, 0.72], [0, 2.35, 1.0], 0.5, 0.43, torso), E([0, 1.52, 0.55], [0.6, 0.62, 0.62], torso), E([0, 1.46, -0.15], [0.6, 0.55, 0.85], torso), E([0, 1.5, -0.85], [0.6, 0.56, 0.58], torso),
-        ...pair((x) => [L([0.36 * x, 1.25, 0.72], [0.4 * x, 0.25, 0.78], 0.26, 0.2, leg), E([0.4 * x, 0.15, 0.9], [0.23, 0.155, 0.29], paw),
-          L([0.38 * x, 1.25, -0.9], [0.42 * x, 0.68, -0.85], 0.36, 0.23, leg), L([0.42 * x, 0.68, -0.85], [0.42 * x, 0.25, -1.08], 0.22, 0.19, leg), E([0.42 * x, 0.15, -0.95], [0.22, 0.155, 0.29], paw)]),
+        ...pair((x) => [L([0.36 * x, 1.25, 0.72], [0.4 * x, 0.25, 0.78 + 0.36 * step * x], 0.26, 0.2, leg), E([0.4 * x, 0.15, 0.9 + 0.36 * step * x], [0.23, 0.155, 0.29], paw),
+          L([0.38 * x, 1.25, -0.9], [0.42 * x, 0.68, -0.85 - 0.16 * step * x], 0.36, 0.23, leg), L([0.42 * x, 0.68, -0.85 - 0.16 * step * x], [0.42 * x, 0.25, -1.08 - 0.36 * step * x], 0.22, 0.19, leg), E([0.42 * x, 0.15, -0.95 - 0.36 * step * x], [0.22, 0.155, 0.29], paw)]),
       ],
-      tail: { at: [0, 1.86, -1.32], turn: [-0.5, 0, 0] }, collar: [[0, 2.02, 0.88], 0.5, 0.42],
+      tail: { at: [0, 1.86, -1.32], turn: [-0.5, 0, 0] }, back: [0, 1.9, 0.1], collar: [[0, 2.02, 0.88], 0.5, 0.42],
     },
     sleep: {
       head: [0.35, 0.86, 1.35], look: [0.12, 0.35, 0.3],
@@ -383,7 +393,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
         ...pair((x) => [L([0.5 * x + 0.1, 0.4, 0.75], [0.72 * x + 0.2, 0.2, 1.55], 0.26, 0.19, leg), E([0.74 * x + 0.22, 0.15, 1.78], [0.23, 0.15, 0.3], paw),
           E([0.72 * x - 0.1, 0.48, -0.85], [0.36, 0.44, 0.6], leg), E([0.88 * x - 0.1, 0.16, -0.3], [0.22, 0.15, 0.4], paw)]),
       ],
-      tail: { at: [-0.05, 0.98, -1.62], turn: [-0.5, 0.2, 0.1] }, collar: [[0.24, 0.84, 0.98], 0.5, 0.9],
+      tail: { at: [-0.05, 0.98, -1.62], turn: [-0.5, 0.2, 0.1] }, back: [0, 1.25, 0.1], collar: [[0.24, 0.84, 0.98], 0.5, 0.9],
     },
   };
   const B = BODIES[pose];
@@ -454,12 +464,12 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
 
   head.scale.setScalar(0.88);
   head.position.set(...B.head);
-  head.rotation.set(...B.look);
+  head.rotation.set(...(look ?? B.look));
   group.add(head);
 
+  const ring = new THREE.Group();
   if (collar) {
     const [c, r, tilt] = B.collar;
-    const ring = new THREE.Group();
     ring.position.set(...c); ring.rotation.x = tilt;
     const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.12, r + 0.14, 0.14, 72, 1, true), solid(0xf0609c, 0.6, { side: THREE.DoubleSide, sheen: 0.4, sheenColor: new THREE.Color(0xffc4dc) }));
     ring.add(band);
@@ -483,7 +493,7 @@ export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = tr
   // Alive: breathing, a tail that wags, ears that follow, a tilt of the head
   const rest = head.rotation.clone();
   return {
-    group,
+    group, head, ribbon, ring, eye: EYE, neck: B.collar[1] + 0.14, back: B.back,
     update(t) {
       const calm = asleep ? 0.25 : 1;
       group.scale.set(1 + Math.sin(t * 2) * 0.004, 1 + Math.sin(t * 2) * 0.006, 1 + Math.sin(t * 2) * 0.004);

@@ -142,6 +142,25 @@ function drawBowTie(ctx, x, y, r, color) {
   ctx.restore();
 }
 
+// The wardrobe alone, for a dog that is painted elsewhere (pet-home/rig.js): around the origin, at radius r, where the drawn dog has it.
+export function drawWings(ctx, r, look) {
+  const lw = Math.max(1, r * 0.025);
+  const wings = WINGS[look?.wings] || WINGS.rainbow;
+  for (const side of [-1, 1]) {
+    drawWing(ctx, side * r * 0.22, r * 0.12, r * 0.8, r * 0.34, side, 0.35, lw, wings);
+    drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75, lw, wings);
+  }
+}
+export function drawHeadWear(ctx, r, look) {
+  if (look?.accessory === 'glasses') drawGlasses(ctx, r, Math.max(1, r * 0.025));
+  if (look?.accessory === 'flowerCrown') drawFlowerCrown(ctx, r);
+  if (look?.accessory === 'starClip') drawStarClip(ctx, r);
+}
+export function drawNeckWear(ctx, r, look) {
+  if (look?.collar) drawCollar(ctx, r, look.collar);
+  if (look?.accessory === 'scarf') drawScarf(ctx, r, 0);
+}
+
 // Draws the dog `character` (palette and parts come from its definition) at radius r.
 export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   const c = character.palette;

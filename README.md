@@ -209,6 +209,13 @@ gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearan
 samples collisions at least every `TILE / 2`, and grows the talk and pickup ranges by the extra radius. Color Workshop,
 Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only the visual rule.
 
+### Barbie from her photos
+
+`design/barbie-model/` holds a 3D model of the real Barbie, built in code (`model.js`); open its `index.html` through a local server to turn her
+around. `atlas.html` renders the poses, expressions and bows into one sheet for the games: `window.atlas()` resolves to the picture
+(`src/assets/pets/barbie.webp`) and its numbers (`src/game/pet-home/barbie-art.js`). Paw Home draws her with it (`rig.js`), with the wardrobe
+over her; if the picture does not arrive she keeps the drawn art.
+
 ### Flash games in our own Ruffle
 
 The games listed in `src/catalog/flash.js` run in our copy of [Ruffle](https://ruffle.rs) (`@ruffle-rs/ruffle`, MIT or Apache-2.0)
