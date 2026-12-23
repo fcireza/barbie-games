@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TILE, COLS, ROWS, MAP, CREATURES, ITEMS, START, QUEST_IDS, DOG_RADIUS, TALK_RANGE, PICKUP_RANGE,
+  TILE, COLS, ROWS, MAP, CREATURES, ITEMS, HUD_RIGHT, HUD_BOTTOM, START, QUEST_IDS, DOG_RADIUS, TALK_RANGE, PICKUP_RANGE,
   isWalkable, tileAt, blockedAt, moveDog, findPath, areaAt, createGame, update, talk,
   nearbyCreature, visibleItems, questsDone, coloredAreas, canPause,
   newlyDone, helpHop, HELP_HOP_TIME, burstPoint, stepInteractBuffer, INTERACT_BUFFER, tapRadius,
@@ -728,4 +728,9 @@ test('the dialogue hint stays inside its card', () => {
     const line = calls.filter((c) => c.y > 400 && c.text !== game.next);
     for (const c of line) assert.ok(Math.abs(c.y - hint.y) >= 14 || c.right < hint.left, `${lang} "${c.text}" does not touch the hint`);
   }
+});
+
+test('the errand bar never covers something to find or somebody to talk to', () => {
+  const things = [...Object.values(CREATURES), ITEMS.spoon, ITEMS.book, ...ITEMS.lanterns, ...ITEMS.seeds];
+  for (const t of things) assert.ok(t.x - 18 > HUD_RIGHT || t.y - 18 > HUD_BOTTOM, `(${t.x}, ${t.y}) is under the bar`);
 });

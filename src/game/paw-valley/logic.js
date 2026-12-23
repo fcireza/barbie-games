@@ -43,7 +43,7 @@ export const CREATURES = {
 
 export const ITEMS = {
   spoon: at(12, 16),
-  book: at(13, 2),
+  book: at(13, 5),
   lanterns: [at(4, 15), at(9, 12), at(10, 16)],
   seeds: [at(20, 13), at(28, 16), at(19, 2)],
 };
@@ -331,7 +331,8 @@ export function tapRadius(clientW) {
 
 // The "talk" pill above a creature (canvas units, top-left corner): centered on it, kept inside the canvas.
 const PILL = { w: 200, h: 34 };
-const HUD_BOTTOM = 124; // the errand bar ends here (main.js): a pill never sits under it
+export const HUD_RIGHT = 486; // the errand bar (main.js) covers the map from the top-left corner to here at most:
+export const HUD_BOTTOM = 124; // nothing to find, no creature and no pill sits under it
 export function promptPill(id) {
   const c = CREATURES[id];
   const cx = Math.min(COLS * TILE - PILL.w / 2 - 8, Math.max(PILL.w / 2 + 8, c.x));

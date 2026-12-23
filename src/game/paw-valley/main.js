@@ -138,7 +138,7 @@ function drawItems(ctx, gs, time) {
 // ---- HUD and panels ----
 function hud(ctx, gs, strings) {
   const w = Math.min(480, Math.round(W - reserve) - 12); // the bar stops left of the page buttons and clear of the creatures' prompts
-  parchment(ctx, 6, 3, w, 116, { r: 16, rim: 5 });
+  parchment(ctx, 6, 3, w, 120, { r: 16, rim: 5 });
   text(ctx, `${strings.hudQuests} ${questsDone(gs)}/5`, 22, 25, 20, 'left', PINK, 128);
   const carried = gs.carrying ? strings.items[gs.carrying] : strings.nothing;
   text(ctx, `${strings.hudCarrying}: ${carried}`, 156, 25, 18, 'left', INK, w - 156 - 16);
@@ -147,10 +147,10 @@ function hud(ctx, gs, strings) {
   const col = (w - 24) / 2;
   QUEST_IDS.forEach((id, i) => {
     const x = 18 + Math.floor(i / 3) * col;
-    const y = 58 + (i % 3) * 25;
+    const y = 55 + (i % 3) * 23; // the last row stays clear of the rim
     const done = gs.quests[id] === 'done';
     const active = gs.quests[id] === 'active';
-    if (active) panel(ctx, x - 3, y - 11, col - 6, 23, 11, 'rgba(255,196,70,0.4)', 'rgba(150,95,10,0.6)', 1.2);
+    if (active) panel(ctx, x - 3, y - 11, col - 6, 22, 11, 'rgba(255,196,70,0.4)', 'rgba(150,95,10,0.6)', 1.2);
     circle(ctx, x + 8, y, 7.5, done ? DONE : active ? '#a86400' : '#fffdf4');
     ctx.strokeStyle = done ? DONE : active ? '#a86400' : '#8a6a44';
     ctx.lineWidth = 1.5;
