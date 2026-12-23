@@ -31,6 +31,16 @@ const CHANCE_H = 22; // the 'New piece: 62%' line under the plate
 const CHEST_FOOT = 16 + PLATE_H + 2 + CHANCE_H + 4; // from the sprite's bottom to the end of the column
 const BOTTOM = H - 10; // minus `bottom` (the page controls strip over the canvas, see safe-area.js reservedBottom)
 
+export const RUNWAY_CARD_H = 132; // a slot card with its name, the piece and two lines of what the theme likes, all at 18 units or more
+
+// A name as one line when it fits `width`, else two lines split at the space nearest the middle. `measure` gives a string's width.
+export function nameLines(name, width, measure) {
+  if (measure(name) <= width || !name.includes(' ')) return [name];
+  const spaces = [...name].flatMap((c, i) => (c === ' ' ? [i] : []));
+  const at = spaces.reduce((best, i) => (Math.abs(i - name.length / 2) < Math.abs(best - name.length / 2) ? i : best));
+  return [name.slice(0, at), name.slice(at + 1)];
+}
+
 export const controlUnits = (clientWidth, cssPx = 44) => (clientWidth > 0 ? Math.max(cssPx, (cssPx * W) / clientWidth) : cssPx);
 
 // ms -> 'm:ss', rounded up so the line never says 0:00 before the ticket arrives.
@@ -137,7 +147,7 @@ export function collectionLayout({ ts, right, bottom = 0 }) {
   const f = frame({ ts, right });
   const changeDog = { id: 'changeDog', x: PAD, y: BOT - ts, w: 270, h: ts };
   const reset = { id: 'reset', x: PAD + 282, y: BOT - ts, w: 270, h: ts };
-  const odds = { x: PAD, y: changeDog.y - 44, w: W - 2 * PAD, h: 38 };
+  const odds = { x: PAD, y: changeDog.y - 52, w: W - 2 * PAD, h: 46 };
   // The header ('Prendas 6/15 · Escenarios 2/6') and, to its right, the 'cannot save' note.
   const progressW = Math.max(200, Math.min(440, (right - PAD) * 0.62));
   const progress = { x: PAD, y: f.top, w: progressW, h: 22 };
@@ -157,7 +167,7 @@ export function collectionLayout({ ts, right, bottom = 0 }) {
         const cell = { id: p.id, piece: p, x: 170 + i * (cellW + gap), y: gridTop + r * rowH + 3, w: cellW, h: rowH - 6 };
         if (!scene) return cell;
         // a scene cell: the baked picture fills it, the name sits on a strip along the bottom
-        const stripH = Math.max(12, Math.min(20, cell.h * 0.4));
+        const stripH = Math.max(12, Math.min(22, cell.h * 0.46));
         return { ...cell, thumb: { x: cell.x + 3, y: cell.y + 3, w: cell.w - 6, h: cell.h - 6 }, strip: { x: cell.x + 3, y: cell.y + cell.h - 3 - stripH, w: cell.w - 6, h: stripH } };
       }),
     };
@@ -165,7 +175,7 @@ export function collectionLayout({ ts, right, bottom = 0 }) {
   return { frame: f, rows, odds, progress, storage, changeDog, reset };
 }
 
-export const SCENE_TAG_W = 260; // the full pill: 'Escenario de la nieve: +3' at 13px plus its icon
+export const SCENE_TAG_W = 290; // the full pill: 'Escenario de la nieve: +3' at 18px plus its icon
 export const SCENE_CHIP_W = 36; // the compact chip (padlock or '+3') when the centre column is too narrow: it sits right of the stars
 const STARS_HALF = 42; // the three theme stars span about 84 units
 export const SCENE_TAG_H = 24;
@@ -175,7 +185,7 @@ export function runwayLayout({ ts, right, bottom = 0, lines, chars }) {
   const f = frame({ ts, right });
   const show = { id: 'show', x: W / 2 - 150, y: BOT - ts, w: 300, h: ts };
   const colW = Math.max(250, 2 * ts + 130);
-  const rowH = Math.max(ts, Math.min(96, (show.y - 8 - f.top - 8) / 2));
+  const rowH = Math.max(ts, Math.min(RUNWAY_CARD_H, (show.y - 8 - f.top - 8) / 2));
   const slots = SLOTS.map((slot, i) => {
     const x = i < 2 ? PAD : W - PAD - colW;
     const y = f.top + (i % 2) * (rowH + 8);
@@ -185,10 +195,11 @@ export function runwayLayout({ ts, right, bottom = 0, lines, chars }) {
   // The jury meter sits right above Desfilar, in the middle column. `lines` (1 or 2) is how many text lines it draws;
   // when omitted it follows from `chars` (the longest jury text, see meterLineCount), else 1.
   const meterW = Math.max(150, Math.min(380, centerW));
+  const lineH = ts > 100 ? METER_LINE_SMALL : METER_LINE_H; // an upright phone has no height to spare: the pup keeps it
   const rows = lines ?? (chars ? meterLineCount(chars, meterW) : 1);
-  const meterH = meterHeight(rows);
+  const meterH = meterHeight(rows, lineH);
   const meterY = show.y - 6 - meterH;
-  const meter = { x: W / 2 - meterW / 2, y: meterY, w: meterW, h: meterH, lines: rows };
+  const meter = { x: W / 2 - meterW / 2, y: meterY, w: meterW, h: meterH, lines: rows, lineH };
   Object.assign(meter, meterGeometry({ meter, lines: rows }));
   // The scene tag under the theme stars: a full pill while the centre column holds it, else a chip (padlock or '+3').
   const tagFull = centerW >= SCENE_TAG_W;
@@ -211,23 +222,25 @@ export function runwayLayout({ ts, right, bottom = 0, lines, chars }) {
 // Inner geometry of the meter (pure). From the top: a 1-unit pad, `lines` text lines of METER_LINE_H, a gap, then the bar with
 // a star tick at each threshold. A tick's star (22 units) pokes 4 above and below the 14-unit bar, so its label box
 // (star + digit) is `box`; the bar zone starts 4 units under the text. Everything stays inside the meter rect.
-export const METER_LINE_H = 18;
+export const METER_LINE_H = 22;
+export const METER_LINE_SMALL = 18;
 const METER_BAR_H = 14;
 const METER_PAD = 1;
 const TICK_POKE = 4;
-export const meterHeight = (lines) => METER_PAD + lines * METER_LINE_H + 4 + TICK_POKE + METER_BAR_H + TICK_POKE + METER_PAD;
+export const meterHeight = (lines, lineH = METER_LINE_H) => METER_PAD + lines * lineH + 4 + TICK_POKE + METER_BAR_H + TICK_POKE + METER_PAD;
 
-// Text lines needed for a jury text of `chars` characters in a meter of `width` units (bold 14px is about 7.6 units a char).
-export const meterLineCount = (chars, width) => (chars * 7.6 <= width - 16 ? 1 : 2);
+// Text lines needed for a jury text of `chars` characters in a meter of `width` units (bold 18px is about 9.6 units a char).
+export const meterLineCount = (chars, width) => (chars * 9.6 <= width - 16 ? 1 : 2);
 
 export function meterGeometry({ meter, lines }) {
-  const textLines = Array.from({ length: lines }, (_, i) => ({ y: meter.y + METER_PAD + i * METER_LINE_H, h: METER_LINE_H }));
-  const barY = meter.y + METER_PAD + lines * METER_LINE_H + 4 + TICK_POKE;
+  const lineH = meter.lineH ?? METER_LINE_H;
+  const textLines = Array.from({ length: lines }, (_, i) => ({ y: meter.y + METER_PAD + i * lineH, h: lineH }));
+  const barY = meter.y + METER_PAD + lines * lineH + 4 + TICK_POKE;
   const bar = { x: meter.x + 12, y: barY, w: meter.w - 24, h: METER_BAR_H };
   const ticks = [[2, STAR_THRESHOLDS.two], [3, STAR_THRESHOLDS.three]].map(([stars, points]) => {
     const x = bar.x + bar.w * meterFill(points);
     const y = bar.y + bar.h / 2;
-    return { stars, points, x, y, lineY: bar.y - 3, lineH: bar.h + 6, labelX: x + 15, box: { x: x - 11, y: y - 11, w: 34, h: 22 } };
+    return { stars, points, x, y, lineY: bar.y - 3, lineH: bar.h + 6, labelX: x + 15, box: { x: x - 11, y: y - 11, w: 36, h: 22 } };
   });
   return { textLines, bar, ticks };
 }

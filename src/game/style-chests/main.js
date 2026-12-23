@@ -21,7 +21,7 @@ import { voicesFor, busOf, masterGain, dbToGain, canStartVoice, activeAt, result
 import {
   W, H, VIEWS, controlUnits, fill, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach, pityLeft, tapReset,
   floatAt, countersGeometry, REVEAL, revealAt, revealReady, formatClock, chestsLayout, collectionLayout, runwayLayout, meterFill, slotBadge, juryText, juryLines, revealLayout, resultLayout, selectLayout, frame, oddsLine,
-  revealKind, themeForScene, sceneTag, progressLine, sceneFade, juryLook, ticketsTone, resultLines,
+  revealKind, themeForScene, sceneTag, progressLine, sceneFade, juryLook, ticketsTone, resultLines, RUNWAY_CARD_H, nameLines,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -809,7 +809,7 @@ function start() {
       ctx.fillStyle = pl.next ? '#b97800' : '#8a45c8';
       ctx.fill();
     }
-    fitLabel(ctx, pl.next ? strings.pityNext : fill(strings.pityLabel, { n: pl.left }), pity.x + pity.w / 2, pity.y + pity.h / 2 + 1, 15, '#ffffff', { maxWidth: pity.w - 16, outline: '#22063c', outlineWidth: 4 });
+    fitLabel(ctx, pl.next ? strings.pityNext : fill(strings.pityLabel, { n: pl.left }), pity.x + pity.w / 2, pity.y + pity.h / 2 + 1, 18, '#ffffff', { maxWidth: pity.w - 16, outline: '#22063c', outlineWidth: 4 });
     l.chests.forEach((c, i) => {
       const scale = Math.min(c.w / 220, (c.sprite.h - 20) / 170) * 0.93;
       const affordable = canOpen(state, c.tier);
@@ -838,11 +838,11 @@ function start() {
       }
       drawPlaque(ctx, c.tier, c.plate);
       const midY = c.plate.y + c.plate.h / 2 + 1;
-      text(ctx, strings.tiers[c.tier], c.plate.x + 16, midY, 16, '#ffffff', 'left', c.plate.w * 0.45);
+      text(ctx, strings.tiers[c.tier], c.plate.x + 16, midY, 18, '#ffffff', 'left', c.plate.w * 0.45);
       const cost = TIERS[c.tier].cost;
-      text(ctx, cost === 1 ? strings.costOne : fill(strings.costMany, { n: cost }), c.plate.x + c.plate.w - 16, midY, 16, TIER_ACCENT[c.tier], 'right', c.plate.w * 0.45);
+      text(ctx, cost === 1 ? strings.costOne : fill(strings.costMany, { n: cost }), c.plate.x + c.plate.w - 16, midY, 18, TIER_ACCENT[c.tier], 'right', c.plate.w * 0.45);
       const pct = Math.round(tierValueHint(state, c.tier).chanceNew * 100);
-      fitLabel(ctx, fill(strings.newChance, { pct }), c.chance.x + c.chance.w / 2, c.chance.y + c.chance.h / 2, 15, CREAM, { maxWidth: c.chance.w, outline: '#22063c', outlineWidth: 4 });
+      fitLabel(ctx, fill(strings.newChance, { pct }), c.chance.x + c.chance.w / 2, c.chance.y + c.chance.h / 2, 18, CREAM, { maxWidth: c.chance.w, outline: '#22063c', outlineWidth: 4 });
       if (!rv && affordable) {
         const twinkle = reduced ? 1 : 0.55 + 0.45 * Math.sin(ui.clock * 3 + i * 2.3);
         sparkle(ctx, c.x + c.w / 2 + 58 * scale, floor - 160 * scale, 9 * twinkle + 2, '#ffffff');
@@ -860,10 +860,10 @@ function start() {
     if (wait !== null) {
       const line = fill(strings.freeIn, { time: formatClock(wait) });
       velvet(ctx, l.free.x, l.free.y, l.free.w + 6, l.free.h);
-      text(ctx, line, l.free.x + l.free.w - 4, l.free.y + l.free.h / 2 + 1, 15, CREAM, 'right', l.free.w - 8);
+      text(ctx, line, l.free.x + l.free.w - 4, l.free.y + l.free.h / 2 + 1, 18, CREAM, 'right', l.free.w - 8);
     }
     const hint = isComplete(state) ? strings.complete : needGo ? fill(strings.noTickets, { time: formatClock(wait ?? 0) }) : inputMode.hint(strings, 'openHint');
-    drawHint(ctx, hint, l.hint.x, l.hint.y, { size: 16, maxWidth: W - 200, ink: isComplete(state) ? GOLD : '#ffffff' });
+    drawHint(ctx, hint, l.hint.x, l.hint.y, { size: 18, maxWidth: W - 200, ink: isComplete(state) ? GOLD : '#ffffff' });
   };
 
   // A scene cell of the Collection (not a control): the baked picture scaled down with its name, or a locked silhouette with '?' and the rarity.
@@ -881,7 +881,7 @@ function start() {
     ctx.fillStyle = owned ? 'rgba(255,248,238,0.95)' : 'rgba(30,8,52,0.95)';
     ctx.fill();
     const label = owned ? strings.scenes[piece.option] : strings.rarity[piece.rarity];
-    text(ctx, label, strip.x + strip.w / 2 + 5, strip.y + strip.h / 2 + 1, Math.min(13, strip.h - 3), owned ? INK : RARITY_LIGHT[piece.rarity], 'center', strip.w - 18);
+    text(ctx, label, strip.x + strip.w / 2 + 5, strip.y + strip.h / 2 + 1, Math.min(18, strip.h - 2), owned ? INK : RARITY_LIGHT[piece.rarity], 'center', strip.w - 18);
     rarityEmblem(ctx, piece.rarity, strip.x + 8, strip.y + strip.h / 2, Math.min(6, strip.h * 0.34));
   };
 
@@ -889,7 +889,7 @@ function start() {
     const l = collectionLayout({ ts: ui.ts, right, bottom: ui.reserveBottom });
     velvet(ctx, l.progress.x, l.progress.y - 1, Math.min(360, l.progress.w), l.progress.h + 2, 'rgba(24,6,44,0.95)');
     fitLabel(ctx, progressLine(strings, collectionByKind(state)), l.progress.x + 12, l.progress.y + 12, 19, GOLD, { align: 'left', maxWidth: l.progress.w - 8, outline: '#22063c', outlineWidth: 5, weight: 800, font: DISPLAY_FONT });
-    if (!save.persistent) fitLabel(ctx, strings.storageOff, right, l.progress.y + 11, 13, '#ffc2bb', { align: 'right', maxWidth: l.storage.w, outline: '#22063c' });
+    if (!save.persistent) fitLabel(ctx, strings.storageOff, right, l.progress.y + 11, 18, '#ffc2bb', { align: 'right', maxWidth: l.storage.w, outline: '#22063c' });
     for (const row of l.rows) {
       baker.draw(ctx, 'shelfboard', 20, row.y + row.h - 5, W - 40, 12, (g) => paintShelfBoard(g, W - 40));
       fitLabel(ctx, strings.slots[row.slot], 30, row.y + row.h / 2, Math.min(19, Math.max(13, row.h * 0.4)), CREAM, { align: 'left', maxWidth: 134, weight: 800, font: DISPLAY_FONT });
@@ -911,15 +911,19 @@ function start() {
           text(ctx, '?', px, py + 1, Math.max(16, r * 0.9), '#ffffff', 'center');
         }
         const tx = cell.x + r * 2.5 + 4;
-        const tw = cell.x + cell.w - tx - 6;
-        text(ctx, owned ? pieceName(piece.id) : '???', tx, py - (cell.h > 56 ? 9 : 0), 14, owned ? INK : CREAM, 'left', tw);
-        if (cell.h > 56) text(ctx, strings.rarity[piece.rarity], tx, py + 11, 13, owned ? RARITY_INK[piece.rarity] : RARITY_LIGHT[piece.rarity], 'left', tw);
+        const tw = cell.x + cell.w - tx - 20; // clear of the rarity emblem in the corner
+        ctx.font = `bold 18px ${FONT}`; // the size text() draws the name with
+        const lines = owned ? nameLines(pieceName(piece.id), tw, (str) => ctx.measureText(str).width) : ['???'];
+        const withRarity = cell.h > 24 + lines.length * 20; // the rarity has its emblem in the corner: its word needs a free line
+        const first = py - ((lines.length + (withRarity ? 1 : 0) - 1) * 20) / 2;
+        lines.forEach((line, i) => text(ctx, line, tx, first + i * 20, 18, owned ? INK : CREAM, 'left', tw));
+        if (withRarity) text(ctx, strings.rarity[piece.rarity], tx, first + lines.length * 20, 18, owned ? RARITY_INK[piece.rarity] : RARITY_LIGHT[piece.rarity], 'left', tw);
         rarityEmblem(ctx, piece.rarity, cell.x + cell.w - 10, cell.y + 10, 6);
       }
     }
     velvet(ctx, l.odds.x, l.odds.y - 1, l.odds.w, l.odds.h + 1);
-    text(ctx, oddsLine(strings), l.odds.x + 12, l.odds.y + 10, 14, CREAM, 'left', l.odds.w - 24);
-    text(ctx, fill(strings.oddsGuarantee, PITY), l.odds.x + 12, l.odds.y + 28, 13, CREAM, 'left', l.odds.w - 24);
+    text(ctx, oddsLine(strings), l.odds.x + 12, l.odds.y + 12, 18, CREAM, 'left', l.odds.w - 24);
+    text(ctx, fill(strings.oddsGuarantee, PITY), l.odds.x + 12, l.odds.y + 34, 18, CREAM, 'left', l.odds.w - 24);
     button(ctx, l.changeDog, strings.changeDog, ui, { size: 18 });
     button(ctx, l.reset, ui.armedUntil ? inputMode.hint(strings, 'resetConfirm') : strings.reset, ui, { size: 18, warn: true });
   };
@@ -928,7 +932,7 @@ function start() {
   const drawMeter = (m, live) => {
     juryLines(strings, live, m.lines).forEach((line, i) => {
       const box = m.textLines[i];
-      text(ctx, line, m.x + m.w / 2, box.y + box.h / 2, 14, INK, 'center', m.w);
+      text(ctx, line, m.x + m.w / 2, box.y + box.h / 2, box.h - 4, INK, 'center', m.w);
     });
     const { bar } = m;
     meterTrack(ctx, bar.x, bar.y, bar.w, bar.h);
@@ -943,7 +947,7 @@ function start() {
       ctx.fillStyle = 'rgba(90,42,106,0.7)';
       ctx.fillRect(t.x - 1, t.lineY, 2, t.lineH);
       star(ctx, t.x, t.y, 22, lit);
-      text(ctx, String(t.stars), t.labelX, t.y + 1, 12, lit ? '#8a5d00' : INK, 'left');
+      text(ctx, String(t.stars), t.labelX, t.y + 1, 18, lit ? '#8a5d00' : INK, 'left');
     }
   };
 
@@ -962,13 +966,13 @@ function start() {
     ctx.stroke();
     const color = tag.lit ? INK : 'rgba(90,42,106,0.92)';
     if (t.compact) {
-      if (tag.lit) text(ctx, tag.text, t.x + t.w / 2, midY + 1, 13, INK, 'center', t.w - 4);
+      if (tag.lit) text(ctx, tag.text, t.x + t.w / 2, midY + 1, 18, INK, 'center', t.w - 4);
       else padlock(ctx, t.x + t.w / 2, midY, 1, '#7a5a96');
       return;
     }
     if (tag.lit) sparkle(ctx, t.x + 15, midY, 8, '#ffb300');
     else padlock(ctx, t.x + 15, midY, 0.9, '#7a5a96');
-    text(ctx, tag.text, t.x + 30, midY + 1, 13, color, 'left', t.w - 36);
+    text(ctx, tag.text, t.x + 30, midY + 1, 18, color, 'left', t.w - 36);
   };
 
   const drawRunway = (right) => {
@@ -1003,17 +1007,22 @@ function start() {
       ctx.scale(sc, sc);
       ctx.translate(-cx, -cy);
       slotFrame(ctx, s.x, s.y, s.w, s.h, color, true);
+      const roomy = s.h >= RUNWAY_CARD_H; // else (a very wide control size) one small line of hints, as there is no height for more
       const tight = s.h < 70;
-      text(ctx, strings.slots[s.slot], s.x + s.w / 2, s.y + (tight ? 11 : 16), tight ? 11 : 13, 'rgba(90,42,106,0.75)', 'center', s.w - 2 * ui.ts);
-      text(ctx, pieceName(id), s.x + s.w / 2, s.y + s.h / 2 + (tight ? 2 : 0), tight ? 16 : 19, INK, 'center', s.w - 2 * ui.ts - 10);
-      const likes = theme.likes[s.slot].map((o) => strings.pieces[`${s.slot}:${o}`]).join(', ');
-      text(ctx, `${strings.likes}: ${likes}`, s.x + s.w / 2, s.y + s.h - (tight ? 9 : 14), tight ? 10 : 12, 'rgba(90,42,106,0.8)', 'center', s.w - 2 * ui.ts + 20);
+      const nameY = roomy ? s.y + 46 : s.y + s.h / 2 + (tight ? 2 : 0);
+      text(ctx, strings.slots[s.slot], s.x + s.w / 2, s.y + (roomy ? 18 : tight ? 11 : 16), roomy ? 18 : tight ? 11 : 13, 'rgba(90,42,106,0.75)', 'center', s.w - 2 * ui.ts);
+      text(ctx, pieceName(id), s.x + s.w / 2, nameY, tight ? 16 : 20, INK, 'center', s.w - 2 * ui.ts - 10);
+      const names = theme.likes[s.slot].map((o) => strings.pieces[`${s.slot}:${o}`]);
+      if (roomy) {
+        const lines = [`${strings.likes}:`, names[0], names.slice(1).join(', ')].filter(Boolean); // a name is never split
+        lines.forEach((line, i) => text(ctx, line, s.x + s.w / 2, s.y + 75 + i * 22, 18, 'rgba(90,42,106,0.95)', 'center', s.w - 16));
+      } else text(ctx, `${strings.likes}: ${names.join(', ')}`, s.x + s.w / 2, s.y + s.h - (tight ? 9 : 14), tight ? 10 : 12, 'rgba(90,42,106,0.8)', 'center', s.w - 2 * ui.ts + 20);
       const badge = slotBadge(live.slots[s.slot]);
       if (badge) {
-        const bw = badge.check ? 48 : 30;
+        const bw = badge.check ? 56 : 36;
         const bx = s.x + s.w - 8 - bw;
         const by = s.y + 5;
-        roundRect(ctx, bx, by, bw, 18, 9);
+        roundRect(ctx, bx, by, bw, 24, 12);
         ctx.fillStyle = 'rgba(255,255,255,0.95)';
         ctx.fill();
         ctx.lineWidth = 1.5;
@@ -1021,21 +1030,21 @@ function start() {
         ctx.stroke();
         if (badge.check) {
           ctx.beginPath();
-          ctx.moveTo(bx + 7, by + 9.5);
-          ctx.lineTo(bx + 11, by + 13.5);
-          ctx.lineTo(bx + 18, by + 5.5);
+          ctx.moveTo(bx + 8, by + 12.5);
+          ctx.lineTo(bx + 12, by + 16.5);
+          ctx.lineTo(bx + 19, by + 8.5);
           ctx.lineWidth = 3;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           ctx.strokeStyle = '#2e8b3d';
           ctx.stroke();
         }
-        text(ctx, badge.label, bx + (badge.check ? 33 : 15), by + 9.5, 12, badge.check ? '#2e8b3d' : INK, 'center');
+        text(ctx, badge.label, bx + (badge.check ? 37 : 18), by + 12.5, 18, badge.check ? '#2e8b3d' : INK, 'center');
       }
       for (const c of [s.prev, s.next]) {
         const isPrev = c === s.prev;
         const ax = isPrev ? c.x + c.w / 2 : c.x + c.w - 16;
-        const ay = c.y + c.h / 2;
+        const ay = nameY; // the arrows flank the piece they change
         ctx.beginPath();
         ctx.moveTo(ax + (isPrev ? 7 : -7), ay - 11);
         ctx.lineTo(ax + (isPrev ? -7 : 7), ay);
@@ -1150,7 +1159,7 @@ function start() {
     for (const side of [-1, 1]) rarityEmblem(ctx, rarity, tx + side * (rarityW / 2 + 28), l.text.top + 24, 13);
     text(ctx, scene ? fill(strings.sceneTitle, { name: strings.scenes[piece.option] }) : pieceName(piece.id), tx, l.text.top + 62, 22, '#ffffff', 'center', 340);
     text(ctx, rv.roll.duplicate ? strings.duplicate : strings.isNew, tx, l.text.top + 90, 18, rv.roll.duplicate ? '#d8c4ee' : '#9dffb4', 'center', 340);
-    if (rv.roll.ticketsFromBrillos > 0) text(ctx, fill(strings.converted, { n: rv.roll.ticketsFromBrillos }), tx, l.text.top + 140, 16, '#9dffb4', 'center', 340);
+    if (rv.roll.ticketsFromBrillos > 0) text(ctx, fill(strings.converted, { n: rv.roll.ticketsFromBrillos }), tx, l.text.top + 140, 18, '#9dffb4', 'center', 340);
     const ready = revealReady(rarity, rv.t, reduced);
     ctx.globalAlpha = ready ? 1 : 0.4;
     button(ctx, l.equip, scene ? strings.seeOnRunway : strings.equip, ui, { primary: true });
@@ -1184,18 +1193,18 @@ function start() {
       star(ctx, x + (i - 1) * 66, l.text.y + 66, s, i < rs.stars, true);
     }
     const rows = resultLines(rs.sceneBonus > 0);
-    text(ctx, fill(strings.resultScore, { score: rs.score }), x, l.text.y + rows.score, 16, '#ffffff', 'center', 380);
-    if (rows.scene !== null) text(ctx, fill(strings.sceneBonusLine, { n: rs.sceneBonus }), x, l.text.y + rows.scene, 16, '#d9b8ff', 'center', 380);
+    text(ctx, fill(strings.resultScore, { score: rs.score }), x, l.text.y + rows.score, 18, '#ffffff', 'center', 380);
+    if (rows.scene !== null) text(ctx, fill(strings.sceneBonusLine, { n: rs.sceneBonus }), x, l.text.y + rows.scene, 18, '#d9b8ff', 'center', 380);
     const count = Math.round(rs.counted);
     text(ctx, fill(strings.ticketsEarned, { n: count }), x, l.text.y + rows.tickets, 30, ticketsTone(rs.ticketsEarned) === 'gain' ? '#9dffb4' : CREAM, 'center', 380);
     let tipEnd = l.text.y + rows.tickets + 22;
     if (rs.ticketsEarned === 0) {
       const words = strings.noMilestone.split(' ');
       const mid = Math.ceil(words.length / 2); // two short lines instead of one squeezed one
-      [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].forEach((line, i) => text(ctx, line, x, l.text.y + rows.tip + i * 18, 15, CREAM, 'center', 380));
+      [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].forEach((line, i) => text(ctx, line, x, l.text.y + rows.tip + i * 20, 18, CREAM, 'center', 380));
       tipEnd = l.text.y + rows.tip + 36;
     }
-    if (isComplete(state)) text(ctx, strings.complete, x, tipEnd + 18, 15, GOLD, 'center', 380);
+    if (isComplete(state)) text(ctx, strings.complete, x, tipEnd + 20, 18, GOLD, 'center', 380);
     button(ctx, l.useLook, rs.saved ? strings.lookSaved : strings.useLook, ui, { size: 17, active: rs.saved });
     button(ctx, l.next, strings.nextTheme, ui, { primary: true });
   };
@@ -1211,7 +1220,7 @@ function start() {
       drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: ui.chosen === i, time: ui.clock, look: looks[c.id], reduced });
       if (ui.showFocus && ui.focus === `dog:${c.id}`) drawFocus(ctx, c, ui.clock);
     });
-    drawHint(ctx, inputMode.hint(strings, 'pickHint'), W / 2, 484, { size: 16 });
+    drawHint(ctx, inputMode.hint(strings, 'pickHint'), W / 2, 484, { size: 18 });
   };
 
   const render = () => {

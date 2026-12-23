@@ -516,6 +516,7 @@ test('save: throwing or null storage falls back to memory and never throws', () 
 import {
   W, H, VIEWS, controlUnits, frame, buildControls, hitControl, moveFocus, cycleOption, stepCounter, approach,
   revealAt, revealReady, REVEAL, pityLeft, tapReset, floatAt, fill, formatClock, collectionLayout, runwayLayout, chestsLayout,
+  RUNWAY_CARD_H, nameLines,
 } from '../src/game/style-chests/view.js';
 
 test('view: control units are 44 CSS px at the current scale, never below 44 units', () => {
@@ -919,7 +920,7 @@ test('strings: the jury texts exist in es and en and name no keys', () => {
 });
 
 // ---- pass 2 fix: the meter's inner geometry (text above the bar, tick labels clear of both) ----
-import { meterGeometry, meterLineCount, juryLines, METER_LINE_H } from '../src/game/style-chests/view.js';
+import { meterGeometry, meterLineCount, juryLines, METER_LINE_H, METER_LINE_SMALL } from '../src/game/style-chests/view.js';
 
 const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const within = (a, o) => a.x >= o.x - 1e-9 && a.y >= o.y - 1e-9 && a.x + a.w <= o.x + o.w + 1e-9 && a.y + a.h <= o.y + o.h + 1e-9;
@@ -933,14 +934,15 @@ test('meter geometry: text lines sit above the bar, tick labels clear of the tex
     const tag = `lines ${lines} ts ${ts} reserve ${reserve} bottom ${bottom}`;
     assert.equal(m.lines, lines, tag);
     assert.equal(m.textLines.length, lines, tag);
-    assert.equal(METER_LINE_H, 18);
+    assert.equal(METER_LINE_H, 22);
+    const lineH = ts > 100 ? METER_LINE_SMALL : METER_LINE_H;
     const g = meterGeometry({ meter: m, lines });
     assert.deepEqual(g.textLines, m.textLines);
     const canvas = { x: 0, y: 0, w: W, h: H - bottom };
     const boxes = [...g.textLines.map((t) => ({ x: m.x, w: m.w, y: t.y, h: t.h })), g.bar, ...g.ticks.map((t) => t.box)];
     for (const b of boxes) assert.ok(within(b, m) && within(b, canvas), `inside meter and canvas, ${tag}`);
     g.textLines.forEach((t, i) => {
-      assert.equal(t.h, METER_LINE_H);
+      assert.equal(t.h, lineH);
       if (i > 0) assert.ok(t.y >= g.textLines[i - 1].y + g.textLines[i - 1].h - 1e-9, `lines stack, ${tag}`);
     });
     const textEnd = Math.max(...g.textLines.map((t) => t.y + t.h));
@@ -957,15 +959,15 @@ test('meter geometry: text lines sit above the bar, tick labels clear of the tex
     for (const c of controls) assert.ok(!hit(m, c), `meter overlaps ${c.id}, ${tag}`);
     for (const s of l.slots) assert.ok(!hit(m, s), `meter overlaps ${s.slot} card, ${tag}`);
     assert.ok(l.dog.cy + l.dog.r * 1.1 <= m.y + 1 && l.dog.r > 30, `dog above the meter, ${tag}`);
-    assert.ok(m.h >= lines * METER_LINE_H + 14 + 8, `meter height follows the line count, ${tag}`);
+    assert.ok(m.h >= lines * lineH + 14 + 8, `meter height follows the line count, ${tag}`);
   }
   assert.ok(runwayLayout({ ts: 44, right: 940, lines: 2 }).meter.h > runwayLayout({ ts: 44, right: 940, lines: 1 }).meter.h);
 });
 
 test('meter lines: decided from the worst-case text width and the meter width; drawn lines match the layout', () => {
-  for (const lang of [strings.es.game, strings.en.game]) {
+  for (const [lang, wide] of [[strings.es.game, 2], [strings.en.game, 1]]) {
     const chars = worstChars(lang);
-    for (const [ts, expected] of [[44, 1], [60, 1], [118, 2]]) {
+    for (const [ts, expected] of [[44, wide], [60, wide], [118, 2]]) {
       const l = runwayLayout({ ts, right: 940, bottom: 0, lines: meterLineCount(chars, runwayLayout({ ts, right: 940 }).meter.w) });
       assert.equal(l.meter.lines, expected, `ts ${ts} chars ${chars}`);
       for (const b of [{ score: 0, nextStars: 2, pointsToNext: 5, stars: 1 }, { score: 16, nextStars: null, pointsToNext: null, stars: 3 }, { score: 88, nextStars: 3, pointsToNext: 88, stars: 2 }]) {
@@ -1945,7 +1947,7 @@ test('runway layout: the previous geometry still holds (cards, meter above Desfi
     assert.ok(l.meter.y + l.meter.h <= l.show.y, tag);
     assert.ok(l.dog.cy + l.dog.r * 1.1 <= l.meter.y + 1, tag);
     assert.equal(l.slots.length, 4);
-    assert.equal(l.meter.h, meterHeight(l.meter.lines));
+    assert.equal(l.meter.h, meterHeight(l.meter.lines, l.meter.lineH));
   }
 });
 
@@ -1961,7 +1963,7 @@ test('sceneTag: owned is a lit pill with the bonus, unowned a dim pill naming wh
     const tag = t(lang, theme.id, owned);
     assert.doesNotMatch(tag.text, /\{|undefined/, tag.text);
     assert.ok(tag.text.includes('+3'));
-    assert.ok(estimateTextWidth(tag.text, 13) + 34 <= SCENE_TAG_W, `${tag.text} fits the tag`);
+    assert.ok(tag.text.length * 9.6 + 36 <= SCENE_TAG_W, `${tag.text} fits the tag`);
   }
   assert.equal(t(strings.es.game, 'nope', false).text.includes('undefined'), false);
 });
@@ -2096,4 +2098,20 @@ test('strings pass 5b: names of the six scenes, the tag, the header, the reveal 
   assert.match(strings.en.howTo, /scene/i);
   for (const lang of [es, en]) for (const k of ['sceneBonusLine', 'sceneOwned', 'sceneLocked', 'sceneTitle', 'kindProgress']) assert.doesNotMatch(fill(lang[k], { n: 3, name: 'x', of: 'y', clothes: 'a', scenes: 'b' }), /\{/, k);
   assert.equal(es.progress, undefined, 'the old single-number header is gone');
+});
+
+test('the runway cards leave room for readable hints: 18-unit text for the slot, the piece and what the theme likes', () => {
+  for (const [ts, right] of [[44, 960], [61, 912], [61, 800]]) {
+    const l = runwayLayout({ ts, right, bottom: 0, chars: 44 });
+    for (const s of l.slots) assert.ok(s.h >= RUNWAY_CARD_H, `ts ${ts}: ${s.h}`);
+    assert.ok(Math.max(...l.slots.map((s) => s.y + s.h)) < l.show.y, 'above Desfilar');
+    assert.ok(l.dog.r >= 60, `the pup keeps its size: ${l.dog.r}`);
+  }
+});
+
+test('two lines for a long name, split near the middle; one for a short name', () => {
+  const measure = (s) => s.length * 10;
+  assert.deepEqual(nameLines('Moño rosa', 120, measure), ['Moño rosa']);
+  assert.deepEqual(nameLines('Collar de estrellas', 120, measure), ['Collar de', 'estrellas']);
+  assert.deepEqual(nameLines('Supercalifragilistico', 120, measure), ['Supercalifragilistico']);
 });

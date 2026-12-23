@@ -999,7 +999,7 @@ function start() {
     ctx.fillStyle = NEED_COLOR[row.need];
     ctx.fill();
     needIcon(ctx, row.need, { x: ic.x + ic.w * 0.17, y: ic.y + ic.h * 0.17, w: ic.w * 0.66, h: ic.h * 0.66 }, '#ffffff');
-    text(ctx, strings.needs[row.need], row.label.x + 2, row.y + row.h / 2, 14, INK, 'left', row.label.w - 2);
+    text(ctx, strings.needs[row.need], row.label.x + 2, row.y + row.h / 2, 18, INK, 'left', row.label.w - 2);
     const b = row.bar;
     roundRect(ctx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, (b.h + 4) / 2);
     ctx.fillStyle = '#4a2a63';
@@ -1098,13 +1098,13 @@ function start() {
     const giftLine = ui.giftReady ? inputMode.hint(strings.gift, 'hint') : !reduced && ui.giftStreak > 0 && Math.floor(ui.clock / 4) % 3 === 2 ? fill(strings.gift.next, { k: ui.giftNext }) : null;
     const hintText = state.asleep ? (!napLine ? strings.refuse.asleep : ui.room === 'dormitorio' && !reduced && Math.floor(ui.clock / 4) % 2 ? roomHint : napLine) : hint?.text ?? (ui.giftReady ? giftLine : null) ?? goalText ?? giftLine ?? roomHint;
     plate(ctx, l.hint, 0.95, 12);
-    textBox(ctx, hintText, l.hint, hint?.tier === 'warn' ? '#8a3f00' : INK, 15);
+    textBox(ctx, hintText, l.hint, hint?.tier === 'warn' ? '#8a3f00' : INK, 18);
     const st = fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] });
     plate(ctx, l.status, 0.92, 14);
     fitLabel(ctx, st, l.status.x + l.status.w / 2, l.status.y + l.status.h / 2 + 1, 18, INK, { maxWidth: l.status.w - 12, weight: 800, font: DISPLAY_FONT });
     const rs = l.reset;
     candy(ctx, rs, ui.armedReset ? 'alarm' : 'cream', 16);
-    textBox(ctx, ui.armedReset ? strings.resetConfirm : strings.reset, rs, ui.armedReset ? '#8c1c14' : INK, 16);
+    textBox(ctx, ui.armedReset ? strings.resetConfirm : strings.reset, rs, ui.armedReset ? '#8c1c14' : INK, 18);
     if (ui.toast) { plate(ctx, l.toast, 0.97, 14); textBox(ctx, ui.toast.text, l.toast, '#7a2a6a', 18); }
     if (ui.giftBubble) { // '+4, racha 3' under the status plate, over the wall
       const bw = Math.min(320, l.stage.w - 20);
@@ -1153,7 +1153,7 @@ function start() {
       ctx.globalAlpha = isOwned || ok ? 1 : 0.6;
       drawItem(ctx, it.id, box);
       ctx.globalAlpha = 1;
-      text(ctx, sh.items[it.id], c.label.x + c.label.w / 2, c.label.y + c.label.h / 2, 15, INK, 'center', c.label.w - 6);
+      text(ctx, sh.items[it.id], c.label.x + c.label.w / 2, c.label.y + c.label.h / 2, 18, INK, 'center', c.label.w - 6);
       const st = c.status;
       const cy = st.y + st.h / 2;
       if (isOwned) {
@@ -1165,12 +1165,12 @@ function start() {
         ctx.lineTo(st.x + st.w / 2 - 31, cy + 6);
         ctx.lineTo(st.x + st.w / 2 - 20, cy - 6);
         ctx.stroke();
-        text(ctx, sh.owned, st.x + st.w / 2 + 12, cy, 15, '#176c3b', 'center', st.w / 2 - 6);
+        text(ctx, sh.owned, st.x + st.w / 2 + 12, cy, 18, '#176c3b', 'center', st.w / 2 - 6);
       } else {
         heart(ctx, st.x + 16, cy, 10, PINK);
-        text(ctx, `${it.price}`, st.x + 30, cy, 16, INK, 'left', 36);
+        text(ctx, `${it.price}`, st.x + 30, cy, 18, INK, 'left', 36);
         const lack = missingFor(state, it.id);
-        text(ctx, ok ? sh.buy : fill(sh.poor, { n: lack }), st.x + st.w - 6, cy, 13, ok ? '#176c3b' : '#8a3f00', 'right', st.w - 72);
+        text(ctx, ok ? sh.buy : fill(sh.poor, { n: lack }), st.x + st.w - 6, cy, 18, ok ? '#176c3b' : '#8a3f00', 'right', st.w - 72);
       }
       if (ui.showFocus && controls[ui.shopFocus]?.id === c.id) {
         roundRect(ctx, c.x - 3, c.y - 3, c.w + 6, c.h + 6, 17);
@@ -1205,7 +1205,7 @@ function start() {
       ctx.setLineDash([]);
     }
     const all = items.every((it) => ownedIds(state).includes(it.id));
-    if (ui.shopNote) { plate(ctx, sl.note, 0.98, 12); textBox(ctx, ui.shopNote.text, sl.note, '#7a2a6a', 16); } else textBox(ctx, all ? sh.roomDone : inputMode.hint(sh, 'hint'), sl.note, INK, 14);
+    if (ui.shopNote) { plate(ctx, sl.note, 0.98, 12); textBox(ctx, ui.shopNote.text, sl.note, '#7a2a6a', 18); } else textBox(ctx, all ? sh.roomDone : inputMode.hint(sh, 'hint'), sl.note, INK, 18);
     for (const f of spend) {
       const { alpha, rise } = floatAt(f.age, f.life, reduced);
       ctx.globalAlpha = alpha;

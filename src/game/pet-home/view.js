@@ -89,6 +89,7 @@ const PAD = 20;
 const GAP = 8;
 const PANEL_W = 250;
 const HINT_H = 34;
+const HINT_TALL = 46; // two lines of 18 units, when the column has the height
 export const ROOM_LABEL_W = 150; // a room button this wide or more shows its name (ts 44 + 106: the icon square and the name)
 const ROOM_LABEL_EXTRA = ROOM_LABEL_W - 44;
 const HEARTS_W = 150;
@@ -254,7 +255,8 @@ export function layout({ ts, right, bottom = 0, room = 'sala', gift = false } = 
     toastX = giftRect.x + u + bg;
   }
   const avail = yD - GAP - top;
-  const rowH = clamp((avail - 12 - 6 - HINT_H) / NEEDS.length, 22, 34);
+  const hintH = clamp(avail - 12 - 6 - NEEDS.length * 26, HINT_H, HINT_TALL);
+  const rowH = clamp((avail - 12 - 6 - hintH) / NEEDS.length, 22, 34);
   const panel = { x: PAD, y: top, w: PANEL_W, h: NEEDS.length * rowH + 12 };
   const icon = Math.min(24, rowH - 4);
   const barH = Math.min(16, rowH - 10);
@@ -262,11 +264,11 @@ export function layout({ ts, right, bottom = 0, room = 'sala', gift = false } = 
     const x = panel.x + 8;
     const y = panel.y + 6 + i * rowH;
     const iconRect = { x, y: y + (rowH - icon) / 2, w: icon, h: icon };
-    const label = { x: x + icon + 6, y, w: 64, h: rowH };
+    const label = { x: x + icon + 6, y, w: 74, h: rowH };
     const barX = label.x + label.w + 6;
     return { need, x, y, w: PANEL_W - 16, h: rowH, icon: iconRect, label, bar: { x: barX, y: y + (rowH - barH) / 2, w: panel.x + PANEL_W - 8 - barX, h: barH } };
   });
-  const hint = { x: PAD, y: panel.y + panel.h + 6, w: PANEL_W, h: HINT_H };
+  const hint = { x: PAD, y: panel.y + panel.h + 6, w: PANEL_W, h: hintH };
   const stage = { x: sx, y: stageTop, w: R - sx, h: yD - GAP - stageTop };
   const status = { x: stage.x, y: stage.y, w: stage.w, h: 28 };
   const floorY = stage.y + stage.h - 8;
@@ -329,7 +331,7 @@ export function hitTarget(l, point, petX = l.pet.home, petY = l.pet.feetY) {
 // cell is the close button). Every control is >= ts; the panel is the stage, and grows downward only as far as the touch targets need.
 const SHOP_PAD = 10;
 const SHOP_GAP = 8;
-const SHOP_NOTE_H = 24;
+const SHOP_NOTE_H = 28;
 export function shopLayout(l, count = 3) {
   const u = l.ts;
   const s = l.stage;

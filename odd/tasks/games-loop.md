@@ -61,6 +61,7 @@ from `main` (3fd1b3e). Local work-unit commits; push is the user's decision. Tes
   - [x] C Paw Valley and Paw Wardrobe. Commit: b289b12
   - [x] D Rainbow Beat and Kart Racer. Commits: 5c248de, 9160a99
 - [x] P8 Kart Racer: a player who does not steer is led back to the road (`roadHelp`). Route: inline
+- [x] P9 (L12) Style Chests and Pet Home: every text of the main screens at 18 canvas units (17 in one button). Route: inline
 
 ## Log
 
@@ -90,5 +91,9 @@ from `main` (3fd1b3e). Local work-unit commits; push is the user's decision. Tes
 - L10 (not checked): the sound by ear (only that notes start), a real phone, a gamepad. Rainbow Paws was not played to its win
   screen, only to game over; Cloud Glide's "new record" card was not seen. Native assess of the range: medium, no review due.
 - L11 (close): 8 of 8 passes. 1028/1028 tests. Left for later: small text (12-15 canvas px) in Style Chests and Pet Home.
+- L12 (request, verbatim): "sigue y habre el localhost con la direccion de tailscale". Continued with what L11 left. Text drawn in
+  Chrome at 844x390, measured by hooking fillText: before, 12 to 16 units in all six screens; after, 18 or more except one button
+  at 17. The runway cards grew (`RUNWAY_CARD_H`) to show whole names of what the theme likes. On an upright phone (`ts` over 100)
+  the old small sizes stay, for lack of height. 1030/1030 tests.
 
 Risk: item 3 (shared `pause.js`, pause card and page strings): the new action is opt-in and the earlier behaviour keeps its tests.
