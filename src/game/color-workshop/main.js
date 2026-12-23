@@ -1,4 +1,5 @@
 // Color Workshop: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
+import { createPetPicker, PETS } from '../pet-picker.js';
 import { circle, ellipse, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
@@ -6,7 +7,7 @@ import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
-import { createBaker, fitLabel, drawTitle, drawPickCard, drawPanel, drawButton, drawHint, drawMotes, roundRect, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, drawMotes, roundRect, DISPLAY_FONT } from '../art.js';
 import { paintAtelier, paintEasel, paintPot, paintBowlBack, paintBowlFront, drawLiquid, drawDrop, drawStroke, splat } from './atelier.js';
 import { createInputMode, hintFor } from '../input-mode.js';
 import { createEndGuard } from '../end-guard.js';
@@ -30,8 +31,6 @@ const BTN_MIX = { x: 100, y: 464, w: 180, h: 50 };
 const BTN_EMPTY = { x: 300, y: 464, w: 180, h: 50 };
 const PLAYERS = characters.list({ role: 'player' });
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
-const CARD_TEXT = 90; // card height below the character area
-const CARDS = pickLayout(PLAYERS, { x: 60, y: 135, w: 840, h: 250, gap: 30 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
 const RESULT_DOGS = pickLayout(PLAYERS, { x: 90, y: 345, w: 780, h: 140, gap: 0 });
 const BRIDGE = { x: 755, y: 250, outer: 160, band: 14 };
 const EASEL = { x: 582, y: 14, w: 346, h: 312 };
@@ -261,16 +260,12 @@ function drawWorkshop(ctx, g, strings, time) {
   drawHint(ctx, say(strings, 'keysHint'), 290, 141, { size: 13, maxWidth: 420 });
 }
 
-function drawSelect(ctx, strings, chosen, time, looks, reduced) {
+function drawSelect(ctx, strings, time, reduced) {
   scene(ctx, 'select');
   dust(ctx, time, reduced);
   const cx = safeCx(250);
   drawTitle(ctx, strings.title, cx, 42, 46, { maxWidth: 520, bottom: '#ffd1ec' });
   drawHint(ctx, strings.pickTitle, cx, 92, { size: 17 });
-  CARDS.forEach((card, i) => {
-    const c = characters.get(card.id);
-    drawPickCard(ctx, baker, card, { id: card.id, name: c.name[lang], description: c.description[lang], on: i === chosen, time, look: looks[card.id], reduced });
-  });
   drawHint(ctx, say(strings, 'pickHint'), W / 2, Math.min(498, H - foot - 18), { size: 17, maxWidth: 860 });
 }
 
@@ -311,8 +306,8 @@ function start() {
   const ctx = canvas.getContext('2d');
   const storage = getStorage();
   const looks = loadLooks(storage);
-  let chosen = Math.max(0, CARDS.findIndex((c) => c.id === loadDog(storage)));
-  const g = { screen: 'select', s: createGame(), dog: CARDS[chosen].id, looks: null, flash: 0, message: '', messageKind: '', pressed: {}, drop: null, all: looks,
+  let chosen = Math.max(0, PETS.indexOf(loadDog(storage)));
+  const g = { screen: 'select', s: createGame(), dog: PETS[chosen], looks: null, flash: 0, message: '', messageKind: '', pressed: {}, drop: null, all: looks,
     hover: null, popT: POP_TIME, bits: [], splash: [], stir: 0, trauma: 0, ripple: 0, reduced: false, view: { level: 0, color: '#ffffff', from: '#ffffff', to: '#ffffff', t: 1 } };
 
   const mode = createInputMode(document);
@@ -326,7 +321,7 @@ function start() {
     streak = 0;
     g.record = null;
     sound.play('pick');
-    g.dog = CARDS[chosen].id;
+    g.dog = PETS[chosen];
     saveDog(storage, g.dog);
     g.looks = looks[g.dog];
     g.screen = 'play';
@@ -340,6 +335,7 @@ function start() {
     g.trauma = 0;
     g.view = { level: 0, color: '#ffffff', from: '#ffffff', to: '#ffffff', t: 1 };
   };
+  const picker = createPetPicker({ root, canvas, onChange: (i) => { chosen = i; }, onPick: (i) => { chosen = i; pickDog(); } });
   // Pause only exists while a level is on screen (not in the menu or the result).
   const isPaused = () => g.screen === 'play' && g.s.paused;
   const pause = () => {
@@ -439,7 +435,7 @@ function start() {
     let handled = true;
     if (g.screen === 'select') {
       if (k === 'arrowleft' || k === 'a') chosen = Math.max(0, chosen - 1);
-      else if (k === 'arrowright' || k === 'd') chosen = Math.min(CARDS.length - 1, chosen + 1);
+      else if (k === 'arrowright' || k === 'd') chosen = Math.min(PETS.length - 1, chosen + 1);
       else if (k === 'enter' || k === ' ') pickDog();
       else handled = false;
     } else if (g.screen === 'play') {
@@ -478,10 +474,7 @@ function start() {
       return;
     }
     const p = toCanvas(e);
-    if (g.screen === 'select') {
-      const i = CARDS.findIndex((c) => inside(p, c));
-      if (i >= 0) { chosen = i; pickDog(); }
-    } else if (g.screen === 'play') {
+    if (g.screen === 'play') {
       const hit = hitAt(e);
       if (POTS.includes(hit)) add(hit);
       else if (hit === 'mix') doMix();
@@ -534,9 +527,10 @@ function start() {
     baker.setScale(view.scale);
     foot = view.reserveBottom;
     reserve = view.reserveRight;
-    if (g.screen === 'select') drawSelect(ctx, strings, chosen, time, looks, g.reduced);
+    if (g.screen === 'select') drawSelect(ctx, strings, time, g.reduced);
     else if (g.screen === 'play') drawWorkshop(ctx, g, strings, time);
     else drawWon(ctx, g, strings, time);
+    picker.sync({ visible: g.screen === 'select', index: chosen });
   };
   // Every effect runs on the game clock, so a paused workshop is a still picture.
   const runtime = createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle: isPaused, maxDt: MAX_DT });

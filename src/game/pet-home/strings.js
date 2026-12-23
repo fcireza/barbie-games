@@ -27,8 +27,8 @@ export const es = {
   game: {
     title: 'Casa de Patitas',
     pickTitle: 'Elegí a tu mascota',
-    pickHint: '← → para elegir, Enter o tocá para adoptarla',
-    pickHintTouch: 'Tocá una mascota para adoptarla',
+    pickHint: '← → para elegir, Enter para adoptarla',
+    pickHintTouch: 'Tocá los costados para ver a las demás y arrastrá para girar',
     back: 'Volver',
     rooms: { sala: 'Sala', cocina: 'Cocina', bano: 'Baño', dormitorio: 'Dormitorio' },
     needs: { food: 'Comida', play: 'Juego', sleep: 'Sueño', clean: 'Baño', love: 'Cariño' },
@@ -127,8 +127,8 @@ export const en = {
   game: {
     title: 'Paw Home',
     pickTitle: 'Choose your pup',
-    pickHint: '← → to choose, Enter or tap to adopt',
-    pickHintTouch: 'Tap a pup to adopt it',
+    pickHint: '← → to choose, Enter to adopt',
+    pickHintTouch: 'Tap the sides to see the others and drag to turn',
     back: 'Back',
     rooms: { sala: 'Living room', cocina: 'Kitchen', bano: 'Bathroom', dormitorio: 'Bedroom' },
     needs: { food: 'Food', play: 'Play', sleep: 'Sleep', clean: 'Clean', love: 'Love' },

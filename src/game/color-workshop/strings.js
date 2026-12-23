@@ -10,8 +10,8 @@ export const es = {
   game: {
     title: 'Taller de Colores',
     pickTitle: 'Elegí con quién jugar',
-    pickHint: '← → o tocá una tarjeta · Enter para empezar',
-    pickHintTouch: 'Tocá una tarjeta para empezar',
+    pickHint: '← → para elegir · Enter para empezar',
+    pickHintTouch: 'Tocá los costados para ver a las demás y arrastrá para girar',
     target: 'Preparemos',
     recipe: 'Receta',
     mistakes: 'Errores',
@@ -49,8 +49,8 @@ export const en = {
   game: {
     title: 'Color Workshop',
     pickTitle: 'Pick your pup',
-    pickHint: '← → or tap a card · Enter to start',
-    pickHintTouch: 'Tap a card to start',
+    pickHint: '← → to choose · Enter to start',
+    pickHintTouch: 'Tap the sides to see the others and drag to turn',
     target: "Let's make",
     recipe: 'Recipe',
     mistakes: 'Mistakes',

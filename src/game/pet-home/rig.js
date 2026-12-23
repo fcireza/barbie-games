@@ -1,6 +1,6 @@
-// Casa de Patitas ART SLOT (S9). This is the only file that knows how the pet is drawn. Barbie and Milo are sheets of poses rendered from
+// Casa de Patitas ART SLOT (S9). This is the only file that knows how the pet is drawn. The dogs are sheets of poses rendered from
 // their 3D models (design/pets-3d, src/assets/pets/<dog>.webp, numbers in <dog>-art.js); they wear the look of the wardrobe over it.
-// Lula, and the others until their sheet arrives or if it never does, compose the character factory (src/game/characters, dog.js).
+// Until its sheet arrives, or if it never does, a dog composes the character factory (src/game/characters, dog.js).
 //
 //   drawPet(ctx, { dog, look, pose, t, stage, mood, reduced, facing, gaze, dpx }, x, y, r)
 //       (x, y) is the point on the FLOOR under the pet (between its paws); r is the base radius of a full-size dog (the view's
@@ -37,6 +37,7 @@ import { DOGS, parseLook } from '../look.js';
 import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
 import { ART as BARBIE } from './barbie-art.js';
 import { ART as MILO } from './milo-art.js';
+import { ART as LULA } from './lula-art.js';
 
 export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest'];
 const GAZE_SHIFT = 0.03; // radii of sideways shift at full gaze
@@ -113,8 +114,8 @@ export function poseTransform(pose, t, { reduced = false, facing = 1, gaze = 0 }
 }
 
 // ---- The sheets: every one has the same poses ----
-const SHEETS = { barbie: BARBIE, milo: MILO };
-const UNIT = { barbie: 0.56, milo: 0.58 }; // radii per unit of the model
+const SHEETS = { barbie: BARBIE, milo: MILO, lula: LULA };
+const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55 }; // radii per unit of the model
 const STRIDE = 7.5; // rad/s, the pace of the walk pose above
 const PILLOW = 0.62; // radii: a sheet sleeps lower than the drawn dog, so in bed it goes up to show the face over the blanket
 // The drawn dog lies down by being squashed; a sheet has the dog lying, so only the breathing is left of those poses.

@@ -209,12 +209,16 @@ gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearan
 samples collisions at least every `TILE / 2`, and grows the talk and pickup ranges by the extra radius. Color Workshop,
 Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only the visual rule.
 
-### Barbie and Milo from their photos
+### Barbie, Milo and Lula from their photos
 
 `design/pets-3d/` holds 3D models of the real dogs, built in code (`model.js`; `DOGS` has what makes each one). Open its `index.html` through a local
 server to turn them around. `atlas.html` renders the poses, expressions and bows of a dog into one sheet for the games:
 `window.atlas({ dog })` resolves to the picture (`src/assets/pets/<dog>.webp`) and its numbers (`src/game/pet-home/<dog>-art.js`). Paw Home
-draws them with it (`rig.js`), with the wardrobe over them; a dog whose picture does not arrive, and Lula, keep the drawn art.
+draws them with it (`rig.js`), with the wardrobe over them; a dog whose picture does not arrive keeps the drawn art.
+
+`window.turn({ dog })` renders a whole turn in 36 pictures (`src/assets/pets/turn-<dog>.webp`) for the pick screen that eight games share,
+`src/game/pet-picker.js`: one big pet that turns with the finger, arrows for the others and a button to play. It lies over the canvas; each
+game keeps its background, keys and choice, and calls `sync()` once a frame. Kart Racer and Paw Wardrobe choose their dog in their own way.
 
 ### Flash games in our own Ruffle
 

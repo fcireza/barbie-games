@@ -8,8 +8,9 @@
 // calls `sound.play(cue)` at the existing success and refusal points and `sound.unlock()` on every key and pointer gesture; M and the
 // speaker button toggle the mute. THE DAILY GIFT (gift.js, pure): once per local day a gift button shows next to the hearts (and G
 // opens it); it is never claimed by itself: the player taps it, and `openGift` is the one place that calls `claimGift`. Nothing here is exported: the page imports the module.
+import { createPetPicker, PETS } from '../pet-picker.js';
 import { heart, sparkle } from '../dog.js';
-import { createBaker, fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawPickCard, drawHint, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawHint, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
 import {
   FLOOR_Y, paintRoom, paintNightLights, paintBowl, paintBall, paintBallShine, paintSponge, paintShelf, paintLamp, paintPiece,
 } from './rooms.js';
@@ -1280,11 +1281,6 @@ function start() {
     const cx = (W - ui.reserve) / 2;
     drawTitle(ctx, strings.title, cx, 52, 46, { maxWidth: W - ui.reserve - 40 });
     drawHint(ctx, strings.pickTitle, W / 2, 100, { size: 18 });
-    ps.cards.forEach((c, i) => {
-      const def = characters.get(c.id);
-      drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: ui.chosen === i, time: ui.clock, look: looks[c.id], reduced,
-        paint: artReady(c.id) ? (x, y, r) => drawPet(ctx, { dog: c.id, look: looks[c.id], pose: 'idle', t: ui.clock, reduced, dpx: artScale }, x, y, r) : null });
-    });
     const hh = Math.min(ps.hint.h, 48); // a slim pill, centred in its row
     const hint = { x: ps.hint.x, y: ps.hint.y + (ps.hint.h - hh) / 2, w: ps.hint.w, h: hh };
     plate(ctx, hint, 0.95, 24);
@@ -1296,9 +1292,12 @@ function start() {
     }
   };
 
+  const picker = createPetPicker({ root, canvas, adopt: true, onChange: (i) => { ui.chosen = i; }, onPick: (i) => { sound.unlock(); activate(PETS[i]); } });
   const render = () => {
     if (ui.screen === 'pick') drawPick();
     else drawGame();
+    const [c] = ui.screen === 'pick' ? currentPick().cards : [{ y: 0, h: 0 }];
+    picker.sync({ visible: ui.screen === 'pick', index: ui.chosen, top: c.y, bottom: c.y + c.h });
   };
 
   const update = (dt, now, page) => {

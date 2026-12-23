@@ -17,7 +17,9 @@ Barbie redrawn from her owner's photos. One 3D model with real strands of fur; i
 - [x] T2 Owner's review of the models: approved (L8).
 - [x] T3 (L8) Barbie in Casa de Patitas: `src/assets/pets/barbie.webp` and `barbie-art.js` made by `design/pets-3d/atlas.html`, drawn by `rig.js`. Route: inline
 - [x] T4 (L10) Milo, model and Casa de Patitas. Route: inline
-- [ ] T5 Lula (photos pending), the other games, the covers.
+- [x] T5 (L13) Shared pick screen `src/game/pet-picker.js` in eight games. Route: inline
+- [x] T6 (L14) Lula, model, Casa de Patitas and picker. Route: inline
+- [ ] T7 The dogs inside the other games and the covers still are the drawn ones.
 
 ## Log
 
@@ -41,3 +43,9 @@ Risk: item 3 (`drawPickCard` of art.js is shared): the new option is opt-in and 
 - L11 (evidence): 1046 tests. Chrome: Milo on the pick card (bigger than Barbie), walking, gift, eating, washing, asleep, glasses, bell and gold
   tie; no page errors. In the rooms he fills the height there is, so he is only a little taller than Barbie.
 - L12 (request, verbatim, about Milo): "Mas oregas, menos pelo en la cola y un poco mas de pelo en la cabeza".
+- L13 (request, verbatim): "Falta Lula y el modo de seleccionar la mascota, me gustaría cambiarlo". Answers: "Una grande y girando en 3D" (one big
+  pet, turned with a finger, arrows for the next, a button to adopt), "En todos los juegos con mascota", Lula: "Te paso fotos".
+- L14 (two photos of Lula): black short coat, small ears that fold over, a silver beard, brown around the mouth, a thin tail curled over the back.
+- L15 (evidence): 1047 tests. Chrome at 1200x800 and 844x390: the picker in the eight games, no text cut, buttons of 44 px or more, the button starts
+  each game with the pet shown; dragging turns it, arrow keys and Enter still choose. The turn is pictures, not live 3D: 290 to 620 kB per
+  pet, asked for when it is looked at. The picker shows each pet's own bow, not the colour of the wardrobe. Not checked: a real phone.

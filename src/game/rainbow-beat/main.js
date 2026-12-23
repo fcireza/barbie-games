@@ -1,5 +1,6 @@
 // Rainbow Beat: drawing, input and the Web Audio synthesizer. Rules live in logic.js.
 // Strings come from data-strings on #game (strings.js, `game`). All art and music are original.
+import { createPetPicker, PETS } from '../pet-picker.js';
 import { mix, circle, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
@@ -10,7 +11,7 @@ import { createEndGuard } from '../end-guard.js';
 import { bindPause } from '../pause.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
-import { createBaker, fitLabel, drawTitle, drawPickCard, drawPanel, drawButton, drawHint, drawMotes, roundRect, vertical, pseudo, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, drawMotes, roundRect, vertical, pseudo, DISPLAY_FONT } from '../art.js';
 import { STAGES, NOTE_BOX, paintStage, paintSpeakers, paintBeam, paintCrowd, drawPaws, paintPodium, paintBoard, paintNote } from './stage.js';
 import { createInputMode } from '../input-mode.js';
 
@@ -45,8 +46,6 @@ const LANE_SLACK = 40; // a tap this far outside the board still counts for the 
 
 const PLAYERS = characters.list({ role: 'player' });
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
-const CARD_TEXT = 90; // card height below the character area
-const DOG_CARDS = pickLayout(PLAYERS, { x: 60, y: 145, w: 840, h: 250, gap: 30 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
 
 // Base radius (before scale, as characters.draw takes it) for a character drawn alone in a `cell`: every
 // player shares one base radius that fits Milo (the largest) in the cell, so Milo is drawn bigger.
@@ -133,10 +132,6 @@ function drawDogPick(ctx, ui, strings, looks, time) {
   background(ctx, ui.song, time, 0);
   drawTitleBar(ctx, strings, strings.pickDog, strings.pickHint);
   crowd(ctx, ui.song, -10, W + 10, time * 1.2, 3); // behind the cards: their names stay clear
-  DOG_CARDS.forEach((card, i) => {
-    const c = characters.get(card.id);
-    drawPickCard(ctx, baker, card, { id: card.id, name: c.name[lang], description: c.description[lang], on: i === ui.dog, time, look: looks[card.id], reduced: fx.reduced });
-  });
 }
 
 // A record sleeve showing the song's own night.
@@ -582,6 +577,7 @@ function start() {
   };
   binding = bindPause({ container: root, isPaused: () => ui.screen === 'paused', pause, resume, restart: () => startSong(), menu: () => { stopSong(); audio?.ctx.resume?.(); ui.screen = 'songs'; } });
   const chooseDog = (i) => { ui.dog = i; saveDog(storage, DOGS[i]); ui.screen = 'songs'; };
+  const picker = createPetPicker({ root, canvas, onChange: (i) => { ui.dog = i; }, onPick: (i) => { ensureAudio(); chooseDog(i); } });
   const finishPrimary = () => {
     if (ui.result.passed && ui.song < SONGS.length - 1) ui.song += 1;
     startSong();
@@ -650,7 +646,7 @@ function start() {
       else if (k === 'escape' && ui.screen === 'songs') ui.screen = 'dog';
       else if (k === 'escape' && ui.screen === 'results' && guard.ready()) ui.screen = 'songs';
     } else if (k === 'enter' || k === ' ') confirm();
-    else if (ui.screen === 'dog' && (k === 'arrowleft' || k === 'arrowright')) ui.dog = Math.max(0, Math.min(DOG_CARDS.length - 1, ui.dog + (k === 'arrowleft' ? -1 : 1)));
+    else if (ui.screen === 'dog' && (k === 'arrowleft' || k === 'arrowright')) ui.dog = Math.max(0, Math.min(PETS.length - 1, ui.dog + (k === 'arrowleft' ? -1 : 1)));
     else if (ui.screen === 'songs' && (k === 'arrowleft' || k === 'arrowright')) ui.song = Math.max(0, Math.min(SONGS.length - 1, ui.song + (k === 'arrowleft' ? -1 : 1)));
     else if (ui.screen === 'play' && lane !== null) press(lane, now);
   });
@@ -662,10 +658,7 @@ function start() {
     const p = toCanvas(e);
     const now = performance.now() / 1000;
     if (inside(MUTE_BTN, p)) { setMuted(!ui.muted); return; }
-    if (ui.screen === 'dog') {
-      const i = DOG_CARDS.findIndex((c) => inside(c, p));
-      if (i >= 0) chooseDog(i);
-    } else if (ui.screen === 'songs') {
+    if (ui.screen === 'songs') {
       const i = SONG_CARDS.findIndex((c) => inside(c, p));
       if (i >= 0) { ui.song = i; startSong(); } else if (inside(BACK_BTN, p)) ui.screen = 'dog';
     } else if (ui.screen === 'play') {
@@ -716,6 +709,7 @@ function start() {
     layoutButtons();
     reserve = view.reserveRight;
     render(ctx, ui, strings, looks, nowMs / 1000);
+    picker.sync({ visible: ui.screen === 'dog', index: ui.dog, top: 130, bottom: 500 });
   };
   const idle = () => ui.screen === 'paused' && pausedFor >= EFFECT_SECONDS;
   createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle, maxDt: MAX_DT }).start();

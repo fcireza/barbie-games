@@ -10,8 +10,8 @@ export const es = {
   game: {
     title: 'Vuelo entre Nubes',
     pickTitle: '¿Quién vuela hoy?',
-    pickHint: '← → para elegir, Enter o tocá para volar',
-    pickHintTouch: 'Tocá un personaje para volar',
+    pickHint: '← → para elegir, Enter para volar',
+    pickHintTouch: 'Tocá los costados para ver a las demás y arrastrá para girar',
     score: 'Puntos',
     best: 'Mejor',
     newRecord: '¡Nuevo récord!',
@@ -39,8 +39,8 @@ export const en = {
   game: {
     title: 'Cloud Glide',
     pickTitle: 'Who flies today?',
-    pickHint: '← → to choose, Enter or tap to fly',
-    pickHintTouch: 'Tap a character to fly',
+    pickHint: '← → to choose, Enter to fly',
+    pickHintTouch: 'Tap the sides to see the others and drag to turn',
     score: 'Score',
     best: 'Best',
     newRecord: 'New record!',

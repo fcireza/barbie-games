@@ -10,8 +10,8 @@ export const es = {
   game: {
     title: 'Memoria de Cristales',
     pickTitle: 'Elegí quién juega',
-    pickHint: '← → para elegir, Enter o tocá para empezar',
-    pickHintTouch: 'Tocá un personaje para empezar',
+    pickHint: '← → para elegir, Enter para empezar',
+    pickHintTouch: 'Tocá los costados para ver a las demás y arrastrá para girar',
     board: 'Tablero', moves: 'Movimientos', pairs: 'Pares',
     boardDone: '¡Tablero completo!', won: '¡Encontraste todos los cristales!',
     next: 'Enter, Espacio o tocá para seguir', again: 'Enter, Espacio o tocá para volver a jugar',
@@ -33,8 +33,8 @@ export const en = {
   game: {
     title: 'Crystal Memory',
     pickTitle: 'Choose who plays',
-    pickHint: '← → to choose, Enter or tap to start',
-    pickHintTouch: 'Tap a character to start',
+    pickHint: '← → to choose, Enter to start',
+    pickHintTouch: 'Tap the sides to see the others and drag to turn',
     board: 'Board', moves: 'Moves', pairs: 'Pairs',
     boardDone: 'Board complete!', won: 'You found every crystal!',
     next: 'Enter, Space or tap to continue', again: 'Enter, Space or tap to play again',

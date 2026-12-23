@@ -3235,12 +3235,14 @@ test('a tab knows when another one saved the pet, and nothing else counts as a c
   assert.equal(createSave(null).changed(now), false);
 });
 
-test('rig: Barbie and Milo are drawn from their sheets once they are there, before that and for Lula the drawn dog stays', async () => {
+test('rig: every dog is drawn from its sheet once it is there, before that the drawn dog stays', async () => {
   const { artSprite } = await import('../src/game/pet-home/rig.js');
   const { ART } = await import('../src/game/pet-home/barbie-art.js');
-  const { ART: MILO } = await import('../src/game/pet-home/milo-art.js');
-  assert.deepEqual(Object.keys(MILO.poses), Object.keys(ART.poses));
-  assert.deepEqual(Object.keys(MILO.bows), Object.keys(ART.bows));
+  for (const id of ['milo', 'lula']) {
+    const other = (await import(`../src/game/pet-home/${id}-art.js`)).ART;
+    assert.deepEqual(Object.keys(other.poses), Object.keys(ART.poses));
+    assert.deepEqual(Object.keys(other.bows), Object.keys(ART.bows));
+  }
   const { LOOK_OPTIONS } = await import('../src/game/look.js');
   for (const pose of POSES) for (const eyes of ['open', 'closed']) assert.ok(ART.poses[artSprite(pose, 1, { eyes })], pose);
   assert.equal(artSprite('idle', 1, { eyes: 'closed' }), 'idleBlink');
@@ -3252,7 +3254,7 @@ test('rig: Barbie and Milo are drawn from their sheets once they are there, befo
   const { makeCanvas } = fakeCanvasMaker(stats);
   const ctx = fakeCtx(stats);
   let sheet = null;
-  const rig = createRig({ makeCanvas, art: () => sheet });
+  const rig = createRig({ makeCanvas, art: (dog) => (dog === 'lula' ? null : sheet) }); // hers never comes
   const opts = { dog: 'barbie', look: {}, pose: 'idle', t: 1, stage: 'adulta' };
   const uses = () => stats.calls.filter((c) => c[0] === 'drawImage' && c[1] === sheet).length;
   rig.drawPet(ctx, opts, 300, 400, 90);

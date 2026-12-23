@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backingScale, fitCanvas, createBaker, portraitRadius, wrapHue, pseudo, drawPickCard, drawTitle, PICK_THEMES } from '../src/game/art.js';
+import { backingScale, fitCanvas, createBaker, portraitRadius, wrapHue, pseudo, drawTitle, PICK_THEMES } from '../src/game/art.js';
 import { measureReserve, measureReserveBottom } from '../src/game/safe-area.js';
 import { characters } from '../src/game/characters/index.js';
 
@@ -81,19 +81,6 @@ test('pseudo and wrapHue are deterministic and in range', () => {
   assert.equal(pseudo(7), pseudo(7));
   for (let i = 0; i < 200; i += 1) assert.ok(pseudo(i) >= 0 && pseudo(i) < 1);
   assert.equal(wrapHue(-30), 330);
-});
-
-test('drawPickCard: every player has a theme, and name and description are drawn once in both states', () => {
-  const grad = { addColorStop() {} };
-  for (const { id } of characters.list({ role: 'player' })) {
-    assert.ok(PICK_THEMES[id], id);
-    for (const on of [true, false]) {
-      const texts = [];
-      const ctx = new Proxy({}, { get: (_, k) => (k === 'fillText' ? (s) => texts.push(s) : k === 'measureText' ? (s) => ({ width: s.length * 8 }) : /^create/.test(String(k)) ? () => grad : () => {}), set: () => true });
-      drawPickCard(ctx, createBaker({ makeCanvas: null }), { x: 0, y: 0, w: 260, h: 300 }, { id, name: 'NAME', description: 'DESC', on, time: 1 });
-      assert.deepEqual(texts, ['NAME', 'DESC']);
-    }
-  }
 });
 
 test('drawTitle: fits the given width by shrinking the letters', () => {

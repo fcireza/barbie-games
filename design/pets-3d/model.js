@@ -1,8 +1,8 @@
-// Barbie and Milo in 3D, sculpted from their photos: soft shapes (signed distance fields) covered with strands of fur.
+// Barbie, Milo and Lula in 3D, sculpted from their photos: soft shapes (signed distance fields) covered with strands of fur.
 // createDog(THREE, options) -> { group, update(seconds) }. Units: a head is about 2 wide; y is up and the dog looks at +z.
 export const POSES = ['sit', 'lie', 'stand', 'sleep'];
 
-// What makes each dog. Colours are linear. trim: how much of the coat is left (head, body); muzzle: how much longer than Barbie's;
+// What makes each dog. Colours are linear. trim: how much of the coat is left (head, body); slim: how wide the trunk is; muzzle: how much longer than Barbie's;
 // tall: how much longer the legs; ear: [length of the leather, of the hair, waves]; tail: its line and the length of its hair.
 export const DOGS = {
   barbie: {
@@ -14,6 +14,12 @@ export const DOGS = {
     coat: [0.72, 0.52, 0.29], warm: [0.56, 0.33, 0.14], paw: [0.62, 0.51, 0.36], ear: [0.5, 0.285, 0.12], tip: [0.74, 0.55, 0.32],
     face: [0.83, 0.69, 0.48], lips: [0.55, 0.38, 0.2], lipsMix: 0.35, eyeShade: 0.62, skull: [0.79, 0.63, 0.8], shaggy: true, trim: [0.72, 1.45], muzzle: 0.24, tall: 0.34, head: 0.84, nose: 1.14, patch: 0.08, paws: 0.24,
     ears: [1.65, 0.52, 0.5], tail: [[0, -0.06, 0.1], [0, 0.34, -0.3], [0.03, 0.72, -0.42], [0.05, 1.0, -0.24]], tailHair: 0.24, tailScale: 1, collar: false, tie: true, bow: 0x1f7fe0,
+  },
+  lula: { // black and slim: small ears that fold over, a grey beard, brown around the mouth and a thin tail that curls over with a tuft
+    coat: [0.034, 0.03, 0.036], warm: [0.05, 0.042, 0.046], paw: [0.05, 0.04, 0.042], ear: [0.026, 0.023, 0.028], tip: [0.075, 0.062, 0.066],
+    lips: [0.155, 0.085, 0.06], lipsMix: 0.95, beard: [0.33, 0.3, 0.29], brow: [0.1, 0.075, 0.066], iris: 3.4, eyeOut: 0.05, gloss: 0.055, eyeShade: 0, skull: [0.71, 0.6, 0.74], cheek: 0.36, trim: [0.6, 0.5], slim: 0.84,
+    muzzle: 0.22, tall: 0.36, head: 0.82, nose: 1, patch: 0.05, paws: 0.13, fold: true,
+    ears: [1, 0.2, 0.12], tail: [[0, -0.06, 0.1], [0, 0.42, -0.24], [0, 0.88, -0.24], [0, 1.16, 0.04], [0, 1.1, 0.34]], tailHair: 0.13, tuft: 0.36, thin: 0.75, tailScale: 0.92, collar: false, tie: false, bow: 0x8a35c4,
   },
 };
 
@@ -166,6 +172,7 @@ void main() {
 }`;
 const FUR_FRAGMENT = `
 uniform vec3 lamp;
+uniform float shine;
 varying vec3 vTan; varying vec3 vNor; varying vec3 vTint; varying vec3 vInfo; varying vec3 vView;
 void main() {
   vec3 T = normalize(vTan), N = normalize(vNor), Vw = normalize(vView);
@@ -180,7 +187,7 @@ void main() {
   vec3 H = normalize(lamp + Vw);
   float th = dot(T, H);
   float gloss = pow(max(0.0, 1.0 - th * th), 55.0) * lit * smoothstep(0.2, 0.8, t);
-  c += vec3(1.0, 0.96, 0.9) * gloss * 0.09 * wrap;
+  c += vec3(1.0, 0.96, 0.9) * gloss * shine * wrap;
   float rim = pow(1.0 - clamp(dot(N, Vw), 0.0, 1.0), 3.0);
   c += vTint * rim * 0.16 * ao * t;                                 // light through the edge of the coat
   c = c / (1.0 + max(c - 0.75, 0.0) * 0.6);                         // soft shoulder: white fur keeps its detail
@@ -188,12 +195,12 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false, collar = DOGS[dog].collar, bow = true, bowColor = DOGS[dog].bow, density = 1, eyes = 'open', mouth = 'smile', look = null, step = 0 } = {}) {
+export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false, collar = DOGS[dog].collar, bow = true, bowColor = DOGS[dog].bow, density = 1, eyes = 'open', mouth = 'smile', look = null, step = 0, around = false } = {}) {
   const D = DOGS[dog];
   const mz = D.muzzle;
   const group = new THREE.Group();
   const fine = density ** -0.6; // more strands, thinner strands
-  const furMaterial = new THREE.ShaderMaterial({ vertexShader: FUR_VERTEX, fragmentShader: FUR_FRAGMENT, side: THREE.DoubleSide, uniforms: { lamp: { value: new THREE.Vector3(...LIGHT) } } });
+  const furMaterial = new THREE.ShaderMaterial({ vertexShader: FUR_VERTEX, fragmentShader: FUR_FRAGMENT, side: THREE.DoubleSide, uniforms: { shine: { value: D.gloss ?? 0.09 }, lamp: { value: new THREE.Vector3(...LIGHT) } } });
   const addFur = (to, f) => {
     const g = new THREE.BufferGeometry();
     const set = (name, a, n) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
@@ -227,15 +234,16 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
   const ball = (to, c, r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), material); m.position.set(...c); m.scale.set(...(Array.isArray(r) ? r : [r, r, r])); to.add(m); return m; };
 
   // ---- Head, around its own centre ----
+  // around: seen from every side, so the tail of the sit pose starts at the middle of the back and not at the hip that a front view shows
   // eyes 'open' | 'closed', mouth 'smile' | 'open' | 'sad', look: the turn of the head, step: -1..1, the stride of the stand pose
   const asleep = pose === 'sleep';
   const closed = asleep || eyes === 'closed';
   const head = new THREE.Group();
-  const EYE = [0.37, 0.05, 0.735];
+  const EYE = [0.37, 0.05, 0.735 + (D.eyeOut ?? 0)];
   const NOSE = [0, -0.17 - mz * 0.25, 1.2 + mz];
   const headParts = [
     E([0, 0.1, 0], D.skull ?? [0.86, 0.68, 0.78], { kind: 'skull' }),
-    E([-0.4, -0.2, 0.3], [0.45, 0.45, 0.45], { kind: 'cheek' }), E([0.4, -0.2, 0.3], [0.45, 0.45, 0.45], { kind: 'cheek' }),
+    ...[-1, 1].map((x) => E([0.4 * x * ((D.cheek ?? 0.45) / 0.45), -0.2, 0.3], Array(3).fill(D.cheek ?? 0.45), { kind: 'cheek' })),
     E([0, -0.2 - mz * 0.1, 0.78 + mz * 0.5], [0.33, 0.25, 0.42 + mz * 0.5], { kind: 'muzzle', dense: 2.2 }),
     E([-0.15, -0.27 - mz * 0.2, 0.93 + mz], [0.2, 0.17, 0.2], { kind: 'muzzle', dense: 2.2 }), E([0.15, -0.27 - mz * 0.2, 0.93 + mz], [0.2, 0.17, 0.2], { kind: 'muzzle', dense: 2.2 }),
     E([0, -0.46 - mz * 0.15, 0.72 + mz * 0.6], [0.26, 0.17, 0.3 + mz * 0.4], { kind: 'chin', dense: 2 }),
@@ -245,13 +253,18 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     const side = Math.abs(p[0]);
     const lips = smooth(0.27, 0.05, Math.hypot((side - 0.2) * 0.9, (p[1] + 0.33) * 1.5, (p[2] - 1.0 - mz) * 0.7)) * smooth(-0.5, -0.4, p[1]);
     const tears = 0.4 * smooth(0.17, 0.04, Math.hypot(side - 0.27, p[1] + 0.09, p[2] - 0.82));
-    if (!D.face) return V.mix(D.coat, D.lips, clamp(lips * D.lipsMix + tears * 0.6));
+    if (!D.face) {
+      let c = V.mix(D.coat, D.lips, clamp(lips * D.lipsMix + tears * 0.6));
+      if (D.brow) c = V.mix(c, D.brow, 0.8 * smooth(0.2, 0.06, Math.hypot(side - EYE[0], p[1] - EYE[1] - 0.17)) * smooth(0.4, 0.7, p[2]));
+      if (D.beard) c = V.mix(c, D.beard, smooth(-0.36, -0.52, p[1]) * smooth(0.45, 0.7, p[2]) * smooth(0.34, 0.16, side));
+      return c;
+    }
     // pale on the crown and the sides of the muzzle, golden between the eyes and towards the neck, dark around the eyes
     const gold = Math.max(0.75 * smooth(0.34, 0.05, Math.hypot(side, p[1] - 0.0)) * smooth(0.4, 0.8, p[2]), 0.8 * smooth(0.25, -0.5, p[2]), 0.5 * smooth(-0.35, -0.6, p[1]));
     const dark = D.eyeShade * smooth(0.24, 0.13, Math.hypot((side - EYE[0]) * 0.85, p[1] - EYE[1], (p[2] - EYE[2]) * 0.6));
     return V.mix(V.mix(V.mix(D.face, D.warm, gold), D.lips, lips * D.lipsMix), [0.06, 0.035, 0.022], dark);
   };
-  const nearEye = (q, r) => !closed && Math.hypot(Math.abs(q[0]) - EYE[0], q[1] - EYE[1]) < r && q[2] > 0.3;
+  const nearEye = (q, r) => !closed && Math.hypot(Math.abs(q[0]) - EYE[0], q[1] - EYE[1]) < r * (D.eyeOut ? 1.12 : 1) && q[2] > 0.3;
   addSkin(head, headParts, headShape, headTint);
   addFur(head, growFur(headParts, headShape, {
     seed: 11, fine, trim: D.trim[0], count: Math.round(52000 * density), tint: headTint,
@@ -291,7 +304,7 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     const at = eye.geometry.attributes.position; const shades = [];
     for (let i = 0; i < at.count; i += 1) { // brown where the light leaves the iris, black in the middle and at the edge
       const q = Math.hypot(at.getX(i), at.getY(i));
-      shades.push(...V.mix([0.006, 0.004, 0.004], [0.075, 0.028, 0.012], smooth(0.36, 0.5, q) * smooth(0.86, 0.66, q) * smooth(0.45, -0.6, at.getY(i))));
+      shades.push(...V.mix([0.006, 0.004, 0.004], V.mul([0.075, 0.028, 0.012], D.iris ?? 1), smooth(0.36, 0.5, q) * smooth(0.86, 0.66, q) * smooth(0.45, -0.6, at.getY(i))));
     }
     eye.geometry.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
     ball(head, [c[0] - 0.036, c[1] + 0.046, c[2] + 0.128], [0.027, 0.03, 0.012], new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -336,6 +349,10 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     const [long, hair, curl] = D.ears;
     ear.position.set(0.76 * x, 0.42, 0.02);
     const parts = [E([0.13 * x, -0.08, 0], [0.18, 0.2, 0.23], { kind: 'ear' }), E([0.29 * x, -0.29 * long, 0.03], [0.11, 0.25 * long, 0.24], { kind: 'ear' })];
+    if (D.fold) { // it stands up and the tip falls forward and out
+      ear.position.set(0.5 * x, 0.52, 0.06);
+      parts.splice(0, 2, E([0.02 * x, 0.08, -0.02], [0.17, 0.17, 0.1], { kind: 'ear' }), L([0.12 * x, 0.17, 0.03], [0.4 * x, -0.12, 0.2], 0.15, 0.05, { kind: 'ear' }));
+    }
     const shape = field(parts, 0.15);
     const tint = (p, s, rnd) => V.mix(D.ear, D.tip, clamp(0.12 + (D.face ? 0.7 : 0.34) * smooth(-0.1, -0.8, p[1]) + 0.08 * (rnd() - 0.5)));
     addSkin(ear, parts, shape, tint);
@@ -413,10 +430,12 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     },
   };
   const B = BODIES[pose];
+  if (around && pose === 'sit') B.tail = { at: [0.3, 0.66, -1.08], turn: [-0.4, 0, -0.55] };
+  const isTrunk = (s) => s.fur.kind === 'torso' && s.r;
   { // longer legs: everything above the feet goes up
     const tall = D.tall * { sit: 0.4, stand: 1, lie: 0, sleep: 0 }[pose];
     const up = (p) => { p[1] += tall * smooth(0.3, 1.2, p[1]); };
-    for (const s of B.parts) { if (s.a) { up(s.a); up(s.b); } else up(s.c); }
+    for (const s of B.parts) { if (s.a) { up(s.a); up(s.b); } else up(s.c); if (D.slim && isTrunk(s)) s.r[0] *= D.slim; }
     up(B.head); up(B.tail.at); up(B.collar[0]); up(B.back);
     B.head[1] -= (0.88 - D.head) * 0.8;
   }
@@ -474,12 +493,12 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
   tail.position.set(...B.tail.at);
   {
     const curl = D.tail;
-    const parts = curl.slice(1).map((_, i) => L(curl[i], curl[i + 1], 0.13 - i * 0.03, 0.11 - i * 0.03, { kind: 'tail' }));
+    const parts = curl.slice(1).map((_, i) => L(curl[i], curl[i + 1], (0.13 - i * 0.03) * (D.thin ?? 1) + (D.thin ? 0.02 * i : 0), (0.11 - i * 0.03) * (D.thin ?? 1) + (D.thin ? 0.02 * i : 0), { kind: 'tail' }));
     const shape = field(parts, 0.1);
     addSkin(tail, parts, shape, () => D.coat);
     addFur(tail, growFur(parts, shape, {
       seed: 91, fine, count: Math.round(5000 * parts.length * density), tint: (p, s, rnd) => V.mix(D.coat, D.tip, 0.1 + 0.1 * rnd()),
-      flow: (p, n, s) => ({ dir: V.norm(V.add(V.mul(V.norm(V.sub(s.b, s.a)), 0.75), V.mul(n, 0.65))), len: D.tailHair, whole: true, fall: 0.4, wave: D.face ? 0.5 : 0.15, messy: 1, spread: 0.05, tip: D.tip, tipMix: 0.2 }),
+      flow: (p, n, s) => ({ dir: V.norm(V.add(V.mul(V.norm(V.sub(s.b, s.a)), 0.75), V.mul(n, 0.65))), len: D.tuft && s === parts.at(-1) ? D.tuft : D.tailHair, whole: true, fall: 0.4, wave: D.face ? 0.5 : 0.15, messy: 1, spread: 0.05, tip: D.tip, tipMix: 0.2 }),
     }));
   }
   tail.rotation.set(...B.tail.turn);

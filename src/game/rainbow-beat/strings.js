@@ -10,8 +10,8 @@ export const es = {
   game: {
     title: 'Ritmo del Arcoíris',
     pickDog: 'Elegí quién baila',
-    pickHint: '← → para elegir · Enter o tocá para seguir',
-    pickHintTouch: 'Tocá quien va a bailar',
+    pickHint: '← → para elegir · Enter para seguir',
+    pickHintTouch: 'Tocá los costados para ver a las demás y arrastrá para girar',
     songsTitle: 'Elegí una canción',
     songsHint: '← → para elegir · Enter o tocá para tocarla · Esc vuelve',
     songsHintTouch: 'Tocá una canción para jugar',
@@ -57,8 +57,8 @@ export const en = {
   game: {
     title: 'Rainbow Beat',
     pickDog: 'Pick who dances',
-    pickHint: '← → to choose · Enter or tap to continue',
-    pickHintTouch: 'Tap who will dance',
+    pickHint: '← → to choose · Enter to continue',
+    pickHintTouch: 'Tap the sides to see the others and drag to turn',
     songsTitle: 'Pick a song',
     songsHint: '← → to choose · Enter or tap to play · Esc goes back',
     songsHintTouch: 'Tap a song to play',

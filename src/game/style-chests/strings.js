@@ -11,8 +11,8 @@ export const es = {
   game: {
     title: 'Cofres de Estilo',
     pickTitle: 'Elegí quién juega',
-    pickHint: '← → para elegir, Enter o tocá para empezar',
-    pickHintTouch: 'Tocá un personaje para empezar',
+    pickHint: '← → para elegir, Enter para empezar',
+    pickHintTouch: 'Tocá los costados para ver a las demás y arrastrá para girar',
     tabs: { chests: 'Cofres', collection: 'Colección', runway: 'Pasarela' },
     tickets: 'Tickets', brillos: 'Brillos',
     pityLabel: 'Rara garantizada en {n} cofres',
@@ -80,8 +80,8 @@ export const en = {
   game: {
     title: 'Style Chests',
     pickTitle: 'Choose who plays',
-    pickHint: '← → to choose, Enter or tap to start',
-    pickHintTouch: 'Tap a character to start',
+    pickHint: '← → to choose, Enter to start',
+    pickHintTouch: 'Tap the sides to see the others and drag to turn',
     tabs: { chests: 'Chests', collection: 'Collection', runway: 'Runway' },
     tickets: 'Tickets', brillos: 'Sparkles',
     pityLabel: 'Guaranteed rare in {n} chests',

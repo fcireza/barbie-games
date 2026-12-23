@@ -1,8 +1,9 @@
 // Style Chests: drawing and input. Rules live in logic.js, layout/timing in view.js; strings come from data-strings on #game.
 // Static art (rooms, alcoves, chests, frames, buttons, dog portraits, glows) is baked at the backing scale and blitted
 // (boutique-art.js paints it): the frame loop creates no gradients. Nothing here is exported: the page imports the module and `start()` runs.
+import { createPetPicker, PETS } from '../pet-picker.js';
 import { sparkle, stops } from '../dog.js';
-import { createBaker, fitCanvas, roundRect, drawTitle, drawPickCard, drawHint, drawPanel, drawButton, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitCanvas, roundRect, drawTitle, drawHint, drawPanel, drawButton, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
 import {
   RARITY_LIGHT, rarityEmblem, paintBoutique, paintAlcove, paintChestBase, paintChestLid, paintChestLock, paintChestInside, paintRays,
   paintCabinet, paintShelfBoard, paintStage, paintAudience, paintPodium,
@@ -647,6 +648,7 @@ function start() {
     if (id === 'nextTheme') { ui.themeId = nextTheme(state, ui.themeId); ui.result = null; ui.focus = null; }
   };
 
+  const picker = createPetPicker({ root, canvas, onChange: (i) => { ui.focus = `dog:${PETS[i]}`; ui.chosen = i; }, onPick: (i) => { unlockAudio(); tapSound(); activate(`dog:${PETS[i]}`); } });
   const defaultFocus = () => (controls.find((c) => !c.id.startsWith('tab:')) ?? controls[0])?.id ?? null;
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -1226,15 +1228,11 @@ function start() {
     const cx = W / 2 + half + 12 <= W - reserve ? W / 2 : (W - reserve) / 2;
     drawTitle(ctx, strings.title, cx, 52, 46, { top: '#fff7d0', bottom: '#ffc04d', maxWidth: W - reserve - 40 });
     drawHint(ctx, strings.pickTitle, W / 2, 100, { size: 18 });
-    selectLayout().forEach((c, i) => {
-      const def = characters.get(c.id);
-      drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: ui.chosen === i, time: ui.clock, look: looks[c.id], reduced });
-      if (ui.showFocus && ui.focus === `dog:${c.id}`) drawFocus(ctx, c, ui.clock);
-    });
     drawHint(ctx, inputMode.hint(strings, 'pickHint'), W / 2, 484, { size: 18 });
   };
 
   const render = () => {
+    picker.sync({ visible: ui.screen === 'select', index: ui.chosen, top: 116 });
     const onRunway = ui.screen === 'game' && ui.view === 'runway';
     if (onRunway) {
       if (fade.k < 1 && fade.from !== fade.id) {

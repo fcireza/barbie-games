@@ -1,15 +1,15 @@
 // Browser side of Rainbow Paws: canvas rendering and input. The rules live in logic.js.
 // UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
 // All art is original canvas code: no image files, no web fonts, no network.
+import { createPetPicker, PETS } from './pet-picker.js';
 import { createGame, step, selectCharacter, nextLevel, isPaused, setPaused, feedbackEvents, isEndScreen, soundCues, addPopups, stepPopups, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
 import { easeOutCubic, easeOutBack, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from './feel.js';
 import { bindPause } from './pause.js';
 import { drawDog, mix, ellipse, stops, sparkle } from './dog.js';
-import { createBaker, fitLabel, drawTitle, drawHint, drawPickCard } from './art.js';
+import { createBaker, fitLabel, drawTitle, drawHint } from './art.js';
 import { GEM_HEX, drawWorld, drawHalo, drawGem, drawThunderhead, drawJewelBar, drawScreen } from './scenes.js';
 import { getStorage, loadLooks } from './look.js';
 import { characters } from './characters/index.js';
-import { pickLayout } from './characters/pick.js';
 import { createGameRuntime } from './runtime.js';
 import { createInputMode } from './input-mode.js';
 import { createEndGuard } from './end-guard.js';
@@ -22,9 +22,6 @@ const W = 960;
 const H = 540;
 const MAX_DT = 0.05; // clamp so a background tab does not teleport objects
 // One card per player (S6): the characters fill the top of each card, their name and description sit below.
-const PLAYERS = characters.list({ role: 'player' });
-const CARD_TEXT = 90; // card height below the character area
-const CARDS = pickLayout(PLAYERS, { x: 60, y: 150, w: 840, h: 210, gap: 24 }).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 // Saved looks, read once at start (S3); empty means the classic dogs.
 let looks = {};
@@ -141,19 +138,15 @@ function drawPopups(ctx, popups) {
   }
 }
 
-function drawSelect(ctx, strings, chosen, time, reduced) {
+function drawSelect(ctx, strings, time, reduced) {
   drawWorld(ctx, baker, 'meadow', time, reduced);
   const cx = W / 2 + 250 + 12 <= W - reserve ? W / 2 : (W - reserve) / 2; // moves left only when it would reach the buttons
   drawTitle(ctx, strings.title, cx, 56, 56, { maxWidth: Math.min(700, 2 * (cx - 20)), bottom: '#ffe39a' });
   drawHint(ctx, strings.choose, cx, 111, { size: 18 });
-  CARDS.forEach((card, i) => {
-    const player = characters.get(card.id);
-    drawPickCard(ctx, baker, card, { id: card.id, name: player.name[lang()], description: player.description[lang()], on: i === chosen, time, look: looks[card.id], reduced });
-  });
 }
 
-export function render(ctx, s, strings, chosen, time, fx = NO_FX) {
-  if (s.status === 'select') return drawSelect(ctx, strings, chosen, time, fx.reduced);
+export function render(ctx, s, strings, time, fx = NO_FX) {
+  if (s.status === 'select') return drawSelect(ctx, strings, time, fx.reduced);
   const theme = LEVELS[s.level - 1]?.theme ?? 'meadow';
   const shaking = fx.shake.x !== 0 || fx.shake.y !== 0;
   ctx.save();
@@ -248,10 +241,11 @@ function start() {
 
   const confirm = () => {
     if (isEndScreen(state.status) && !endGuard.ready()) return;
-    if (state.status === 'select') state = selectCharacter(state, CARDS[chosen].id);
+    if (state.status === 'select') state = selectCharacter(state, PETS[chosen]);
     else if (state.status === 'levelComplete') state = nextLevel(state);
     else if (state.status === 'won' || state.status === 'gameover') state = selectCharacter(state, state.character);
   };
+  const picker = createPetPicker({ root, canvas, onChange: (i) => { chosen = i; }, onPick: (i) => { chosen = i; confirm(); } });
   const toCanvas = (e) => {
     const rect = canvas.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
@@ -264,8 +258,8 @@ function start() {
     if (['arrowleft', 'arrowright', 'a', 'd', 'p', 'escape', 'enter', ' '].includes(k)) e.preventDefault();
     if (k === 'p' || k === 'escape') pausePressed = true;
     else if (k === 'enter') confirm();
-    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = mod(chosen - 1, CARDS.length);
-    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = mod(chosen + 1, CARDS.length);
+    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = mod(chosen - 1, PETS.length);
+    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = mod(chosen + 1, PETS.length);
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -275,14 +269,11 @@ function start() {
 
   canvas.addEventListener('pointerdown', (e) => {
     const p = toCanvas(e);
-    if (state.status === 'select') {
-      const i = CARDS.findIndex((c) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h);
-      if (i >= 0) { chosen = i; confirm(); }
-    } else if (state.status === 'playing') {
+    if (state.status === 'playing') {
       pointerSide = p.x < W / 2 ? -1 : 1;
       canvas.setPointerCapture?.(e.pointerId);
     } else if (state.status === 'paused') pausePressed = true;
-    else confirm();
+    else if (state.status !== 'select') confirm(); // the picker lies over the select screen
   });
   canvas.addEventListener('pointermove', (e) => { if (pointerSide) pointerSide = toCanvas(e).x < W / 2 ? -1 : 1; });
   for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { pointerSide = 0; });
@@ -342,7 +333,8 @@ function start() {
   const draw = (now, view) => {
     baker.setScale(view.scale);
     reserve = view.reserveRight;
-    render(ctx, state, shownStrings(strings, inputMode, HINT_KEYS), chosen, clock, fx);
+    render(ctx, state, shownStrings(strings, inputMode, HINT_KEYS), clock, fx);
+    picker.sync({ visible: state.status === 'select', index: chosen });
   };
   // Pausing lets the last popup, shake and flash finish; then the picture is still.
   const idle = () => isPaused(state) && !fx.popups.length && trauma === 0 && squashLeft === 0 && hurtLeft === 0;

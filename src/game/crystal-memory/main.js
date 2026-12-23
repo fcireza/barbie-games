@@ -1,7 +1,7 @@
 // Crystal Memory: drawing and input. Rules live in logic.js; strings come from data-strings on #game.
+import { createPetPicker, PETS } from '../pet-picker.js';
 import { mix, circle, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
-import { pickLayout } from '../characters/pick.js';
 import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { easeInOutQuad, easeOutBack, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
@@ -10,7 +10,7 @@ import { createInputMode } from '../input-mode.js';
 import { createEndGuard } from '../end-guard.js';
 import { createRecords } from '../records.js';
 import { createSound } from '../sound.js';
-import { createBaker, fitLabel, drawHint, drawTitle, drawPanel, drawPickCard, drawMotes, vertical, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawHint, drawTitle, drawPanel, drawMotes, vertical, DISPLAY_FONT } from '../art.js';
 import { paintCave, paintBack } from './cave.js';
 import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst, hitCard, cueOf, totalMoves, totalStars } from './logic.js';
 
@@ -245,16 +245,10 @@ function drawStars(ctx, count, x, y, size) {
   }
 }
 
-export const SELECT_CARDS = pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h: 340, gap: 30 });
-
-function renderSelect(ctx, strings, chosen, time, looks, reserve = 0, reduced = false) {
+function renderSelect(ctx, strings, reserve = 0) {
   // the title stays centred and shrinks to clear the page buttons on both sides
   drawTitle(ctx, strings.title, W / 2, 46, 44, { maxWidth: W - Math.max(60, reserve * 2), bottom: '#bfe6ff', rim: '#7a3cff' });
   fitLabel(ctx, strings.pickTitle, W / 2, 92, 20, '#efe4ff', { maxWidth: W - 200 });
-  SELECT_CARDS.forEach((c, i) => {
-    const def = characters.get(c.id);
-    drawPickCard(ctx, baker, c, { id: c.id, name: def.name[lang], description: def.description[lang], on: chosen === i, time, look: looks[c.id], reduced });
-  });
   drawHint(ctx, strings.pickHint, W / 2, 488);
 }
 
@@ -330,7 +324,7 @@ function drawFx(ctx, fx, reduced) {
 export function render(ctx, view, strings, time) {
   background(ctx, time, view.reduced);
   if (view.screen === 'select') {
-    renderSelect(ctx, strings, view.chosen, time, view.looks, view.reserve, view.reduced);
+    renderSelect(ctx, strings, view.reserve);
     return;
   }
   renderBoard(ctx, view, strings, time);
@@ -412,6 +406,7 @@ function start() {
     resetBoardFx();
     screen = 'game';
   };
+  const picker = createPetPicker({ root, canvas, onChange: (i) => { chosen = i; }, onPick: (i) => { chosen = i; begin(); } });
   const advance = () => {
     if (state.status === 'boardDone') {
       state = nextBoard(state, random);
@@ -449,7 +444,7 @@ function start() {
     e.preventDefault();
     if (screen === 'select') {
       if (k === 'arrowleft') chosen = Math.max(0, chosen - 1);
-      else if (k === 'arrowright') chosen = Math.min(SELECT_CARDS.length - 1, chosen + 1);
+      else if (k === 'arrowright') chosen = Math.min(PETS.length - 1, chosen + 1);
       else if (k === 'enter' || k === ' ') begin();
     } else if (state.status !== 'playing') {
       if ((k === 'enter' || k === ' ') && guard.ready()) advance();
@@ -469,10 +464,8 @@ function start() {
     }
     const p = toCanvas(e);
     const inside = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-    if (screen === 'select') {
-      const i = SELECT_CARDS.findIndex(inside);
-      if (i >= 0) { chosen = i; begin(); }
-    } else if (state.status !== 'playing') {
+    if (screen === 'select') return; // the picker lies over it
+    if (state.status !== 'playing') {
       if (guard.ready()) advance();
     } else {
       const i = hitCard(layout(state.cols, state.rows), p, CARD_GAP);
@@ -511,6 +504,7 @@ function start() {
     })) : null;
     baker.setScale(view.scale);
     render(ctx, { screen, chosen, state, anims, kind: DOGS[chosen], looks, showCursor, record, reserve: view.reserveRight, cardFx, fx: screen === 'game' ? fx : null, reduced }, shownStrings(strings, input, HINT_KEYS), clock);
+    picker.sync({ visible: screen === 'select', index: chosen, top: 112 });
   };
   // Every effect runs on the game clock, so a paused board is a still picture.
   createGameRuntime({ canvas, ctx, container: root, update, render: draw, idle: isPaused, maxDt: MAX_DT }).start();

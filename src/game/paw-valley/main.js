@@ -1,7 +1,7 @@
 // Paw Valley: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
+import { createPetPicker, PETS } from '../pet-picker.js';
 import { circle, ellipse, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
-import { pickLayout } from '../characters/pick.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import {
   CREATURES, ITEMS, QUEST_IDS,
@@ -17,7 +17,7 @@ import { bindPause } from '../pause.js';
 import { easeOutCubic, easeOutBack, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
 import { createInputMode, hintFor } from '../input-mode.js';
-import { createBaker, fitLabel, drawTitle, drawHint, drawPickCard, drawMotes, paintVignette, roundRect, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawTitle, drawHint, drawMotes, paintVignette, roundRect, DISPLAY_FONT } from '../art.js';
 import { drawGround, scenery, drawWater, drawAtmosphere, drawGlow, paintParchment } from './map-art.js';
 
 const W = 960;
@@ -206,12 +206,6 @@ function winCard(ctx, strings, kind, look, lang, touch, time, result) {
   heart(ctx, W / 2 + 278, 392, 16, '#e8468f');
 }
 
-// Pick-a-dog cards: one per player, laid out by pickLayout so the biggest dog fits.
-const PLAYERS = characters.list({ role: 'player' });
-const CARD_TEXT = 50; // card height below the character area (the name)
-const PICK_AREA = { x: 24, y: 134, w: 912, h: 260, gap: 16 };
-export const CARDS = pickLayout(PLAYERS, PICK_AREA).map((c) => ({ ...c, h: c.h + CARD_TEXT }));
-
 // The select screen looks out over the whole valley in colour, at dusk.
 function paintSelectBack(g) {
   drawGround(g, ALL_COLOURED, scale);
@@ -221,16 +215,12 @@ function paintSelectBack(g) {
   paintVignette(g, W, H, '18,6,44', 0.66);
 }
 
-function drawSelect(ctx, strings, chosen, looks, time, lang, touch, reduced) {
+function drawSelect(ctx, strings, time, touch, reduced) {
   baker.draw(ctx, 'select', 0, 0, W, H, paintSelectBack);
   drawMotes(ctx, time, { count: 26, color: '#ffe9a0', reduced });
   const tx = W / 2 + 280 + 8 <= W - reserve ? W / 2 : (W - reserve) / 2; // moves left only when it would reach the buttons
   drawTitle(ctx, strings.title, tx, 54, 52, { bottom: '#d9ffb0', rim: '#2f8a45', maxWidth: 540 });
   drawHint(ctx, strings.pickTitle, tx, 106, { size: 19, maxWidth: 520 });
-  CARDS.forEach((card, i) => {
-    const def = characters.get(card.id);
-    drawPickCard(ctx, baker, { x: card.x, y: card.y, w: card.w, h: card.h }, { id: card.id, name: def.name[lang], description: def.description[lang], on: i === chosen, time, look: looks[card.id], reduced });
-  });
   drawHint(ctx, hintFor(strings, 'pickHint', touch), W / 2, 488, { size: 19 });
 }
 
@@ -270,7 +260,7 @@ export function render(ctx, view, strings, time) {
   const lang = view.lang ?? 'es';
   const reduced = view.reduced === true;
   if (Number.isFinite(view.reserve)) reserve = view.reserve; // the page buttons' strip, set by the runtime or a test
-  if (view.screen === 'select') { drawSelect(ctx, strings, view.chosen, view.looks, time, lang, view.touch, reduced); return; }
+  if (view.screen === 'select') { drawSelect(ctx, strings, time, view.touch, reduced); return; }
   const { gs, fades } = view;
   drawGround(ctx, fades, scale);
   drawWater(ctx, fades, time, reduced);
@@ -332,7 +322,7 @@ function start() {
   const guard = createEndGuard(); // the press that wins never skips the win card
   const view = {
     screen: 'select',
-    chosen: Math.max(0, CARDS.findIndex((c) => c.id === loadDog(storage))),
+    chosen: Math.max(0, PETS.indexOf(loadDog(storage))),
     lang,
     kind: loadDog(storage),
     gs: createGame(),
@@ -375,7 +365,7 @@ function start() {
 
   const begin = (i) => {
     view.chosen = i;
-    view.kind = CARDS[i].id;
+    view.kind = PETS[i];
     saveDog(storage, view.kind);
     view.gs = createGame(characters.get(view.kind).scale);
     view.fades = Object.fromEntries(QUEST_IDS.map((id) => [id, 0]));
@@ -419,7 +409,7 @@ function start() {
     if (view.screen === 'select') {
       if (e.repeat) return;
       if (k === 'arrowleft' || k === 'a') view.chosen = Math.max(0, view.chosen - 1);
-      else if (k === 'arrowright' || k === 'd') view.chosen = Math.min(CARDS.length - 1, view.chosen + 1);
+      else if (k === 'arrowright' || k === 'd') view.chosen = Math.min(PETS.length - 1, view.chosen + 1);
       else if (k === 'enter' || k === 'e') { sound.play('pick'); begin(view.chosen); }
       return;
     }
@@ -441,11 +431,7 @@ function start() {
 
   canvas.addEventListener('pointerdown', (e) => {
     const p = toCanvas(e);
-    if (view.screen === 'select') {
-      const i = CARDS.findIndex((c) => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h);
-      if (i >= 0) { sound.play('pick'); begin(i); }
-      return;
-    }
+    if (view.screen === 'select') return; // the picker lies over it
     if (view.gs.status === 'won') { if (guard.ready()) begin(view.chosen); return; }
     if (view.paused) { view.paused = false; binding.sync(); return; }
     if (view.gs.dialogue) { interact(); return; }
@@ -514,9 +500,10 @@ function start() {
     for (const id of QUEST_IDS) view.fades[id] += (fadeTarget(id) - view.fades[id]) * Math.min(1, dt * 2.5);
     guard.update(view.screen === 'play' && view.gs.status === 'won', dt); // once a frame, after the step
   };
+  const picker = createPetPicker({ root, canvas, onChange: (i) => { view.chosen = i; }, onPick: (i) => { sound.play('pick'); begin(i); } });
   // The notice and the colour coming back to the map still finish behind the pause card.
   const idle = () => view.paused && flashTime <= 0 && QUEST_IDS.every((id) => Math.abs(fadeTarget(id) - view.fades[id]) < 0.002);
-  createGameRuntime({ canvas, ctx, container: root, update: step, render: () => render(ctx, view, strings, clock), idle, maxDt: MAX_DT }).start();
+  createGameRuntime({ canvas, ctx, container: root, update: step, render: () => { render(ctx, view, strings, clock); picker.sync({ visible: view.screen === 'select', index: view.chosen }); }, idle, maxDt: MAX_DT }).start();
 }
 
 if (typeof document !== 'undefined') start();
