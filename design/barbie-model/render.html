@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Barbie renders</title><body><canvas id="c"></canvas>
+<script type="module">
+// Renders for the 2D art: window.shot({ pose, sweater, turn, ... , w, h }) resolves to a PNG data URL with a transparent background.
+import { createStage } from './stage.js';
+const stage = createStage(document.getElementById('c'));
+let last = '';
+window.shot = async ({ w = 900, h = 900, t = 0, view = {}, ...dog }) => {
+  const k = JSON.stringify(dog); if (k !== last) { stage.show(dog); last = k; }
+  stage.size(w * 2, h * 2, 1); stage.look(view); stage.draw(t);
+  const o = Object.assign(document.createElement('canvas'), { width: w, height: h }); const g = o.getContext('2d');
+  g.imageSmoothingQuality = 'high'; g.drawImage(stage.renderer.domElement, 0, 0, w, h);
+  return o.toDataURL('image/png');
+};
+window.ready = true;
+</script>

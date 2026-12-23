@@ -1,0 +1,24 @@
+# A realistic Barbie, 2D and 3D
+
+Barbie redrawn from her owner's photos. One 3D model with real strands of fur; its renders are the 2D art. Branch
+`feat/realistic-barbie` from `main` (e0d223b). Models first, no game is touched until the owner approves them.
+
+## Specs
+
+- **S1 Request.** Verbatim (L1): "mejorar su design más realista 2d/3d. Genera los modelos primero".
+- **S2 Likeness** (from the photos). White, slightly warm coat, wavy on the body; round fluffy head with hair fanning out from the nose;
+  floppy ears with cream tips; round black eyes with dark rims; big dark brown nose with a pinkish patch on top; reddish hair around the mouth;
+  short goatee; dark pads. Black collar with an oval silver tag. Fleece sweater, pink with teal and magenta clouds and ribbed magenta cuffs. Pink ribbon.
+- **S3 Privacy.** The photos never enter the repository or the site.
+
+## Tasks
+
+- [x] T1 (S1-S3) 3D model with poses and outfits, viewer and 2D renders in `design/barbie-model/`. Route: inline
+- [ ] T2 Owner's review of the models, then which games use them.
+
+## Log
+
+- L1 (request, verbatim): "Ella es Barbie mejoremos lo hablado en emgram, mejorar su design más realista 2d/3d. Genera los modelos primero" (nine photos)
+- L2 (correction, verbatim): "para ayudarte es de raza Maltes y no tiene cola larga". The tail is now a short tuft.
+- L3 (evidence): four poses (sit, lie, stand, sleep), sweater, collar and bow; six 900 px transparent renders. Viewer in the app's browser:
+  61 frames a second, about 1.2 s to grow a pose. Compared by eye with the photos. Not checked on a phone. The games are unchanged.

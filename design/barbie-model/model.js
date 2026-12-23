@@ -1,0 +1,496 @@
+// Barbie in 3D, sculpted from her photos: soft shapes (signed distance fields) covered with strands of fur.
+// createBarbie(THREE, options) -> { group, update(seconds) }. Units: her head is about 2 wide; y is up and she looks at +z.
+export const POSES = ['sit', 'lie', 'stand', 'sleep'];
+
+const V = {
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  len: (a) => Math.hypot(a[0], a[1], a[2]),
+  norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+  mix: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
+};
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+function random(seed) { // mulberry32: the same dog every time
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const wave3 = (p, f, o) => Math.sin(p[0] * f + o) * Math.cos(p[1] * f * 1.13 + o * 1.7) + Math.sin(p[2] * f * 0.91 + o * 2.3) * Math.cos(p[0] * f * 0.7 - o);
+
+// ---- Shapes. A part is an ellipsoid (c, r, turn about x) or a limb from a to b (ra, rb). ----
+const E = (c, r, fur, turn = 0) => ({ c, r, turn, fur });
+const L = (a, b, ra, rb, fur) => ({ a, b, ra, rb, fur });
+function partDistance(p, s) {
+  if (s.a) {
+    const ab = V.sub(s.b, s.a);
+    const t = clamp(V.dot(V.sub(p, s.a), ab) / V.dot(ab, ab));
+    return V.len(V.sub(p, V.mix(s.a, s.b, t))) - (s.ra + (s.rb - s.ra) * t);
+  }
+  let q = V.sub(p, s.c);
+  if (s.turn) { const c = Math.cos(s.turn), n = Math.sin(s.turn); q = [q[0], q[1] * c + q[2] * n, -q[1] * n + q[2] * c]; }
+  const k0 = Math.hypot(q[0] / s.r[0], q[1] / s.r[1], q[2] / s.r[2]);
+  const k1 = Math.hypot(q[0] / s.r[0] ** 2, q[1] / s.r[1] ** 2, q[2] / s.r[2] ** 2);
+  return k1 < 1e-6 ? -Math.min(...s.r) : (k0 * (k0 - 1)) / k1;
+}
+function field(parts, k) {
+  const d = (p) => {
+    let m = 1e9;
+    for (const s of parts) { const e = partDistance(p, s); const h = clamp(0.5 + (0.5 * (m - e)) / k); m = m + (e - m) * h - k * h * (1 - h); }
+    return m;
+  };
+  const n = (p) => { const e = 0.01; const o = d(p); return V.norm([d([p[0] + e, p[1], p[2]]) - o, d([p[0], p[1] + e, p[2]]) - o, d([p[0], p[1], p[2] + e]) - o]); };
+  return { d, n };
+}
+
+// ---- Coat colours (linear light) ----
+const WHITE = [0.93, 0.885, 0.82];
+const CREAM = [0.8, 0.64, 0.45];
+const RUST = [0.4, 0.2, 0.105];
+const PAW = [0.66, 0.53, 0.4];
+const PINK = [0.86, 0.36, 0.56];
+const TEAL = [0.25, 0.68, 0.66];
+const MAGENTA = [0.72, 0.045, 0.26];
+
+const LIGHT = V.norm([-0.55, 0.85, 0.75]);
+
+// ---- Strands: clumps of hair that share a line and close at the tip ----
+function growFur(parts, shape, { seed, count, fine = 1, flow, tint, reject, shadow = shape, perClump = 9 }) {
+  const rnd = random(seed);
+  const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 1.15;
+  const area = parts.map((s) => (s.a ? 6.3 * (s.ra + s.rb) * 0.5 * (V.len(V.sub(s.b, s.a)) + s.ra + s.rb) : 12.6 * ((s.r[0] * s.r[1] + s.r[1] * s.r[2] + s.r[0] * s.r[2]) / 3)) * (s.fur.dense ?? 1));
+  const total = area.reduce((a, b) => a + b, 0);
+  const SEG = 8;
+  const pos = [], tan = [], nor = [], col = [], info = [], index = [];
+  let made = 0;
+  for (let tries = 0; made < count && tries < count * 3; tries += 1) {
+    let pick = rnd() * total, i = 0;
+    while (pick > area[i] && i < parts.length - 1) { pick -= area[i]; i += 1; }
+    const s = parts[i];
+    const dir = V.norm([gauss(), gauss(), gauss()]);
+    let p;
+    if (s.a) { const t = rnd() * 1.3 - 0.15; const tc = clamp(t); p = V.add(V.mix(s.a, s.b, tc), V.mul(dir, s.ra + (s.rb - s.ra) * tc)); }
+    else {
+      p = [dir[0] * s.r[0], dir[1] * s.r[1], dir[2] * s.r[2]];
+      if (s.turn) { const c = Math.cos(s.turn), n = Math.sin(s.turn); p = [p[0], p[1] * c - p[2] * n, p[1] * n + p[2] * c]; }
+      p = V.add(p, s.c);
+    }
+    if (shape.d(p) < -0.07) continue; // inside another part
+    for (let k = 0; k < 3; k += 1) p = V.sub(p, V.mul(shape.n(p), shape.d(p)));
+    const n = shape.n(p);
+    const f = flow(p, n, s, rnd);
+    if (!f || f.len <= 0) continue;
+    const side = V.norm(V.cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+    const up = V.cross(n, side);
+    // the line of the clump
+    const len = f.len * (0.72 + rnd() * 0.5);
+    let at = p;
+    const swirl = 0.28 * (f.messy ?? 1);
+    let d = V.norm(V.add(f.dir, V.mul([wave3(p, 3.1, seed), wave3(p, 2.7, seed + 3), wave3(p, 3.4, seed + 7)], swirl)));
+    d = V.norm(V.add(d, V.mul([gauss(), gauss(), gauss()], 0.2 * (f.messy ?? 1))));
+    const phase = rnd() * 6.3, bend = V.norm(V.cross(d, n));
+    const line = [at], dirs = [d];
+    for (let j = 1; j < SEG; j += 1) {
+      const t = j / (SEG - 1);
+      d = V.norm(V.add(V.add(d, [0, -(f.fall ?? 0.2) * 0.45, 0]), V.mul(bend, Math.cos(phase + t * (f.freq ?? 7)) * (f.wave ?? 0.15))));
+      at = V.add(at, V.mul(d, len / (SEG - 1)));
+      const gap = 0.015 + 0.05 * Math.min(1, t * 2) * (f.loft ?? 1);
+      const inside = shape.d(at);
+      if (inside < gap) at = V.add(at, V.mul(shape.n(at), gap - inside));
+      line.push(at); dirs.push(d);
+    }
+    if (reject?.(line)) continue;
+    // light that reaches this clump: open sky around it and the way to the lamp
+    let ao = 1;
+    for (let j = 1; j <= 4; j += 1) { const h = j * 0.16; ao -= Math.max(0, h - shadow.d(V.add(p, V.mul(n, h)))) * (0.85 / j); }
+    let lit = 1;
+    for (let h = 0.18; h < 2.2; h += 0.2) lit = Math.min(lit, 0.5 + (4 * shadow.d(V.add(V.add(p, V.mul(n, 0.12)), V.mul(LIGHT, h)))) / h);
+    lit = smooth(0, 1, lit);
+    const base = tint(p, s, rnd);
+    const lock = 0.84 + rnd() * 0.2;
+    const spread = f.spread ?? 0.075;
+    const kids = f.kids ?? perClump;
+    for (let c = 0; c < kids && made < count; c += 1) {
+      const ox = gauss() * spread, oy = gauss() * spread;
+      const root = V.add(p, V.add(V.mul(side, ox), V.mul(up, oy)));
+      const drop = shape.d(root);
+      const off = V.sub(V.sub(root, V.mul(n, drop)), p);
+      const reach = 0.75 + rnd() * 0.4;
+      const tone = lock * (0.95 + rnd() * 0.1);
+      const w = (f.width ?? 0.0125) * fine * (0.75 + rnd() * 0.5);
+      const stray = V.mul([gauss(), gauss(), gauss()], 0.045 * (f.messy ?? 1));
+      const first = pos.length / 3;
+      for (let j = 0; j < SEG; j += 1) {
+        const t = j / (SEG - 1);
+        const q = V.add(V.add(V.mix(line[0], line[j], reach), V.mul(off, 1 - 0.72 * t ** 1.2)), V.mul(stray, t * t));
+        const tc = f.tip ? V.mix(base, f.tip, smooth(0.35, 1, t) * f.tipMix) : base;
+        for (const e of [-1, 1]) {
+          pos.push(q[0], q[1], q[2]); tan.push(dirs[j][0], dirs[j][1], dirs[j][2]); nor.push(n[0], n[1], n[2]);
+          col.push(tc[0] * tone, tc[1] * tone, tc[2] * tone);
+          info.push(e * w * (1 - t ** 2.2), f.even ? 0.55 + 0.45 * t : t, clamp(ao, 0.12, 1), lit);
+        }
+        if (j) { const v = first + j * 2; index.push(v - 2, v - 1, v, v - 1, v + 1, v); }
+      }
+      made += 1;
+    }
+  }
+  return { pos, tan, nor, col, info, index };
+}
+
+const FUR_VERTEX = `
+attribute vec3 tangentDir; attribute vec3 tint; attribute vec4 info;
+varying vec3 vTan; varying vec3 vNor; varying vec3 vTint; varying vec3 vInfo; varying vec3 vView;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vTan = normalize(mat3(modelMatrix) * tangentDir);
+  vNor = normalize(mat3(modelMatrix) * normal);
+  vView = normalize(cameraPosition - w.xyz);
+  vec3 side = cross(vTan, vView);
+  w.xyz += side / max(length(side), 0.12) * info.x;
+  vTint = tint; vInfo = info.yzw;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FUR_FRAGMENT = `
+uniform vec3 lamp;
+varying vec3 vTan; varying vec3 vNor; varying vec3 vTint; varying vec3 vInfo; varying vec3 vView;
+void main() {
+  vec3 T = normalize(vTan), N = normalize(vNor), Vw = normalize(vView);
+  float t = vInfo.x, ao = vInfo.y, lit = vInfo.z;
+  float deep = mix(0.34, 1.0, smoothstep(0.0, 0.7, t));            // the roots sit in shade
+  float wrap = clamp(dot(N, lamp) * 0.62 + 0.38, 0.0, 1.0);
+  float tl = dot(T, lamp);
+  float strand = sqrt(max(0.0, 1.0 - tl * tl));
+  float key = wrap * mix(0.55, 1.0, strand) * mix(0.22, 1.0, lit);
+  vec3 sky = mix(vec3(0.24, 0.20, 0.21), vec3(0.46, 0.50, 0.60), N.y * 0.5 + 0.5);
+  vec3 c = vTint * deep * (key * vec3(1.02, 0.95, 0.85) + sky * ao);
+  vec3 H = normalize(lamp + Vw);
+  float th = dot(T, H);
+  float gloss = pow(max(0.0, 1.0 - th * th), 55.0) * lit * smoothstep(0.2, 0.8, t);
+  c += vec3(1.0, 0.96, 0.9) * gloss * 0.09 * wrap;
+  float rim = pow(1.0 - clamp(dot(N, Vw), 0.0, 1.0), 3.0);
+  c += vTint * rim * 0.16 * ao * t;                                 // light through the edge of the coat
+  c = c / (1.0 + max(c - 0.75, 0.0) * 0.6);                         // soft shoulder: white fur keeps its detail
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+export function createBarbie(THREE, { pose = 'sit', sweater = false, collar = true, bow = true, density = 1 } = {}) {
+  const group = new THREE.Group();
+  const fine = density ** -0.6; // more strands, thinner strands
+  const furMaterial = new THREE.ShaderMaterial({ vertexShader: FUR_VERTEX, fragmentShader: FUR_FRAGMENT, side: THREE.DoubleSide, uniforms: { lamp: { value: new THREE.Vector3(...LIGHT) } } });
+  const addFur = (to, f) => {
+    const g = new THREE.BufferGeometry();
+    const set = (name, a, n) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
+    set('position', f.pos, 3); set('tangentDir', f.tan, 3); set('normal', f.nor, 3); set('tint', f.col, 3); set('info', f.info, 4);
+    g.setIndex(f.index);
+    const m = new THREE.Mesh(g, furMaterial);
+    m.frustumCulled = false;
+    to.add(m);
+  };
+  // The skin under the coat: every part, pressed onto the common surface.
+  const addSkin = (to, parts, shape, tint, bright = () => 0.5, shrink = 0.035) => {
+    for (const s of parts) {
+      const g = new THREE.IcosahedronGeometry(1, 12);
+      const a = g.attributes.position; const colors = [];
+      for (let i = 0; i < a.count; i += 1) {
+        const u = [a.getX(i), a.getY(i), a.getZ(i)];
+        let p;
+        if (s.a) { const axis = V.norm(V.sub(s.b, s.a)); const h = V.dot(u, axis); const t = clamp(h * 0.75 + 0.5); p = V.add(V.mix(s.a, s.b, t), V.mul(u, s.ra + (s.rb - s.ra) * t)); }
+        else { p = [u[0] * s.r[0], u[1] * s.r[1], u[2] * s.r[2]]; if (s.turn) { const c = Math.cos(s.turn), n = Math.sin(s.turn); p = [p[0], p[1] * c - p[2] * n, p[1] * n + p[2] * c]; } p = V.add(p, s.c); }
+        const d = shape.d(p);
+        if (d > -0.1) p = V.sub(p, V.mul(shape.n(p), d + shrink));
+        a.setXYZ(i, ...p);
+        colors.push(...V.mul(tint(p, s, () => 0.5), bright(p, s)));
+      }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      g.computeVertexNormals();
+      to.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
+    }
+  };
+  const solid = (color, roughness = 0.5, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness, ...extra });
+  const ball = (to, c, r, material) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), material); m.position.set(...c); m.scale.set(...(Array.isArray(r) ? r : [r, r, r])); to.add(m); return m; };
+
+  // ---- Head, around its own centre ----
+  const asleep = pose === 'sleep';
+  const head = new THREE.Group();
+  const EYE = [0.37, 0.05, 0.735];
+  const NOSE = [0, -0.17, 1.2];
+  const MOUTH = [0, -0.36, 1.06];
+  const headParts = [
+    E([0, 0.1, 0], [0.86, 0.68, 0.78], { kind: 'skull' }),
+    E([-0.4, -0.2, 0.3], [0.45, 0.45, 0.45], { kind: 'cheek' }), E([0.4, -0.2, 0.3], [0.45, 0.45, 0.45], { kind: 'cheek' }),
+    E([0, -0.2, 0.78], [0.33, 0.25, 0.42], { kind: 'muzzle', dense: 2.2 }),
+    E([-0.15, -0.27, 0.93], [0.2, 0.17, 0.2], { kind: 'muzzle', dense: 2.2 }), E([0.15, -0.27, 0.93], [0.2, 0.17, 0.2], { kind: 'muzzle', dense: 2.2 }),
+    E([0, -0.46, 0.72], [0.26, 0.17, 0.3], { kind: 'chin', dense: 2 }),
+  ];
+  const headShape = field(headParts, 0.16);
+  const headTint = (p) => {
+    const side = Math.abs(p[0]);
+    const lips = smooth(0.27, 0.05, Math.hypot((side - 0.2) * 0.9, (p[1] + 0.33) * 1.5, (p[2] - 1.0) * 0.7)) * smooth(-0.5, -0.4, p[1]);
+    const tears = 0.4 * smooth(0.17, 0.04, Math.hypot(side - 0.27, p[1] + 0.09, p[2] - 0.82));
+    return V.mix(WHITE, RUST, clamp(lips * 0.7 + tears * 0.6));
+  };
+  const nearEye = (q, r) => !asleep && Math.hypot(Math.abs(q[0]) - EYE[0], q[1] - EYE[1]) < r && q[2] > 0.3;
+  addSkin(head, headParts, headShape, headTint);
+  addFur(head, growFur(headParts, headShape, {
+    seed: 11, fine, count: Math.round(52000 * density), tint: headTint,
+    flow(p, n, s, rnd) {
+      if (Math.hypot(p[0], p[1] - NOSE[1], p[2] - NOSE[2]) < 0.16) return null;
+      if (nearEye(p, 0.14)) return null;
+      // hair fans out from the bridge of the nose
+      const out = V.sub(p, [0, -0.1, 1.05]);
+      let t = V.sub(out, V.mul(n, V.dot(out, n)));
+      t = V.norm(t);
+      const top = smooth(0.35, 0.85, p[1]);
+      const low = smooth(-0.3, -0.55, p[1]);
+      const front = smooth(0.55, 0.95, p[2]);
+      const back = smooth(0.1, -0.4, p[2]);
+      let len = 0.27 + 0.03 * top + 0.12 * low;
+      len = len + (0.105 - len) * front * (1 - low);
+      if (Math.hypot(Math.abs(p[0]) - EYE[0], p[1] - EYE[1], p[2] - EYE[2]) < 0.3) len = Math.min(len, 0.1);
+      if (p[1] < -0.42 && p[2] > 0.45) len = 0.36; // the goatee
+      const dir = V.norm(V.add(V.add(V.mul(t, 1), V.mul(n, 0.42 + 0.3 * top)), [0, -0.3 * low - 0.25 * back, 0]));
+      return { dir, len, fall: 0.14 + 0.35 * low + 0.3 * back - 0.08 * top, wave: 0.2 * (1 - front), messy: 0.8 + 0.4 * top, spread: front > 0.5 ? 0.045 : 0.07, width: front > 0.5 ? 0.0085 : 0.0115 };
+    },
+    reject: (line) => line.some((q) => nearEye(q, 0.136) || (q[2] > 1.0 && Math.hypot(q[0] / 0.17, (q[1] - NOSE[1]) / 0.125) < 1) || (q[2] > 0.9 && Math.abs(q[0]) < 0.24 && Math.abs(q[1] - (-0.365 - 0.05 * Math.sin(Math.min(1, Math.abs(q[0]) / 0.2) * 3.14))) < 0.006)),
+  }));
+
+  // Eyes: almost black, wet, with dark rims
+  for (const x of [-1, 1]) {
+    const c = [EYE[0] * x, EYE[1], EYE[2]];
+    if (asleep) {
+      const lid = new THREE.CatmullRomCurve3([[-0.13, 0.02, 0.0], [-0.05, -0.035, 0.05], [0.05, -0.035, 0.05], [0.13, 0.02, 0.0]].map((q) => new THREE.Vector3(c[0] + q[0], c[1] + q[1], c[2] + 0.11 + q[2])));
+      head.add(new THREE.Mesh(new THREE.TubeGeometry(lid, 20, 0.017, 8), solid(0x17100e, 0.6)));
+      continue;
+    }
+    const rim = ball(head, c, [0.134, 0.13, 0.105], solid(0x1a1210, 0.55));
+    rim.rotation.y = x * 0.32;
+    const eye = ball(head, [c[0] + x * 0.004, c[1], c[2] + 0.02], 0.116, solid(0xffffff, 0.05, { vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.18 }));
+    const at = eye.geometry.attributes.position; const shades = [];
+    for (let i = 0; i < at.count; i += 1) { // brown where the light leaves the iris, black in the middle and at the edge
+      const q = Math.hypot(at.getX(i), at.getY(i));
+      shades.push(...V.mix([0.006, 0.004, 0.004], [0.075, 0.028, 0.012], smooth(0.36, 0.5, q) * smooth(0.86, 0.66, q) * smooth(0.45, -0.6, at.getY(i))));
+    }
+    eye.geometry.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+    ball(head, [c[0] - 0.036, c[1] + 0.046, c[2] + 0.128], [0.027, 0.03, 0.012], new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    ball(head, [c[0] + 0.04, c[1] - 0.04, c[2] + 0.126], [0.009, 0.009, 0.005], new THREE.MeshBasicMaterial({ color: 0x8c93a3 }));
+  }
+
+  // Nose: wide on top, two nostrils, the pinkish patch of the photos
+  {
+    const g = new THREE.SphereGeometry(1, 64, 48);
+    const a = g.attributes.position; const colors = [];
+    for (let i = 0; i < a.count; i += 1) {
+      let [x, y, z] = [a.getX(i), a.getY(i), a.getZ(i)];
+      const w = 1 - 0.34 * smooth(0.2, -1, y);
+      const hole = Math.exp(-(((Math.abs(x) - 0.45) / 0.2) ** 2 + ((y + 0.12) / 0.2) ** 2)) * (z > 0 ? 1 : 0);
+      const groove = Math.exp(-((x / 0.07) ** 2)) * smooth(0.25, -0.4, y) * (z > 0 ? 1 : 0);
+      const patch = smooth(0.62, 0.12, Math.hypot(x * 0.8 + 0.08, y - 0.62)) * (z > -0.2 ? 1 : 0);
+      const c = V.mul(V.mix([0.045, 0.027, 0.026], [0.3, 0.13, 0.115], patch * 0.75), 1 - 0.92 * hole);
+      z -= hole * 0.3 + groove * 0.12;
+      a.setXYZ(i, x * w * 0.168, y * 0.124, z * 0.125);
+      colors.push(...c);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    const nose = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.3 }));
+    nose.position.set(...NOSE);
+    head.add(nose);
+  }
+  // Mouth: the line under the nose and a small smile
+  for (const pts of [[[0, -0.27, 1.235], [0, -0.365, 1.245]], [[0, -0.36, 1.245], [0.075, -0.405, 1.245], [0.16, -0.395, 1.215], [0.235, -0.345, 1.14]], [[0, -0.36, 1.245], [-0.075, -0.405, 1.245], [-0.16, -0.395, 1.215], [-0.235, -0.345, 1.14]]]) {
+    head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, 0.013, 8), solid(0x1d0f0d, 0.6)));
+  }
+
+  // Ears: they hang from high on the head and swing on their own
+  const ears = [-1, 1].map((x) => {
+    const ear = new THREE.Group();
+    ear.position.set(0.72 * x, 0.4, 0.0);
+    const parts = [E([0.1 * x, -0.12, 0], [0.17, 0.26, 0.25], { kind: 'ear' }), E([0.25 * x, -0.36, 0.03], [0.13, 0.27, 0.27], { kind: 'ear' })];
+    const shape = field(parts, 0.15);
+    const tint = (p, s, rnd) => V.mix(WHITE, CREAM, clamp(0.12 + 0.34 * smooth(-0.1, -0.8, p[1]) + 0.08 * (rnd() - 0.5)));
+    addSkin(ear, parts, shape, tint);
+    addFur(ear, growFur(parts, shape, {
+      seed: 40 + x, fine, count: Math.round(12500 * density), tint,
+      flow: (p, n) => ({ dir: V.norm(V.add(V.add([0.42 * x, -0.85, 0.05], V.mul(n, 0.28)), [0, 0, p[2] * 0.4])), len: 0.34 + 0.08 * smooth(0, -0.6, p[1]), fall: 0.35, wave: 0.12, messy: 0.75, spread: 0.055, tip: CREAM, tipMix: 0.35 }),
+    }));
+    head.add(ear);
+    return { ear, x };
+  });
+
+  if (bow) { // a satin ribbon on her left, as in the photo
+    const satin = solid(0xe01f68, 0.34, { sheen: 0.6, sheenColor: new THREE.Color(0xffa8cc), side: THREE.DoubleSide });
+    const ribbon = new THREE.Group();
+    for (const x of [-1, 1]) {
+      const g = new THREE.SphereGeometry(1, 36, 24);
+      const a = g.attributes.position;
+      for (let i = 0; i < a.count; i += 1) {
+        const [px, py, pz] = [a.getX(i), a.getY(i), a.getZ(i)];
+        const u = (px + 1) / 2; const open = 0.22 + 0.78 * Math.sin(Math.min(1, u * 1.12) * 1.75) ** 1.1;
+        a.setXYZ(i, u * 0.4 * x, py * 0.19 * open, pz * 0.055 * (0.4 + open * 0.6) - Math.exp(-((py / 0.22) ** 2)) * 0.05 * Math.sign(pz) * u + Math.sin(py * 9) * 0.014 * (1 - u));
+      }
+      g.computeVertexNormals();
+      const loop = new THREE.Mesh(g, satin); loop.rotation.z = x * 0.2; ribbon.add(loop);
+      const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.34, 4, 12), satin);
+      const b = tail.geometry.attributes.position;
+      for (let i = 0; i < b.count; i += 1) { const y = b.getY(i); b.setZ(i, Math.sin(y * 13 + x) * 0.025); if (y < -0.16 && Math.abs(b.getX(i)) < 0.02) b.setY(i, y + 0.05); }
+      tail.geometry.computeVertexNormals();
+      tail.position.set(0.1 * x, -0.16, 0.03); tail.rotation.z = x * 0.42; ribbon.add(tail);
+    }
+    ball(ribbon, [0, 0, 0.03], [0.065, 0.075, 0.07], satin);
+    ribbon.position.set(0.42, 0.98, 0.5); ribbon.rotation.set(-0.35, 0.25, -0.3);
+    head.add(ribbon);
+  }
+
+  // ---- Body, by pose ----
+  const leg = { kind: 'leg' }, paw = { kind: 'paw', dense: 1.4 }, torso = { kind: 'torso' };
+  const pair = (make) => [make(-1), make(1)].flat();
+  const BODIES = {
+    sit: {
+      head: [0, 3.04, 0.5], look: [0.06, 0, 0],
+      parts: [
+        E([0, 2.2, 0.2], [0.5, 0.55, 0.48], torso), E([0, 1.68, 0.18], [0.66, 0.72, 0.6], torso), E([0, 1.0, -0.25], [0.8, 0.8, 0.82], torso), E([0, 0.6, -0.5], [0.8, 0.55, 0.72], torso),
+        ...pair((x) => [L([0.43 * x, 1.5, 0.42], [0.5 * x, 0.72, 0.66], 0.31, 0.23, leg), L([0.5 * x, 0.72, 0.66], [0.52 * x, 0.2, 0.74], 0.23, 0.2, leg), E([0.52 * x, 0.15, 0.9], [0.25, 0.16, 0.31], paw),
+          E([0.72 * x, 0.56, -0.05], [0.36, 0.48, 0.62], leg), E([0.84 * x, 0.16, 0.5], [0.23, 0.16, 0.4], paw)]),
+      ],
+      tail: { at: [0.1, 0.55, -1.1], turn: [0.5, 0, 0] }, collar: [[0, 2.27, 0.27], 0.54, 0.2],
+    },
+    lie: {
+      head: [0, 2.0, 0.95], look: [0.02, 0.18, 0.08],
+      parts: [
+        E([0, 1.25, 0.55], [0.5, 0.55, 0.5], torso), E([0, 0.86, 0.35], [0.7, 0.66, 0.72], torso), E([0.06, 0.78, -0.55], [0.76, 0.68, 0.95], torso), E([0.12, 0.7, -1.2], [0.76, 0.6, 0.7], torso),
+        ...pair((x) => [L([0.5 * x, 0.55, 0.6], [0.56 * x, 0.22, 1.35], 0.28, 0.21, leg), L([0.56 * x, 0.22, 1.35], [0.54 * x, 0.18, 1.8], 0.21, 0.19, leg), E([0.54 * x, 0.15, 2.0], [0.24, 0.155, 0.31], paw),
+          E([0.75 * x + 0.1, 0.5, -1.1], [0.36, 0.45, 0.6], leg), E([0.92 * x + 0.1, 0.16, -0.55], [0.22, 0.15, 0.42], paw)]),
+      ],
+      tail: { at: [0.15, 0.85, -1.8], turn: [0.35, 0, 0.1] }, collar: [[0, 1.33, 0.66], 0.54, 0.3],
+    },
+    stand: {
+      head: [0, 2.75, 1.25], look: [0.05, 0, 0],
+      parts: [
+        L([0, 1.75, 0.72], [0, 2.35, 1.0], 0.5, 0.43, torso), E([0, 1.52, 0.55], [0.6, 0.62, 0.62], torso), E([0, 1.46, -0.15], [0.6, 0.55, 0.85], torso), E([0, 1.5, -0.85], [0.6, 0.56, 0.58], torso),
+        ...pair((x) => [L([0.36 * x, 1.25, 0.72], [0.4 * x, 0.25, 0.78], 0.26, 0.2, leg), E([0.4 * x, 0.15, 0.9], [0.23, 0.155, 0.29], paw),
+          L([0.38 * x, 1.25, -0.9], [0.42 * x, 0.68, -0.85], 0.36, 0.23, leg), L([0.42 * x, 0.68, -0.85], [0.42 * x, 0.25, -1.08], 0.22, 0.19, leg), E([0.42 * x, 0.15, -0.95], [0.22, 0.155, 0.29], paw)]),
+      ],
+      tail: { at: [0, 1.85, -1.35], turn: [0, 0, 0] }, collar: [[0, 2.02, 0.88], 0.5, 0.42],
+    },
+    sleep: {
+      head: [0.35, 0.86, 1.35], look: [0.12, 0.35, 0.3],
+      parts: [
+        E([0.16, 0.8, 0.72], [0.56, 0.52, 0.56], torso), E([0, 0.8, 0.05], [0.76, 0.66, 0.78], torso), E([-0.12, 0.82, -0.7], [0.82, 0.7, 0.82], torso), E([-0.1, 0.72, -1.2], [0.78, 0.6, 0.62], torso),
+        ...pair((x) => [L([0.5 * x + 0.1, 0.4, 0.75], [0.72 * x + 0.2, 0.2, 1.55], 0.26, 0.19, leg), E([0.74 * x + 0.22, 0.15, 1.78], [0.23, 0.15, 0.3], paw),
+          E([0.72 * x - 0.1, 0.48, -0.85], [0.36, 0.44, 0.6], leg), E([0.88 * x - 0.1, 0.16, -0.3], [0.22, 0.15, 0.4], paw)]),
+      ],
+      tail: { at: [-0.2, 0.7, -1.75], turn: [-0.5, 0.5, 0.4] }, collar: [[0.24, 0.84, 0.98], 0.5, 0.9],
+    },
+  };
+  const B = BODIES[pose];
+  const bodyShape = field(B.parts, 0.2);
+  const shade = field([...B.parts, E(B.head, [0.84, 0.75, 0.84], {})], 0.12); // the head casts its shadow on the chest
+  const isTorso = (s) => s.fur.kind === 'torso';
+  const along = pose === 'sit' ? [0, 1] : [2, 1]; // sitting she is upright; otherwise the back runs along z
+  // The sweater covers the trunk from the neck to the waist, with holes for the front legs.
+  const legHoles = B.parts.filter((s) => s.fur.kind === 'leg' && s.a).slice(0).filter((s) => s.ra > 0.24 && (pose !== 'stand' || s.a[2] > 0));
+  const dressed = (p, s) => {
+    if (!sweater) return false;
+    if (s.fur.kind === 'paw') return false;
+    if (s.fur.kind === 'leg') return legHoles.includes(s) && V.dot(V.sub(p, s.a), V.norm(V.sub(s.b, s.a))) < 0.14;
+    return pose === 'sit' ? p[1] < 2.32 && p[1] > 0.62 : p[2] > (pose === 'stand' ? -1.0 : -1.15) && p[2] < B.collar[0][2] - 0.02 + (B.collar[0][1] - p[1]) * 0.4;
+  };
+  const cloud = (p) => {
+    const a = wave3(p, 2.3, 1.3) + 0.5 * wave3(p, 4.6, 4.1);
+    const b = wave3(p, 2.0, 5.2) + 0.5 * wave3(p, 5.1, 0.4);
+    return V.mix(V.mix([0.88, 0.5, 0.68], TEAL, smooth(0.15, 0.95, a) * 0.85), PINK, smooth(0.3, 1.0, b) * 0.9);
+  };
+  const bodyTint = (p, s, rnd) => {
+    if (dressed(p, s)) return cloud(p);
+    const low = smooth(0.55, 0.05, p[1]);
+    const dirt = s.fur.kind === 'paw' ? 0.3 + 0.35 * low : s.fur.kind === 'leg' ? 0.3 * low : 0.1 * low;
+    return V.mix(WHITE, PAW, clamp(dirt + 0.07 * wave3(p, 2.2, 2) + 0.05 * (rnd() - 0.5)));
+  };
+  const [cc, cr, ct] = B.collar;
+  const underCollar = (q) => { const y = q[1] - cc[1], z = q[2] - cc[2]; const up = y * Math.cos(ct) + z * Math.sin(ct), out = Math.hypot(q[0] - cc[0], z * Math.cos(ct) - y * Math.sin(ct)); return collar && Math.abs(up) < 0.085 && out > cr + 0.1 && out < cr + 0.6; };
+  const underTag = (q) => { const y = q[1] - cc[1], z = q[2] - cc[2]; const up = y * Math.cos(ct) + z * Math.sin(ct), far = z * Math.cos(ct) - y * Math.sin(ct); return collar && Math.abs(q[0] - cc[0]) < 0.12 && up < 0 && up > -0.5 && far > cr + 0.16; };
+  const lying = pose === 'lie' || pose === 'sleep';
+  addSkin(group, B.parts, bodyShape, bodyTint, (p, s) => (dressed(p, s) ? 0.95 : 0.5));
+  addFur(group, growFur(B.parts, bodyShape, {
+    seed: 77, fine, count: Math.round((sweater ? 230000 : 150000) * density), tint: bodyTint, shadow: shade,
+    flow(p, n, s, rnd) {
+      if (p[1] < 0.03) return null;
+      if (dressed(p, s)) return { dir: V.norm(V.add(n, V.mul([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], 2.2))), len: 0.045, fall: 0, wave: 0.9, messy: 1, loft: 0.35, even: true, spread: 0.06, width: 0.011, kids: 22 };
+      const kind = s.fur.kind;
+      let run = [0, -1, 0];
+      if (kind === 'torso' && pose !== 'sit') run = V.norm([p[0] * 0.5, -0.55, -0.75]);
+      if (kind === 'paw') run = [0, -0.35, 0.9];
+      if (kind === 'leg' && s.a) run = V.norm(V.add(V.norm(V.sub(s.b, s.a)), [0, -0.25, 0]));
+      const t = V.norm(V.sub(run, V.mul(n, V.dot(run, n))));
+      const len = { torso: 0.36, leg: 0.27, paw: 0.14 }[kind];
+      return { dir: V.norm(V.add(t, V.mul(n, kind === 'paw' ? 0.35 : 0.5))), len, fall: lying ? 0.18 : 0.24, wave: kind === 'paw' ? 0.15 : 1.0, freq: 9, messy: 1.2, spread: kind === 'paw' ? 0.045 : 0.068, width: 0.0115, kids: 15 };
+    },
+    reject: (line) => line.some((q) => q[1] < 0.012 || underCollar(q) || underTag(q)),
+  }));
+
+  // Toes: a hint of dark claws under the hair
+  for (const s of B.parts.filter((q) => q.fur.kind === 'paw')) for (const k of [-1.2, -0.4, 0.4, 1.2]) ball(group, [s.c[0] + k * 0.085, 0.085, s.c[2] + s.r[2] * (0.99 - 0.07 * k * k)], [0.02, 0.026, 0.05], solid(0x2b211e, 0.45));
+
+  // Tail: hers is short, a little tuft
+  const tail = new THREE.Group();
+  tail.position.set(...B.tail.at);
+  {
+    const curl = [[0, -0.04, 0.06], [0, 0.08, -0.06], [0.02, 0.2, -0.1]];
+    const parts = [0, 1].map((i) => L(curl[i], curl[i + 1], 0.13 - i * 0.03, 0.11 - i * 0.03, { kind: 'tail' }));
+    const shape = field(parts, 0.1);
+    addSkin(tail, parts, shape, () => WHITE);
+    addFur(tail, growFur(parts, shape, {
+      seed: 91, fine, count: Math.round(6500 * density), tint: (p, s, rnd) => V.mix(WHITE, CREAM, 0.1 + 0.1 * rnd()),
+      flow: (p, n, s) => ({ dir: V.norm(V.add(V.mul(V.norm(V.sub(s.b, s.a)), 0.75), V.mul(n, 0.65))), len: 0.24, fall: 0.35, wave: 0.25, messy: 1, spread: 0.05, tip: CREAM, tipMix: 0.2 }),
+    }));
+  }
+  tail.rotation.set(...B.tail.turn);
+  group.add(tail);
+
+  head.scale.setScalar(0.88);
+  head.position.set(...B.head);
+  head.rotation.set(...B.look);
+  group.add(head);
+
+  if (collar) {
+    const [c, r, tilt] = B.collar;
+    const ring = new THREE.Group();
+    ring.position.set(...c); ring.rotation.x = tilt;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.17, r + 0.19, 0.14, 72, 1, true), solid(0x131316, 0.85, { side: THREE.DoubleSide }));
+    ring.add(band);
+    const steel = solid(0xd7dade, 0.22, { metalness: 0.55 });
+    const link = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.013, 10, 28), steel); link.position.set(0, -0.11, r + 0.22); ring.add(link);
+    const tag = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.02, 44), steel); tag.scale.set(0.82, 1, 1.2); tag.rotation.x = Math.PI / 2 - tilt * 0.6; tag.position.set(0, -0.31, r + 0.25); ring.add(tag);
+    group.add(ring);
+  }
+  if (sweater) {
+    const rib = (at, axis, r) => {
+      const g = new THREE.TorusGeometry(r, 0.062, 14, 120); const a = g.attributes.position;
+      for (let i = 0; i < a.count; i += 1) { const x = a.getX(i), y = a.getY(i), h = Math.atan2(y, x); const k = 1 + Math.sin(h * 46) * 0.011; a.setXYZ(i, x * k, y * k, a.getZ(i) * 1.45); }
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, solid(new THREE.Color(...MAGENTA), 0.9, { sheen: 0.5, sheenColor: new THREE.Color(0xff8fbc) }));
+      m.position.set(...at); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...axis).normalize());
+      group.add(m);
+    };
+    for (const s of legHoles) { const axis = V.norm(V.sub(s.b, s.a)); rib(V.add(s.a, V.mul(axis, 0.17)), axis, s.ra + 0.075); }
+  }
+
+  // Alive: breathing, a tail that wags, ears that follow, a tilt of the head
+  const rest = head.rotation.clone();
+  return {
+    group,
+    update(t) {
+      const calm = asleep ? 0.25 : 1;
+      group.scale.set(1 + Math.sin(t * 2) * 0.004, 1 + Math.sin(t * 2) * 0.006, 1 + Math.sin(t * 2) * 0.004);
+      tail.rotation.z = B.tail.turn[2] + Math.sin(t * 9) * 0.28 * (asleep ? 0 : smooth(-0.2, 0.5, Math.sin(t * 0.7)));
+      head.rotation.z = rest.z + Math.sin(t * 0.8) * 0.07 * calm;
+      head.rotation.y = rest.y + Math.sin(t * 0.53) * 0.16 * calm;
+      head.rotation.x = rest.x + Math.sin(t * 2) * 0.012;
+      for (const { ear, x } of ears) ear.rotation.z = Math.sin(t * 0.8 - 0.5) * -0.07 * calm + x * 0.015 * Math.sin(t * 2.2);
+    },
+    dispose() { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); },
+  };
+}
