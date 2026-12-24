@@ -6,6 +6,7 @@
 //   COVERS[slug] -> { scene(g, baker), line, pets, front(g, baker) }: line are the options of lineUp, pets 'drawn' (the default) or 'models', as in
 //       the game, and front what stands before them;
 //       looks, when it is there, is what each pet wears, in turn. A cover made another way has `make` instead (index.html).
+import { stature } from '../../src/game/characters/stature.js';
 import { ellipse, glow } from '../../src/game/dog.js';
 import * as paws from '../../src/game/scenes.js';
 import * as sky from '../../src/game/cloud-glide/sky.js';
@@ -22,8 +23,6 @@ import { paintBall, paintBallShine, paintRoom } from '../../src/game/pet-home/ro
 export const SIZE = { w: 960, h: 540 };
 export const CARD = { x: 48, y: 0, w: 864, h: 540 }; // 16:10
 
-const SMALLER = 0.4; // a pet twice as big is drawn 1.3 times as big, so that all of them fit
-
 export function lineUp(players, { floor = 500, size = 82, x = SIZE.w / 2, width = 680 } = {}) {
   const big = players.filter((p) => p.scale > 1);
   const small = players.filter((p) => p.scale <= 1);
@@ -31,7 +30,7 @@ export function lineUp(players, { floor = 500, size = 82, x = SIZE.w / 2, width 
   const n = players.length;
   const taken = big.map((_, i) => Math.round(((i + 0.5) * n) / big.length - 0.5));
   const free = players.map((_, i) => i).filter((i) => !taken.includes(i));
-  const at = (p, place, y) => ({ id: p.id, x: x + (n > 1 ? (place / (n - 1) - 0.5) * width : 0), y, r: size * p.scale ** SMALLER });
+  const at = (p, place, y) => ({ id: p.id, x: x + (n > 1 ? (place / (n - 1) - 0.5) * width : 0), y, r: size * stature(p.id) });
   return [...big.map((p, i) => at(p, taken[i], floor - size * 0.45)), ...small.map((p, i) => at(p, free[i], floor))];
 }
 

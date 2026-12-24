@@ -2,6 +2,7 @@
 // Rules and persistence live in logic.js; strings come from data-strings on #game.
 import { ellipse, sparkle } from '../dog.js';
 import { characters } from '../characters/index.js';
+import { standing } from '../characters/stature.js';
 import { bindPause } from '../pause.js';
 import { getStorage, LOOK_OPTIONS, DOGS } from '../look.js';
 import { createGameRuntime } from '../runtime.js';
@@ -12,8 +13,12 @@ import { createWardrobe, wardrobeSound, effectProgress, popScale, swapAlpha, bur
 
 const W = 960;
 const H = 540;
-const PREVIEW_R = 134; // radius of the preview frame: the dog is fitted to it, whatever its scale
-const DOG_Y = PODIUM_Y - PREVIEW_R * 1.1; // the paws rest 1.1 radii below the centre
+const PREVIEW_R = 134; // radius of the preview frame: the tallest pet fills it, the others stand as tall as they are next to it
+const DOG_Y = PODIUM_Y - PREVIEW_R * 1.1;
+const drawPreview = (ctx, dog, look, time) => {
+  const r = PREVIEW_R * standing(dog);
+  characters.drawFitted(ctx, dog, W / 2, PODIUM_Y - r * 1.1, r, time, look); // the paws rest 1.1 radii below the centre
+};
 const baker = createBaker(); // the boutique and the caption plates at the current backing scale
 const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
 
@@ -26,7 +31,7 @@ function drawReflection(ctx, dog, look, time) {
   ctx.globalAlpha *= 0.3;
   ctx.translate(0, PODIUM_Y * 2);
   ctx.scale(1, -1);
-  characters.drawFitted(ctx, dog, W / 2, DOG_Y, PREVIEW_R, time, look);
+  drawPreview(ctx, dog, look, time);
   ctx.restore();
 }
 
@@ -185,7 +190,7 @@ function start() {
     ctx.translate(W / 2, PODIUM_Y);
     ctx.scale(k, k);
     ctx.translate(-W / 2, -PODIUM_Y);
-    characters.drawFitted(ctx, wardrobe.dog, W / 2, DOG_Y, PREVIEW_R, time, look);
+    drawPreview(ctx, wardrobe.dog, look, time);
     ctx.restore();
     drawPopSparks(ctx, W / 2, DOG_Y, pop ?? swap);
     if (burst !== null) {

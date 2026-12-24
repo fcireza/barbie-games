@@ -11,14 +11,13 @@
 //   PETS -> the ids of the players, in order.
 // A turn is 36 pictures of the 3D model (design/pets-3d/atlas.html). A pet whose pictures do not come shows the drawn art, which does not turn.
 import { characters } from './characters/index.js';
-import { portraitRadius } from './art.js';
+import { standing } from './characters/stature.js';
 import { ellipse } from './dog.js';
 import { loadLooks, getStorage } from './look.js';
 import { reducedMotion } from './feel.js';
 
 const PLAYERS = characters.list({ role: 'player' });
 export const PETS = PLAYERS.map((p) => p.id);
-const MAX_SCALE = Math.max(...PLAYERS.map((p) => p.scale));
 const FRAMES = 36;
 const PER_ROW = 6;
 const FLOOR = 0.93; // where the paws are in a picture, from the top
@@ -137,14 +136,15 @@ export function createPetPicker({ root, canvas, onChange, onPick, turns: turning
     drawn = key;
     const s = view.width;
     ctx.clearRect(0, 0, s, s);
-    ellipse(ctx, s / 2, s * FLOOR, s * 0.34, s * 0.055, 'rgba(255,255,255,0.35)');
-    ellipse(ctx, s / 2, s * FLOOR, s * 0.27, s * 0.04, 'rgba(30,8,50,0.3)');
+    const tall = standing(id) * s; // the paws stay on the same floor
+    ellipse(ctx, s / 2, s * FLOOR, tall * 0.34, tall * 0.055, 'rgba(255,255,255,0.35)');
+    ellipse(ctx, s / 2, s * FLOOR, tall * 0.27, tall * 0.04, 'rgba(30,8,50,0.3)');
     if (turn) {
       const side = turn.naturalWidth / PER_ROW;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(turn, (k % PER_ROW) * side, Math.floor(k / PER_ROW) * side, side, side, 0, 0, s, s);
+      ctx.drawImage(turn, (k % PER_ROW) * side, Math.floor(k / PER_ROW) * side, side, side, (s - tall) / 2, (s - tall) * FLOOR, tall, tall);
     } else {
-      const r = portraitRadius(PLAYERS[shown].scale, MAX_SCALE, s * 0.38);
+      const r = tall * 0.38;
       looks ??= loadLooks(getStorage());
       characters.drawFitted(ctx, id, s / 2, s * FLOOR - r * 1.1, r, time, looks[id]);
     }

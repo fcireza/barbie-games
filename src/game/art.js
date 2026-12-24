@@ -216,11 +216,6 @@ export function drawHint(ctx, str, x, y, { size = 18, maxWidth = LOGICAL_W - 80,
   fitLabel(ctx, str, x, y + 1, size, ink, { maxWidth });
 }
 
-// ---- Portraits ----
-
-// Real sizes differ by 2x; on a portrait card that leaves the small dogs lost, so the gap is softened, not removed.
-export const portraitRadius = (scale, maxScale, maxR) => maxR * (scale / maxScale) ** 0.45;
-
 // ---- Scene pieces: paint these inside a baker ----
 
 export function paintSky(g, w, h, list) {

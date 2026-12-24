@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backingScale, fitCanvas, createBaker, portraitRadius, wrapHue, pseudo, drawTitle } from '../src/game/art.js';
+import { backingScale, fitCanvas, createBaker, wrapHue, pseudo, drawTitle } from '../src/game/art.js';
 import { measureReserve, measureReserveBottom } from '../src/game/safe-area.js';
 import { characters } from '../src/game/characters/index.js';
 
@@ -69,12 +69,6 @@ test('createBaker: without a DOM it paints straight into the context', () => {
   const ctx = { save: () => log.push('save'), translate: (x, y) => log.push([x, y]), restore: () => log.push('restore') };
   baker.draw(ctx, 'k', 3, 4, 10, 10, () => log.push('paint'));
   assert.deepEqual(log, ['save', [3, 4], 'paint', 'restore']);
-});
-
-test('portraitRadius: the biggest dog fills the frame, a small one stays clearly visible and still smaller', () => {
-  assert.equal(portraitRadius(2, 2, 100), 100);
-  const small = portraitRadius(1, 2, 100);
-  assert.ok(small > 65 && small < 85, String(small));
 });
 
 test('pseudo and wrapHue are deterministic and in range', () => {

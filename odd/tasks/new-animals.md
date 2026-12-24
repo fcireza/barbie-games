@@ -25,6 +25,7 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - [x] T6 (L8) Sheets, turns, drivers and sweaters of the three; the gift page of Barbie. Route: inline
 - [x] T7 (L12) Covers by one pattern with every pet, and a test that asks for them again when a pet is added. Route: inline
 - [x] T8 (L13, L14) Native review, then judgment day. Route: review
+- [x] T9 (L16) Sizes to choose: `characters/stature.js`, used by the pick screen, the Wardrobe and the covers. Route: inline
 
 ## Log
 
@@ -54,3 +55,6 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - L15 (judgment day, tree 491e5f6, two blind judges, no fix round): APPROVED, no severe rows. Both found that Barbie winked under reduced motion in the
   drawn games and that the README left Chapó out: fixed afterwards. Judge B also: the pictures have no hash in their name, so for as long as a browser
   keeps an old one (after a deploy) the gift head or the wink can look wrong. Left as it is.
+- L16 (user, verbatim): "En las elecciones de las mascotas el amano siempre es el mismo esta mal. / Lula, Barbie, y Mishi si comparten bastante el tamano / Pero luego milo es mas
+  grande y Champo es un Pastor aleman, es el mas grande". Sizes 1, 1.3 and 1.55. The size in play and in the rooms of Paw Home stays. The turn of Chapó cut the tips of his
+  ears: rendered again with more room.

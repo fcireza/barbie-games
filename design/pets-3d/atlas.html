@@ -69,9 +69,9 @@ window.atlas = async ({ dog: who = 'barbie', sweater = false, density = 1.8 } = 
   return { image: sheet.toDataURL('image/webp', 0.78), art: { cell: CELL, cols: COLS, units: UNITS, eye: 0.37, neck: 0.68, tie: DOGS[who].tie, bowBox: BOW_BOX, poses, bows } };
 };
 // A whole turn of a dog, for the pick screens (src/game/pet-picker.js): window.turn({ dog }) resolves to src/assets/pets/turn-<dog>.webp.
-// All dogs have the same scale, so the big one looks big. Frame k is seen from k / 36 of a turn.
+// The paws are always at the same height; how tall each one is shown is up to the pick screen (characters/stature.js). Frame k is seen from k / 36 of a turn.
 window.turn = async ({ dog = 'barbie', density = 1.8 } = {}) => {
-  const SIDE_PX = 440, FRAMES = 36, PER_ROW = 6, SEEN = 4.9, away = 15;
+  const SIDE_PX = 440, FRAMES = 36, PER_ROW = 6, SEEN = dog === 'chapo' ? 5.3 : 4.9, away = 15; // his ears need more room
   const sheet = Object.assign(document.createElement('canvas'), { width: SIDE_PX * PER_ROW, height: SIDE_PX * (FRAMES / PER_ROW) });
   const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
   stage.size(SIDE_PX * 2, SIDE_PX * 2, 1);

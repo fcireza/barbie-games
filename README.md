@@ -215,6 +215,8 @@ Pick screens, looks and names follow from the definition with no game change. A 
 registered in `index.js` with `characters.registerRenderer(species, fn, { requires })` (dogs draw in `dog.js`, creatures
 in `creatures.js`). Species `cat` (Michi) is drawn by `dog.js` with its own parts (ears `pointed`, tail `long`, face `tabby`). Chapó is a dog with ears `pointed`, face `masked` and a black `saddle` in his palette.
 
+**To be chosen** (the pick screen, the Wardrobe and the covers) a pet is as tall as `characters/stature.js` says, whatever its `scale`.
+
 **Scale rule.** `scale` is the size of the character both on screen and in play. Hitboxes scale with it: Rainbow Paws
 uses `DOG_RADIUS × scale` and the edge margin `DOG_EDGE_MARGIN × scale`; Cloud Glide uses `DOG_R × scale` and widens the
 gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearance; Paw Valley uses `DOG_RADIUS × scale`,

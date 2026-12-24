@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { characterBuilder } from '../src/game/characters/builder.js';
 import { createCharacterFactory } from '../src/game/characters/factory.js';
 import { characters } from '../src/game/characters/index.js';
+import { standing } from '../src/game/characters/stature.js';
+import { lineUp } from '../design/covers/pattern.js';
 import { WINK_EVERY, WINK_FOR } from '../src/game/dog.js';
 import { pickLayout, FIT } from '../src/game/characters/pick.js';
 
@@ -114,6 +116,16 @@ test('default characters: five players then five creatures with the S4 data', ()
 test('every default character draws through its registered renderer', () => {
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'canvas' ? {} : () => ({ addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) });
   for (const c of characters.list()) assert.doesNotThrow(() => characters.draw(ctx, c.id, 100, 100, 40, 0.3));
+});
+
+test('to be chosen, the small pets are alike, Milo is bigger and Chapó the biggest', () => {
+  const tall = Object.fromEntries(characters.list({ role: 'player' }).map((c) => [c.id, standing(c.id)]));
+  assert.ok(tall.barbie === tall.lula && tall.lula === tall.michi);
+  assert.ok(tall.michi < tall.milo * 0.85 && tall.milo < tall.chapo * 0.9, JSON.stringify(tall));
+  assert.equal(tall.chapo, 1, 'he fills the room there is');
+  const row = lineUp(characters.list({ role: 'player' }));
+  const r = (id) => row.find((p) => p.id === id).r;
+  assert.ok(r('barbie') < r('milo') && r('milo') < r('chapo'), 'on the covers too');
 });
 
 test('Barbie winks her left eye for a moment every few seconds, and nobody else does', () => {
