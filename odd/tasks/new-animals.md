@@ -23,6 +23,8 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - [x] T4 (S7, S8, L7) Drawn art: Chapó, Michi from her photos, Barbie's ears and wink. Route: inline
 - [x] T5 (L8) 3D models of Michi and Chapó, Barbie's ears and wink. Route: inline
 - [x] T6 (L8) Sheets, turns, drivers and sweaters of the three; the gift page of Barbie. Route: inline
+- [x] T7 (L12) Covers by one pattern with every pet, and a test that asks for them again when a pet is added. Route: inline
+- [ ] T8 (L13) Native review, then judgment day. Route: review
 
 ## Log
 
@@ -43,3 +45,5 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - L10 (fixed): L4 also happened at 1200px in WebKit: the canvas gave its column the width of its backing store. The picker now sets its width.
 - L11 (evidence): 1121 tests; build 315 pages. In the built site (WebKit, 1200px): the five pets on the pick screen, Michi and Chapó at home and seen from
   behind in a race, the gift page with whole ears, and Barbie winking at home; no page errors. Not checked: a real phone; covers still show the old ears.
+- L12 (user, verbatim, to "do I redo the covers first?"): "Reace y válida para aplicar un patrón en eso, así es más simple"
+- L13 (user, verbatim): "Luego aplica rdd y un juicio"

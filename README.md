@@ -221,6 +221,13 @@ gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearan
 samples collisions at least every `TILE / 2`, and grows the talk and pickup ranges by the extra radius. Color Workshop,
 Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only the visual rule.
 
+### The covers
+
+The covers of the original games follow one pattern (`design/covers/pattern.js`): the scene of the game painted with its own art, every playable pet lined up
+in it and something of the game in front. Open `design/covers/index.html` through a local server from the root of the repository; `window.covers()` resolves to every
+picture and to the content of `made.json`. Turn them into `src/assets/covers/<name>.webp` with `cwebp -m 6 -q 82` (74 for a card over 58 kB).
+`test/covers.test.js` fails when a pet is added and the covers were not made again.
+
 ### The pets from their photos
 
 `design/pets-3d/` holds 3D models of the real pets, built in code (`model.js`; `DOGS` has what makes each one). Open its `index.html` through a local
