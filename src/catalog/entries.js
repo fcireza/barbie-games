@@ -9,7 +9,7 @@ import { ORIGINAL_COVER, POSTER, card, favButton, homeRoot } from './card.js';
 import { flashSource, swfUrl } from './flash.js';
 import { consolesOf } from './consoles.js';
 import { cartridge, retroSource } from './retro.js';
-import { escapeHtml, fill, fullscreenControls, page, pauseCard, pauseControl, stopControl, turnCard } from './shell.js';
+import { ARCHIVE_PRECONNECT, escapeHtml, fill, fullscreenControls, page, pauseCard, pauseControl, stopControl, turnCard } from './shell.js';
 import { CARD_LINES, GAME_STRINGS } from './strings.js';
 
 // The user's star franchise: its own group, above the rest of the catalog (S7).
@@ -87,7 +87,7 @@ ${archived}
 </main>`;
   const facts = [game.year, game.platforms.join(', ')].filter(Boolean).join(', ');
   const description = fill(t.catalogDescription, { title: game.title, facts: facts && ` (${facts})` });
-  return page({ t, title: `${game.title} — ${t.siteTitle}`, description, path: `games/${game.id}/`, root: up, switchHref, body });
+  return page({ t, title: `${game.title} — ${t.siteTitle}`, description, path: `games/${game.id}/`, root: up, switchHref, body, head: game.play.some((p) => ownPlayer(p.identifier, t)) ? `${ARCHIVE_PRECONNECT}\n` : '' });
 }
 
 const coverUrl = (game) => `https://archive.org/services/img/${game.play[0].identifier}`;

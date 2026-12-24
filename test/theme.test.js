@@ -129,6 +129,18 @@ test('colours appear only in the palette blocks, never as literals in the rules'
   assert.doesNotMatch(rules.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|(?<![-\w])(white|black)(?![-\w])/i);
 });
 
+test('the pick screen stacks in narrow frames, with the button at the side in low ones (S7)', async () => {
+  const css = await readFile(new URL('../src/assets/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.pet-picker \{[^}]*container-type: size;/);
+  const narrow = css.match(/@container \(max-width: 560px\) \{\n[^]*?\n\}/)[0];
+  assert.match(narrow, /\.pet-picker \.pet-about, \.pet-picker \.pet-hint \{ display: none; \}/);
+  assert.match(narrow, /\.game-frame canvas\.pet-turn \{[^}]*height: calc\(100cqh - 68px\);/);
+  assert.match(narrow, /\.pet-picker \.pet-pick \{[^}]*min-height: 44px;/);
+  const low = css.match(/@container \(max-width: 560px\) and \(max-height: 179px\) \{\n[^]*?\n\}/)[0];
+  assert.match(low, /\.game-frame canvas\.pet-turn \{[^}]*height: calc\(100cqh - 24px\); \}/);
+  assert.match(low, /\.pet-act \{ grid-area: 2 \/ 4 \/ 3 \/ -1; \}/);
+});
+
 test('placeholder text uses the themed muted ink (ink at 0.75), so it meets AA in every theme', () => {
   const rule = css.match(/::placeholder\s*\{([^}]*)\}/);
   assert.ok(rule, 'a ::placeholder rule exists');

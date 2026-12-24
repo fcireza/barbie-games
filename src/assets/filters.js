@@ -1,5 +1,6 @@
 // Home-page filter rules, pure (no DOM): text normalization, which cards are visible and how many, when a
-// filter is active and the favorites empty state shows, and the ?q=&cat=&platform=&console=&decade=&fav=1 hand-off from other pages.
+// filter is active and the empty states show, the ?q=&cat=&platform=&console=&decade=&fav=1 address of a filtered list and whether
+// a visitor came from a page.
 // Favorites-only (`fav`) is a switch apart from the category: it combines with q, cat, platform and decade.
 // Works in Node and in the browser; app.js only wires the DOM to it.
 export const CATEGORIES = ['all', 'original', 'catalog'];
@@ -47,4 +48,22 @@ export function readParams(search) {
     decade: params.get('decade') ?? '',
     fav: params.get('fav') === '1',
   };
+}
+
+// The reverse of readParams: the query string of a filter, '' when nothing is set.
+export function toSearch({ q = '', cat = 'all', platform = '', console = '', decade = '', fav = false }) {
+  const set = { q: q.trim() && q, cat: cat !== 'all' && cat, platform, console, decade, fav: fav && '1' };
+  const params = new URLSearchParams(Object.entries(set).filter(([, value]) => value)).toString();
+  return params && `?${params}`;
+}
+
+// Nothing is visible and the favorites empty state does not say why.
+export const showNoMatch = (filter, shown, favoriteCount) => shown === 0 && !showFavoritesEmpty(filter, favoriteCount);
+
+// Is `referrer` the page at `href`, whatever its query?
+export function cameFrom(referrer, href) {
+  if (!referrer) return false;
+  const from = new URL(referrer);
+  const to = new URL(href);
+  return from.origin === to.origin && from.pathname.replace(/index\.html$/, '') === to.pathname.replace(/index\.html$/, '');
 }

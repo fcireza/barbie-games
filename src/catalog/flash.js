@@ -1,6 +1,7 @@
 // The Flash games that run in our own copy of Ruffle instead of the Archive's player. We host only the emulator: the
 // movie of each game still comes from the Internet Archive, through its CORS address.
 import { giftGate } from './gate.js';
+import { ARCHIVE_PRECONNECT } from './shell.js';
 
 // Archive item -> its main movie. Other movies of the item load relative to it. An item that is not here keeps the Archive's player.
 // Each one was seen starting in Ruffle. Items of several files, or with a file missing, may stop half way.
@@ -129,11 +130,12 @@ export const flashPage = () => ({
 <meta http-equiv="Content-Security-Policy" content="${FLASH_CSP}">
 <title>Flash player</title>
 ${giftGate('../')}<link rel="stylesheet" href="../own-player.css">
+${ARCHIVE_PRECONNECT}
 <link rel="preload" href="../ruffle/ruffle.wasm" as="fetch" type="application/wasm" crossorigin>
-<script src="../ruffle/ruffle.js"></script>
+<script src="../flash.js" defer></script>
+<script id="ruffle" src="../ruffle/ruffle.js" defer></script>
 </head>
 <body>
-<script src="../flash.js"></script>
 </body>
 </html>
 `,

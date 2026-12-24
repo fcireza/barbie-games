@@ -6,6 +6,7 @@ import { download } from '../src/assets/download.js';
 import { playFlash } from '../src/assets/flash.js';
 import { initGameLauncher } from '../src/assets/game-launcher.js';
 import { createCatalog } from '../src/catalog/facade.js';
+import { retroPage } from '../src/catalog/retro.js';
 
 const games = JSON.parse(await readFile(new URL('../data/games.json', import.meta.url), 'utf8'));
 const SWF = 'https://cors.archive.org/cors/';
@@ -82,6 +83,50 @@ test('the Flash page reports a failure when the game, Ruffle or the movie is mis
     [`?game=${id}`, { movie: async () => new Response('', { status: 503 }) }], [`?game=${id}`, { movie: async () => { throw new TypeError('network'); } }]]) {
     assert.deepEqual((await run(search, options)).sent, [['player:failed', 'https://site.test']], search);
   }
+});
+
+test('the movie is asked for before Ruffle has run, and plays once it has', async () => {
+  const [id] = Object.keys(FLASH);
+  for (const loads of [true, false]) {
+    const script = new EventTarget();
+    const sent = [];
+    const asked = [];
+    let loaded = false;
+    const player = Object.assign(new EventTarget(), { focus() {}, ruffle: () => ({ load: async () => { loaded = true; } }) });
+    const win = Object.assign(new EventTarget(), {
+      location: { search: `?game=${id}`, origin: 'https://site.test' },
+      fetch: async (url) => { asked.push(url); return new Response('FWS'); },
+      document: { body: { append() {} }, getElementById: (name) => (name === 'ruffle' ? script : null) },
+      parent: { postMessage: (data) => { if (data !== 'player:hello' && data.progress === undefined) sent.push(data); } },
+    });
+    const played = playFlash(win);
+    win.dispatchEvent(Object.assign(new Event('message'), { data: 'player:play', source: win.parent, origin: 'https://site.test' }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(asked, [swfUrl(id)]);
+    assert.deepEqual(sent, []);
+    if (loads) win.RufflePlayer = { newest: () => ({ createPlayer: () => player }) };
+    script.dispatchEvent(new Event(loads ? 'load' : 'error'));
+    await played;
+    assert.equal(loaded, loads);
+    assert.deepEqual(sent, loads ? [] : ['player:failed']);
+  }
+});
+
+test('the Flash page runs our script first and does not wait for Ruffle to ask for the movie', () => {
+  const scripts = flashPage().html.match(/<script[^>]*>/g).filter((tag) => /flash\.js|ruffle\.js/.test(tag));
+  assert.deepEqual(scripts, ['<script src="../flash.js" defer>', '<script id="ruffle" src="../ruffle/ruffle.js" defer>']);
+});
+
+test('the pages with our own players, and only they, connect to the Archive early', () => {
+  const link = '<link rel="preconnect" href="https://cors.archive.org" crossorigin>';
+  assert.ok(flashPage().html.includes(link));
+  assert.ok(retroPage().html.includes(link));
+  let own = 0;
+  for (const { path, html } of createCatalog(games).files()) {
+    assert.equal(html.includes(link), html.includes('data-fallback='), path);
+    if (html.includes(link)) own += 1;
+  }
+  assert.ok(own > 0);
 });
 
 test('a movie cut half way is asked for again, three times at most', async () => {

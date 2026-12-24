@@ -1,5 +1,5 @@
 // Start screen of the games: Play imports the game module (data-game-module) and the poster goes away once the
-// first frame is drawn. Thin DOM wiring with no test harness (the rules are in launcher-state.js, the markup in site.test.js).
+// first frame is drawn. Thin DOM wiring (the rules are in launcher-state.js, the markup in site.test.js).
 import { PLAYER_FAILED, PLAYER_HELLO, PLAYER_PLAY, PLAYER_READY } from './player-messages.js';
 import { prepareScreen } from './turn-card.js';
 import { GIVE_UP_MS, SLOW_MS, nextState, shouldPreload } from './launcher-state.js';
@@ -7,6 +7,7 @@ import { GIVE_UP_MS, SLOW_MS, nextState, shouldPreload } from './launcher-state.
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 const FADE_MS = 300;
+const IDLE_MS = 1000; // Safari has no requestIdleCallback
 const CONTROLS_MS = 8000; // the controls strip over a game steps aside after this long; the pause card has them too
 
 // A catalog player (figure.player): start() sets the iframe src from data-src, the poster stays over it until the iframe
@@ -182,8 +183,9 @@ export function initGameLauncher(doc) {
     if (state === 'error') button.focus();
   };
 
-  // The files of the game (data-game-preload, written by the build) are requested together when the player reaches for
-  // Play, so the import does not discover them one level at a time. Opening the page downloads nothing.
+  // The files of the game (data-game-preload, written by the build) are requested together, so the import does not discover
+  // them one level at a time: once the page is idle, or when the player reaches for Play. With data saving or a slow
+  // network, only the latter, and opening the page downloads nothing.
   let requested = false;
   const preload = () => {
     if (requested) return;
@@ -194,6 +196,12 @@ export function initGameLauncher(doc) {
   };
   button.addEventListener('pointerenter', preload);
   button.addEventListener('focus', preload);
+  const win = doc.defaultView;
+  if (shouldPreload(win.navigator.connection)) {
+    const whenIdle = () => (win.requestIdleCallback ? win.requestIdleCallback(preload) : win.setTimeout(preload, IDLE_MS));
+    if (doc.readyState === 'complete') whenIdle();
+    else win.addEventListener('load', whenIdle, { once: true });
+  }
 
   async function load() {
     preload(); // a click can come with no pointerenter or focus before it (assistive technology)

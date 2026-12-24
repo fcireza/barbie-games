@@ -37,6 +37,7 @@ function gamePage(dataset) {
   const poster = { querySelector: (s) => (s === '.poster-play' ? button : {}) };
   const frame = { dataset, querySelector: () => poster };
   const doc = {
+    defaultView: { navigator: { connection: { saveData: true } } },
     querySelectorAll: () => [],
     getElementById: () => frame,
     createElement: () => ({}),
@@ -45,7 +46,7 @@ function gamePage(dataset) {
   return { doc, button, head };
 }
 
-test('the files of a game are requested when the player reaches for Play, once, and not when the page opens', () => {
+test('the files of a game are requested when the player reaches for Play, once, and with data saving not when the page opens', () => {
   for (const intent of ['pointerenter', 'focus']) {
     const { doc, button, head } = gamePage({ gameModule: 'main.js', gamePreload: 'main.js chunk.js' });
     initGameLauncher(doc);

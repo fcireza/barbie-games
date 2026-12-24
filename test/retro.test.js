@@ -70,8 +70,10 @@ async function run(search, { movie = async () => new Response('ROM'), touch = fa
 test('the console page hands the cartridge to EmulatorJS and reports when the game starts', async () => {
   const page = await run('?game=barbie_groovy-games&lang=es');
   const { win, asked, script, sent } = page;
-  for (const url of ['https://site.test/emulatorjs/1.0.0/cores/mgba-wasm.data', 'https://site.test/emulatorjs/1.0.0/emulator.min.js', cartridge('barbie_groovy-games').url]) assert.equal(asked.filter((u) => u === url).length, 1, url);
+  for (const url of ['https://site.test/emulatorjs/1.0.0/cores/mgba-legacy-wasm.data', 'https://site.test/emulatorjs/1.0.0/cores/reports/mgba.json', 'https://site.test/emulatorjs/1.0.0/emulator.min.js', cartridge('barbie_groovy-games').url]) assert.equal(asked.filter((u) => u === url).length, 1, url);
   assert.equal(script.src, 'https://site.test/emulatorjs/1.0.0/loader.js');
+  assert.ok(!asked.some((u) => u.endsWith('/mgba-wasm.data')), 'the engine the emulator never loads is not asked for');
+  assert.equal(win.EJS_forceLegacyCores, true, 'no saved setting can ask for an engine we do not ship');
   assert.equal(win.EJS_core, 'mgba');
   assert.equal(win.EJS_controlScheme, 'gba');
   assert.equal(win.EJS_gameUrl.name, 'barbie_groovy-games.gba');

@@ -18,10 +18,10 @@ test('the key is compared by its SHA-256, ignoring capitals and spaces around it
 });
 
 test('every head of the gift page has its own place in the sheet', () => {
-  assert.deepEqual(headAt(0, 0), { x: 0, y: 0, w: 363, h: 272 });
-  assert.deepEqual(headAt(10, 0), { x: 3630, y: 0, w: 363, h: 272 });
-  assert.deepEqual(headAt(11, 0), { x: 0, y: 272, w: 363, h: 272 }, 'a line holds 11');
-  assert.deepEqual(headAt(14, 6), { x: 5 * 363, y: 9 * 272, w: 363, h: 272 }, 'the last one');
+  assert.deepEqual(headAt(0, 0), { x: 0, y: 0, w: 272, h: 204 });
+  assert.deepEqual(headAt(10, 0), { x: 2720, y: 0, w: 272, h: 204 });
+  assert.deepEqual(headAt(11, 0), { x: 0, y: 204, w: 272, h: 204 }, 'a line holds 11');
+  assert.deepEqual(headAt(14, 6), { x: 5 * 272, y: 9 * 204, w: 272, h: 204 }, 'the last one');
 });
 
 test('while no key is set, nothing opens the gift', async () => {

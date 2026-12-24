@@ -71,7 +71,7 @@ window.atlas = async ({ dog: who = 'barbie', sweater = false, density = 1.8 } = 
 // A whole turn of a dog, for the pick screens (src/game/pet-picker.js): window.turn({ dog }) resolves to src/assets/pets/turn-<dog>.webp.
 // The paws are always at the same height; how tall each one is shown is up to the pick screen (characters/stature.js). Frame k is seen from k / 36 of a turn.
 window.turn = async ({ dog = 'barbie', density = 1.8 } = {}) => {
-  const SIDE_PX = 440, FRAMES = 36, PER_ROW = 6, SEEN = dog === 'chapo' ? 5.3 : 4.9, away = 15; // his ears need more room
+  const SIDE_PX = 360, FRAMES = 36, PER_ROW = 6, SEEN = dog === 'chapo' ? 5.3 : 4.9, away = 15; // his ears need more room
   const sheet = Object.assign(document.createElement('canvas'), { width: SIDE_PX * PER_ROW, height: SIDE_PX * (FRAMES / PER_ROW) });
   const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
   stage.size(SIDE_PX * 2, SIDE_PX * 2, 1);
@@ -121,7 +121,7 @@ window.drive = async ({ dog = 'barbie', sweater = false, density = 1.5 } = {}) =
 // files src/assets/pets/gift-<name>.webp, all with the same camera. head is a sheet of heads alone, 15 from her right to her left by 7
 // from up to down, in lines of 11; each cell is the part of the picture from 10% to 90% across and from 0 to 60% down. body is the rest of her.
 window.gift = async ({ density = 1.8 } = {}) => {
-  const FULL = 600, HEAD_W = 363, HEAD = 272, PER_LINE = 11, YAWS = 15, PITCHES = 7, SEEN = 4.6, away = 15, SHOT = 1200;
+  const FULL = 600, HEAD_W = 272, HEAD = 204, PER_LINE = 11, YAWS = 15, PITCHES = 7, SEEN = 4.6, away = 15, SHOT = 1200;
   const sheetOf = (width, height) => { const c = Object.assign(document.createElement('canvas'), { width, height }); c.getContext('2d').imageSmoothingQuality = 'high'; return c; };
   const whole = () => { const c = sheetOf(FULL, FULL); c.getContext('2d').drawImage(stage.renderer.domElement, 0, 0, FULL, FULL); return c.toDataURL('image/webp', 0.82); };
   stage.size(SHOT, SHOT, 1);

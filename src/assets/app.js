@@ -7,7 +7,7 @@ import { initFullscreen } from './fullscreen.js';
 import { initPauseButton } from './pause-button.js';
 import { initGameLauncher } from './game-launcher.js';
 import { PAUSE_REQUEST } from '../game/pause.js';
-import { filterCards, isFiltering, readParams, showFavoritesEmpty } from './filters.js';
+import { cameFrom, filterCards, isFiltering, readParams, showFavoritesEmpty, showNoMatch, toSearch } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -35,6 +35,8 @@ function apply() {
   // Results are a plain list: the lead and the large covers go back to compact cards.
   showcase?.classList.toggle('showcase', !filtering);
   $('empty').hidden = !showFavoritesEmpty(filter, favoriteCount);
+  $('no-match').hidden = !showNoMatch(filter, shown, favoriteCount);
+  history.replaceState(history.state, '', `${location.pathname}${toSearch(filter)}${location.hash}`);
   const { template, all } = $('count').dataset;
   $('count').textContent = filtering ? template.replace('{shown}', shown).replace('{total}', cards.length) : all;
 }
@@ -76,8 +78,27 @@ if (home) {
   $('fav').checked = params.fav;
   for (const id of ['q', 'cat', 'platform', 'console', 'decade', 'fav']) $(id).addEventListener('input', apply);
   document.querySelector('.site-search').addEventListener('submit', (e) => e.preventDefault());
+  $('clear-filters').addEventListener('click', () => {
+    for (const id of ['q', 'platform', 'console', 'decade']) $(id).value = '';
+    $('cat').value = 'all';
+    $('fav').checked = false;
+    apply();
+    $('q').focus(); // the button is gone
+  });
 }
 render();
+
+// "Volver" on a game page returns to the home page as it was left, search and filters included, when the visitor came from it.
+const back = document.querySelector('.back a');
+if (back && history.length > 1 && cameFrom(document.referrer, back.href)) {
+  const arrived = history.length;
+  back.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    // A player frame that changes its page adds entries of its own, which one step back would only undo.
+    history.go(Math.min(-1, arrived - history.length - 1));
+  });
+}
 
 // S6: the CSS sizes the game from the height left under --game-top; measure it. On large screens (the query of the overlay
 // layout in style.css) a game sits right under its title, so --game-top is its place on the page and the whole frame fits

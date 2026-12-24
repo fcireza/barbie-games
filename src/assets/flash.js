@@ -5,13 +5,25 @@ import { swfUrl } from '../catalog/flash.js';
 import { download, forget } from './download.js';
 import { PLAYER_FAILED, PLAYER_READY, connect } from './player-messages.js';
 
+// ruffle.js runs after this script, so that the movie is asked for first.
+const ruffleOf = (win) => new Promise((resolve) => {
+  const now = () => resolve(win.RufflePlayer?.newest?.());
+  const script = win.document.getElementById?.('ruffle');
+  if (!script || win.RufflePlayer?.newest) return now();
+  script.addEventListener('load', now);
+  script.addEventListener('error', () => resolve(null));
+});
+
 export async function playFlash(win) {
   const { tell, play } = connect(win);
   const url = swfUrl(new URLSearchParams(win.location.search).get('game'));
-  const ruffle = win.RufflePlayer?.newest?.();
-  if (!url || !ruffle) return tell(PLAYER_FAILED);
+  if (!url) return tell(PLAYER_FAILED);
+  const movie = download(url, win, (progress) => tell({ progress }));
+  movie.catch(() => {}); // awaited below, once Ruffle is ready
+  const ruffle = await ruffleOf(win);
+  if (!ruffle) return tell(PLAYER_FAILED);
   try {
-    const data = await download(url, win, (progress) => tell({ progress }));
+    const data = await movie;
     await play;
     const player = ruffle.createPlayer();
     player.addEventListener('loadeddata', () => tell(PLAYER_READY), { once: true });

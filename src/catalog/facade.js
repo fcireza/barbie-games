@@ -44,6 +44,10 @@ ${cards.join('\n')}
 </div>
 <main>
 <p id="empty" hidden>${escapeHtml(t.favEmpty)}</p>
+<div id="no-match" hidden>
+<p>${escapeHtml(t.noMatch)}</p>
+<button type="button" id="clear-filters" class="card-button">${escapeHtml(t.clearFilters)}</button>
+</div>
 ${groups}
 </main>
 <footer><p>${t.footer}</p></footer>`;

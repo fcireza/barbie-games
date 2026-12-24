@@ -6,6 +6,9 @@ import { giftGate } from './gate.js';
 export const CSP = "default-src 'self'; frame-src 'self' https://archive.org; img-src 'self' https://archive.org";
 
 // Where the site is published. The language alternates in the head need absolute URLs; every other link is relative.
+// The pages with our own players fetch their games from here.
+export const ARCHIVE_PRECONNECT = '<link rel="preconnect" href="https://cors.archive.org" crossorigin>';
+
 export const SITE_URL = 'https://fcireza.github.io/patitas-pixel/';
 
 export function escapeHtml(value) {
@@ -118,7 +121,7 @@ ${facets ? filterControls(t, facets) : ''}<div class="theme-group" role="group" 
 }
 
 // `path` is the page's path in Spanish, seen from the site root ('' for the home page); the English one is the same under en/.
-export function page({ t, title, description, path, root, switchHref, body, script, module, facets }) {
+export function page({ t, title, description, path, root, switchHref, body, script, module, facets, head = '' }) {
   return `<!doctype html>
 <html lang="${t.lang}">
 <head>
@@ -132,7 +135,7 @@ export function page({ t, title, description, path, root, switchHref, body, scri
 ${giftGate(root)}<script src="${root}theme-init.js"></script>
 <link rel="icon" href="${root}favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${root}style.css">
-</head>
+${head}</head>
 <body>
 ${header(t, root, switchHref, facets)}
 ${body}

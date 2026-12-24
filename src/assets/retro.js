@@ -18,7 +18,7 @@ export async function playRetro(win) {
   win.addEventListener('focus', () => win.EJS_emulator?.elements?.parent?.focus());
   try {
     // The emulator and the cartridge travel together; the emulator then finds its files in the browser cache.
-    for (const file of [`cores/${game.core}-wasm.data`, 'emulator.min.js', 'emulator.min.css', 'compression/extract7z.js']) win.fetch(data + file).catch(() => {});
+    for (const file of [`cores/${game.core}-legacy-wasm.data`, `cores/reports/${game.core}.json`, 'emulator.min.js', 'emulator.min.css', 'compression/extract7z.js']) win.fetch(data + file).catch(() => {});
     const rom = await download(game.url, win, (progress) => tell({ progress }));
     await play;
     // An error only shows as a text inside the emulator.
@@ -33,6 +33,7 @@ export async function playRetro(win) {
       EJS_player: '#game',
       EJS_pathtodata: data,
       EJS_core: game.core,
+      EJS_forceLegacyCores: true, // the only engines we ship; it also takes the WebGL2 switch out of the emulator's menu
       EJS_controlScheme: game.system,
       EJS_gameName: params.get('game'), // names its saves
       EJS_gameUrl: new win.File([rom], `${params.get('game')}.${game.extension}`),

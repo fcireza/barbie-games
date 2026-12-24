@@ -1,6 +1,7 @@
 // The console games that run in our own copy of EmulatorJS instead of the Archive's player, whose engines weigh four times
 // more. We host only the emulator: each cartridge still comes from the Internet Archive, through its CORS address.
 import { giftGate } from './gate.js';
+import { ARCHIVE_PRECONNECT } from './shell.js';
 
 // System -> the engine that runs it and the file extension the engine expects.
 export const SYSTEMS = {
@@ -65,6 +66,7 @@ export const retroPage = () => ({
 <meta http-equiv="Content-Security-Policy" content="${RETRO_CSP}">
 <title>Console player</title>
 ${giftGate('../')}<link rel="stylesheet" href="../own-player.css">
+${ARCHIVE_PRECONNECT}
 </head>
 <body data-emulator="../emulatorjs/loader.js">
 <div id="game"></div>

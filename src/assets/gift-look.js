@@ -4,7 +4,7 @@ const COLS = 15;
 const ROWS = 7;
 const STRAIGHT = 2.25; // the row in which she looks to the front: the first ones look up
 const PER_LINE = 11;
-const CELL = { w: 363, h: 272 }; // the part of her picture from 10% to 90% across and from 0 to 60% down
+const CELL = { w: 272, h: 204 }; // the part of her picture from 10% to 90% across and from 0 to 60% down
 // How much each blended cell is moved, in the 600px picture, for a whole cell of distance: half of what her face moves, so that neither
 // her eyes nor her outline look double.
 const STEP = { x: 5.5, y: 7 };

@@ -88,8 +88,9 @@ test('Ruffle is published with its wasm files and licences, and only the Flash p
 test('EmulatorJS is published whole: its loader, script, styles, engines and licence', () => {
   const folder = files.find((f) => /^emulatorjs\/[^/]+\/loader\.js$/.test(f)).replace('loader.js', '');
   const needed = ['emulator.min.js', 'emulator.min.css', 'compression/extract7z.js', 'localization/es-ES.json', 'localization/en-US.json', 'LICENSE'];
-  for (const { core } of Object.values(SYSTEMS)) needed.push(`cores/${core}-wasm.data`, `cores/${core}-legacy-wasm.data`, `cores/reports/${core}.json`);
+  for (const { core } of Object.values(SYSTEMS)) needed.push(`cores/${core}-legacy-wasm.data`, `cores/reports/${core}.json`, `cores/LICENSE-${core}.txt`);
   for (const file of needed) assert.ok(files.includes(folder + file), file);
+  for (const { core } of Object.values(SYSTEMS)) assert.ok(!files.includes(`${folder}cores/${core}-wasm.data`), `${core}: the engine we never load does not ship`);
 });
 
 test('a page downloads no game by itself: its files are only named in data attributes', () => {

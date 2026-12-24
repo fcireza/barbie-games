@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATEGORIES, filterCards, isFiltering, isVisible, normalize, readParams, showFavoritesEmpty } from '../src/assets/filters.js';
+import { CATEGORIES, cameFrom, filterCards, isFiltering, isVisible, normalize, readParams, showFavoritesEmpty, showNoMatch, toSearch } from '../src/assets/filters.js';
 
 const card = (over = {}) => ({ id: 'original:rainbow-paws', kind: 'original', title: normalize('Patitas del Arcoíris'), platforms: [], consoles: [], decade: '', ...over });
 const none = new Set();
@@ -104,4 +104,27 @@ test('the console must match the card, together with the rest of the filter', ()
   assert.equal(isVisible(card(), { console: 'gba', favorites }), false, 'our own games are on no console');
   assert.equal(isFiltering({ console: 'gba' }), true);
   assert.equal(readParams('?console=gba').console, 'gba');
+});
+
+test('toSearch writes only what is set, with the names readParams reads', () => {
+  assert.equal(toSearch({ q: '', cat: 'all', platform: '', console: '', decade: '', fav: false }), '');
+  assert.equal(toSearch({ q: '  ', cat: 'all' }), '', 'spaces alone are not a search');
+  const set = { q: 'Barbie & Ken', cat: 'catalog', platform: 'Game Boy Color', console: 'gba', decade: '2000', fav: true };
+  assert.equal(toSearch(set), '?q=Barbie+%26+Ken&cat=catalog&platform=Game+Boy+Color&console=gba&decade=2000&fav=1');
+  assert.deepEqual(readParams(toSearch(set)), set);
+  assert.equal(toSearch({ ...set, favorites: new Set(['x']), q: '', cat: 'all', platform: '', console: '', decade: '' }), '?fav=1');
+});
+
+test('the no-match message shows when nothing is visible, unless the favorites message already says why', () => {
+  assert.equal(showNoMatch({ fav: false }, 0, 0), true);
+  assert.equal(showNoMatch({ fav: false }, 3, 0), false);
+  assert.equal(showNoMatch({ fav: true }, 0, 2), true, 'there are favorites, the other filters hide them');
+  assert.equal(showNoMatch({ fav: true }, 0, 0), false);
+});
+
+test('Back goes back only for a visitor who came from the home page the link leads to', () => {
+  const home = 'https://site.test/barbie/';
+  for (const from of [home, `${home}?q=ken&fav=1`, `${home}index.html`]) assert.equal(cameFrom(from, home), true, from);
+  for (const from of ['', `${home}en/`, `${home}games/x/`, 'https://other.test/barbie/']) assert.equal(cameFrom(from, home), false, from);
+  assert.equal(cameFrom(`${home}en/?q=a`, `${home}en/`), true);
 });

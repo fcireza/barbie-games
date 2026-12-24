@@ -496,6 +496,11 @@ test('the home page keeps the empty-state text and the count outside the panel',
   assert.match(site().get('en/index.html'), /<p id="empty" hidden>No favorites yet: tap a game&#39;s heart\.<\/p>/);
 });
 
+test('the home page has a hidden no-match message with a button that clears search and filters, in its language (S8)', () => {
+  assert.match(site().get('index.html'), /<div id="no-match" hidden>\s*<p>[^<]+<\/p>\s*<button type="button" id="clear-filters" class="card-button">Limpiar búsqueda y filtros<\/button>\s*<\/div>/);
+  assert.match(site().get('en/index.html'), /<div id="no-match" hidden>\s*<p>No games match\.<\/p>\s*<button type="button" id="clear-filters" class="card-button">Clear search and filters<\/button>/);
+});
+
 test('every page has the hidden storage notice with role=status in its language', () => {
   assert.match(site().get('index.html'), /<p id="fav-notice" class="notice" role="status" hidden data-text="No se pueden guardar favoritos en este navegador"><\/p>/);
   assert.match(site().get('en/games/barbie-race-and-ride/index.html'), /<p id="fav-notice" class="notice" role="status" hidden data-text="Favorites can&#39;t be saved in this browser"><\/p>/);

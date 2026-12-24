@@ -76,7 +76,7 @@ async function buildEmulatorJs(dist) {
   await copyFile(new URL('emulatorjs/LICENSE', from), new URL('LICENSE', to));
   for (const core of new Set(Object.values(SYSTEMS).map((system) => system.core))) {
     const engine = new URL(`core-${core}/`, from);
-    for (const file of [`${core}-wasm.data`, `${core}-legacy-wasm.data`]) await copyFile(new URL(file, engine), new URL(`cores/${file}`, to));
+    await copyFile(new URL(`${core}-legacy-wasm.data`, engine), new URL(`cores/${core}-legacy-wasm.data`, to)); // retro.js forces this one
     await copyFile(new URL(`src/assets/licenses/${core}.txt`, root), new URL(`cores/LICENSE-${core}.txt`, to)); // the packages carry none
     await copyFile(new URL(`reports/${core}.json`, engine), new URL(`cores/reports/${core}.json`, to));
   }
