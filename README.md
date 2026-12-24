@@ -277,7 +277,7 @@ from disk does not run the original games: browsers do not load JavaScript modul
 
 `.github/workflows/pages.yml` deploys `dist/` to GitHub Pages on every push to `main` (and on demand with
 `workflow_dispatch`), with **Pages → Source** set to **GitHub Actions**. The site is published at
-<https://fcireza.github.io/barbie-games/>. `main` is protected by the `protect-main` ruleset: only the
+<https://fcireza.github.io/patitas-pixel/>. `main` is protected by the `protect-main` ruleset: only the
 repository admin can update it, and nobody can delete it or force-push.
 
 Run `pnpm collect` and commit `data/games.json` to refresh the catalog. The Internet Archive takes uploads from anyone, so a new item is

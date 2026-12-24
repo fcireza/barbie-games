@@ -162,7 +162,7 @@ test('the line under a title is short and does not repeat "original" or "in the 
 });
 
 test('every page has a description in its language and absolute alternates for both languages', () => {
-  const base = 'https://fcireza.github.io/barbie-games/';
+  const base = 'https://fcireza.github.io/patitas-pixel/';
   const seen = { es: new Set(), en: new Set() };
   for (const [path, html] of site()) {
     const head = html.match(/<head>([\s\S]*?)<\/head>/)[1];

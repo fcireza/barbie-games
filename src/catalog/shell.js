@@ -4,7 +4,7 @@
 export const CSP = "default-src 'self'; frame-src 'self' https://archive.org; img-src 'self' https://archive.org";
 
 // Where the site is published. The language alternates in the head need absolute URLs; every other link is relative.
-export const SITE_URL = 'https://fcireza.github.io/barbie-games/';
+export const SITE_URL = 'https://fcireza.github.io/patitas-pixel/';
 
 export function escapeHtml(value) {
   return String(value)
