@@ -15,7 +15,7 @@ import { ART as MICHI } from './michi-art.js';
 import { ART as CHAPO } from './chapo-art.js';
 
 export const SHEETS = { barbie: BARBIE, milo: MILO, lula: LULA, michi: MICHI, chapo: CHAPO };
-export const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, michi: 0.55, chapo: 0.58 };
+export const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, michi: 0.5, chapo: 0.58 };
 
 const TIE_DROP = { eat: 0.38, sad: 0.26 }; // model units: with the head down, a bow tie goes lower than the mouth
 // Paints a sprite with the look on g, over a square of `size`.

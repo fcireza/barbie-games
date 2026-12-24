@@ -14,7 +14,7 @@ import { loadWorn } from '../pets/sheet.js';
 
 const LOOK_FIELDS = ['bow', 'wings', 'collar', 'accessory'];
 const PAWS = 1.1; // the paws of the drawn dog sit this many radii below its centre
-const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, coco: 0.5, michi: 0.55, chapo: 0.58 }; // radii of the drawn dog per unit of the model
+const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, coco: 0.5, michi: 0.5, chapo: 0.58 }; // radii of the drawn dog per unit of the model
 const TAU = Math.PI * 2;
 export const VIEWS = DRIVE.frames;
 export const FRONT = 1; // a little from one side, as on a portrait

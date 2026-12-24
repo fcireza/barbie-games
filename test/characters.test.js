@@ -118,10 +118,11 @@ test('every default character draws through its registered renderer', () => {
   for (const c of characters.list()) assert.doesNotThrow(() => characters.draw(ctx, c.id, 100, 100, 40, 0.3));
 });
 
-test('to be chosen, the small pets are alike, Milo is bigger and Chapó the biggest', () => {
+test('to be chosen, Barbie and Lula are alike, Michi is a little smaller, Milo is bigger and Chapó the biggest', () => {
   const tall = Object.fromEntries(characters.list({ role: 'player' }).map((c) => [c.id, standing(c.id)]));
-  assert.ok(tall.barbie === tall.lula && tall.lula === tall.michi);
-  assert.ok(tall.michi < tall.milo * 0.85 && tall.milo < tall.chapo * 0.9, JSON.stringify(tall));
+  assert.equal(tall.barbie, tall.lula);
+  assert.ok(tall.michi < tall.barbie && tall.michi > tall.barbie * 0.8);
+  assert.ok(tall.barbie < tall.milo * 0.85 && tall.milo < tall.chapo * 0.9, JSON.stringify(tall));
   assert.equal(tall.chapo, 1, 'he fills the room there is');
   const row = lineUp(characters.list({ role: 'player' }));
   const r = (id) => row.find((p) => p.id === id).r;

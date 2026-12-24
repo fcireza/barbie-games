@@ -31,13 +31,13 @@ export const DOGS = {
 
 // Michi, a long-haired brown tabby cat: stripes almost black, olive eyes with an upright pupil, a pale muzzle and a bushy tail with a dark tip.
 // Chapó, a German Shepherd: a rusty coat, a black mask that takes in the eyes, a black back, a white spot on the chest and a dark tail tip.
-// point: [width, height] of an ear that stands; earInner: the bare skin in it; stripe: the colour of the stripes; saddle: of the back, mask and ears.
+// ruff: how much longer the hair of the cheeks and the chest is; point: [width, height] of an ear that stands; earInner: the bare skin in it; stripe: the colour of the stripes; saddle: of the back, mask and ears.
 Object.assign(DOGS, {
   michi: {
     coat: [0.43, 0.29, 0.16], warm: [0.43, 0.29, 0.16], paw: [0.52, 0.38, 0.23], ear: [0.3, 0.19, 0.1], tip: [0.52, 0.37, 0.22],
-    lips: [0.86, 0.76, 0.6], lipsMix: 0.95, beard: [0.86, 0.76, 0.6], eyeShade: 0, eyeColor: [0.42, 0.36, 0.07], skull: [0.78, 0.64, 0.7], cheek: 0.4, trim: [0.42, 0.85], slim: 0.86,
+    lips: [0.86, 0.76, 0.6], lipsMix: 0.95, beard: [0.86, 0.76, 0.6], eyeShade: 0, eyeColor: [0.42, 0.36, 0.07], skull: [0.78, 0.64, 0.7], cheek: 0.4, trim: [0.6, 1.45], ruff: 0.75, slim: 0.86,
     muzzle: -0.24, tall: 0.1, head: 0.84, nose: 0.58, noseColor: [0.42, 0.13, 0.09], patch: 0, paws: 0.12, point: [0.33, 0.72], earInner: [0.66, 0.4, 0.31], stripe: [0.045, 0.028, 0.017], whiskers: true,
-    ears: [1, 0.1, 0.05], tail: [[0, -0.06, 0.1], [0.02, 0.36, -0.3], [0.05, 0.8, -0.4], [0.05, 1.2, -0.2], [0, 1.45, 0.05]], tailHair: 0.24, tailTip: [0.04, 0.027, 0.018], thin: 0.9, tailScale: 1, collar: false, tie: true, bow: 0xf0a400,
+    ears: [1, 0.15, 0.08], tail: [[0, -0.06, 0.1], [0.02, 0.36, -0.3], [0.05, 0.8, -0.4], [0.05, 1.2, -0.2], [0, 1.45, 0.05]], tailHair: 0.4, tailTip: [0.04, 0.027, 0.018], thin: 0.9, tailScale: 1, collar: false, tie: true, bow: 0xf0a400,
   },
   chapo: {
     coat: [0.46, 0.2, 0.065], warm: [0.46, 0.2, 0.065], paw: [0.56, 0.33, 0.16], ear: [0.03, 0.023, 0.02], tip: [0.05, 0.036, 0.03],
@@ -325,8 +325,10 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
       let len = 0.27 + 0.03 * top + 0.12 * low;
       len = len + (0.105 - len) * front * (1 - low);
       if (Math.hypot(Math.abs(p[0]) - EYE[0], p[1] - EYE[1], p[2] - EYE[2]) < 0.3) len = Math.min(len, 0.1);
+      const cheek = D.ruff ? smooth(0.42, 0.66, Math.abs(p[0])) * smooth(0.2, -0.15, p[1]) : 0;
+      len += (D.ruff ?? 0) * cheek;
       if (p[1] < -0.42 && p[2] > 0.45) len = clipped ? 0.2 : 0.36; // the goatee
-      const dir = V.norm(V.add(V.add(V.mul(t, 1), V.mul(n, 0.42 + 0.3 * top)), [0, -0.3 * low - 0.25 * back, 0]));
+      const dir = V.norm(V.add(V.add(V.mul(t, 1), V.mul(n, 0.42 + 0.3 * top + 0.35 * cheek)), [0, -0.3 * low - 0.25 * back - 0.35 * cheek, 0]));
       return { dir, len, fall: 0.14 + 0.35 * low + 0.3 * back - 0.08 * top, wave: 0.2 * (1 - front), messy: 0.8 + 0.4 * top, spread: front > 0.5 ? 0.045 : 0.07, width: front > 0.5 ? 0.0085 : 0.0115 };
     },
     reject: (line) => line.some((q) => nearEye(q, 0.136) || (mouth === 'open' && q[2] > 0.95 + mz && Math.hypot(q[0] / 0.13, (q[1] + 0.455 + mz * 0.2) / 0.1) < 1) || (q[2] > 1.0 + mz && Math.hypot(q[0] / 0.17, (q[1] - NOSE[1]) / 0.125) < 1) || (q[2] > 0.9 + mz && Math.abs(q[0]) < 0.24 && Math.abs(q[1] + mz * 0.2 - (-0.365 - 0.05 * Math.sin(Math.min(1, Math.abs(q[0]) / 0.2) * 3.14))) < 0.006)),
@@ -556,9 +558,10 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     const spot = pose === 'sleep' ? 0 : smooth(0.2, 0.08, Math.hypot(p[0] - cc[0], (p[1] - cc[1] + 0.62) * 0.7)) * smooth(0, 0.3, p[2] - cc[2] + 0.2);
     return spot > 0 ? [D.spot, spot * 0.9] : [D.saddle, saddle(p, s)];
   };
+  const onChest = (p) => smooth(0.8, 0.3, V.len(V.sub(p, [cc[0], cc[1] - 0.35, cc[2] + 0.4])));
   const bodyTint = (p, s, rnd) => {
     if (dressed(p, s)) return cloud(p);
-    const c = plainTint(p, s, rnd);
+    const c = D.ruff && isTorso(s) ? V.mix(plainTint(p, s, rnd), D.lips, 0.4 * onChest(p)) : plainTint(p, s, rnd);
     const mark = markings(p, s);
     return mark ? V.mix(c, mark[0], mark[1]) : c;
   };
@@ -583,8 +586,9 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
       if (kind === 'paw') run = [0, -0.35, 0.9];
       if (kind === 'leg' && s.a) run = V.norm(V.add(V.norm(V.sub(s.b, s.a)), [0, -0.25, 0]));
       const t = V.norm(V.sub(run, V.mul(n, V.dot(run, n))));
-      const len = { torso: 0.36, leg: 0.27, paw: D.paws }[kind];
-      return { dir: V.norm(V.add(t, V.mul(n, kind === 'paw' ? 0.35 : 0.5))), len, fall: lying ? 0.18 : 0.24, wave: kind === 'paw' ? 0.15 : D.shaggy ? 0.85 : 1.0, freq: D.shaggy ? 6 : 9, messy: D.shaggy ? 1.75 : 1.2, spread: kind === 'paw' ? 0.045 : D.shaggy ? 0.05 : 0.068, width: D.shaggy ? 0.0135 : 0.0115, kids: D.shaggy ? 18 : 15, loft: D.shaggy ? 1.8 : 1, tip: D.shaggy ? [0.8, 0.59, 0.32] : null, tipMix: 0.5 };
+      const chest = D.ruff && kind === 'torso' ? D.ruff * 0.5 * onChest(p) : 0;
+      const len = { torso: 0.36, leg: 0.27, paw: D.paws }[kind] + chest;
+      return { dir: V.norm(V.add(t, V.mul(n, kind === 'paw' ? 0.35 : 0.5 + (chest ? 0.45 * onChest(p) : 0)))), len, fall: lying ? 0.18 : 0.24, wave: kind === 'paw' ? 0.15 : D.shaggy ? 0.85 : 1.0, freq: D.shaggy ? 6 : 9, messy: D.shaggy ? 1.75 : 1.2, spread: kind === 'paw' ? 0.045 : D.shaggy ? 0.05 : 0.068, width: D.shaggy ? 0.0135 : 0.0115, kids: D.shaggy ? 18 : 15, loft: D.shaggy ? 1.8 : 1, tip: D.shaggy ? [0.8, 0.59, 0.32] : null, tipMix: 0.5 };
     },
     reject: (line) => overSweater(line) || line.some((q) => q[1] < 0.012 || underCollar(q) || underTag(q)),
   }));

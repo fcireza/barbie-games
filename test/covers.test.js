@@ -46,7 +46,8 @@ test('lineUp takes any number of pets', () => {
   assert.equal(lineUp([pet('a', 1)])[0].x, SIZE.w / 2);
   assert.equal(lineUp([pet('a', 2)])[0].x, SIZE.w / 2);
   const six = lineUp([pet('a', 1), pet('b', 2), pet('c', 1), pet('d', 2), pet('e', 1), pet('f', 1)]);
-  assert.deepEqual(six.map((p) => p.id), ['b', 'd', 'a', 'c', 'e', 'f']);
+  assert.deepEqual(six.map((p) => p.id), ['b', 'd', 'a', 'e', 'f', 'c'], 'the big ones, then the front row from left to right');
+  assert.equal(lineUp(PLAYERS).at(-2).id, 'michi', 'the smallest is in the middle of the front row');
   for (let small = 0; small <= 6; small += 1) for (let big = 0; big <= 6 - small; big += 1) {
     const row = lineUp([...Array(small).fill(pet('s', 1)), ...Array(big).fill(pet('b', 2))]);
     const xs = row.map((p) => Math.round(p.x));

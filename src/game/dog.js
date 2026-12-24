@@ -159,7 +159,7 @@ function drawCatTail(ctx, r, time, c) {
   ctx.lineWidth = r * 0.21;
   for (const t of [0.42, 0.55, 0.68]) along(t, t + 0.05);
   const dark = { ...c, hi: mix(c.stripe, 0.18), fur: c.stripe, shade: mix(c.stripe, -0.2) };
-  for (const [t, k] of [[0.8, 0.15], [0.9, 0.17], [1, 0.14]]) furry(ctx, ...at(t), r * k, r * k * 1.1, 9, 0.13, dark, false); // bushy, with a dark tip
+  for (const [t, k] of [[0.8, 0.15], [0.9, 0.17], [1, 0.14]]) furry(ctx, ...at(t), r * k * 1.15, r * k * 1.25, 9, 0.2, dark, false); // bushy, with a dark tip
   ctx.restore();
 }
 
@@ -194,6 +194,7 @@ function drawEar(ctx, r, side, time, kind, c) {
     stops(g, [[0, c.earShade], [1, c.ear]]);
     ear(1, g);
     ear(0.62, c.earInner);
+    if (c.stripe) for (const [x, turn] of [[0.26, -1.1], [0.34, -1.35], [0.42, -1.6]]) tuft(ctx, 1, r * x, -r * 0.66, r * 0.24, turn, c.faceHi); // hair in the ear
     ctx.restore();
     return;
   }
@@ -231,6 +232,22 @@ function drawEar(ctx, r, side, time, kind, c) {
     }
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+// A lock of long hair, from (x, y) on a side: `turn` 0 points out, more points down.
+function tuft(ctx, side, x, y, len, turn, fill) {
+  ctx.save();
+  ctx.translate(side * x, y);
+  ctx.scale(side, 1);
+  ctx.rotate(turn);
+  ctx.beginPath();
+  ctx.moveTo(0, -len * 0.26);
+  ctx.quadraticCurveTo(len * 0.6, -len * 0.24, len, len * 0.06);
+  ctx.quadraticCurveTo(len * 0.5, len * 0.22, 0, len * 0.26);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
   ctx.restore();
 }
 
@@ -443,6 +460,7 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   if (c.saddle && !sweater) furry(ctx, 0, r * 0.62, r * 0.07, r * 0.09, 7, 0.16, { ...c, hi: '#fff6e8', fur: '#f3dfc4', shade: '#e2bd90' }, false); // the white spot of the chest
   if (c.stripe) strokes(ctx, c.stripe, r * 0.04, bothSides(r, [0.8, 0.9].map((y) => [0.29, y, 0.18, y + 0.05, 0.09, y]))); // bars across the front legs
   if (c.stripe && !sweater) strokes(ctx, c.stripe, r * 0.045, bothSides(r, [0.5, 0.63, 0.76].map((y) => [0.35 + (y - 0.5) * 0.4, y, 0.33, y + 0.05, 0.28, y + 0.03])));
+  if (character.parts.face === 'tabby' && !sweater) for (const side of [-1, 1]) for (const [x, y, turn] of [[0.14, 0.42, 0.75], [0.09, 0.5, 1.1], [0.02, 0.54, 1.45]]) tuft(ctx, side, r * x, r * y, r * 0.32, turn, c.chest);
   if (c.chest && !sweater) furry(ctx, 0, r * 0.44, r * 0.25, r * 0.22, 11, 0.12, { ...c, hi: c.chest, fur: c.chest, shade: c.fur });
   const folded = character.parts.ears === 'folded';
   if (!folded) for (const side of [-1, 1]) drawEar(ctx, r, side, time, character.parts.ears, c);
@@ -450,6 +468,7 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   const tabby = character.parts.face === 'tabby'; // only the muzzle is pale
   const face = c.face && !tabby ? { ...c, hi: c.faceHi, fur: c.face, shade: c.faceShade } : c;
   furry(ctx, 0, -r * 0.27, r * 0.57, r * 0.52, 23, 0.055, face);
+  if (tabby) for (const side of [-1, 1]) for (const [x, y, turn] of [[0.46, -0.14, 0.15], [0.44, 0.0, 0.5], [0.34, 0.13, 0.95]]) tuft(ctx, side, r * x, r * y, r * 0.3, turn, c.fur); // long hair at the cheeks
   for (const side of [-1, 1]) furry(ctx, side * r * 0.3, -r * 0.04, r * 0.24, r * 0.2, 11, 0.08, face, false);
   drawFace(ctx, r, character.parts.face, c, lw);
   if (folded) for (const side of [-1, 1]) drawEar(ctx, r, side, time, 'folded', c);

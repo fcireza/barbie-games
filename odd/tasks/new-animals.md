@@ -26,6 +26,7 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - [x] T7 (L12) Covers by one pattern with every pet, and a test that asks for them again when a pet is added. Route: inline
 - [x] T8 (L13, L14) Native review, then judgment day. Route: review
 - [x] T9 (L16) Sizes to choose: `characters/stature.js`, used by the pick screen, the Wardrobe and the covers. Route: inline
+- [x] T10 (L17) Michi with longer hair and a little smaller. Route: inline
 
 ## Log
 
@@ -58,3 +59,5 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - L16 (user, verbatim): "En las elecciones de las mascotas el amano siempre es el mismo esta mal. / Lula, Barbie, y Mishi si comparten bastante el tamano / Pero luego milo es mas
   grande y Champo es un Pastor aleman, es el mas grande". Sizes 1, 1.3 and 1.55. The size in play and in the rooms of Paw Home stays. The turn of Chapó cut the tips of his
   ears: rendered again with more room.
+- L17 (user, verbatim): "a mishi hacela con mas pelo y un poco mas chica". A ruff at the cheeks and the chest, longer coat and tail, tufts in the drawn art; 0.88 of Barbie to be
+  chosen and 0.5 radii per unit (was 0.55) in Paw Home and Kart Racer. Her size in play stays. Covers: the smallest pet goes in the middle of the front row.

@@ -25,7 +25,9 @@ export const CARD = { x: 48, y: 0, w: 864, h: 540 }; // 16:10
 
 export function lineUp(players, { floor = 500, size = 82, x = SIZE.w / 2, width = 680 } = {}) {
   const big = players.filter((p) => p.scale > 1);
-  const small = players.filter((p) => p.scale <= 1);
+  // The front row goes from the ends to the middle, the tallest first: a small one at an end would have the tail of a big one over its head.
+  const small = [];
+  players.filter((p) => p.scale <= 1).sort((a, b) => stature(b.id) - stature(a.id)).forEach((p, i, { length }) => { small[i % 2 ? length - 1 - (i - 1) / 2 : i / 2] = p; });
   // Everybody has a place of its own from left to right, the big ones spread among the small ones and a step behind.
   const n = players.length;
   const taken = big.map((_, i) => Math.round(((i + 0.5) * n) / big.length - 0.5));
