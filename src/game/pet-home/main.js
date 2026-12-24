@@ -2,7 +2,9 @@
 // strings come from data-strings on #game (Spanish phrases that change with the dog's gender are picked by strings.js `localize`).
 // The hearts shop (shop.js) decorates the rooms: owned props are painted right after the room sprite (flat fills, no gradients) and the
 // shop panel is a modal over the stage. In the Sala the ball can be thrown with the finger and she brings it back
-// (ball.js), and the treat jar asks her for a trick (tricks.js; keys 1, 2, 3). Static art (rooms.js: the four rooms, the objects, the tub and the bed; the panels and buttons) is
+// (ball.js), and the treat jar asks her for a trick (tricks.js; keys 1, 2, 3). THE GARDEN (garden.js, pure): the fifth room, with
+// the watering can, the flower bed, a butterfly by day and, from 10 to 19, a visitor: a second pet of the same behaviour machine
+// (`guest`), its sheet loaded and its sprites warmed only while there is one to draw. Static art (rooms.js: the rooms, the objects, the tub and the bed; the panels and buttons) is
 // baked at the backing scale, lazily (rooms ONE per frame), and the pet is a baked sprite: the frame loop creates no gradients. REAL TIME: the pet's clock is Date.now(). `tick` advances the rules once per second (never
 // per frame) and the pause overlay only freezes animation and input: the clock keeps running (a paused page does not silently
 // age the pet beyond real time, and does not stop it either). SOUND (sound.js: synthesized cues, the mute in its own key): this file only
@@ -14,7 +16,9 @@ import { heart, sparkle } from '../dog.js';
 import { createBaker, fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawHint, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
 import {
   FLOOR_Y, paintRoom, paintNightLights, paintBowl, paintBall, paintBallShine, paintSponge, paintShelf, paintLamp, paintPiece, paintJar,
+  BED, paintBed, paintCan,
 } from './rooms.js';
+import { APART, ROMP_S, bedOf, water, visitorOf, skyOf, butterflyAt, apart, romp } from './garden.js';
 import { TRICKS, PRACTICES, LEARN_HEARTS, tricksOf, practise, trickShow } from './tricks.js';
 import { flingOf, throwBall, stepFetch } from './ball.js';
 import { characters } from '../characters/index.js';
@@ -24,7 +28,7 @@ import { reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
 import { createInputMode } from '../input-mode.js';
 import { createSound } from './sound.js';
-import { NEEDS } from './data.js';
+import { NEEDS, DEFAULT_NAMES } from './data.js';
 import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, isNight, localHour } from './logic.js';
 import { genderOf, localize } from './strings.js';
 import { CATALOG, buy, canBuy, ownedIds, decorOf, missing as missingFor, nextGoal, drawItem } from './shop.js';
@@ -36,7 +40,7 @@ import {
   W, H, ROOMS, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget, moveRoom, petStep,
   scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary, soonHint, roomTier, refuseText, floorRect, floorSpots, toFloor, fromFloor,
   wakeTap, tapReset, arcAt, floatAt, approach, stepCounter, fitText, pickScreen, hitPick,
-  shopLayout, shopControlsOf, hitShop, trickLayout, hitTricks, decorRects, goalHint, dropCounter,
+  shopLayout, shopControlsOf, hitShop, trickLayout, hitTricks, decorRects, goalHint, dropCounter, petRect,
 } from './view.js';
 
 const MAX_DT = 0.05;
@@ -46,10 +50,11 @@ const INK = '#5a2a6a';
 const FONT = 'system-ui, sans-serif';
 const TIER_COLOR = { ok: '#3bb273', pronto: '#f2c230', warn: '#f28b30' };
 const WATER = '#3aa8e8';
-const HINT_KEY = { sala: 'hintSala', cocina: 'hintCocina', bano: 'hintBano', dormitorio: 'hintDormitorio' };
+const HINT_KEY = { sala: 'hintSala', cocina: 'hintCocina', bano: 'hintBano', dormitorio: 'hintDormitorio', jardin: 'hintJardin' };
 const NEED_COLOR = { food: '#d9662b', play: '#8a45c8', sleep: '#3f55b8', clean: '#1f8fae', love: '#d6246f' }; // the icon badges
 const TAP_SLOP = 24; // a touch that moves less than this (canvas units) is a tap, not a drag
 const NEAR_SPOT = 0.05; // floor widths: she counts as 'at' the bowl inside this
+const TUB_LIFT = 0.74; // pet radii: how much a lying sheet dog goes up in the tub
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 
 function text(ctx, str, x, y, size, color, align = 'center', maxWidth) {
@@ -93,8 +98,10 @@ function candy(ctx, r, kind, radius = 18) {
     drawPanel(g, 0, 0, r.w, r.h - 2, { r: k, top: c.top, bottom: c.bottom, stroke: c.stroke, line: 2.5, shadow: false, sheen: 'rgba(255,255,255,0.55)' });
   }, 6);
 }
-function roomArt(ctx, room) {
-  baker.draw(ctx, `room:${room}`, 0, 0, W, H, (g) => paintRoom(g, room, W, H));
+const skyKey = (room, hour) => (room === 'jardin' ? skyOf(hour) : '');
+function roomArt(ctx, room, hour) {
+  const sky = skyKey(room, hour);
+  baker.draw(ctx, `room:${room}:${sky}`, 0, 0, W, H, (g) => paintRoom(g, room, W, H, sky));
 }
 
 // The tub and the bed are two pieces each, baked per pet size: the BACK is drawn before the pet and the FRONT after it, so the pet
@@ -115,8 +122,8 @@ function drawPiece(ctx, kind, r, x, floorY) {
 // One sprite per call, drawn off the canvas so it is only baked (rooms first, then the pieces of the current pet size).
 // True when it baked one: there may be more.
 const warmed = new Set();
-function warmSprites(ctx, r) {
-  const jobs = [...ROOMS.map((room) => [`room:${room}`, () => roomArt(ctx, room)]), ...PIECES.map((kind) => [`piece:${kind}:${pieceRadius(r)}`, () => drawPiece(ctx, kind, r, 0, 0)])];
+function warmSprites(ctx, r, hour) {
+  const jobs = [...ROOMS.map((room) => [`room:${room}:${skyKey(room, hour)}`, () => roomArt(ctx, room, hour)]), ...PIECES.map((kind) => [`piece:${kind}:${pieceRadius(r)}`, () => drawPiece(ctx, kind, r, 0, 0)])];
   const missing = jobs.find(([key]) => !warmed.has(key));
   if (!missing) return false;
   warmed.add(missing[0]);
@@ -157,7 +164,33 @@ function drawShelf(ctx, r, withSponge) {
 function drawLamp(ctx, r, on) {
   baker.draw(ctx, `lamp:${Math.round(r.w)}:${on}`, r.x, r.y, r.w, r.h, (g) => paintLamp(g, r.w, on), 34);
 }
-// Room button icons: a house, a bowl, soap bubbles, a bed.
+// The watering can and the flower bed of the garden.
+function drawCan(ctx, r) {
+  baker.draw(ctx, `can:${Math.round(r.w)}`, r.x, r.y, r.w, r.h, (g) => paintCan(g, r.w), 10);
+}
+function drawBed(ctx, { flowers, growing }) {
+  baker.draw(ctx, `bed:${flowers}:${growing}`, BED.x, BED.y, BED.w, BED.h, (g) => paintBed(g, flowers, growing), 10);
+}
+// The paw of the garden button while there is a visitor.
+function pawMark(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#8a4fc0';
+  ctx.stroke();
+  ctx.fillStyle = '#8a4fc0';
+  ctx.beginPath();
+  ctx.ellipse(x, y + r * 0.45, r * 0.8, r * 0.65, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [dx, dy] of [[-0.95, -0.35], [-0.35, -0.95], [0.35, -0.95], [0.95, -0.35]]) {
+    ctx.beginPath();
+    ctx.arc(x + dx * r, y + dy * r, r * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+// Room button icons: a house, a bowl, soap bubbles, a bed, a flower.
 function roomIcon(ctx, room, cx, cy, s, color) {
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
@@ -184,6 +217,17 @@ function roomIcon(ctx, room, cx, cy, s, color) {
     for (const [dx, dy, k] of [[-0.4, 0.35, 0.5], [0.45, 0.5, 0.38], [0.05, -0.45, 0.55]]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy + dy * s, s * k, 0, Math.PI * 2); ctx.stroke(); }
     ctx.beginPath();
     ctx.arc(cx - s * 0.05, cy - s * 0.55, s * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (room === 'jardin') {
+    for (let i = 0; i < 5; i += 1) {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * s * 0.55, cy + Math.sin(a) * s * 0.55, s * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffd23f';
     ctx.fill();
   } else {
     ctx.fillRect(cx - s, cy - s * 0.75, s * 0.28, s * 1.65);
@@ -342,13 +386,16 @@ function start() {
     screen: saved ? 'game' : 'pick', pickBack: false, room: 'sala', clock: 0, paused: false, showFocus: false, chosen: Math.max(0, DOGS.indexOf(state.dog)),
     toast: null, armedReset: 0, wakeArmed: 0, anim: null, petX: 0, petY: 0, lift: 0, f: null, spots: null, errand: null, ts: 44, reserve: 0, reserveBottom: 0, l: null, hour: localHour(t0),
     sponge: { x: 0, y: 0 }, lastPress: -9, giftReady: false, giftNext: 1, giftStreak: 0, giftBubble: null, shopOpen: false, shopFocus: 0, shopNote: null, sl: null, decor: null,
-    ball: null, tricksOpen: false, tl: null,
+    ball: null, tricksOpen: false, tl: null, visitor: null, chase: null, pour: null,
   };
   const pointer = { id: null, x: -1, y: -1, down: false, start: null, x0: -1, y0: -1, samples: [] }; // samples: the finger's last moves
   const hover = { x: -1, y: -1, on: false }; // a mouse over the canvas (no button): she looks at it
   // The pet's life (behavior.js): one state per open room, a remembered spot per room, and the context the machine reads each frame.
   let beh = null;
   let behRoom = null;
+  // The visitor while the garden is open: { dog, beh, t (seconds since it was met), nextSit, hello, sitting }, else null.
+  let guest = null;
+  const gctx = { room: 'jardin', needs: {}, asleep: false, busy: false, pointer: null, reduced: false, objects: { home: { x: 0.5, y: 1 } }, floor: null };
   const mem = {};
   const bptr = { x: 0, y: 0, down: false };
   const bctx = { room: 'sala', needs: null, asleep: false, busy: false, pointer: null, reduced: false, objects: null, floor: null };
@@ -375,6 +422,8 @@ function start() {
   let warming = true; // the pet's sprites are being baked, one per frame
   let warmingRoom = true; // then the rooms and the pieces
   let warmKey = '';
+  let guestKey = '';
+  let guestWarming = false;
   let statusKey = '';
   let layoutKey = '';
 
@@ -388,6 +437,7 @@ function start() {
     ui.giftStreak = g.streak;
   };
   refreshGift(t0);
+  ui.visitor = visitorOf(t0, state.dog);
   const say = (message, seconds = 2.6) => { ui.toast = { text: message, until: ui.clock + seconds }; };
   const soundLabel = () => (sound.muted ? strings.soundOff : strings.soundOn);
   const toggleSound = () => { // M or the speaker: a gesture, so the graph may be made here
@@ -430,6 +480,9 @@ function start() {
     ui.errand = null;
     ui.ball = null;
     ui.tricksOpen = false;
+    ui.chase = null;
+    guest = null;
+    ui.visitor = visitorOf(Date.now(), state.dog);
     for (const k of Object.keys(mem)) delete mem[k];
   };
   // The house may be open in another tab: its newer save replaces this copy before anything is done or written here.
@@ -453,6 +506,7 @@ function start() {
     state = r.state;
     lastTick = now;
     ui.hour = localHour(now);
+    ui.visitor = visitorOf(now, state.dog);
     refreshGift(now);
     if (r.summary.appliedMs >= SHOW_AWAY_MS) {
       const msg = offlineSummary(r.summary, strings);
@@ -607,6 +661,7 @@ function start() {
   const firstBuyable = () => Math.max(0, roomItems().findIndex((it) => canBuy(state, it.id).ok));
   const openShop = () => {
     if (ui.screen !== 'game') return;
+    if (ui.room === 'jardin') { say(strings.garden.noShop, 2.4); sound.play('cant'); return; }
     ui.shopOpen = true;
     ui.shopNote = null;
     ui.tricksOpen = false;
@@ -724,6 +779,68 @@ function start() {
     sound.play(r.act === id ? 'play' : 'greet');
   };
 
+  // ---- The garden (garden.js) ----
+  const waterBed = () => {
+    const now = Date.now();
+    tick(now, true);
+    const r = water(state, now);
+    if (!r.ok) { say(strings.garden.already, 2.4); sound.play('cant'); return; }
+    state = r.state;
+    persist(now);
+    say(r.bloomed ? strings.garden.bloomed : r.growing ? fill(strings.garden.watered, { n: r.growing }) : strings.garden.full, 3);
+    sound.play('wash');
+    if (r.bloomed) sound.play('levelUp', { delay: 0.5 });
+    ui.pour = reduced ? null : { age: 0, dur: 1.6 };
+  };
+  const guestAt = () => fromFloor(ui.f, guest.beh);
+  const gapN = () => Math.min(0.5, (APART * ui.l.pet.r) / Math.max(1, ui.f.w));
+  // Tapping the visitor (or V): they run round each other and hop. A play when the rules allow it, only fun when refused.
+  const playWithGuest = () => {
+    if (ui.screen !== 'game' || ui.room !== 'jardin') return;
+    if (!guest) { say(strings.garden.noVisit, 2.2); return; }
+    if (state.asleep || ui.anim?.kind === 'romp') return;
+    const now = Date.now();
+    tick(now, true);
+    const r = act(state, 'play', now);
+    if (r.ok) {
+      state = r.state;
+      persist(now);
+      reward(ui.l, 'play');
+      sound.play('heart', { delay: 0.16 });
+    }
+    sound.play('play');
+    ui.chase = null;
+    ui.anim = { kind: 'romp', age: 0, dur: ROMP_S, centre: (beh.x + guest.beh.x) / 2 };
+  };
+  const butterflyBox = (l) => {
+    const y = l.status.y + l.status.h + 30;
+    return { x: l.stage.x + 24, y, w: l.object.x - l.stage.x - 48, h: Math.max(20, FLOOR_Y - 34 - y) };
+  };
+  const butterflyOut = () => ui.room === 'jardin' && ui.hour >= 7 && ui.hour < 20;
+  const butterflyNow = () => butterflyAt(ui.clock, butterflyBox(ui.l), reduced);
+  // Tapping the butterfly (or B): she runs after it for a few seconds. Just fun.
+  const chaseButterfly = () => {
+    if (!butterflyOut() || !beh || state.asleep) return;
+    ui.anim = null;
+    ui.chase = { age: 0, dur: reduced ? 0.1 : 3 };
+    sound.play('greet');
+  };
+  // What is under a point: the controls first, then the butterfly, then the dogs (the front one wins where they overlap).
+  const hitScene = (p) => {
+    const id = hitTarget(ui.l, p, ui.petX, ui.petY);
+    if ((id && id !== 'pet') || ui.room !== 'jardin') return id;
+    if (butterflyOut()) {
+      const b = butterflyNow();
+      if (Math.hypot(p.x - b.x, p.y - b.y) <= Math.max(30, ui.ts / 2)) return 'butterfly';
+    }
+    if (!guest) return id;
+    const at = guestAt();
+    const r = petRect(ui.l, at.x, at.y);
+    const onGuest = p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+    const front = !id || at.y > ui.petY || (at.y === ui.petY && Math.abs(p.x - at.x) < Math.abs(p.x - ui.petX));
+    return onGuest && front ? 'guest' : id;
+  };
+
   const activate = (id) => {
     if (ui.screen === 'pick') { if (id === 'cancel') cancelPick(); else if (id) adoptDog(id); return; }
     if (id.startsWith('trick:')) { askTrick(id.slice(6)); return; }
@@ -733,7 +850,10 @@ function start() {
       return;
     }
     ui.tricksOpen = false;
-    if (id.startsWith('room:')) { ui.room = id.slice(5); if (ui.shopOpen) { ui.shopNote = null; ui.shopFocus = 0; } return; }
+    if (id.startsWith('room:')) { ui.room = id.slice(5); if (ui.room === 'jardin') closeShop(); else if (ui.shopOpen) { ui.shopNote = null; ui.shopFocus = 0; } return; }
+    if (id === 'can') { waterBed(); return; }
+    if (id === 'guest') { playWithGuest(); return; }
+    if (id === 'butterfly') { chaseButterfly(); return; }
     if (id === 'sound') { toggleSound(); return; }
     if (id === 'gift') { openGift(); return; }
     if (id === 'shop') { if (ui.shopOpen) closeShop(); else openShop(); return; }
@@ -779,7 +899,7 @@ function start() {
       const id = hitTarget(ui.l, p, ui.petX, ui.petY);
       return id && (id === 'shop' || id === 'gift' || id.startsWith('room:')) ? id : null;
     }
-    return (ui.tricksOpen ? hitTricks(ui.tl, p) : null) ?? hitTarget(ui.l, p, ui.petX, ui.petY);
+    return (ui.tricksOpen ? hitTricks(ui.tl, p) : null) ?? hitScene(p);
   };
 
   window.addEventListener('keydown', (e) => {
@@ -791,7 +911,7 @@ function start() {
     if (k === 'escape' && ui.screen === 'pick' && ui.pickBack && !isPaused()) { e.preventDefault(); cancelPick(); return; }
     if (k === 'escape') { if ((ui.shopOpen || ui.tricksOpen) && !isPaused()) { e.preventDefault(); ui.tricksOpen = false; closeShop(); } return; }
     if ((k === 'enter' || k === ' ') && e.target.closest?.('a, button')) return;
-    if (!['arrowleft', 'arrowright', 'enter', ' ', 's', 'g', 'c', '1', '2', '3'].includes(k)) return;
+    if (!['arrowleft', 'arrowright', 'enter', ' ', 's', 'g', 'c', 'v', 'b', '1', '2', '3'].includes(k)) return;
     e.preventDefault();
     if (isPaused()) { resume(); return; }
     ui.showFocus = true;
@@ -812,6 +932,8 @@ function start() {
       return;
     }
     if (k >= '1' && k <= '3') { askTrick(TRICKS[Number(k) - 1]); return; }
+    if (k === 'v') { playWithGuest(); return; }
+    if (k === 'b') { chaseButterfly(); return; }
     if (k === 'arrowleft') ui.room = moveRoom(ui.room, -1);
     else if (k === 'arrowright') ui.room = moveRoom(ui.room, 1);
     else if (ui.room === 'bano') scrubKey(); // Enter and Space both scrub in the Baño
@@ -920,6 +1042,7 @@ function start() {
   // A tap on empty floor (not on a control or on her, not a drag, not while she sleeps or an animation plays): she trots there.
   const callToFloor = (p) => {
     const l = ui.l;
+    if (ui.anim?.kind === 'sit' || ui.anim?.kind === 'hello') ui.anim = null; // a call ends the sitting
     if (!l || !beh || state.asleep || ui.anim || ui.errand || ui.ball || ui.shopOpen || isPaused()) return;
     if (p.y < FLOOR_Y || p.x < l.stage.x || p.x > l.stage.x + l.stage.w) return;
     beh = callTo(beh, toFloor(ui.f, p), fillCtx());
@@ -947,7 +1070,7 @@ function start() {
       if (ui.anim.age >= ui.anim.dur) { if (ui.anim.kind === 'feed') sound.play('eatDone'); ui.anim = null; }
     }
     // drag over the pet: 0.9 s of continuous drag is one pet
-    const over = !ui.shopOpen && !ui.tricksOpen && pointer.down && (pointer.start === null || pointer.start === 'pet') && hitTarget(l, pointer, ui.petX, ui.petY) === 'pet' && !state.asleep;
+    const over = !ui.shopOpen && !ui.tricksOpen && pointer.down && (pointer.start === null || pointer.start === 'pet') && hitScene(pointer) === 'pet' && !state.asleep;
     const r = petStep(acc, { down: pointer.down, over }, dt);
     acc = r.acc;
     petProgress = r.progress;
@@ -996,6 +1119,10 @@ function start() {
       ui.tricksOpen = false;
       beh = enterRoom(createBehavior(mem[ui.room] ?? ui.spots.home), fillCtx());
       behRoom = ui.room;
+      ui.chase = null;
+      ui.pour = null;
+      guest = null;
+      if (['romp', 'sit', 'hello'].includes(ui.anim?.kind)) ui.anim = null;
     }
     if (ui.errand) { // she was sent to the bowl: the eating starts when she gets there (or after a safe 4 s)
       ui.errand.t += dt;
@@ -1003,12 +1130,21 @@ function start() {
     }
     if (state.asleep || reduced) { ui.ball = null; if (state.asleep) ui.tricksOpen = false; }
     stepBall(l, dt);
+    if (ui.chase) {
+      ui.chase.age += dt;
+      if (state.asleep) ui.chase = null;
+      else if (ui.chase.age < ui.chase.dur) beh = callTo(beh, toFloor(ui.f, { x: butterflyNow().x, y: l.pet.feetY }), fillCtx(), 'fetch');
+      else { ui.chase = null; ui.anim = { kind: 'pet', age: 0, dur: 0.9 }; sound.play('play'); }
+    }
+    if (ui.pour) { ui.pour.age += dt; if (ui.pour.age >= ui.pour.dur) ui.pour = null; }
     beh = stepBehavior(beh, dt, fillCtx(), Math.random);
+    stepGuest(dt);
     const at = fromFloor(ui.f, beh);
     ui.petX = at.x;
     ui.petY = at.y;
-    const lie = ui.room === 'dormitorio' && state.asleep && isSettled(beh);
-    const lift = lie ? 0.42 * l.pet.r : 0; // she lies on the mattress
+    const lie = state.asleep && isSettled(beh);
+    // she lies on the mattress; in the tub a sheet's lying dog goes up so that her head rests over the rim
+    const lift = !lie ? 0 : ui.room === 'dormitorio' ? 0.42 * l.pet.r : ui.room === 'bano' && artReady(state.dog, looks[state.dog]) ? TUB_LIFT * l.pet.r : 0;
     ui.lift = reduced ? lift : approach(ui.lift, lift, dt, 8);
     for (const p of fx.parts) {
       p.age += dt;
@@ -1022,6 +1158,57 @@ function start() {
     fx.parts = fx.parts.filter((p) => p.age < p.life);
     for (const f of fx.floats) f.age += dt;
     fx.floats = fx.floats.filter((f) => f.age < f.life);
+  };
+
+  // The visitor: there while the garden is open, it strolls like her, keeps its own place, and now and then they sit side by side.
+  const stepGuest = (dt) => {
+    const want = ui.room === 'jardin' ? ui.visitor : null;
+    if (guest && guest.dog !== want) { guest = null; if (ui.anim?.kind === 'romp') ui.anim = null; }
+    if (!want) return;
+    const gap = gapN();
+    Object.assign(gctx, { reduced, floor: ui.f });
+    if (!guest) {
+      const from = createBehavior({ x: apart(beh.x, beh.x < 0.5 ? 1 : 0, gap), y: 0.6, facing: beh.x < 0.5 ? -1 : 1 });
+      guest = { dog: want, beh: enterRoom(from, gctx), t: 0, nextSit: 9 + Math.random() * 6, hello: false, sitting: false };
+      guest.beh.tx = apart(beh.tx, guest.beh.x, gap); // it trots in to its own place, beside where she is heading
+    }
+    guest.t += dt;
+    if (ui.anim?.kind === 'romp') {
+      const m = romp(reduced ? ROMP_S : ui.anim.age, ui.anim.centre, gap);
+      const place = (b, to) => ({ ...placeAt(b, to.x, to.y), facing: m.running ? (to.x < b.x ? -1 : 1) : b.facing });
+      beh = place(beh, m.pet);
+      guest.beh = place(guest.beh, m.guest);
+      if (!m.running) { beh.facing = 1; guest.beh.facing = -1; }
+      const at = fromFloor(ui.f, beh);
+      ui.petX = at.x;
+      ui.petY = at.y;
+      return;
+    }
+    if (!guest.hello && guest.t > 1.2) { // they greet when she comes in
+      guest.hello = true;
+      say(fill(strings.garden.visit, { name: DEFAULT_NAMES[want] }), 3);
+      if (!state.asleep && !ui.anim && !ui.chase) {
+        ui.anim = { kind: 'hello', age: 0, dur: 1.4 };
+        if (!reduced) popHearts((ui.petX + guestAt().x) / 2, ui.petY - 2.2 * ui.l.pet.r, 3);
+      }
+    }
+    const calm = !state.asleep && !ui.anim && !ui.chase && (beh.state === 'idle' || beh.state === 'rest');
+    if (!reduced && calm && guest.t > guest.nextSit) {
+      guest.sitting = true;
+      guest.nextSit = guest.t + 14 + Math.random() * 10;
+      const side = apart(beh.x, guest.beh.x, gap) > beh.x ? gap : -gap;
+      guest.beh = callTo(guest.beh, { x: apart(beh.x, beh.x + side, gap), y: beh.y }, gctx);
+    }
+    gctx.busy = ui.anim?.kind === 'sit' || ui.anim?.kind === 'hello';
+    guest.beh = stepBehavior(guest.beh, dt, gctx, Math.random);
+    if (guest.sitting && guest.beh.arrived) {
+      guest.sitting = false;
+      if (calm) ui.anim = { kind: 'sit', age: 0, dur: 3.5 };
+    }
+    // never one on top of the other: when both stand too close the visitor moves over (at once when it cannot walk there)
+    const x = apart(beh.x, guest.beh.x, gap);
+    if (x !== guest.beh.x && reduced) guest.beh = placeAt(guest.beh, x, guest.beh.y);
+    else if (x !== guest.beh.x && beh.arrived && guest.beh.arrived) guest.beh = callTo(guest.beh, { x, y: guest.beh.y }, gctx);
   };
 
   // The ball: at rest on its slot, or thrown to a spot on the pet's side, bounced and brought back (the play animation).
@@ -1107,6 +1294,87 @@ function start() {
     ctx.globalAlpha = 1;
   };
 
+  // The pose of either dog while they are together: hopping to greet, running then hopping, sitting; standing still when motion is reduced.
+  const guestPose = (pose) => {
+    const kind = ui.anim?.kind;
+    if (kind === 'hello') return reduced ? 'stand' : 'happy';
+    if (kind === 'romp') return reduced ? 'happy' : romp(ui.anim.age, ui.anim.centre, gapN()).running ? 'walk' : 'happy';
+    if (kind === 'sit') return 'idle';
+    return reduced && !kind ? 'stand' : pose;
+  };
+  const drawGuest = (l) => {
+    const at = guestAt();
+    const hint = poseHint(guest.beh);
+    const base = hint === 'walk' || hint === 'rest' || hint === 'beg' ? hint : 'idle';
+    const shadowW = l.pet.r * 0.95;
+    ctx.beginPath();
+    ctx.ellipse(at.x, at.y + 2, shadowW, shadowW * 0.22, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(60,20,90,0.2)';
+    ctx.fill();
+    drawPet(ctx, { dog: guest.dog, look: looks[guest.dog], pose: state.asleep ? base : guestPose(base), t: ui.clock + 1.7, stage: 'adulta', reduced, facing: guest.beh.facing, gaze: guest.beh.lookX, dpx: artScale }, at.x, at.y, l.pet.r);
+  };
+  // Two dogs: the one further back is drawn first.
+  const drawDogs = (l) => {
+    if (ui.room !== 'jardin' || !guest) { drawPetScene(l); return; }
+    const back = guestAt().y <= ui.petY;
+    if (back) drawGuest(l);
+    drawPetScene(l);
+    if (!back) drawGuest(l);
+  };
+  const drawButterfly = () => {
+    const b = butterflyNow();
+    const flap = reduced ? 1 : 0.25 + 0.75 * Math.abs(Math.sin(ui.clock * 11));
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(reduced ? -0.2 : Math.sin(ui.clock * 1.7) * 0.3);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#5a1f78';
+    for (const s of [-1, 1]) {
+      for (const [dx, dy, rx, ry, color] of [[11, -5, 12, 10, '#c45cf0'], [8, 9, 8, 7, '#ff86c8']]) {
+        ctx.beginPath();
+        ctx.ellipse(s * dx * flap, dy, rx * flap, ry, s * -0.4, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(s * 11 * flap, -5, 3.5 * flap, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff6d0';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.quadraticCurveTo(s * 3, -18, s * 7, -19);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 3, 11, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#4a2a63';
+    ctx.fill();
+    ctx.restore();
+  };
+  // The can flies over the bed, tips and pours.
+  const drawPour = (l) => {
+    const o = l.object;
+    const k = ui.pour.age / ui.pour.dur;
+    const go = Math.max(0, Math.min(1, k / 0.3, (1 - k) / 0.2));
+    const to = { x: BED.x + BED.w * 0.55, y: BED.y - o.h * 0.75 };
+    const x = o.x + (to.x - o.x) * go;
+    const y = o.y + (to.y - o.y) * go;
+    ctx.save();
+    ctx.translate(x + o.w / 2, y + o.h / 2);
+    ctx.rotate(-0.6 * go);
+    drawCan(ctx, { x: -o.w / 2, y: -o.h / 2, w: o.w, h: o.h });
+    ctx.restore();
+    if (go < 1) return;
+    ctx.fillStyle = WATER;
+    for (let i = 0; i < 12; i += 1) {
+      const phase = (ui.clock * 1.8 + i / 12) % 1;
+      ctx.beginPath();
+      ctx.arc(x + o.w * 0.05 - phase * 40 + (i % 3) * 9, y + o.h * 0.4 + phase * phase * 95, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
   const drawPetScene = (l) => {
     const kind = ui.anim?.kind;
     const bath = ui.room === 'bano';
@@ -1117,9 +1385,11 @@ function start() {
     if (!asleepNow && kind === 'grumpy') pose = 'sad';
     const show = kind === 'trick' && !asleepNow ? trickShow(ui.anim.act, ui.anim.age, reduced) : null;
     if (show) pose = show.pose;
+    const chum = ui.room === 'jardin' && Boolean(guest) && !state.asleep;
+    if (chum) pose = guestPose(pose);
     // her life shows through the pose when no care animation, sleep or mood decides it: walking and begging win, resting sits, the rest is idle
     const hint = poseHint(beh);
-    if (!kind && !(scrubProgress > 0) && !(petProgress > 0) && !asleepNow && (pose === 'idle' || pose === 'happy' || pose === 'sad')) {
+    if (!kind && !(scrubProgress > 0) && !(petProgress > 0) && !asleepNow && !(chum && reduced) && (pose === 'idle' || pose === 'happy' || pose === 'sad')) {
       if (hint === 'walk' || hint === 'beg') pose = hint;
       else if (hint === 'rest' && pose === 'idle') pose = 'rest';
     }
@@ -1209,8 +1479,11 @@ function start() {
       candy(ctx, r, on ? 'on' : 'cream');
       const fg = on ? '#ffffff' : INK;
       if (l.labels) { // icon square on the left, the name beside it
-        roomIcon(ctx, r.room, r.x + r.h / 2, r.y + r.h / 2 - 1, r.h * 0.26, fg);
-        fitLabel(ctx, strings.rooms[r.room], r.x + r.h - 2 + (r.w - r.h + 2) / 2 - 4, r.y + r.h / 2, 16, fg, { maxWidth: r.w - r.h - 6, weight: 800, font: DISPLAY_FONT });
+        const icon = r.h * 0.22;
+        roomIcon(ctx, r.room, r.x + 11 + icon, r.y + r.h / 2 - 1, icon, fg);
+        const x0 = r.x + 16 + 2 * icon;
+        const space = r.x + r.w - 5 - x0;
+        fitLabel(ctx, strings.rooms[r.room], x0 + space / 2, r.y + r.h / 2, 16, fg, { maxWidth: space, weight: 800, font: DISPLAY_FONT });
       } else roomIcon(ctx, r.room, r.x + r.w / 2, r.y + r.h / 2 - 1, r.h * 0.3, fg);
       const tier = roomTier(r.room, state.needs);
       if (tier !== 'ok' && !state.asleep) { // the attention dot of the need that lives in this room
@@ -1222,6 +1495,7 @@ function start() {
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
       }
+      if (r.room === 'jardin' && ui.visitor) pawMark(ctx, r.x + r.w - 10, r.y + 10, 5);
     }
     const sb = l.shop; // the shop: a bag beside the hearts; a green dot when she could already buy something
     candy(ctx, sb, ui.shopOpen ? 'on' : 'cream');
@@ -1236,7 +1510,7 @@ function start() {
       giftIcon(ctx, g.x + g.w / 2, g.y + g.h / 2 + g.h * 0.06 + bounce, g.h * 0.27);
     }
     const goal = nextGoal(state);
-    if (!ui.shopOpen && goal && state.hearts >= goal.price) {
+    if (!ui.shopOpen && ui.room !== 'jardin' && goal && state.hearts >= goal.price) {
       ctx.beginPath();
       ctx.arc(sb.x + sb.w - 10, sb.y + 10, 8, 0, Math.PI * 2);
       ctx.fillStyle = TIER_COLOR.ok;
@@ -1390,8 +1664,9 @@ function start() {
 
   const drawGame = () => {
     const l = currentLayout();
-    roomArt(ctx, ui.room);
-    if (ui.room !== 'bano') drawMotes(ctx, ui.clock, { count: 14, color: ui.room === 'dormitorio' ? '#ffe9a8' : '#fff6dc', size: 1.8, speed: 5, reduced });
+    roomArt(ctx, ui.room, ui.hour);
+    if (ui.room === 'jardin') drawBed(ctx, bedOf(state));
+    if (ui.room !== 'bano' && ui.room !== 'jardin') drawMotes(ctx, ui.clock, { count: 14, color: ui.room === 'dormitorio' ? '#ffe9a8' : '#fff6dc', size: 1.8, speed: 5, reduced });
     for (const it of decorOf(state, ui.room)) drawItem(ctx, it.id, ui.decor[it.id]); // what she bought, behind her and the objects
     const jar = l.jar;
     if (jar) baker.draw(ctx, `jar:${Math.round(jar.w)}`, jar.x, jar.y, jar.w, jar.h, (g) => paintJar(g, jar.w), 8);
@@ -1399,6 +1674,7 @@ function start() {
     if (o.id === 'bowl') drawBowl(ctx, o, Math.ceil(state.needs.food / 14));
     else if (o.id === 'sponge') drawShelf(ctx, o, !spongeOut(l).out);
     else if (o.id === 'lamp') drawLamp(ctx, o, !state.asleep);
+    else if (o.id === 'can') { if (!ui.pour) drawCan(ctx, o); }
     else if (!ballInFront()) drawTheBall(l);
     if (ui.showFocus) {
       roundRect(ctx, o.x - 4, o.y - 4, o.w + 8, o.h + 8, 16);
@@ -1408,8 +1684,9 @@ function start() {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    drawPetScene(l);
+    drawDogs(l);
     if (ballInFront()) drawTheBall(l);
+    if (ui.pour) drawPour(l);
     drawFx();
     drawHandSponge(l);
     const dark = roomDark(ui.room, ui.hour, state.asleep, reduced);
@@ -1420,6 +1697,7 @@ function start() {
       baker.draw(ctx, `lights:${ui.room}`, 0, 0, W, H, (g) => paintNightLights(g, W, H, ui.room));
       ctx.globalAlpha = 1;
     }
+    if (butterflyOut()) drawButterfly();
     drawHud(l);
     if (ui.tricksOpen) drawTricks();
     if (ui.shopOpen) drawShop(l);
@@ -1469,7 +1747,12 @@ function start() {
       const key = `${state.dog}|${Object.values(looks[state.dog] ?? {})}|${artReady(state.dog, looks[state.dog])?.src}|${stage(state)}|${Math.round(l.pet.r)}`;
       if (key !== warmKey) { warmKey = key; warming = true; }
       if (warming) warming = prewarmPet({ dog: state.dog, look: looks[state.dog], stage: stage(state), r: l.pet.r, dpx: artScale }); // one sprite per frame
-      else warmingRoom = warmSprites(ctx, l.pet.r); // then the rooms and the tub and bed pieces, one per frame
+      else warmingRoom = warmSprites(ctx, l.pet.r, ui.hour); // then the rooms and the tub and bed pieces, one per frame
+      if (guest) { // the visitor's sheet is asked for and its sprites baked only when there is a visit
+        const key2 = `${guest.dog}|${Object.values(looks[guest.dog] ?? {})}|${artReady(guest.dog, looks[guest.dog])?.src}|${Math.round(l.pet.r)}`;
+        if (key2 !== guestKey) { guestKey = key2; guestWarming = true; }
+        if (guestWarming && !warming) guestWarming = prewarmPet({ dog: guest.dog, look: looks[guest.dog], stage: 'adulta', r: l.pet.r, dpx: artScale });
+      }
       const label = `${baseLabel}. ${fill(strings.status, { name: state.name, stage: strings.stages[stage(state)], mood: strings.moods[mood(state)] })}. ${soundLabel()}${ui.giftReady ? `. ${strings.gift.open}` : ''}`;
       if (label !== statusKey) { statusKey = label; canvas.setAttribute('aria-label', label); }
     }

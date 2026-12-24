@@ -4,14 +4,15 @@
 // (safe-area.js measureReserveBottom). Rects are { x, y, w, h } in the 960x540 canvas.
 //
 //   layout({ ts, right, bottom, room, gift }) -> everything the screen draws and touches:
-//       rooms (the four room buttons 'room:sala', 'room:cocina', 'room:bano', 'room:dormitorio': icon buttons, square (ts) unless
-//       `labels` is true, when each is ROOM_LABEL_W wide or more and shows its name), hearts (counter, not a control: right end of
-//       the bar row, or under the bar when four buttons leave no room for it), panel + rows (the five needs, each with icon, label,
-//       bar), hint (the line under the panel), status (name, stage, mood), stage, floorY, object (the room's ball, bowl, sponge or
-//       lamp, a control), pet { r, home, near, feetY, rect } (home = where it stands, near = next to the object, rect = its hit
+//       rooms (the five room buttons 'room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'room:jardin': icon buttons, square
+//       (ts) unless `labels` is true, when each is ROOM_LABEL_W wide or more and shows its name; only where five of ts cannot stand in
+//       one row (ts >= 118 beside the widest page buttons) they are narrower, never lower), hearts (counter, not a control: right
+//       end of the bar row, or under the bar when the buttons leave no room for it), panel + rows (the five needs, each with icon, label,
+//       bar), hint (the line under the panel), status (name, stage, mood), stage, floorY, object (the room's ball, bowl, sponge,
+//       lamp or watering can, a control), pet { r, home, near, feetY, rect } (home = where it stands, near = next to the object, rect = its hit
 //       box at home), reset ('Adoptar otra perrita'), toast (the message line beside it), jar (the treat jar of the tricks, >= ts, only
 //       in the Sala, else null: on the free left side of the floor; above the ball when she would have to shrink for it; at the top
-//       left, beside the status plate, when neither fits)
+//       left, beside the status plate, when neither fits). In the Jardín pet.r is small enough for two dogs side by side.
 //   trickLayout(layout) -> { panel, items [{ id 'trick:<id>', trick, x, y, w, h }] } the three trick buttons, under the status plate;
 //       hitTricks(tl, point) -> an item id | 'panel' | null
 //   (the shop button 'shop': a bag icon, ts x ts, next to the hearts counter: left of it on the bar row; when the hearts sit under the bar,
@@ -42,7 +43,7 @@
 //       between the object's side and the far wall (her whole body stays on the stage), as deep as the head still clears the status
 //       plate (at most half a pet radius); disjoint from the bar, the panel, the hint, the status plate and the bottom row;
 //       its bottom edge is the front line (pet.feetY), so (home.x, 1) is where she always stood
-//   floorSpots(layout) -> the normalized places she waits at: { home, bowl, ball, sponge, lamp } (an object not in this room: null;
+//   floorSpots(layout) -> the normalized places she waits at: { home, bowl, ball, sponge, lamp, can } (an object not in this room: null;
 //       sponge is the tub spot: in the Baño she stays in the tub); toFloor(rect, point) / fromFloor(rect, n): canvas <-> normalized
 //   needTier(value) -> 'ok' (>= 60) | 'pronto' (31..59) | 'warn' (<= 30); barFill(value); warnPulse(t, reduced)
 //   roomTier(room, needs) -> the worst tier of the needs that live in the room (Sala: play and love, Cocina: food, Baño: clean,
@@ -74,8 +75,8 @@ import { TRICKS } from './tricks.js';
 
 export const W = 960;
 export const H = 540;
-export const ROOMS = ['sala', 'cocina', 'bano', 'dormitorio'];
-export const ROOM_OBJECT = { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp' };
+export const ROOMS = ['sala', 'cocina', 'bano', 'dormitorio', 'jardin'];
+export const ROOM_OBJECT = { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp', jardin: 'can' };
 export const PET_HOLD_S = 0.9; // seconds of continuous drag over the pet for one 'pet' action
 export const SCRUB_HOLD_S = 1.5; // seconds of continuous scrubbing with the sponge for one 'wash'
 export const SCRUB_PRESSES = 3; // key presses (Enter or Space) for one 'wash'
@@ -96,7 +97,8 @@ const PANEL_W = 250;
 const HINT_H = 34;
 const JAR_S = 80;
 const HINT_TALL = 46; // two lines of 18 units, when the column has the height
-export const ROOM_LABEL_W = 150; // a room button this wide or more shows its name (ts 44 + 106: the icon square and the name)
+export const ROOM_LABEL_W = 116; // a room button this wide or more shows its name (ts 44 + 72: the icon and the name)
+const TIGHT_GAP = 4; // between room buttons that cannot all be ts wide
 const ROOM_LABEL_EXTRA = ROOM_LABEL_W - 44;
 const HEARTS_W = 150;
 const RESET_W = 220;
@@ -200,12 +202,14 @@ export function layout({ ts, right, bottom = 0, room = 'sala', gift = false } = 
   // counter takes the right end of the same row; when the four buttons leave no room for it, it sits under the bar instead.
   const n = ROOMS.length;
   const iconsW = n * u + (n - 1) * GAP;
+  const tight = iconsW > R - PAD;
+  const barGap = tight ? TIGHT_GAP : GAP;
   const sameRowAvail = R - HEARTS_W - u - 3 * GAP - PAD; // the shop button sits between the room buttons and the hearts
   const heartsOnRow = iconsW <= sameRowAvail;
   const labelW = u + ROOM_LABEL_EXTRA;
   const labels = n * labelW + (n - 1) * GAP <= (heartsOnRow ? sameRowAvail : R - PAD);
-  const roomW = labels ? labelW : u;
-  const rooms = ROOMS.map((id, i) => ({ id: `room:${id}`, room: id, x: PAD + i * (roomW + GAP), y: rowY, w: roomW, h: u }));
+  const roomW = labels ? labelW : tight ? Math.min(u, Math.floor((R - PAD - (n - 1) * barGap) / n)) : u;
+  const rooms = ROOMS.map((id, i) => ({ id: `room:${id}`, room: id, x: PAD + i * (roomW + barGap), y: rowY, w: roomW, h: u }));
   const stageTop = rowY + u + 10;
   const yD = H - 10 - B - u; // the bottom row: reset button, the shop button when it has no place above, and the toast
   const sx = PAD + PANEL_W + 20;
@@ -286,6 +290,8 @@ export function layout({ ts, right, bottom = 0, room = 'sala', gift = false } = 
   const feetY = floorY - 6;
   // (the width bound leaves room to walk: a pet that fills the whole resting width could not take a step)
   let r = clamp(Math.min((feetY - (status.y + status.h + 6)) / 2.45, (restX1 - restX0) / 2.4, 130), 20, 130);
+  // two dogs side by side (garden.js APART), and small enough to leave the flower bed in view
+  if (where === 'jardin') r = Math.min(r, (restX1 - restX0) / 5.4, Math.max(40, (restX1 - restX0) / 5.8));
   let jar = null;
   let walkX0 = restX0; // where her walk starts: the jar on the floor keeps its own corner
   if (where === 'sala') {
@@ -337,6 +343,7 @@ export function floorSpots(l) {
     ball: l.room === 'sala' ? near : null,
     sponge: l.room === 'bano' ? home : null,
     lamp: l.room === 'dormitorio' ? near : null,
+    can: l.room === 'jardin' ? near : null,
   };
 }
 

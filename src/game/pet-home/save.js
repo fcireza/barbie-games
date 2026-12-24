@@ -20,12 +20,15 @@
 // beyond TOMORROW (a clock jump) dropped, so one wrong clock cannot block the gift for months. reset(dog) keeps the gift like logic.adopt.
 // tricks (tricks.js; optional and additive like the others) is kept only as { sit, paw, spin } 0..5 and only when something was
 // practised. They belong to the pet: reset(dog) drops them like logic.adopt. VERSION stays 1.
+// garden (garden.js; optional and additive) is kept only as { day, water }: a real day not beyond tomorrow (else the field is
+// dropped, like the gift) and water 0..21. reset(dog) keeps it like logic.adopt.
 import { DOGS } from '../look.js';
 import { NEEDS, MAX, FLOOR, CARE_DAYS_KEEP, HEARTS_MAX } from './data.js';
 import { newPet, cleanName, dayKey } from './logic.js';
 import { giftOf, isDayKey } from './gift.js';
 import { ownedIds as ownedOf } from './shop.js';
 import { tricksOf } from './tricks.js';
+import { gardenOf } from './garden.js';
 
 export const KEY = 'barbie-games-pet';
 export const VERSION = 1;
@@ -34,6 +37,11 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const count = (v, max = Number.MAX_SAFE_INTEGER) => (isNum(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
 const validDay = isDayKey;
 const DAY_MS = 24 * 3600 * 1000;
+// the garden of the save: like the gift, a day beyond tomorrow is dropped
+const gardenOfSave = (data, now) => {
+  const g = gardenOf(data);
+  return g.day && g.day <= dayKey(now + DAY_MS) ? g : null;
+};
 // the gift of the save: a real day not beyond tomorrow, a streak 1..9999 (see gift.js giftOf); null otherwise
 const giftOfSave = (value, now) => {
   const g = giftOf(value);
@@ -53,6 +61,7 @@ export function sanitize(data, now) {
   const asleep = data.asleep === true;
   const gift = giftOfSave(data.gift, now);
   const tricks = tricksOf(data);
+  const garden = gardenOfSave(data, now);
   return {
     dog,
     name: cleanName(data.name, dog),
@@ -67,6 +76,7 @@ export function sanitize(data, now) {
     cooldowns: {},
     owned: ownedOf(data),
     ...(gift ? { gift } : {}),
+    ...(garden ? { garden } : {}),
     ...(Object.values(tricks).some(Boolean) ? { tricks } : {}),
     stats: {
       actions: count(st.actions),
@@ -135,7 +145,7 @@ export function createSave(storage) {
       return write(current);
     },
     reset(dog, now) {
-      current = newPet({ dog, now, owned: ownedOf(current), gift: current?.gift });
+      current = newPet({ dog, now, owned: ownedOf(current), gift: current?.gift, garden: current?.garden });
       write(current);
       return structuredClone(current);
     },

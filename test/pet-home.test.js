@@ -842,8 +842,9 @@ test('layout: room buttons, the room object and the reset button are at least ts
   for (const s of SWEEP) {
     const l = layout(s);
     const list = controlsOf(l);
-    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'shop', 'sound', ROOM_OBJECT[s.room], ...(s.room === 'sala' ? ['jar'] : []), 'reset']);
-    for (const c of list) assert.ok(c.w >= s.ts - 1e-9 && c.h >= s.ts - 1e-9, `${c.id} ${c.w}x${c.h} too small at ${tag(s)}`);
+    assert.deepEqual(list.map((c) => c.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'room:jardin', 'shop', 'sound', ROOM_OBJECT[s.room], ...(s.room === 'sala' ? ['jar'] : []), 'reset']);
+    const narrowest = Math.min(s.ts, Math.floor((s.right - 20 - 4 * 4) / 5)); // only the five room buttons may be narrower than ts
+    for (const c of list) assert.ok(c.w >= (c.id.startsWith('room:') ? narrowest : s.ts) - 1e-9 && c.h >= s.ts - 1e-9, `${c.id} ${c.w}x${c.h} too small at ${tag(s)}`);
     list.forEach((a, i) => list.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b), `${a.id} overlaps ${b.id} at ${tag(s)}`)));
     for (const spot of [l.pet.home, l.pet.near]) {
       const rect = { x: spot - 0.95 * l.pet.r, y: l.pet.rect.y, w: 1.9 * l.pet.r, h: l.pet.rect.h };
@@ -909,14 +910,15 @@ test('hitTarget: controls answer first, then the pet; outside, NaN and null answ
   assert.equal(hitTarget(l, { x: l.pet.walk[0], y: l.pet.rect.y + 40 }, l.pet.near), null, 'and leaves the place it left');
 });
 
-test('moveRoom: arrows step through the four rooms and stop at the ends', () => {
-  assert.deepEqual(ROOMS, ['sala', 'cocina', 'bano', 'dormitorio']);
+test('moveRoom: arrows step through the five rooms and stop at the ends', () => {
+  assert.deepEqual(ROOMS, ['sala', 'cocina', 'bano', 'dormitorio', 'jardin']);
   assert.equal(moveRoom('sala', 1), 'cocina');
   assert.equal(moveRoom('cocina', 1), 'bano');
   assert.equal(moveRoom('bano', 1), 'dormitorio');
   assert.equal(moveRoom('dormitorio', -1), 'bano');
   assert.equal(moveRoom('cocina', -1), 'sala');
-  assert.equal(moveRoom('dormitorio', 1), 'dormitorio');
+  assert.equal(moveRoom('dormitorio', 1), 'jardin');
+  assert.equal(moveRoom('jardin', 1), 'jardin');
   assert.equal(moveRoom('sala', -1), 'sala');
   assert.equal(moveRoom('nonsense', 1), 'cocina');
   assert.equal(moveRoom('sala', 0), 'sala');
@@ -1425,15 +1427,16 @@ test('roomTier: each room shows the worst tier of the needs that live there (Sal
   assert.equal(roomTier('dormitorio', needs({ clean: 25, sleep: 90 })), 'ok');
 });
 
-test('layout: the four-room bar: buttons >= ts, labels only when they fit, clear of the page buttons, hearts, panel, status and toast', () => {
+test('layout: the five-room bar: buttons >= ts (as wide as the row allows when five of ts cannot fit), labels only when they fit, clear of the page buttons, hearts, panel, status and toast', () => {
   let labelled = 0;
   let icons = 0;
   for (const s of SWEEP) {
     const l = layout(s);
-    assert.deepEqual(l.rooms.map((r) => r.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio'], tag(s));
+    assert.deepEqual(l.rooms.map((r) => r.id), ['room:sala', 'room:cocina', 'room:bano', 'room:dormitorio', 'room:jardin'], tag(s));
     assert.deepEqual(l.rooms.map((r) => r.room), ROOMS);
+    const narrowest = Math.min(s.ts, Math.floor((s.right - 20 - 4 * 4) / 5)); // five of ts (>= 118) do not fit beside the widest page buttons
     l.rooms.forEach((r, i) => {
-      assert.ok(r.w >= s.ts - 1e-9 && r.h >= s.ts - 1e-9, `${r.id} ${r.w}x${r.h} at ${tag(s)}`);
+      assert.ok(r.w >= narrowest - 1e-9 && r.h >= s.ts - 1e-9, `${r.id} ${r.w}x${r.h} at ${tag(s)}`);
       assert.ok(inside(r, s.bottom), `${r.id} outside at ${tag(s)}`);
       assert.ok(r.x + r.w <= s.right + 1e-9, `${r.id} passes the page buttons at ${tag(s)}`);
       assert.ok(r.x >= 20 - 1e-9, tag(s));
@@ -1441,7 +1444,7 @@ test('layout: the four-room bar: buttons >= ts, labels only when they fit, clear
       for (const other of [l.hearts, l.panel, l.hint, l.status, l.stage, l.toast, l.reset, l.object, l.pet.rect]) assert.ok(!overlap(r, other), `${r.id} overlaps something at ${tag(s)}`);
     });
     assert.equal(typeof l.labels, 'boolean');
-    if (l.labels) { labelled += 1; for (const r of l.rooms) assert.ok(r.w >= ROOM_LABEL_W - 1e-9, `a label needs ${ROOM_LABEL_W} wide at ${tag(s)}`); } else { icons += 1; for (const r of l.rooms) assert.ok(Math.abs(r.w - s.ts) < 1e-9, `icon-only buttons are square at ${tag(s)}`); }
+    if (l.labels) { labelled += 1; for (const r of l.rooms) assert.ok(r.w >= ROOM_LABEL_W - 1e-9, `a label needs ${ROOM_LABEL_W} wide at ${tag(s)}`); } else { icons += 1; for (const r of l.rooms) assert.ok(Math.abs(r.w - narrowest) < 1e-9, `icon-only buttons are square at ${tag(s)}`); }
     assert.ok(!overlap(l.hearts, l.stage) && !overlap(l.hearts, l.panel) && !overlap(l.hearts, l.hint) && !overlap(l.hearts, l.toast), tag(s));
     assert.ok(l.hearts.x + l.hearts.w <= s.right + 1e-9 && l.hearts.x >= 0 && inside(l.hearts, s.bottom), `hearts ${tag(s)}`);
     assert.ok(l.panel.y + l.panel.h <= l.reset.y + 1e-9 + 8, `the panel reaches the reset row at ${tag(s)}`);
@@ -1453,7 +1456,7 @@ test('layout: the four-room bar: buttons >= ts, labels only when they fit, clear
 });
 
 test('layout: each room has its object: sponge (Baño) and lamp (Dormitorio) at least ts, on the right like the ball', () => {
-  assert.deepEqual(ROOM_OBJECT, { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp' });
+  assert.deepEqual(ROOM_OBJECT, { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp', jardin: 'can' });
   for (const s of SWEEP.filter((x) => x.room === 'bano' || x.room === 'dormitorio')) {
     const l = layout(s);
     assert.equal(l.object.id, ROOM_OBJECT[s.room]);
@@ -1649,8 +1652,8 @@ test('floorSpots: home is the middle of the front line, the bowl, the ball and t
     const f = floorRect(l);
     const sp = floorSpots(l);
     assert.ok(Math.abs(sp.home.x - 0.5) < 1e-9 && Math.abs(sp.home.y - 1) < 1e-9, room);
-    const object = { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp' }[room];
-    for (const k of ['bowl', 'ball', 'sponge', 'lamp']) assert.equal(sp[k] !== null, k === object, `${k} in ${room}`);
+    const object = { sala: 'ball', cocina: 'bowl', bano: 'sponge', dormitorio: 'lamp', jardin: 'can' }[room];
+    for (const k of ['bowl', 'ball', 'sponge', 'lamp', 'can']) assert.equal(sp[k] !== null, k === object, `${k} in ${room}`);
     if (room === 'bano') assert.deepEqual(sp.sponge, sp.home, 'in the Baño she waits in the tub');
     else { const near = sp[object]; assert.ok(Math.abs(near.x - (room === 'cocina' ? 0 : 1)) < 1e-9 && Math.abs(near.y - 1) < 1e-9, `${object} spot ${JSON.stringify(near)}`); }
     const p = { x: f.x + 0.3 * f.w, y: f.y + 0.6 * f.h };
@@ -2130,7 +2133,8 @@ test('shop: the catalog has 12 items, 3 per room, prices 6, 12 and 24 hearts, un
   assert.equal(CATALOG.length, 12);
   assert.deepEqual(PRICES, [6, 12, 24]);
   assert.equal(new Set(IDS).size, 12);
-  for (const room of ROOMS) {
+  assert.deepEqual(CATALOG.filter((i) => i.room === 'jardin'), [], 'the garden takes no decorations');
+  for (const room of ROOMS.filter((id) => id !== 'jardin')) {
     const list = CATALOG.filter((i) => i.room === room);
     assert.deepEqual(list.map((i) => i.price), PRICES, room);
     assert.ok(list.every((i) => i.id.startsWith(`${room}:`)), room);

@@ -1,4 +1,4 @@
-// The four furnished rooms of Casa de Patitas, the room objects and the tub and bed. Every painter runs inside a baker
+// The four furnished rooms and the garden of Casa de Patitas, the room objects and the tub and bed. Every painter runs inside a baker
 // (see art.js createBaker): gradients and shadows cost nothing per frame. Original canvas art only.
 // Scenery rules: the wall ends at FLOOR_Y; tall furniture stands on that line, behind the pet; the left margin under the needs
 // panel holds the low pieces; the walls behind the pet stay mid-toned so a white dog reads.
@@ -641,6 +641,233 @@ function paintDormitorio(g, w, h) {
   paintVignette(g, w, h, '10,4,40', 0.42);
 }
 
+// ---- The garden (S11): its sky follows the hour (garden.js skyOf), so it is baked once per sky ----
+
+const SKY = {
+  day: { sky: [[0, '#58b4f5'], [1, '#dff6ff']], far: '#9ed3a6', near: '#73c06a', lawn: ['#63ad4a', '#96d466'], wood: '#fff6ea', leaf: ['#2f8a48', '#46a855', '#6cc562'] },
+  sunset: { sky: [[0, '#5c4aa8'], [0.55, '#ef7f9b'], [1, '#ffd089']], far: '#9a76a0', near: '#6f8a62', lawn: ['#4f8a45', '#93b458'], wood: '#ffe3d0', leaf: ['#2f6f45', '#4b8a4a', '#86a24e'] },
+  night: { sky: [[0, '#0a0f46'], [1, '#4a3c90']], far: '#34407a', near: '#2c5a55', lawn: ['#2f6a4c', '#4a8c58'], wood: '#d8d4f0', leaf: ['#1f5a46', '#2c7250', '#3f8a5a'] },
+};
+
+function moon(g) {
+  glow(g, 612, 126, 90, '255,244,180', 0.55);
+  circle(g, 612, 126, 26, '#fff3b0');
+  for (const [dx, dy, r] of [[-8, -5, 6], [9, 8, 4.5], [6, -11, 3]]) circle(g, 612 + dx, 126 + dy, r, '#e8d98e');
+}
+
+function canopy(g, x, y, s, leaf) {
+  const blobs = [[-62, 18, 46], [58, 22, 48], [-30, -30, 50], [34, -36, 52], [0, 14, 62], [-8, -58, 38]];
+  blobs.forEach(([dx, dy, r]) => circle(g, x + dx * s, y + (dy + 6) * s, r * s, leaf[0]));
+  blobs.forEach(([dx, dy, r]) => circle(g, x + dx * s - 4 * s, y + (dy - 3) * s, r * 0.86 * s, leaf[1]));
+  for (let i = 0; i < 46; i += 1) {
+    const dx = (pseudo(i + 11) - 0.55) * 170 * s;
+    const dy = (pseudo(i + 71) - 0.66) * 120 * s;
+    ellipse(g, x + dx, y + dy, 9 * s, 5 * s, leaf[2], pseudo(i + 5) * 3);
+  }
+}
+
+function bush(g, x, foot, s, leaf, bloom) {
+  shadow(g, x, foot, 52 * s, 9 * s);
+  for (const [dx, dy, r] of [[-30, -18, 24], [28, -20, 26], [0, -34, 32], [-8, -14, 26], [14, -12, 24]]) circle(g, x + dx * s, foot + dy * s, r * s, dy < -30 ? leaf[1] : leaf[0]);
+  for (let i = 0; i < 14; i += 1) ellipse(g, x + (pseudo(i + 3) - 0.5) * 76 * s, foot - (10 + pseudo(i + 23) * 44) * s, 7 * s, 4 * s, leaf[2], pseudo(i) * 3);
+  for (let i = 0; i < 7; i += 1) circle(g, x + (pseudo(i + 41) - 0.5) * 72 * s, foot - (12 + pseudo(i + 61) * 40) * s, 4.5 * s, bloom);
+}
+
+function paintJardin(g, w, h, sky) {
+  const c = SKY[sky] ?? SKY.day;
+  g.fillStyle = vertical(g, 0, FLOOR_Y, c.sky);
+  g.fillRect(0, 0, w, FLOOR_Y);
+  if (sky === 'night') {
+    for (let i = 0; i < 70; i += 1) sparkle(g, pseudo(i + 1) * w, 60 + pseudo(i + 90) * 190, 1.2 + pseudo(i + 7) * 2.6, '#eef2ff');
+    moon(g);
+  } else {
+    const [sx, sy, r] = sky === 'sunset' ? [590, 214, 34] : [612, 122, 30];
+    glow(g, sx, sy, r * 4.5, sky === 'sunset' ? '255,190,110' : '255,240,170', 0.8);
+    circle(g, sx, sy, r, sky === 'sunset' ? '#ffb35c' : '#ffe37a');
+    for (const [x, y, s, seed] of [[372, 128, 30, 2], [735, 108, 24, 6], [150, 96, 26, 9], [505, 176, 17, 4]]) paintCloud(g, x, y, s, { seed, alpha: sky === 'sunset' ? 0.7 : 1 });
+  }
+  const hill = (base, amp, fill, phase) => path(g, fill, () => {
+    g.moveTo(0, FLOOR_Y);
+    for (let x = 0; x <= w; x += 30) g.lineTo(x, base + Math.sin(x / 150 + phase) * amp);
+    g.lineTo(w, FLOOR_Y);
+  });
+  hill(232, 22, c.far, 0.6);
+  hill(268, 16, c.near, 2.8);
+  // the picket fence, with a gate where the path starts
+  for (const y of [272, 304]) box(g, -10, y, w + 20, 10, 3, mix(c.wood, -0.16));
+  for (let x = 6; x < w; x += 34) {
+    if (x > 268 && x < 350) continue;
+    path(g, vertical(g, 248, FLOOR_Y, [[0, c.wood], [1, mix(c.wood, -0.2)]]), () => {
+      g.moveTo(x, FLOOR_Y + 2);
+      g.lineTo(x, 260);
+      g.lineTo(x + 10, 248);
+      g.lineTo(x + 20, 260);
+      g.lineTo(x + 20, FLOOR_Y + 2);
+    }, 'rgba(90,60,90,0.35)', 1.5);
+  }
+  for (const x of [260, 346]) {
+    box(g, x, 240, 16, FLOOR_Y - 236, 4, shade(g, 240, FLOOR_Y, c.wood, 0.2, -0.2), 'rgba(90,60,90,0.45)', 1.5);
+    circle(g, x + 8, 238, 9, '#ffd566');
+  }
+  // the lawn: mown stripes going to the vanishing point
+  g.fillStyle = vertical(g, FLOOR_Y, h, [[0, c.lawn[0]], [1, c.lawn[1]]]);
+  g.fillRect(0, FLOOR_Y, w, h - FLOOR_Y);
+  for (let i = 0; i < 16; i += 2) {
+    const a = -700 + i * 150;
+    polygon(g, [[atDepth(a, FLOOR_Y), FLOOR_Y], [atDepth(a + 150, FLOOR_Y), FLOOR_Y], [atDepth(a + 150, h), h], [atDepth(a, h), h]], 'rgba(255,255,220,0.09)');
+  }
+  g.fillStyle = vertical(g, FLOOR_Y, FLOOR_Y + 50, [[0, 'rgba(10,40,30,0.3)'], [1, 'rgba(10,40,30,0)']]);
+  g.fillRect(0, FLOOR_Y, w, 50);
+  // stepping stones from the gate
+  for (const [x, y, rx] of [[312, 344, 20], [330, 366, 25], [334, 394, 31], [318, 428, 38], [300, 470, 46], [296, 522, 56]]) {
+    ellipse(g, x, y + 3, rx, rx * 0.32, 'rgba(20,50,30,0.3)');
+    ellipse(g, x, y, rx, rx * 0.32, '#d9d2c4');
+    ellipse(g, x - rx * 0.15, y - rx * 0.06, rx * 0.65, rx * 0.18, '#eee8dc');
+  }
+  for (let i = 0; i < 170; i += 1) {
+    const y = FLOOR_Y + 14 + pseudo(i + 17) * (h - FLOOR_Y - 14);
+    const x = pseudo(i + 101) * w;
+    const s = 3 + ((y - FLOOR_Y) / 210) * 6;
+    g.strokeStyle = i % 2 ? 'rgba(230,255,180,0.4)' : 'rgba(20,80,40,0.35)';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(x - s * 0.6, y - s);
+    g.lineTo(x, y);
+    g.lineTo(x + s * 0.2, y - s * 1.3);
+    g.moveTo(x, y);
+    g.lineTo(x + s * 0.8, y - s * 0.8);
+    g.stroke();
+  }
+  for (let i = 0; i < 34; i += 1) {
+    const x = pseudo(i + 201) * w;
+    const y = FLOOR_Y + 40 + pseudo(i + 301) * (h - FLOOR_Y - 44);
+    for (let k = 0; k < 5; k += 1) circle(g, x + Math.cos(k * 1.257) * 3.4, y + Math.sin(k * 1.257) * 2.4, 2.6, '#ffffff');
+    circle(g, x, y, 2.2, '#ffcf3f');
+  }
+  // the tree, with a swing
+  shadow(g, 858, 350, 90, 14, 0.3);
+  path(g, shade(g, 150, 346, '#8a5a34', 0.15, -0.25), () => {
+    g.moveTo(838, 348);
+    g.quadraticCurveTo(856, 320, 850, 250);
+    g.quadraticCurveTo(848, 210, 822, 184);
+    g.lineTo(844, 176);
+    g.quadraticCurveTo(858, 196, 864, 214);
+    g.quadraticCurveTo(872, 182, 900, 170);
+    g.lineTo(908, 184);
+    g.quadraticCurveTo(874, 206, 874, 260);
+    g.quadraticCurveTo(870, 322, 892, 348);
+  }, '#5a3a22', 2);
+  canopy(g, 862, 150, 1.05, c.leaf);
+  for (const [x, y] of [[806, 168], [884, 118], [916, 184], [842, 108]]) {
+    circle(g, x, y, 7, '#e8435f');
+    circle(g, x - 2, y - 2, 2.2, '#ffd0d8');
+  }
+  g.strokeStyle = '#e8d6b0';
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.moveTo(790, 182);
+  g.lineTo(790, 276);
+  g.moveTo(822, 186);
+  g.lineTo(822, 276);
+  g.stroke();
+  box(g, 782, 274, 48, 9, 4, '#e0563f', '#8c2038', 2);
+  bush(g, 930, 356, 0.85, c.leaf, '#ff8fbc');
+  bush(g, 240, 352, 0.9, c.leaf, '#ffd23f');
+  // a doghouse and a pot under the needs panel
+  shadow(g, 104, 470, 92, 13);
+  box(g, 42, 382, 124, 86, 6, shade(g, 382, 468, '#e0975a', 0.2, -0.2), '#8d5a28');
+  path(g, shade(g, 322, 390, '#d9465f', 0.2, -0.2), () => {
+    g.moveTo(28, 392);
+    g.lineTo(104, 328);
+    g.lineTo(180, 392);
+  }, '#8c2038', 3);
+  path(g, '#4a2a3a', () => {
+    g.moveTo(80, 468);
+    g.lineTo(80, 430);
+    g.quadraticCurveTo(104, 394, 128, 430);
+    g.lineTo(128, 468);
+  });
+  paw(g, 104, 380, 9, '#fff1d6');
+  potPlant(g, 214, 474, 0.72, '#c4568f');
+  paintVignette(g, w, h, '10,40,60', 0.22);
+}
+
+// The flower bed: BED in canvas units. `flowers` in bloom, the next spot grows with `growing` waterings (0: just earth).
+export const BED = { x: 362, y: 214, w: 420, h: 156 };
+const SPOTS = [3, 4, 2, 5, 1, 6, 0]; // the order they bloom in, from the middle out
+const PETALS = ['#ff5d8f', '#ffd23f', '#b06cf0', '#ff8a3d', '#ffffff', '#5fb8ff', '#ff86c8'];
+export function paintBed(g, flowers, growing) {
+  const soil = 130;
+  shadow(g, BED.w / 2, soil + 22, BED.w / 2 + 6, 9, 0.28);
+  box(g, 4, soil - 12, BED.w - 8, 18, 8, '#6b3f26', '#4a2a18', 2);
+  for (let i = 0; i < 40; i += 1) circle(g, 14 + pseudo(i + 5) * (BED.w - 28), soil - 8 + pseudo(i + 55) * 8, 2.4, i % 2 ? '#8a5636' : '#533020');
+  SPOTS.forEach((slot, i) => {
+    const x = 36 + slot * ((BED.w - 72) / 6);
+    const stem = (top) => {
+      g.strokeStyle = '#2f8a48';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(x, soil - 4);
+      g.quadraticCurveTo(x + 5, (soil + top) / 2, x, top);
+      g.stroke();
+      for (const s of [-1, 1]) ellipse(g, x + s * 9, soil - 14 - (s > 0 ? 8 : 0), 10, 4.5, '#4fb865', s * -0.6);
+    };
+    if (i < flowers) {
+      const top = soil - 84 - (slot % 2) * 20;
+      stem(top);
+      for (let k = 0; k < 6; k += 1) {
+        const a = (k / 6) * TAU;
+        ellipse(g, x + Math.cos(a) * 13, top + Math.sin(a) * 13, 12, 9, PETALS[i], a);
+      }
+      g.strokeStyle = 'rgba(110,30,80,0.35)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc(x, top, 24, 0, TAU);
+      g.stroke();
+      circle(g, x, top, 9, i === 1 ? '#c96a1a' : '#ffc61a');
+      circle(g, x - 2, top - 2, 2.4, '#fff6d0');
+    } else if (i === flowers && growing > 0) {
+      const top = soil - 10 - growing * 22;
+      stem(top);
+      if (growing > 1) ellipse(g, x, top - 4, 6, 9, PETALS[i]);
+      for (const s of [-1, 1]) ellipse(g, x + s * 6, top, 7, 4, '#6fd07a', s * -0.5);
+    } else circle(g, x, soil - 4, 3.5, '#3a2014');
+  });
+  box(g, 0, soil, BED.w, 22, 7, vertical(g, soil, soil + 22, [[0, '#d99a66'], [1, '#96592c']]), '#6b3a18', 2);
+  g.strokeStyle = 'rgba(255,230,200,0.5)';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(8, soil + 8);
+  g.lineTo(BED.w - 8, soil + 8);
+  g.stroke();
+  for (let x = 24; x < BED.w; x += 81) circle(g, x, soil + 14, 2.6, '#5a3014');
+}
+
+// The watering can, `s` square, spout to the left (toward the bed).
+export function paintCan(g, s) {
+  shadow(g, s * 0.56, s * 0.93, s * 0.36, s * 0.065, 0.32);
+  g.strokeStyle = '#1f7f9c';
+  g.lineWidth = s * 0.07;
+  g.beginPath();
+  g.arc(s * 0.62, s * 0.42, s * 0.24, Math.PI * 1.02, Math.PI * 1.98);
+  g.stroke();
+  g.beginPath();
+  g.arc(s * 0.82, s * 0.62, s * 0.15, -Math.PI * 0.5, Math.PI * 0.5);
+  g.stroke();
+  path(g, '#2f9cc0', () => {
+    g.moveTo(s * 0.4, s * 0.66);
+    g.lineTo(s * 0.12, s * 0.36);
+    g.lineTo(s * 0.2, s * 0.3);
+    g.lineTo(s * 0.44, s * 0.52);
+  }, '#14607a', 2);
+  ellipse(g, s * 0.14, s * 0.31, s * 0.1, s * 0.055, '#ffd566', -0.8);
+  box(g, s * 0.34, s * 0.42, s * 0.52, s * 0.5, s * 0.1, vertical(g, s * 0.42, s * 0.92, [[0, '#6fd0ee'], [1, '#1f7f9c']]), '#14607a', 2.5);
+  ellipse(g, s * 0.6, s * 0.44, s * 0.25, s * 0.06, '#14607a');
+  heart(g, s * 0.6, s * 0.68, s * 0.1, '#ffffff');
+  g.fillStyle = 'rgba(255,255,255,0.5)';
+  g.fillRect(s * 0.39, s * 0.52, s * 0.05, s * 0.3);
+}
+
 const LIGHT_COLORS = ['#ffe27a', '#ff9ec8', '#9fe8ff', '#c6ff9f'];
 function fairyLights(g, w, wire) {
   const y = (x) => 96 + 26 * Math.abs(Math.sin((x / 240) * Math.PI));
@@ -659,9 +886,23 @@ function fairyLights(g, w, wire) {
   }
 }
 
-// What still shines once the night tint is over the room: fairy lights and the window's moon.
+// What still shines once the night tint is over the room: fairy lights, the moon and the stars, the garden's lanterns.
 export function paintNightLights(g, w, h, room) {
-  if (room === 'dormitorio') {
+  if (room === 'jardin') {
+    for (let i = 0; i < 34; i += 1) sparkle(g, pseudo(i + 1) * w, 60 + pseudo(i + 90) * 130, 1.2 + pseudo(i + 7) * 2.6, '#eef2ff');
+    moon(g);
+    for (const x of [268, 354, 516, 686]) {
+      glow(g, x, 236, 62, '255,205,120', 0.75);
+      box(g, x - 8, 225, 16, 21, 5, '#ffe9a0', '#8a5a34', 2);
+      box(g, x - 10, 220, 20, 7, 3, '#8a5a34');
+    }
+    for (let i = 0; i < 9; i += 1) {
+      const x = 788 + i * 19;
+      const y = 190 + Math.sin(i * 0.9) * 12;
+      glow(g, x, y, 16, '255,226,122', 0.8);
+      ellipse(g, x, y, 3.5, 5, LIGHT_COLORS[i % 4]);
+    }
+  } else if (room === 'dormitorio') {
     fairyLights(g, w, false);
     glow(g, 786 + 128 * 0.66, 110 + 138 * 0.3, 90, '255,244,180', 0.55);
   } else if (room === 'sala') glow(g, 758, 186, 130, '255,205,130', 0.5);
@@ -669,8 +910,8 @@ export function paintNightLights(g, w, h, room) {
   else glow(g, 746, 100, 110, '255,235,180', 0.5);
 }
 
-const ROOM_PAINT = { sala: paintSala, cocina: paintCocina, bano: paintBano, dormitorio: paintDormitorio };
-export const paintRoom = (g, room, w, h) => (ROOM_PAINT[room] ?? paintSala)(g, w, h);
+const ROOM_PAINT = { sala: paintSala, cocina: paintCocina, bano: paintBano, dormitorio: paintDormitorio, jardin: paintJardin };
+export const paintRoom = (g, room, w, h, sky) => (ROOM_PAINT[room] ?? paintSala)(g, w, h, sky); // `sky`: the garden's only
 
 // ---- The room objects (painted in their own rect, origin at its top-left) ----
 
