@@ -95,7 +95,7 @@ Spanish page and an English page under `en/`.
 
 ### Dream Karts (`src/game/kart-racer/`)
 
-A three-lap kart race against three rivals (or a solo time trial) driven by the three pets Barbie, Lula and Milo, and
+A three-lap kart race against three rivals, a cup of three races or a solo time trial, in Easy (the first time), Normal or Hard, driven by the three pets Barbie, Lula and Milo, and
 six vehicle types, on nine tracks (Meadow, Beach, Night, Snow, Candy, Rainbow, Desert, Volcano, Under the sea). Two small factories keep what is chosen apart from how it is built:
 
 - `vehicles.js`: `createVehicleFactory()` registers vehicles made with `vehicleBuilder(id)` (kart, bike, float, buggy, unicorn, rocket, each
@@ -105,15 +105,17 @@ six vehicle types, on nine tracks (Meadow, Beach, Night, Snow, Candy, Rainbow, D
   not extend, the shared canvas-2D character factory above.
 - `logic.js` holds the pure rules (track, physics, laps, rival AI, items, time trial; seeded, no DOM). `world.js` builds
   the three.js scene from that state and `main.js` adds the select screen, HUD and input. The rivals are the two pets
-  you did not pick, each in a different vehicle taken from the seed (one pet appears twice).
+  you did not pick and Coco, the rabbit of Paw Valley (a guest: she cannot be picked), each in a different vehicle taken from the seed.
+- `LEVELS` in `logic.js`: how fast the rivals are, how much they wait or chase, and how much an easy level guides the wheel near the edge.
+- `cups.js`: the three cups, their points and the medal kept per cup and level (`kart-racer-cups`). The chosen level is in `kart-racer-level`.
 - Items: `ODDS` in `logic.js` lists the nine powers with their odds for the leader and for the last kart; `useItem` applies
   them, `canUse` holds back paint and the winged shell while nobody is ahead, and `FIRE` in `aiInput` says when a rival uses each.
   To add one, give it odds, an effect, a rival rule, an icon in `hud.js`, a sound in `audio.js` and a name in `strings.js`.
 - `roadHelp` in `logic.js` turns a player who is on the grass and not steering gently back to the road; it stops as soon as they steer.
 - `tracks.js`: a track is data (control points, width, look, scenery kind) plus optional boost `pads`, `grip` and drift
   `charge`; its colours and light are in `THEMES` in `world.js` and its plants and buildings in `scenery.js`.
-- `drivers.js`: `driverCanvas(doc, characterId, look, size)` draws a pet with the shared canvas renderer and `driverKey`
-  keys the cached texture; `world.js` shows it as a sprite on each vehicle.
+- `drivers.js`: `driverAtlas` puts the 24 views of a pet with its look in one texture (`src/assets/pets/drive-<id>.webp`, made from the 3D
+  models; the drawn pet when it does not come) and `viewOf` picks the one the camera sees; `world.js` shows it as a sprite on each vehicle.
 
 The CSP allows only same-origin scripts, so three.js is vendored (minified) in `src/game/vendor/three/` and imported
 on Play.

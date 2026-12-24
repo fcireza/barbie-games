@@ -26,7 +26,7 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
 - [x] T4 (S7, S8) Ball and tricks. Route: inline
 - [x] T5 (S10) Sweater and no wings. Route: inline
 - [x] T6 (S9, S11) Garden and visits. Route: inline
-- [ ] T7 Full replay, build, docs. Route: inline
+- [x] T7 Full replay, build, docs. Route: inline
 
 ## Log
 
@@ -74,3 +74,5 @@ the user's decision. Tests: `node --test`; build: `node scripts/build.js`.
 - L12 (T6 evidence): 1110 tests pass. Chrome: garden at noon, sunset and night, watering on three days, play with the visitor accepted and refused, butterfly, blocked
   picture, 60 frames a second as in the Sala, asleep in the tub for the three dogs. With very large touch targets (portrait on a small phone) five room buttons do not fit
   at full width: they get about 40 CSS px wide, the same height. The keys V (visitor) and B (butterfly) are new.
+- L13 (T7 evidence): 1110 tests, 314 pages. Final replay in Chrome with no page exceptions: a whole race and podium, the selection, cups and levels at 1200x800 and
+  844x390, Paw Home in English, Paw Valley, Style Chests and Paw Wardrobe. Never checked: a real phone, a real gamepad, sound by ear.
