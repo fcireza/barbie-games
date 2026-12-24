@@ -1,5 +1,5 @@
-// The console filter of the menu: the console a game is played on here. It comes from the emulator of its playable items,
-// not from `platforms`, which lists every system the title was ever sold for. Flash movies and computers are not consoles.
+// The console filter of the menu: the console, or the PC, a game is played on here. It comes from the emulator of its playable items,
+// not from `platforms`, which lists every system the title was ever sold for. Flash movies and other computers are not in it.
 export const CONSOLES = [
   { id: 'gb', name: 'Game Boy', emulators: ['gameboy', 'gbcolor'] },
   { id: 'gba', name: 'Game Boy Advance', emulators: ['gba'] },
@@ -9,6 +9,7 @@ export const CONSOLES = [
   { id: 'nes', name: 'NES', emulators: ['nes'] },
   { id: 'snes', name: 'SNES', emulators: ['snes'] },
   { id: 'atari', name: 'Atari 2600', emulators: ['a2600'] },
+  { id: 'pc', name: 'PC', emulators: ['dosbox'] },
 ];
 
 // The ids of the consoles a catalog game is played on.
