@@ -138,8 +138,8 @@ test('pictures: a driver in a sweater downloads only that one, and the plain one
   assert.equal(await missing, page.get('drive-lula.webp').image);
 
   const before = page.asked.length;
-  assert.equal(await loadDriver('michi', { accessory: 'sweater' }), null);
-  assert.equal(sheetOf('michi', { accessory: 'sweater' }), null);
+  assert.equal(await loadDriver('rufo', { accessory: 'sweater' }), null);
+  assert.equal(sheetOf('rufo', { accessory: 'sweater' }), null);
   assert.equal(page.asked.length, before, 'a pet without a 3D model asks for no picture');
 
   const plain = loadDriver('coco', { accessory: 'none' });
@@ -167,7 +167,7 @@ test('rig: the baked pictures are painted again when the sweater arrives', () =>
   assert.equal(painted.length, count, 'and then kept');
 });
 
-test('pictures: the three dogs have both sweater pictures', async () => {
+test('pictures: every pet has both sweater pictures', async () => {
   const { stat } = await import('node:fs/promises');
   for (const name of Object.keys(SHEETS).flatMap((id) => [`${id}-sweater.webp`, `drive-${id}-sweater.webp`])) {
     assert.ok((await stat(new URL(`../src/assets/pets/${name}`, import.meta.url))).size > 1000, name);

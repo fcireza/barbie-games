@@ -4,8 +4,9 @@
 // the numbers of src/game/pets/<dog>-art.js. With sweater: true (here and in window.drive) it is <dog>-sweater.webp, the same cells
 // and numbers with the fleece sweater on. Every cell has the same scale and the same point of the floor.
 import { THREE, createStage } from './stage.js';
+import { DOGS } from './model.js';
 const CELL = 576, COLS = 5, ROWS = 5;
-const SHOWS = { barbie: 5.6, milo: 6.4, lula: 6, coco: 6.4 }; // what a cell shows, in model units
+const SHOWS = { barbie: 5.6, milo: 6.4, lula: 6, coco: 6.4, michi: 6.4, chapo: 6.6 }; // what a cell shows, in model units
 const LEFT = -0.2, SIDE = -0.72; // the camera: almost in front, and three quarters (she looks to the right)
 const SPRITES = {
   idle: { pose: 'sit', turn: LEFT }, idleBlink: { pose: 'sit', turn: LEFT, eyes: 'closed' },
@@ -18,8 +19,9 @@ const SPRITES = {
   stand: { pose: 'stand', turn: LEFT, around: true }, paw: { pose: 'sit', turn: LEFT, paw: true, mouth: 'open', look: [-0.04, 0.05, 0.14] },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((k) => [`turn${k}`, { pose: 'stand', turn: LEFT + (k * Math.PI) / 4, around: true }])),
 };
+const WINK = { idleWink: { ...SPRITES.idle, eyes: 'wink' }, begWink: { ...SPRITES.beg, eyes: 'wink' } }; // only Barbie has it
 const BOWS = { pink: 0xe01f68, violet: 0x8a35c4, sky: 0x1f7fe0, mint: 0x17a673, gold: 0xf0a400 };
-const BOW_BOXES = { barbie: [-0.15, 0.5, 1.05], milo: [-0.55, -0.57, 1.1], lula: [-0.15, 0.5, 1.05], coco: [-0.15, 0.5, 1.05] }; // left, bottom and side of the square of the head (or the neck) that a bow cell shows
+const BOW_BOXES = { barbie: [-0.15, 0.5, 1.05], milo: [-0.55, -0.57, 1.1], lula: [-0.15, 0.5, 1.05], coco: [-0.15, 0.5, 1.05], michi: [-0.55, -0.57, 1.1], chapo: [-0.55, -0.57, 1.1] }; // left, bottom and side of the square of the head (or the neck) that a bow cell shows
 const stage = createStage(document.getElementById('c'));
 stage.shadow.visible = false;
 const round = (n) => Math.round(n * 1e4) / 1e4;
@@ -31,7 +33,7 @@ window.atlas = async ({ dog: who = 'barbie', sweater = false, density = 1.8 } = 
   stage.size(CELL * 2, CELL * 2, 1);
   stage.camera.fov = (2 * Math.atan(UNITS / 2 / far) * 180) / Math.PI; stage.camera.updateProjectionMatrix();
   let i = 0;
-  for (const [name, { turn, rise = 0.09, flip = false, ...dog }] of Object.entries(SPRITES)) {
+  for (const [name, { turn, rise = 0.09, flip = false, ...dog }] of Object.entries({ ...SPRITES, ...(who === 'barbie' ? WINK : {}) })) {
     const d = stage.show({ dog: who, ...dog, sweater, bow: false, density });
     if (dog.around) d.lightFrom(turn - LEFT); // the lamp goes round with the viewer
     stage.look({ turn, rise, far, y: UNITS * 0.36 }); stage.draw(0);
@@ -64,7 +66,7 @@ window.atlas = async ({ dog: who = 'barbie', sweater = false, density = 1.8 } = 
     g.drawImage(stage.renderer.domElement, x, y, small, small);
     bows[id] = [x, y, small]; k += 1;
   }
-  return { image: sheet.toDataURL('image/webp', 0.78), art: { cell: CELL, cols: COLS, units: UNITS, eye: 0.37, neck: 0.68, tie: who === 'milo', bowBox: BOW_BOX, poses, bows } };
+  return { image: sheet.toDataURL('image/webp', 0.78), art: { cell: CELL, cols: COLS, units: UNITS, eye: 0.37, neck: 0.68, tie: DOGS[who].tie, bowBox: BOW_BOX, poses, bows } };
 };
 // A whole turn of a dog, for the pick screens (src/game/pet-picker.js): window.turn({ dog }) resolves to src/assets/pets/turn-<dog>.webp.
 // All dogs have the same scale, so the big one looks big. Frame k is seen from k / 36 of a turn.
@@ -113,13 +115,13 @@ window.drive = async ({ dog = 'barbie', sweater = false, density = 1.5 } = {}) =
     stage.renderer.render(stage.scene, ortho);
     g.drawImage(stage.renderer.domElement, k * SIDE_PX, 4 * SIDE_PX, SIDE_PX, SIDE_PX); k += 1;
   }
-  return { image: sheet.toDataURL('image/webp', 0.82), art: { tie: dog === 'milo', bowBox: box, views } };
+  return { image: sheet.toDataURL('image/webp', 0.82), art: { tie: DOGS[dog].tie, bowBox: box, views } };
 };
 // Barbie on the gift page (src/assets/gift.js), sitting and from the front. window.gift() resolves to { head, body, sad, happy }: the
-// files src/assets/pets/gift-<name>.webp, all with the same camera. head is a grid of heads alone, 15 from her right to her left by 7
-// from up to down; each cell is the part of the picture from 20% to 80% across and from 0 to 60% down. body is the rest of her.
+// files src/assets/pets/gift-<name>.webp, all with the same camera. head is a sheet of heads alone, 15 from her right to her left by 7
+// from up to down, in lines of 11; each cell is the part of the picture from 10% to 90% across and from 0 to 60% down. body is the rest of her.
 window.gift = async ({ density = 1.8 } = {}) => {
-  const FULL = 600, HEAD = 272, YAWS = 15, PITCHES = 7, SEEN = 4.6, away = 15, SHOT = 1200;
+  const FULL = 600, HEAD_W = 363, HEAD = 272, PER_LINE = 11, YAWS = 15, PITCHES = 7, SEEN = 4.6, away = 15, SHOT = 1200;
   const sheetOf = (width, height) => { const c = Object.assign(document.createElement('canvas'), { width, height }); c.getContext('2d').imageSmoothingQuality = 'high'; return c; };
   const whole = () => { const c = sheetOf(FULL, FULL); c.getContext('2d').drawImage(stage.renderer.domElement, 0, 0, FULL, FULL); return c.toDataURL('image/webp', 0.82); };
   stage.size(SHOT, SHOT, 1);
@@ -134,11 +136,11 @@ window.gift = async ({ density = 1.8 } = {}) => {
   d.head.visible = false; stage.draw(0);
   out.body = whole();
   for (const o of d.group.children) o.visible = o === d.head;
-  const heads = sheetOf(YAWS * HEAD, PITCHES * HEAD); // under 4096px a side, what the graphics of older phones can hold
+  const heads = sheetOf(PER_LINE * HEAD_W, Math.ceil((YAWS * PITCHES) / PER_LINE) * HEAD); // under 4096px a side, what the graphics of older phones can hold
   for (let row = 0; row < PITCHES; row += 1) for (let col = 0; col < YAWS; col += 1) {
     d.head.rotation.set(-0.3 + (row / (PITCHES - 1)) * 0.8, (col / (YAWS - 1) - 0.5) * 1.5, 0);
     stage.renderer.render(stage.scene, stage.camera);
-    heads.getContext('2d').drawImage(stage.renderer.domElement, SHOT * 0.2, 0, SHOT * 0.6, SHOT * 0.6, col * HEAD, row * HEAD, HEAD, HEAD);
+    heads.getContext('2d').drawImage(stage.renderer.domElement, SHOT * 0.1, 0, SHOT * 0.8, SHOT * 0.6, ((row * YAWS + col) % PER_LINE) * HEAD_W, Math.floor((row * YAWS + col) / PER_LINE) * HEAD, HEAD_W, HEAD);
   }
   out.head = heads.toDataURL('image/webp', 0.8);
   return out;

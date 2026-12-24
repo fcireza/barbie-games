@@ -10,7 +10,7 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - **S3 Karts** (L2). "Rotar rivales, Coco siempre corre": 4 karts; the rivals are Coco and 2 of the other pets, drawn per race; a cup keeps its rivals.
 - **S4 Texts.** Lists of the pets name Michi. Words that call every pet a dog ("perrita", "pup", "Dog", "perro") become neutral ("mascota", "pet"),
   because a second animal follows. In Paw Home the first stage of a cat reads "gatita"/"gatito", in English "kitten"; dogs keep "cachorra"/"puppy".
-- **S5 No sheets yet.** Until the 3D pictures exist the cat uses the drawn art everywhere, and no page asks for a missing picture.
+- **S5 No sheets yet.** (Done with T6; the rule stays for the next pet.) Until the 3D pictures exist the cat uses the drawn art everywhere, and no page asks for a missing picture.
 - **S7 Chapó** (L5, L7). Same as S2 for the German Shepherd, id `chapo`, male.
 - **S8 Barbie** (L6). She winks her left eye now and then; her ears follow the photos. In 2D and in 3D.
 - **S6 Privacy.** The photos never enter the repository or the site.
@@ -21,8 +21,8 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - [x] T2 (S3, S5) Kart Racer rivals and vehicle; pick screen and sheets without pictures. Route: inline
 - [x] T3 (S2, S4) Paw Home name, gender and stage; texts and README. Route: worker
 - [x] T4 (S7, S8, L7) Drawn art: Chapó, Michi from her photos, Barbie's ears and wink. Route: inline
-- [ ] T5 (L8) 3D models of Michi and Chapó, Barbie's ears and wink. Route: inline
-- [ ] T6 (L8) Sheets, turns, drivers and sweaters of the three; the gift page of Barbie. Route: inline
+- [x] T5 (L8) 3D models of Michi and Chapó, Barbie's ears and wink. Route: inline
+- [x] T6 (L8) Sheets, turns, drivers and sweaters of the three; the gift page of Barbie. Route: inline
 
 ## Log
 
@@ -37,3 +37,9 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - L7 (user, three photos of "mishi", three of "Chapo"). Michi is a brown tabby, not grey: long hair, almost black stripes, olive amber eyes, a pale
   muzzle, a bushy tail with a dark tip. Chapó: rusty coat, black mask that takes in the eyes, black upright ears, black back, a white spot on the chest, a dark tail tip.
 - L8 (user, verbatim): "Hazlo de forma automática todo, 2d y 3d y esas mejoras a Barbie. Avisame cuando termines todos"
+- L9 (decisions): Barbie's wink lasts 0.5 s every 5 s and is off under reduced motion. The ears no longer fit the cells of the gift page, so
+  gift-head.webp holds wider cells in lines of 11. The sheets were rendered in the app's browser (WebKit gives PNG from toDataURL) and converted with
+  `cwebp -m 6 -alpha_q 60` (quality 76, drivers and gift bodies 78, turns and gift heads 70).
+- L10 (fixed): L4 also happened at 1200px in WebKit: the canvas gave its column the width of its backing store. The picker now sets its width.
+- L11 (evidence): 1121 tests; build 315 pages. In the built site (WebKit, 1200px): the five pets on the pick screen, Michi and Chapó at home and seen from
+  behind in a race, the gift page with whole ears, and Barbie winking at home; no page errors. Not checked: a real phone; covers still show the old ears.

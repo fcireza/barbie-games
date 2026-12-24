@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Barbie, Milo y Lula en 3D</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Las mascotas en 3D</title>
 <style>
 html, body { margin: 0; height: 100%; background: radial-gradient(circle at 50% 42%, #ffe9f4, #e9b9d6 60%, #c98fb9); font: 600 16px/1.3 system-ui, sans-serif; overflow: hidden; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
@@ -10,13 +10,13 @@ button[aria-pressed='true'] { background: #a3125f; color: #fff; }
 button:focus-visible { outline: 3px solid #2b1b25; outline-offset: 2px; }
 </style></head>
 <body><canvas id="c" aria-label="La mascota en 3D: arrastrá para girarla"></canvas>
-<div class="bar"><button data-dog="barbie">Barbie</button><button data-dog="milo">Milo</button><button data-dog="lula">Lula</button><button data-dog="coco">Coco</button><button data-pose="sit">Sentarse</button><button data-pose="lie">Echarse</button><button data-pose="stand">Pararse</button><button data-pose="sleep">Dormir</button><button data-on="sweater">Buzo</button><button data-on="collar">Collar</button><button data-on="bow">Moño</button></div>
+<div class="bar"><button data-dog="barbie">Barbie</button><button data-dog="milo">Milo</button><button data-dog="lula">Lula</button><button data-dog="michi">Michi</button><button data-dog="chapo">Chapó</button><button data-dog="coco">Coco</button><button data-pose="sit">Sentarse</button><button data-pose="lie">Echarse</button><button data-pose="stand">Pararse</button><button data-pose="sleep">Dormir</button><button data-on="sweater">Buzo</button><button data-on="collar">Collar</button><button data-on="bow">Moño</button></div>
 <script type="module">
 import { createStage } from './stage.js';
 const canvas = document.getElementById('c');
 const stage = createStage(canvas);
 const params = new URLSearchParams(location.search);
-const dog = { dog: ['milo', 'lula', 'coco'].includes(params.get('dog')) ? params.get('dog') : 'barbie', pose: params.get('pose') ?? 'sit', sweater: false, collar: true, bow: true };
+const dog = { dog: ['milo', 'lula', 'michi', 'chapo', 'coco'].includes(params.get('dog')) ? params.get('dog') : 'barbie', pose: params.get('pose') ?? 'sit', sweater: false, collar: true, bow: true };
 dog.collar = dog.dog === 'barbie';
 const view = { turn: 0.35, rise: 0.08, far: 12 };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

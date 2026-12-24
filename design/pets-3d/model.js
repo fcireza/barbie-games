@@ -8,7 +8,7 @@ export const DOGS = {
   barbie: {
     coat: [0.93, 0.885, 0.82], warm: [0.93, 0.885, 0.82], paw: [0.66, 0.53, 0.4], ear: [0.93, 0.885, 0.82], tip: [0.9, 0.82, 0.72],
     lips: [0.4, 0.2, 0.105], lipsMix: 0.7, eyeShade: 0, trim: [0.68, 0.68], muzzle: 0, tall: 0, head: 0.88, nose: 1, patch: 0.75, paws: 0.14,
-    ears: [0.8, 0.26, 0.12], flare: 0.75, earInner: [0.72, 0.3, 0.27], tail: [[0, -0.06, 0.1], [0, 0.2, -0.12], [0.02, 0.46, -0.1]], tailHair: 0.32, tailScale: 2 / 3, collar: true, tie: false, bow: 0xe01f68,
+    ears: [0.8, 0.26, 0.12], flare: 0.75, earInner: [0.8, 0.38, 0.34], tail: [[0, -0.06, 0.1], [0, 0.2, -0.12], [0.02, 0.46, -0.1]], tailHair: 0.32, tailScale: 2 / 3, collar: true, tie: false, bow: 0xe01f68,
   },
   milo: { // blond: a clipped pale face, golden ears and a long shaggy coat; big, with a plume of a tail
     coat: [0.72, 0.52, 0.29], warm: [0.56, 0.33, 0.14], paw: [0.62, 0.51, 0.36], ear: [0.5, 0.285, 0.12], tip: [0.74, 0.55, 0.32],
@@ -41,8 +41,8 @@ Object.assign(DOGS, {
   },
   chapo: {
     coat: [0.46, 0.2, 0.065], warm: [0.46, 0.2, 0.065], paw: [0.56, 0.33, 0.16], ear: [0.03, 0.023, 0.02], tip: [0.05, 0.036, 0.03],
-    lips: [0.03, 0.022, 0.02], lipsMix: 1, iris: 3, eyeShade: 0, skull: [0.76, 0.64, 0.78], cheek: 0.42, trim: [0.52, 0.95], slim: 0.95,
-    muzzle: 0.3, tall: 0.38, head: 0.84, nose: 1.12, patch: 0, paws: 0.13, point: [0.34, 1.02], earInner: [0.1, 0.06, 0.048], saddle: [0.028, 0.022, 0.021], spot: [0.86, 0.74, 0.58],
+    lips: [0.03, 0.022, 0.02], lipsMix: 1, iris: 5, eyeShade: 0, skull: [0.76, 0.64, 0.78], cheek: 0.42, trim: [0.52, 0.95], slim: 0.95,
+    muzzle: 0.3, tall: 0.38, head: 0.84, nose: 1.12, patch: 0, paws: 0.13, point: [0.4, 0.94], earInner: [0.1, 0.06, 0.048], saddle: [0.028, 0.022, 0.021], spot: [0.86, 0.74, 0.58],
     ears: [1, 0.09, 0.04], tail: [[0, -0.06, 0.1], [0, 0.34, -0.3], [0.03, 0.72, -0.42], [0.05, 1.0, -0.3]], tailHair: 0.24, tailTip: [0.03, 0.022, 0.02], tailScale: 1, collar: false, tie: true, bow: 0x17a673,
   },
 });
@@ -341,7 +341,7 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
       head.add(new THREE.Mesh(new THREE.TubeGeometry(lid, 20, closed ? 0.017 : 0.022, 8), solid(D.saddle ? 0x8a5a40 : 0x17100e, 0.6)));
       continue;
     }
-    const rim = ball(head, c, [0.134, 0.13, 0.105], solid(0x1a1210, 0.55));
+    const rim = ball(head, c, [0.134, 0.13, 0.105], solid(D.saddle ? 0x7a4a2c : 0x1a1210, 0.55));
     rim.rotation.y = x * 0.32;
     const eye = ball(head, [c[0] + x * 0.004, c[1], c[2] + 0.02], 0.116, solid(0xffffff, 0.05, { vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.18 }));
     const at = eye.geometry.attributes.position; const shades = [];
@@ -412,16 +412,19 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     }
     const shape = field(parts, D.point ? 0.05 : 0.15);
     // The bare skin of the opening: the front of an ear that stands, the lower edge of one that the wind lifts
+    const opening = (p) => smooth(0.02, 0.09, p[2]) * smooth(1.05, 0.75, Math.hypot((p[0] * x - 0.17) / 0.16, (p[1] + 0.27) / 0.24));
     const inner = (p) => {
       if (D.point) { const [w, h] = D.point; const t = p[1] / h; return smooth(0.02, 0.1, p[2]) * smooth(0.78, 0.6, Math.abs(p[0] - 0.17 * x * t) / (w * (1.02 - 0.92 * clamp(t)))) * smooth(-0.1, 0.05, t); }
-      return D.flare ? smooth(0.0, 0.07, p[2]) * smooth(0.17, 0.1, Math.hypot((p[0] * x - 0.17) * 1.1, (p[1] + 0.27) * 0.55)) : 0;
+      return D.flare ? opening(p) : 0;
     };
     const tint = (p, s, rnd) => V.mix(V.mix(D.ear, D.tip, clamp(0.12 + (D.face ? 0.7 : 0.34) * smooth(-0.1, -0.8, p[1]) + 0.08 * (rnd() - 0.5))), D.earInner ?? D.ear, inner(p));
     addSkin(ear, parts, shape, tint, (p) => 0.5 + 0.5 * inner(p));
     addFur(ear, growFur(parts, shape, {
       seed: 40 + x, fine, count: Math.round(17000 * long * density), tint,
       flow: (p, n) => (inner(p) > 0.4 ? null : { dir: V.norm(V.add(V.add(D.point ? [0.16 * x, 0.95, 0] : D.upright ? [0.12 * x, 0.95, -0.05] : [0.3 * x, -0.95, 0.03], V.mul(n, 0.28)), [0, 0, p[2] * 0.4])), len: hair + 0.1 * smooth(0, -0.5, p[1]), whole: true, fall: D.upright || D.point ? 0 : 0.5, wave: curl, freq: 8, messy: 0.45 + curl, spread: 0.06, tip: D.tip, tipMix: 0.35 }),
+      reject: (line) => Boolean(D.flare) && line.some((q) => opening(q) > 0.45),
     }));
+    if (D.flare) ball(ear, [0.17 * x, -0.27, 0.25], [0.12, 0.2, 0.1], solid(new THREE.Color(...D.earInner), 0.75, { emissive: new THREE.Color(...D.earInner), emissiveIntensity: 0.3 }));
     const flare = (D.flare ?? 0) * x; // how much the wind lifts it
     ear.rotation.z = flare;
     head.add(ear);
@@ -541,7 +544,7 @@ export function createDog(THREE, { dog = 'barbie', pose = 'sit', sweater = false
     const belly = pose === 'sit' ? smooth(0.62, 0.35, p[2]) + smooth(0.2, 0.42, Math.abs(p[0])) : smooth(0.45, 0.8, p[1]);
     return smooth(0.2, 0.7, Math.sin(run * 13 + wobble * 1.6)) * clamp(belly) * 0.95;
   };
-  const top = { lie: 0.95, stand: 1.62 + D.tall, sleep: 0.95 }[pose];
+  const top = { lie: 0.85, stand: 1.42 + D.tall, sleep: 0.85 }[pose];
   const saddle = (p, s) => {
     if (!isTorso(s) && !(s.r && s.fur.kind === 'leg')) return 0;
     const edge = 0.12 * wave3(p, 2.4, 1);

@@ -37,6 +37,7 @@
 import { characters } from '../characters/index.js';
 import { DOGS, parseLook } from '../look.js';
 import { SHEETS, UNIT, paintSheet, sheetOf } from '../pets/sheet.js';
+import { WINK_EVERY, WINK_FOR } from '../dog.js';
 
 export const POSES = ['idle', 'eat', 'sleep', 'happy', 'sad', 'wash', 'play', 'walk', 'beg', 'rest', 'stand', 'paw', 'spin'];
 const SPIN_S = 1; // seconds of one turn of the spin trick
@@ -254,7 +255,9 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
     const scaled = r * stageScale(opts?.stage);
     const rr = bakeRadius(scaled);
     const dpx = dpxOf(opts);
-    const name = artSprite(pose, t, { eyes: tf.eyes, reduced: opts?.reduced === true });
+    const plain = artSprite(pose, t, { eyes: tf.eyes, reduced: opts?.reduced === true });
+    const winks = opts?.reduced !== true && t % WINK_EVERY > WINK_EVERY - WINK_FOR && Object.hasOwn(SHEETS[dog]?.poses ?? {}, `${plain}Wink`);
+    const name = winks ? `${plain}Wink` : plain;
     const own = bakeArt(dog, name, look, rr, dpx);
     const sprite = own ?? bake(dog, look, rr, tf.eyes, dpx);
     const k = scaled / rr; // the sprite is baked at a rounded radius; this evens out the difference

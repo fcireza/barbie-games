@@ -1,9 +1,10 @@
-// Barbie's head on the gift page. pets/gift-head.webp is a grid of heads (window.gift in design/pets-3d/atlas.html), COLS from her right to
-// her left by ROWS from up to down. She always rests on one cell; while she turns, the cells around are blended.
+// Barbie's head on the gift page. pets/gift-head.webp is a sheet of heads (window.gift in design/pets-3d/atlas.html), COLS from her right to
+// her left by ROWS from up to down, one after the other in lines of PER_LINE. She always rests on one cell; while she turns, the cells around are blended.
 const COLS = 15;
 const ROWS = 7;
 const STRAIGHT = 2.25; // the row in which she looks to the front: the first ones look up
-const CELL = 272;
+const PER_LINE = 11;
+const CELL = { w: 363, h: 272 }; // the part of her picture from 10% to 90% across and from 0 to 60% down
 // How much each blended cell is moved, in the 600px picture, for a whole cell of distance: half of what her face moves, so that neither
 // her eyes nor her outline look double.
 const STEP = { x: 5.5, y: 7 };
@@ -46,7 +47,8 @@ export function createPainter(canvas) {
     mix.clearRect(0, 0, side, side);
     for (const { col, row, weight } of blend(at)) {
       mix.globalAlpha = weight;
-      mix.drawImage(heads, col * CELL, row * CELL, CELL, CELL, side * 0.2 + (at.col - col) * STEP.x, (at.row - row) * STEP.y, side * 0.6, side * 0.6);
+      const i = row * COLS + col;
+      mix.drawImage(heads, (i % PER_LINE) * CELL.w, Math.floor(i / PER_LINE) * CELL.h, CELL.w, CELL.h, side * 0.1 + (at.col - col) * STEP.x, (at.row - row) * STEP.y, side * 0.8, side * 0.6);
     }
     out.clearRect(0, 0, side, side);
     out.drawImage(body, 0, 0, side, side);

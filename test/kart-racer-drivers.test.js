@@ -40,7 +40,7 @@ test('with its picture every view is in the atlas once, and there is a bow for e
   const views = calls.filter(([k, p, , sy]) => k === 'drawImage' && p === picture && sy < 4 * DRIVE.side);
   assert.equal(new Set(views.map(([, , sx, sy]) => `${sx},${sy}`)).size, VIEWS);
   assert.deepEqual([...DRIVE.bows].sort(), [...LOOK_OPTIONS.bow].sort());
-  for (const id of ['barbie', 'lula', 'milo', 'coco']) assert.equal(DRIVERS[id].views.length, VIEWS, id);
+  for (const id of ['barbie', 'lula', 'milo', 'michi', 'chapo', 'coco']) assert.equal(DRIVERS[id].views.length, VIEWS, id);
 });
 
 test('the chase camera sees the back, one ahead sees the face, and a pet that looks at the player shows the face from anywhere', () => {

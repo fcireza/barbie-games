@@ -182,8 +182,8 @@ test('rig: stand, paw and spin come from new cells; the spin goes all the way ro
   for (const pose of ['stand', 'paw', 'spin']) assert.deepEqual(poseTransform(pose, 0.3, { reduced: true }), poseTransform(pose, 9, { reduced: true }));
 });
 
-test('rig: the three dogs have the cells, what she wears knows the back views, and the mouth is in front of her', async () => {
-  for (const dog of ['barbie', 'lula', 'milo']) {
+test('rig: every pet has the cells, what she wears knows the back views, and the mouth is in front of her', async () => {
+  for (const dog of ['barbie', 'lula', 'milo', 'michi', 'chapo']) {
     const { ART } = await import(`../src/game/pets/${dog}-art.js`);
     for (const name of ['stand', 'paw', 'turn1', 'turn2', 'turn3', 'turn4', 'turn5', 'turn6', 'turn7']) assert.ok(ART.poses[name], `${dog} ${name}`);
     assert.ok(ART.poses.turn4.front < 0 && ART.poses.turn1.front > 0.5 && ART.poses.idle.front === undefined, dog);

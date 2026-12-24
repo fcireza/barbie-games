@@ -3251,12 +3251,35 @@ test('a tab knows when another one saved the pet, and nothing else counts as a c
   assert.equal(createSave(null).changed(now), false);
 });
 
+test('rig: Barbie winks for a moment while she idles or begs, never under reduced motion; the others do not', async () => {
+  const { SHEETS } = await import('../src/game/pets/sheet.js');
+  const { WINK_EVERY, WINK_FOR } = await import('../src/game/dog.js');
+  const cellAt = (dog, t, opts = {}) => { // which cell of the sheet a fresh rig paints
+    const stats = newStats();
+    const sheet = { sheet: true };
+    const rig = createRig({ makeCanvas: fakeCanvasMaker(stats).makeCanvas, art: () => sheet });
+    rig.drawPet(fakeCtx(stats), { dog, look: {}, pose: 'idle', stage: 'adulta', t, ...opts }, 300, 400, 90);
+    const [, , sx, sy] = stats.calls.find((c) => c[0] === 'drawImage' && c[1] === sheet);
+    const { cell, cols, poses } = SHEETS[dog];
+    return Object.keys(poses).find((k) => poses[k].cell === (sy / cell) * cols + sx / cell);
+  };
+  const during = WINK_EVERY - WINK_FOR / 2;
+  assert.equal(cellAt('barbie', during), 'idleWink');
+  assert.equal(cellAt('barbie', 1), 'idle');
+  assert.equal(cellAt('barbie', during, { pose: 'beg' }), 'begWink');
+  assert.equal(cellAt('barbie', during, { reduced: true }), 'idle');
+  assert.notEqual(cellAt('barbie', during, { pose: 'sad' }), 'idleWink');
+  for (const id of ['milo', 'lula', 'michi', 'chapo']) assert.equal(cellAt(id, during), 'idle', id);
+});
+
 test('rig: every dog is drawn from its sheet once it is there, before that the drawn dog stays', async () => {
   const { artSprite } = await import('../src/game/pet-home/rig.js');
   const { ART } = await import('../src/game/pets/barbie-art.js');
-  for (const id of ['milo', 'lula']) {
+  const { idleWink, begWink, ...shared } = ART.poses; // only Barbie winks
+  assert.ok(idleWink && begWink);
+  for (const id of ['milo', 'lula', 'michi', 'chapo']) {
     const other = (await import(`../src/game/pets/${id}-art.js`)).ART;
-    assert.deepEqual(Object.keys(other.poses), Object.keys(ART.poses));
+    assert.deepEqual(Object.keys(other.poses), Object.keys(shared));
     assert.deepEqual(Object.keys(other.bows), Object.keys(ART.bows));
   }
   const { LOOK_OPTIONS } = await import('../src/game/look.js');

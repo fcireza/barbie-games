@@ -1,7 +1,7 @@
 // The dogs rendered from their 3D models (design/pets-3d): a sheet of poses per dog (src/assets/pets/<dog>.webp) and its numbers
 // (<dog>-art.js) for Paw Home, and their drivers for Kart Racer (drive-<id>.webp, drive-art.js, painted in ../kart-racer/drivers.js).
 //
-//   SHEETS[dog] -> the numbers of a sheet; every sheet has the same poses. UNIT[dog] -> radii of the drawn dog per unit of the model.
+//   SHEETS[dog] -> the numbers of a sheet; every sheet has the same poses, and Barbie's also idleWink and begWink. UNIT[dog] -> radii of the drawn dog per unit of the model.
 //   paintSheet(g, dog, sheet, name, look, size) -> a pose with the look of the wardrobe over it, on a square of `size`.
 //   loadSheet(dog, kind, ending) -> a promise of the picture (kind 'drive-': the driver; ending '-sweater': with the sweater on), or of
 //       null when it does not come. The page names Barbie's (data-art on #game) and the others sit next to it.
@@ -11,9 +11,11 @@ import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
 import { ART as BARBIE } from './barbie-art.js';
 import { ART as MILO } from './milo-art.js';
 import { ART as LULA } from './lula-art.js';
+import { ART as MICHI } from './michi-art.js';
+import { ART as CHAPO } from './chapo-art.js';
 
-export const SHEETS = { barbie: BARBIE, milo: MILO, lula: LULA };
-export const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55 };
+export const SHEETS = { barbie: BARBIE, milo: MILO, lula: LULA, michi: MICHI, chapo: CHAPO };
+export const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, michi: 0.55, chapo: 0.58 };
 
 const TIE_DROP = { eat: 0.38, sad: 0.26 }; // model units: with the head down, a bow tie goes lower than the mouth
 // Paints a sprite with the look on g, over a square of `size`.

@@ -113,6 +113,7 @@ export function createPetPicker({ root, canvas, onChange, onPick, turns: turning
     place = next;
     const [left, y, width, height] = next.split(',');
     Object.assign(box.style, { left: `${left}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+    view.style.width = `${view.clientHeight}px`; // without it Safari gives the column the width of the backing store
     const side = Math.round(view.clientHeight * Math.min(2, globalThis.devicePixelRatio || 1));
     view.width = side;
     view.height = side;

@@ -221,21 +221,21 @@ gap by `2 × DOG_R × HITBOX × (scale − 1)` so a big dog has the same clearan
 samples collisions at least every `TILE / 2`, and grows the talk and pickup ranges by the extra radius. Color Workshop,
 Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only the visual rule.
 
-### Barbie, Milo and Lula from their photos
+### The pets from their photos
 
-`design/pets-3d/` holds 3D models of the real dogs, built in code (`model.js`; `DOGS` has what makes each one). Open its `index.html` through a local
+`design/pets-3d/` holds 3D models of the real pets, built in code (`model.js`; `DOGS` has what makes each one). Open its `index.html` through a local
 server to turn them around. `atlas.html` renders the poses, expressions and bows of a dog into one sheet for the games:
 `window.atlas({ dog })` resolves to the picture (`src/assets/pets/<dog>.webp`) and its numbers (`src/game/pets/<dog>-art.js`). Paw Home
 and Kart Racer draw them with it (`src/game/pets/sheet.js`), with the wardrobe over them; a dog whose picture does not arrive keeps the drawn
 art. With the sweater worn they use `<dog>-sweater.webp` and `drive-<dog>-sweater.webp` (same cells and numbers, from
 `window.atlas` and `window.drive` with `sweater: true`), downloaded only then; until one arrives the plain picture shows. The drawn dogs of the 2D games (`src/game/dog.js`, `parts` and `palette` in `characters/definitions.js`) follow the same traits: ears, tail,
 face and collar of each one; `design/pets-3d/drawn.html` shows them side by side.
-Michi and Chapó have no 3D sheets yet, so they use the drawn art everywhere.
+A pet without a sheet is never asked for: it uses the drawn art. Barbie winks her left eye now and then: the part `wink` in the drawn art, the poses `idleWink` and `begWink` in her sheet.
 
 `window.turn({ dog })` renders a whole turn in 36 pictures (`src/assets/pets/turn-<dog>.webp`) for the pick screen of Paw Home.
 
 Nine games share the pick screen `src/game/pet-picker.js`: one big pet, arrows for the others and a button to play. The pet is the one of the
-game: the drawn art with its wardrobe, or in Paw Home and Kart Racer (`turns: true`) the 3D model, which turns with the finger. It lies over the canvas; each
+game: the drawn art with its wardrobe, or in Paw Home and Kart Racer (`turns`, the ids that have a model) the 3D model, which turns with the finger. It lies over the canvas; each
 game keeps its background, keys and choice, and calls `sync()` once a frame. In Kart Racer it is the
 first of three steps (`kart-racer/select.js`: driver, car, track). Paw Wardrobe chooses its dog in its own way.
 
