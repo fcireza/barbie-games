@@ -2,10 +2,10 @@
 // `game` is serialised to the data-strings attribute of #game and read by main.js.
 // Texts that name keys have a `<key>Touch` twin that names none (shown through src/game/input-mode.js).
 //
-// GENDER. Barbie and Lula are female dogs, Milo is a male dog. A Spanish phrase that changes with the dog is `{ f, m }` (both forms
+// GENDER. Barbie and Lula are female dogs, Michi is a female cat, Milo is a male dog. A Spanish phrase that changes with the pet is `{ f, m }` (both forms
 // are always written); `genderOf(dog)` answers 'f' | 'm' and `localize(game, gender)` returns a copy with every `{ f, m }` replaced
-// by the chosen form, which is what main.js hands to the view. English is written neutral on purpose (no she/he, "the pup", "it"):
-// it has no `{ f, m }`. The page text (shown before a dog is chosen) calls the pet "mascota" and avoids gendered words.
+// by the chosen form, which is what main.js hands to the view. English is written neutral on purpose (no she/he, "your pet", "it"):
+// it has no `{ f, m }`. The page text (shown before a pet is chosen) calls the pet "mascota" and avoids gendered words.
 export const GENDERS = ['f', 'm'];
 export const genderOf = (dog) => (dog === 'milo' ? 'm' : 'f');
 export const isGendered = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v) && typeof v.f === 'string' && typeof v.m === 'string';
@@ -16,6 +16,9 @@ export function localize(node, gender) {
   if (node && typeof node === 'object') return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, localize(v, g)]));
   return node;
 }
+
+// The first stage (id `cachorra`) of a cat has its own word, `kitten`. `game` is already localized.
+export const forSpecies = (game, species) => (species === 'cat' ? { ...game, stages: { ...game.stages, cachorra: game.kitten } } : game);
 
 export const es = {
   title: 'Casa de Patitas',
@@ -43,6 +46,7 @@ export const es = {
       joven: { f: 'joven', m: 'joven' },
       adulta: { f: 'adulta', m: 'adulto' },
     },
+    kitten: { f: 'gatita', m: 'gatito' },
     status: '{name} · {stage} · {mood}',
     soon: { food: 'Va a tener hambre pronto', play: 'Va a querer jugar pronto', sleep: 'Va a tener sueño pronto', clean: 'Va a necesitar un baño pronto', love: 'Va a querer mimos pronto' },
     now: { food: 'Tiene hambre', play: 'Quiere jugar', sleep: 'Tiene sueño', clean: 'Necesita un baño', love: 'Quiere mimos' },
@@ -128,7 +132,7 @@ export const es = {
       hint: 'G abre el regalo del día',
       hintTouch: 'Tocá el regalo para abrirlo',
     },
-    reset: { f: 'Adoptar otra perrita', m: 'Adoptar otro perrito' },
+    reset: 'Adoptar otra mascota',
     resetConfirm: 'Tocá de nuevo para confirmar',
     storageOff: 'Este navegador no deja guardar: la mascota no recordará esta visita',
     soundOn: 'Sonido: sí', soundOff: 'Sonido: no',
@@ -140,13 +144,13 @@ export const es = {
 export const en = {
   title: 'Paw Home',
   card: 'Original game · virtual pet · in your browser',
-  howTo: 'Your pup lives in its house and time passes for real, even while the page is closed. Feed it by tapping the bowl in the Kitchen, throw the ball in the Living room and it brings it back, teach it tricks with the treat jar, wash it with the sponge in the Bathroom and put it to bed for a nap in the Bedroom. Pet it by dragging your finger over it. In the Garden, water the flower bed once a day so flowers bloom, tap the butterfly so your pup chases it and, from 10:00 to 19:00, play with the pup that comes to visit. It sleeps at night. Look after your pup every day so it grows: it never gets sick, it just gets a little sad if you leave it alone for a long time. The hearts you earn by caring for it buy decor, so every room becomes yours. A gift of hearts also waits for you every day: open it and keep the streak going (if you miss a day the streak only drops a little).',
-  controls: 'Controls: ← → change room, Enter uses the bowl, the ball, the sponge, the lamp or the watering can, Space pets (in the Bathroom it scrubs), S opens the hearts shop (← → choose, Enter buys, Esc closes); in the Living room, 1, 2 and 3 ask for a trick; in the Garden, V plays with the visitor and B chases the butterfly; with the mouse, click the objects, drag the ball and let go to throw it, and drag over the pup to pet it, or drag the sponge to wash it. M turns the sound on or off (so does the speaker button). G opens the daily gift when there is one. C (twice) adopts another pup. P pauses.',
-  controlsTouch: 'Controls: tap the room buttons, the bowl, the ball, the lamp and the watering can; in the Garden tap the butterfly or the visiting pup; drag the ball and let go to throw it; tap the treat jar to ask for a trick; drag your finger over the pup to pet it and the sponge over it to wash it; tap the bag next to the hearts to decorate with them, the speaker to turn the sound on or off and the gift, when it shows up, to open it. Use the pause button to stop the animation (the pup’s time keeps running).',
+  howTo: 'Your pet lives in its house and time passes for real, even while the page is closed. Feed it by tapping the bowl in the Kitchen, throw the ball in the Living room and it brings it back, teach it tricks with the treat jar, wash it with the sponge in the Bathroom and put it to bed for a nap in the Bedroom. Pet it by dragging your finger over it. In the Garden, water the flower bed once a day so flowers bloom, tap the butterfly so your pet chases it and, from 10:00 to 19:00, play with the pet that comes to visit. It sleeps at night. Look after your pet every day so it grows: it never gets sick, it just gets a little sad if you leave it alone for a long time. The hearts you earn by caring for it buy decor, so every room becomes yours. A gift of hearts also waits for you every day: open it and keep the streak going (if you miss a day the streak only drops a little).',
+  controls: 'Controls: ← → change room, Enter uses the bowl, the ball, the sponge, the lamp or the watering can, Space pets (in the Bathroom it scrubs), S opens the hearts shop (← → choose, Enter buys, Esc closes); in the Living room, 1, 2 and 3 ask for a trick; in the Garden, V plays with the visitor and B chases the butterfly; with the mouse, click the objects, drag the ball and let go to throw it, and drag over your pet to give it cuddles, or drag the sponge to wash it. M turns the sound on or off (so does the speaker button). G opens the daily gift when there is one. C (twice) adopts another pet. P pauses.',
+  controlsTouch: 'Controls: tap the room buttons, the bowl, the ball, the lamp and the watering can; in the Garden tap the butterfly or the visiting pet; drag the ball and let go to throw it; tap the treat jar to ask for a trick; drag your finger over your pet to give it cuddles and the sponge over it to wash it; tap the bag next to the hearts to decorate with them, the speaker to turn the sound on or off and the gift, when it shows up, to open it. Use the pause button to stop the animation (your pet’s time keeps running).',
   canvasLabel: 'Paw Home game',
   game: {
     title: 'Paw Home',
-    pickTitle: 'Choose your pup',
+    pickTitle: 'Choose your pet',
     pickHint: '← → to choose, Enter to adopt',
     pickHintTouch: 'Tap the sides to see the others and drag to turn',
     back: 'Back',
@@ -154,17 +158,18 @@ export const en = {
     needs: { food: 'Food', play: 'Play', sleep: 'Sleep', clean: 'Clean', love: 'Love' },
     moods: { feliz: 'happy', contenta: 'content', tristona: 'sad', dormida: 'asleep' },
     stages: { cachorra: 'puppy', joven: 'young', adulta: 'grown-up' },
+    kitten: 'kitten',
     status: '{name} · {stage} · {mood}',
     soon: { food: 'Will be hungry soon', play: 'Will want to play soon', sleep: 'Will be sleepy soon', clean: 'Will need a bath soon', love: 'Will want cuddles soon' },
     now: { food: 'Is hungry', play: 'Wants to play', sleep: 'Is sleepy', clean: 'Needs a bath', love: 'Wants cuddles' },
     hintSala: 'Enter throws the ball. 1 2 3: tricks. ← → rooms.',
     hintSalaTouch: 'Tap or throw the ball. Jar: tricks. Drag to pet.',
     hintCocina: 'Enter serves food. ← → change room.',
-    hintCocinaTouch: 'Tap the bowl to feed the pup.',
+    hintCocinaTouch: 'Tap the bowl to feed the pet.',
     hintBano: 'Enter or Space scrubs with the sponge. ← → change room.',
-    hintBanoTouch: 'Drag the sponge over the pup to wash it.',
-    hintDormitorio: 'Enter puts the pup to bed. Space wakes it. ← → rooms.',
-    hintDormitorioTouch: 'Tap the lamp to put the pup to bed. Tap the pup to wake it.',
+    hintBanoTouch: 'Drag the sponge over the pet to wash it.',
+    hintDormitorio: 'Enter puts the pet to bed. Space wakes it. ← → rooms.',
+    hintDormitorioTouch: 'Tap the lamp to put the pet to bed. Tap the pet to wake it.',
     hintJardin: 'Enter waters. V: visitor. B: butterfly. ← → rooms.',
     hintJardinTouch: 'Tap the can, the butterfly or the visitor.',
     garden: {
@@ -176,7 +181,7 @@ export const en = {
       noVisit: 'No visitors right now',
       noShop: 'The garden takes no decorations',
     },
-    spongeTip: 'Drag the sponge over the pup',
+    spongeTip: 'Drag the sponge over the pet',
     tricks: {
       jar: 'Tricks',
       names: { sit: 'Sit', paw: 'Paw', spin: 'Spin' },
@@ -201,7 +206,7 @@ export const en = {
       cooldown: 'Wait a moment',
       asleep: 'Is sleeping',
     },
-    wakeWarn: 'Is sleeping: tap again to wake the pup (it gets grumpy)',
+    wakeWarn: 'Is sleeping: tap again to wake the pet (it gets grumpy)',
     woke: 'Woke up grumpy',
     away: 'While you were away: {parts}',
     awayLong: '{d} days passed: {parts}',
@@ -221,7 +226,7 @@ export const en = {
         'bano:duck': 'Duck toy', 'bano:plant': 'Plant', 'bano:mat': 'Bath mat',
         'dormitorio:light': 'Night light', 'dormitorio:teddy': 'Teddy', 'dormitorio:garland': 'Star garland',
       },
-      bought: 'Done! The pup loves it',
+      bought: 'Done! The pet loves it',
       ownedNote: 'You already have it',
       poorNote: 'You need {n} more hearts',
       poorOne: 'You need 1 more heart',
@@ -239,9 +244,9 @@ export const en = {
       hint: 'G opens the daily gift',
       hintTouch: 'Tap the gift to open it',
     },
-    reset: 'Adopt another pup',
+    reset: 'Adopt another pet',
     resetConfirm: 'Tap again to confirm',
-    storageOff: 'This browser will not save: the pup will not remember this visit',
+    storageOff: 'This browser will not save: the pet will not remember this visit',
     soundOn: 'Sound: on', soundOff: 'Sound: off',
     soundHint: 'M turns it on or off', soundHintTouch: 'Tap the speaker to change it',
     

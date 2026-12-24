@@ -29,6 +29,12 @@ const DEFINITIONS = [
     .parts({ bow: 'tie', ears: 'long', tail: 'plume', face: 'clipped' })
     .scale(2)
     .defaultLook(lookOf('sky')),
+  characterBuilder('michi').role('player').species('cat')
+    .name({ es: 'Michi', en: 'Michi' })
+    .description({ es: 'Gatita gris atigrada', en: 'Gray tabby cat' })
+    .palette({ fur: '#a3a4ae', hi: '#cfd0d8', shade: '#777985', ear: '#94959f', earShade: '#7b7d89', earInner: '#f0b7c0', paw: '#eceaf0', chest: '#eceaf0', face: '#dcdbe3', faceHi: '#f4f2f6', stripe: '#565864', nose: '#d9808c', bow: '#ffc83a', eye: '#7ed07a', blush: '255,140,170', glow: '205,215,255', rim: 'rgba(110,114,135,0.6)' })
+    .parts({ bow: 'tie', ears: 'pointed', tail: 'long', face: 'tabby' })
+    .defaultLook(lookOf('gold')),
   creature('rufo', 'hedgehog', 'Rufo', 'erizo panadero', 'hedgehog baker'),
   creature('tina', 'turtle', 'Tina', 'tortuga cartera', 'mail turtle'),
   creature('lumi', 'firefly', 'Lumi', 'luciérnaga', 'firefly'),

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { frameAt, PETS } from '../src/game/pet-picker.js';
 import { DOGS } from '../src/game/look.js';
+import { SHEETS } from '../src/game/pets/sheet.js';
 
 test('a turn has 36 pictures and dragging to the right goes through them backwards', () => {
   assert.equal(frameAt(0), 0);
@@ -13,7 +14,7 @@ test('a turn has 36 pictures and dragging to the right goes through them backwar
   for (let a = -20; a < 20; a += 0.37) assert.ok(frameAt(a) >= 0 && frameAt(a) < 36);
 });
 
-test('the picker shows the pets of the wardrobe in the same order, and the turns are there', async () => {
+test('the picker shows the pets of the wardrobe in the same order, and every pet with a 3D model has its turn', async () => {
   assert.deepEqual(PETS, DOGS);
-  for (const id of PETS) await access(new URL(`../src/assets/pets/turn-${id}.webp`, import.meta.url));
+  for (const id of Object.keys(SHEETS)) await access(new URL(`../src/assets/pets/turn-${id}.webp`, import.meta.url));
 });

@@ -88,7 +88,7 @@ export const en = {
     title: 'Paw Valley',
     pickTitle: 'Choose who to play',
     pickHint: '← → to choose · Enter to start',
-    pickHintTouch: 'Tap the sides to see the other pups',
+    pickHintTouch: 'Tap the sides to see the other pets',
     quests: {
       rufo: 'Rufo: the spoon',
       tina: 'Tina: the letter',

@@ -6,7 +6,7 @@ import { TRACKS, trackById } from '../src/game/kart-racer/tracks.js';
 import { racers } from '../src/game/kart-racer/racers.js';
 
 const drive = (s) => { while (s.status === 'racing') s = step(s, { ...aiInput(s, s.race.karts[0]), pause: false }, 0.05); return s; };
-const start = (patch = {}) => startRace(choose(createGame({ seed: 9 }), patch));
+const start = (patch = {}, seed = 9) => startRace(choose(createGame({ seed }), patch));
 
 test('three cups hold every track once, in rows of three', () => {
   assert.deepEqual(CUPS.flatMap((c) => c.tracks), TRACKS.map((t) => t.id));
@@ -41,6 +41,22 @@ test('a cup is three races with the same rivals in the same cars, then its table
   assert.equal(s.cup.done, true);
   s = goOn(s);
   assert.deepEqual([s.status, s.cup, s.trackId, s.mode], ['select', null, 'snow', 'cup']);
+});
+
+test('a cup keeps its rivals whatever the draw of each race says, and a new cup draws again', () => {
+  const idsOf = (s) => s.race.karts.map((k) => k.racerId).join();
+  const first = new Set();
+  for (let seed = 1; seed <= 20; seed += 1) {
+    let s = start({ mode: 'cup', trackId: 'meadow' }, seed);
+    const ids = idsOf(s);
+    first.add(ids);
+    for (let race = 1; race < 3; race += 1) {
+      s = goOn({ ...s, status: 'finished' });
+      assert.equal(s.cup.race, race);
+      assert.equal(idsOf(s), ids);
+    }
+  }
+  assert.equal(first.size, 3);
 });
 
 test('after a race the main button races again on the same track with everything chosen', () => {

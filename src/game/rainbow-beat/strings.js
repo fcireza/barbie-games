@@ -58,7 +58,7 @@ export const en = {
     title: 'Rainbow Beat',
     pickDog: 'Pick who dances',
     pickHint: '← → to choose · Enter to continue',
-    pickHintTouch: 'Tap the sides to see the other pups',
+    pickHintTouch: 'Tap the sides to see the other pets',
     songsTitle: 'Pick a song',
     songsHint: '← → to choose · Enter or tap to play · Esc goes back',
     songsHintTouch: 'Tap a song to play',

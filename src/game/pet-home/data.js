@@ -54,7 +54,7 @@ export const MOOD_HAPPY_AT = 60;
 
 export const ARRIVAL_NEEDS = { food: 45, play: 50, sleep: 100, clean: 60, love: 60 };
 
-export const DEFAULT_NAMES = { barbie: 'Barbie', lula: 'Lula', milo: 'Milo' };
+export const DEFAULT_NAMES = { barbie: 'Barbie', lula: 'Lula', milo: 'Milo', michi: 'Michi' };
 export const NAME_MAX = 16;
 export const CARE_DAYS_KEEP = 400;
 export const HEARTS_MAX = 99999;

@@ -32,11 +32,11 @@ test('each face appears exactly twice on every board', () => {
   });
 });
 
-test('faces are the 7 rainbow gems, one portrait per factory player and the 3 charms (13 faces)', () => {
+test('faces are the 7 rainbow gems, one portrait per factory player and the 3 charms (14 faces)', () => {
   const players = characters.list({ role: 'player' }).map((c) => c.id);
-  assert.deepEqual(players, ['barbie', 'lula', 'milo']);
+  assert.deepEqual(players, ['barbie', 'lula', 'milo', 'michi']);
   assert.deepEqual(FACES, ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet', ...players, 'star', 'heart', 'moon']);
-  assert.equal(FACES.length, 13);
+  assert.equal(FACES.length, 14);
 });
 
 test('game strings carry no per-dog name keys (names come from the character definitions)', () => {

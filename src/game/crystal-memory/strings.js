@@ -34,7 +34,7 @@ export const en = {
     title: 'Crystal Memory',
     pickTitle: 'Choose who plays',
     pickHint: '← → to choose, Enter to start',
-    pickHintTouch: 'Tap the sides to see the other pups',
+    pickHintTouch: 'Tap the sides to see the other pets',
     board: 'Board', moves: 'Moves', pairs: 'Pairs',
     boardDone: 'Board complete!', won: 'You found every crystal!',
     next: 'Enter, Space or tap to continue', again: 'Enter, Space or tap to play again',

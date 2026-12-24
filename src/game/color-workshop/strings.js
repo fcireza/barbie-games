@@ -34,7 +34,7 @@ export const es = {
     winMistakes: 'Errores',
     again: 'Enter o tocá para jugar otra vez · Esc para cambiar de personaje',
     againTouch: 'Tocá para jugar otra vez',
-    changePup: 'Cambiar de perrita',
+    changePup: 'Cambiar de mascota',
     best: 'Mejor', newRecord: '¡Nuevo récord!',
   },
 };
@@ -48,9 +48,9 @@ export const en = {
   canvasLabel: 'Color Workshop game',
   game: {
     title: 'Color Workshop',
-    pickTitle: 'Pick your pup',
+    pickTitle: 'Pick your pet',
     pickHint: '← → to choose · Enter to start',
-    pickHintTouch: 'Tap the sides to see the other pups',
+    pickHintTouch: 'Tap the sides to see the other pets',
     target: "Let's make",
     recipe: 'Recipe',
     mistakes: 'Mistakes',
@@ -71,9 +71,9 @@ export const en = {
     winTitle: 'Bridge finished!',
     winStars: 'Stars',
     winMistakes: 'Mistakes',
-    again: 'Enter or tap to play again · Esc to change pup',
+    again: 'Enter or tap to play again · Esc to change pet',
     againTouch: 'Tap to play again',
-    changePup: 'Change pup',
+    changePup: 'Change pet',
     best: 'Best', newRecord: 'New record!',
   },
 };

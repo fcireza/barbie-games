@@ -11,6 +11,8 @@ const DOG_REQUIRES = [
 ];
 
 characters.registerRenderer('dog', drawDogCharacter, { requires: DOG_REQUIRES });
+// A cat sits like the dogs and has its own parts, so the whole wardrobe fits it.
+characters.registerRenderer('cat', drawDogCharacter, { requires: [...DOG_REQUIRES, 'palette.earInner', 'palette.stripe'] });
 // The creature renderers draw fixed art and read no character field.
 for (const [species, render] of Object.entries(CREATURE_RENDERERS)) characters.registerRenderer(species, render, { requires: [] });
 

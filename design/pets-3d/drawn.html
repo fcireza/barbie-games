@@ -1,13 +1,13 @@
-<!doctype html><meta charset="utf-8"><title>The drawn dogs</title><body style="margin:0"><canvas id="c" width="1500" height="1000"></canvas>
+<!doctype html><meta charset="utf-8"><title>The drawn pets</title><body style="margin:0"><canvas id="c" width="2000" height="1000"></canvas>
 <script type="module">
-// The drawn dogs of the 2D games, to compare with their models: large, small, and with the wardrobe.
+// The drawn pets of the 2D games, to compare with their models: large, small, and with the wardrobe.
 import { characters } from '../../src/game/characters/index.js';
 const ctx = document.getElementById('c').getContext('2d');
-const g = ctx.createLinearGradient(0, 0, 0, 1000); g.addColorStop(0, '#7fb6ea'); g.addColorStop(1, '#8a6bc0'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1500, 1000);
-['barbie', 'milo', 'lula'].forEach((id, i) => {
+const g = ctx.createLinearGradient(0, 0, 0, 1000); g.addColorStop(0, '#7fb6ea'); g.addColorStop(1, '#8a6bc0'); ctx.fillStyle = g; ctx.fillRect(0, 0, 2000, 1000);
+['barbie', 'milo', 'lula', 'michi'].forEach((id, i) => {
   const look = characters.get(id).defaultLook;
   characters.drawFitted(ctx, id, 250 + i * 500, 300, 210, 0.2, look);
-  characters.drawFitted(ctx, id, 130 + i * 500, 740, 90, 0.6, { bow: 'gold', wings: 'rose', collar: 'hearts', accessory: ['glasses', 'scarf', 'flowerCrown'][i] });
+  characters.drawFitted(ctx, id, 130 + i * 500, 740, 90, 0.6, { bow: 'gold', wings: 'rose', collar: 'hearts', accessory: ['glasses', 'scarf', 'flowerCrown', 'sweater'][i] });
   characters.drawFitted(ctx, id, 330 + i * 500, 760, 40, 0, look);
   characters.drawFitted(ctx, id, 430 + i * 500, 770, 20, 0, look);
 });

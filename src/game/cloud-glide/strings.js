@@ -40,7 +40,7 @@ export const en = {
     title: 'Cloud Glide',
     pickTitle: 'Who flies today?',
     pickHint: '← → to choose, Enter to fly',
-    pickHintTouch: 'Tap the sides to see the other pups',
+    pickHintTouch: 'Tap the sides to see the other pets',
     score: 'Score',
     best: 'Best',
     newRecord: 'New record!',

@@ -12,6 +12,7 @@
 // speaker button toggle the mute. THE DAILY GIFT (gift.js, pure): once per local day a gift button shows next to the hearts (and G
 // opens it); it is never claimed by itself: the player taps it, and `openGift` is the one place that calls `claimGift`. Nothing here is exported: the page imports the module.
 import { createPetPicker, PETS } from '../pet-picker.js';
+import { SHEETS } from '../pets/sheet.js';
 import { heart, sparkle } from '../dog.js';
 import { createBaker, fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawHint, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
 import {
@@ -30,7 +31,7 @@ import { createInputMode } from '../input-mode.js';
 import { createSound } from './sound.js';
 import { NEEDS, DEFAULT_NAMES } from './data.js';
 import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, isNight, localHour } from './logic.js';
-import { genderOf, localize } from './strings.js';
+import { genderOf, localize, forSpecies } from './strings.js';
 import { CATALOG, buy, canBuy, ownedIds, decorOf, missing as missingFor, nextGoal, drawItem } from './shop.js';
 import { createSave, parseSave, KEY } from './save.js';
 import { giftStatus, claimGift } from './gift.js';
@@ -379,7 +380,7 @@ function start() {
   let state = saved ? advance(save.load(t0), t0).state : newPet({ now: t0 });
   const firstSummary = saved ? advance(save.load(t0), t0).summary : null;
   // Milo is a male dog: the Spanish text is picked per dog (see strings.js); English is neutral and passes through unchanged.
-  const dressStrings = () => { strings = localize(rawStrings, genderOf(state.dog)); };
+  const dressStrings = () => { strings = forSpecies(localize(rawStrings, genderOf(state.dog)), characters.get(state.dog).species); };
   dressStrings();
 
   const ui = {
@@ -1725,7 +1726,7 @@ function start() {
     }
   };
 
-  const picker = createPetPicker({ root, canvas, turns: true, verb: 'adopt', onChange: (i) => { ui.chosen = i; }, onPick: (i) => { sound.unlock(); activate(PETS[i]); } });
+  const picker = createPetPicker({ root, canvas, turns: Object.keys(SHEETS), verb: 'adopt', onChange: (i) => { ui.chosen = i; }, onPick: (i) => { sound.unlock(); activate(PETS[i]); } });
   const render = () => {
     if (ui.screen === 'pick') drawPick();
     else drawGame();

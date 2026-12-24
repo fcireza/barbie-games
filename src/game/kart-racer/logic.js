@@ -150,6 +150,14 @@ function makeKart(track, id, racerId, vehicleId, slot, extra = {}) {
   };
 }
 
+// Who races against the player: two of the other pets, drawn from the seed without moving it, and the guest.
+function drawRivals(state) {
+  const pets = racers.list().filter((r) => r.id !== state.racerId);
+  const draw = { seed: state.seed ^ 0x9e3779b9 };
+  while (pets.length > 2) pets.splice(Math.floor(random(draw) * pets.length), 1);
+  return [...pets, ...racers.guests()].map((r) => r.id);
+}
+
 export function startRace(from) {
   const state = { ...from };
   if (state.mode === 'cup') { // the first race of a cup, or the next one
@@ -160,13 +168,13 @@ export function startRace(from) {
   const track = trackById(state.trackId).track;
   const karts = [makeKart(track, 'player', state.racerId, state.vehicleId, trial ? 0 : 2, { player: true })];
   if (!trial) {
-    const others = [...racers.list().filter((r) => r.id !== state.racerId), ...racers.guests()]; // the two pets the player did not pick and the guest
-    const known = from.race?.karts && from.cup ? from.race.karts.slice(1).map((k) => k.vehicle.type) : null; // in a cup everybody keeps the car
+    const known = from.race?.karts && from.cup ? from.race.karts.slice(1) : null; // in a cup the rivals stay, each with its car
+    const others = known?.map((k) => k.racerId) ?? drawRivals(state);
     const garage = vehicles.list().map((v) => v.id); // each rival drives a different vehicle
     [0, 1, 3].forEach((slot, i) => {
       const [drawn] = garage.splice(Math.floor(random(state) * garage.length), 1);
-      const vehicleId = known?.[i] ?? drawn;
-      karts.push(makeKart(track, `rival${i + 1}`, others[i].id, vehicleId, slot, { skill: RIVAL_SKILL[vehicleId], lane: (i - 1) * 3 }));
+      const vehicleId = known?.[i].vehicle.type ?? drawn;
+      karts.push(makeKart(track, `rival${i + 1}`, others[i], vehicleId, slot, { skill: RIVAL_SKILL[vehicleId], lane: (i - 1) * 3 }));
     });
   }
   const boxes = [];

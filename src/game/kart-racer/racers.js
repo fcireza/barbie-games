@@ -1,4 +1,4 @@
-// Racer factory: the playable characters (the three shared pets Barbie, Lula and Milo) and create(), which pairs one
+// Racer factory: the playable characters (the shared pets Barbie, Lula, Milo and Michi) and create(), which pairs one
 // with a vehicle taken from the vehicle factory. Mirrors the shape of src/game/characters/factory.js
 // without touching that shared registry (its pickers and renderers are canvas 2D).
 import { vehicles as defaultVehicles } from './vehicles.js';
@@ -55,7 +55,7 @@ export const racers = createRacerFactory();
 
 // A kart colour scheme from a character's CSS-hex palette: the bow colours the kart, the highlight is the trim.
 const rgb = (css) => parseInt(css.slice(1), 16);
-const DEFAULT_VEHICLES = { barbie: 'kart', lula: 'float', milo: 'bike' };
+const DEFAULT_VEHICLES = { barbie: 'kart', lula: 'float', milo: 'bike', michi: 'unicorn' };
 for (const { id, name, palette } of characters.list({ role: 'player' })) {
   racers.register(racerBuilder(id).characterId(id).name(name)
     .palette({ main: rgb(palette.bow), accent: rgb(palette.hi), hair: rgb(palette.ear), skin: rgb(palette.fur) })

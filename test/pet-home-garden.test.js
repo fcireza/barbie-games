@@ -65,16 +65,16 @@ test('save: garden is optional, clamped, additive; adopt and reset keep it', () 
   assert.deepEqual(save.reset('lula', now).garden, garden);
 });
 
-test('visits: from 10:00 to 19:00 one of the two other dogs, alternating by the local day', () => {
+test('visits: from 10:00 to 19:00 one of the other pets, in turn by the local day', () => {
   assert.deepEqual([VISIT_FROM, VISIT_TO], [10, 19]);
   for (const [h, m, there] of [[9, 59, false], [10, 0, true], [18, 59, true], [19, 0, false], [0, 0, false], [23, 0, false]]) {
     assert.equal(visitorOf(at(0, h, m), 'barbie', TZ) !== null, there, `${h}:${m}`);
   }
-  for (const dog of ['barbie', 'lula', 'milo']) {
-    const week = [0, 1, 2, 3].map((d) => visitorOf(at(d, 12), dog, TZ));
+  for (const dog of ['barbie', 'lula', 'milo', 'michi']) {
+    const week = [0, 1, 2, 3, 4, 5].map((d) => visitorOf(at(d, 12), dog, TZ));
     assert.ok(week.every((v) => v !== dog));
-    assert.notEqual(week[0], week[1]);
-    assert.deepEqual([week[0], week[1]], [week[2], week[3]]);
+    assert.equal(new Set(week.slice(0, 3)).size, 3);
+    assert.deepEqual(week.slice(0, 3), week.slice(3));
     assert.equal(visitorOf(at(0, 10), dog, TZ), visitorOf(at(0, 18), dog, TZ), 'the same all day');
   }
 });

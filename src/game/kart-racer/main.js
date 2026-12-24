@@ -11,7 +11,8 @@ import { createWorld } from './world.js';
 import { BAND, RESULT, STEPS, TRIAL_RESULT, hitSelect, moveCard } from './select.js';
 import { RACES, keepMedal, readMedals, standingsOf } from './cups.js';
 import { createPetPicker, PETS } from '../pet-picker.js';
-import { loadWorn } from '../pets/sheet.js';
+import { SHEETS } from '../pets/sheet.js';
+import { loadDriver } from './drivers.js';
 import { vehicles } from './vehicles.js';
 import { getStorage, loadLooks } from '../look.js';
 import { bindPause } from '../pause.js';
@@ -141,7 +142,7 @@ async function start() {
 
   // The pets of the 3D world come from their own models; a picture that does not come leaves the drawn pet.
   const pets = [...racers.list(), ...racers.guests()].map((r) => r.characterId);
-  const sheets = Object.fromEntries((await Promise.all(pets.map((id) => loadWorn(id, 'drive-', looks[id])))).map((image, i) => [pets[i], image]));
+  const sheets = Object.fromEntries((await Promise.all(pets.map((id) => loadDriver(id, looks[id])))).map((image, i) => [pets[i], image]));
   // Outside the try: when the download fails the import of this game fails too, and the page offers Retry.
   const T = await import('../vendor/three/three.module.js'); // loaded on Play: it is the heaviest part of the game
   try {
@@ -183,7 +184,7 @@ async function start() {
   const cardNow = () => (STEPS[selectStep] === 'vehicle' ? ids.vehicle.indexOf(state.vehicleId) : ids.track.indexOf(state.trackId));
   const setCard = (i) => { state = choose(state, STEPS[selectStep] === 'vehicle' ? { vehicleId: ids.vehicle[i] } : { trackId: ids.track[i] }); };
   const picker = createPetPicker({
-    root, canvas, turns: true, verb: 'choose',
+    root, canvas, turns: Object.keys(SHEETS), verb: 'choose',
     onChange: (i) => { audio.resume(); state = choose(state, { racerId: PETS[i] }); },
     onPick: () => { audio.resume(); confirm(); },
   });

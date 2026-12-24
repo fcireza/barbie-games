@@ -35,16 +35,16 @@ test('the vehicle builder validates its stats', () => {
   assert.throws(() => base().build(), /stats/);
 });
 
-test('the three racers are the shared pets Barbie, Lula and Milo, named and coloured from them', () => {
+test('the racers are the shared pets Barbie, Lula, Milo and Michi, named and coloured from them', () => {
   const pets = characters.list({ role: 'player' }).map((c) => c.id);
-  assert.deepEqual(pets, ['barbie', 'lula', 'milo']);
+  assert.deepEqual(pets, ['barbie', 'lula', 'milo', 'michi']);
   assert.deepEqual(racers.list().map((r) => r.id), pets);
   for (const r of racers.list()) {
     assert.equal(r.characterId, r.id);
     assert.deepEqual(r.name, characters.get(r.id).name);
     assert.ok(Object.values(r.palette).every(Number.isInteger));
   }
-  assert.deepEqual(racers.list().map((r) => r.defaultVehicle), ['kart', 'float', 'bike']);
+  assert.deepEqual(racers.list().map((r) => r.defaultVehicle), ['kart', 'float', 'bike', 'unicorn']);
 });
 
 test('the racer factory builds a racer driving a chosen vehicle', () => {

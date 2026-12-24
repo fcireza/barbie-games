@@ -4,11 +4,13 @@
 //
 //   driverAtlas(doc, id, look, px, sheets) -> { canvas, cols, rows, center }: every view in a grid (one view for the drawn art).
 //   viewOf(kart, camera, face) -> the view of a kart from where the camera is; `face` 0..1 turns the pet round to look at the camera.
+//   loadDriver(id, look) -> a promise of the picture of a pet, or null for one without a 3D model.
 //   drawPet(ctx, id, x, y, r, { look, sheets, view, time }) -> the pet where characters.drawFitted would draw it.
 import { characters } from '../characters/index.js';
 import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
 import { parseLook } from '../look.js';
 import { DRIVE, DRIVERS } from '../pets/drive-art.js';
+import { loadWorn } from '../pets/sheet.js';
 
 const LOOK_FIELDS = ['bow', 'wings', 'collar', 'accessory'];
 const PAWS = 1.1; // the paws of the drawn dog sit this many radii below its centre
@@ -16,6 +18,8 @@ const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, coco: 0.5 }; // radii of th
 const TAU = Math.PI * 2;
 export const VIEWS = DRIVE.frames;
 export const FRONT = 1; // a little from one side, as on a portrait
+
+export const loadDriver = (id, look) => (Object.hasOwn(DRIVERS, id) ? loadWorn(id, 'drive-', look) : null);
 
 // Cache key of a drawn driver: the pet plus every look field, in a fixed order.
 export const driverKey = (characterId, look) => [characterId, ...LOOK_FIELDS.map((f) => look?.[f] ?? '')].join('|');

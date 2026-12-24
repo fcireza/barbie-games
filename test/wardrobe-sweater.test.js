@@ -8,10 +8,11 @@ import { FREE, PIECES, THEMES } from '../src/game/style-chests/data.js';
 import { newState, ownedBySlot, performShow, rollChest, scoreLook, collectionProgress } from '../src/game/style-chests/logic.js';
 import { sanitize } from '../src/game/style-chests/save.js';
 import { createRig } from '../src/game/pet-home/rig.js';
-import { sheetOf, loadWorn } from '../src/game/pets/sheet.js';
+import { SHEETS, sheetOf, loadWorn } from '../src/game/pets/sheet.js';
+import { loadDriver } from '../src/game/kart-racer/drivers.js';
 import * as es from '../src/game/paw-wardrobe/strings.js';
 
-const PLAYERS = ['barbie', 'lula', 'milo'];
+const PLAYERS = characters.list({ role: 'player' }).map((c) => c.id);
 const RAINBOW_WING = 'rgba(255,170,230,0.45)';
 const FLEECE = '#ff9fcb';
 
@@ -136,7 +137,12 @@ test('pictures: a driver in a sweater downloads only that one, and the plain one
   page.get('drive-lula.webp').arrive();
   assert.equal(await missing, page.get('drive-lula.webp').image);
 
-  const plain = loadWorn('coco', 'drive-', { accessory: 'none' });
+  const before = page.asked.length;
+  assert.equal(await loadDriver('michi', { accessory: 'sweater' }), null);
+  assert.equal(sheetOf('michi', { accessory: 'sweater' }), null);
+  assert.equal(page.asked.length, before, 'a pet without a 3D model asks for no picture');
+
+  const plain = loadDriver('coco', { accessory: 'none' });
   page.get('drive-coco.webp').arrive();
   assert.equal(await plain, page.get('drive-coco.webp').image);
   assert.ok(!page.names().includes('drive-coco-sweater.webp'));
@@ -163,7 +169,7 @@ test('rig: the baked pictures are painted again when the sweater arrives', () =>
 
 test('pictures: the three dogs have both sweater pictures', async () => {
   const { stat } = await import('node:fs/promises');
-  for (const name of PLAYERS.flatMap((id) => [`${id}-sweater.webp`, `drive-${id}-sweater.webp`])) {
+  for (const name of Object.keys(SHEETS).flatMap((id) => [`${id}-sweater.webp`, `drive-${id}-sweater.webp`])) {
     assert.ok((await stat(new URL(`../src/assets/pets/${name}`, import.meta.url))).size > 1000, name);
   }
 });

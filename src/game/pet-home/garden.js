@@ -6,13 +6,13 @@
 //   bedOf(state) -> { flowers: 0..BLOOMS, growing: waterings of the next flower, 0..PER_BLOOM - 1 }
 //   water(state, now, { tzMin }) -> { state, ok, reason: null|'today', flowers, growing, bloomed }: once per local day (the day key
 //       of logic.js); a day already watered, or one before it (a clock set back), answers 'today' with the SAME state
-//   visitorOf(now, dog, tzMin) -> the dog that visits now, or null: from VISIT_FROM to VISIT_TO local, one of the two others,
-//       alternating by the local day
+//   visitorOf(now, dog, tzMin) -> the dog that visits now, or null: from VISIT_FROM to VISIT_TO local, one of the others,
+//       in turn by the local day
 //   skyOf(hour) -> 'day' | 'sunset' (dusk and dawn) | 'night'
 //   butterflyAt(t, box, reduced) -> { x, y } inside `box`; one still place under reduced motion
 //   apart(petX, guestX, gap) -> where the visitor stands (normalized floor x) to be `gap` (<= 0.5) or more from the pet: it keeps
 //       its place, else its side, else the other side. APART: that distance in pet radii
-//   romp(age, centre, gap) -> { pet, guest, running }: the normalized places of the two dogs `age` seconds into playing: one turn
+//   romp(age, centre, gap) -> { pet, guest, running }: the normalized places of the two pets `age` seconds into playing: one turn
 //       round each other (ROMP_RUN_S), then side by side
 import { DOGS } from '../look.js';
 import { dayKey, localHour } from './logic.js';

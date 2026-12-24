@@ -86,10 +86,10 @@ test('factory drawFitted passes r unchanged while draw passes r * scale', () => 
   assert.throws(() => f.drawFitted(ctx, 'nope', 0, 0, 1, 0), { message: 'unknown character "nope"' });
 });
 
-test('default characters: three players then five creatures with the S4 data', () => {
-  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.id), ['barbie', 'lula', 'milo']);
+test('default characters: four players then five creatures with the S4 data', () => {
+  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.id), ['barbie', 'lula', 'milo', 'michi']);
   assert.deepEqual(characters.list({ role: 'creature' }).map((c) => c.id), ['rufo', 'tina', 'lumi', 'coco', 'olmo']);
-  assert.deepEqual(characters.list().map((c) => c.id), ['barbie', 'lula', 'milo', 'rufo', 'tina', 'lumi', 'coco', 'olmo']);
+  assert.deepEqual(characters.list().map((c) => c.id), ['barbie', 'lula', 'milo', 'michi', 'rufo', 'tina', 'lumi', 'coco', 'olmo']);
   const milo = characters.get('milo');
   assert.equal(milo.scale, 2);
   assert.equal(milo.parts.bow, 'tie');
@@ -97,6 +97,8 @@ test('default characters: three players then five creatures with the S4 data', (
   assert.deepEqual(milo.description, { es: 'Rubio, el doble de grande', en: 'Big blond pup, twice the size' });
   assert.deepEqual(characters.get('barbie').description, { es: 'Maltés blanca y esponjosa', en: 'White, fluffy Maltese' });
   assert.deepEqual(characters.get('lula').description, { es: 'Casi maltés, de pelo negro', en: 'Maltese-like, with black hair' });
+  assert.deepEqual(characters.get('michi').description, { es: 'Gatita gris atigrada', en: 'Gray tabby cat' });
+  assert.equal(characters.get('michi').scale, 1);
   assert.equal(characters.get('barbie').parts.bow, 'topknot');
   assert.equal(characters.get('lula').defaultLook.bow, 'violet');
   assert.deepEqual(characters.get('rufo').name, { es: 'Rufo', en: 'Rufo' });
@@ -112,7 +114,7 @@ test('every default character draws through its registered renderer', () => {
 
 test('pickLayout gives one card per player inside the area, radius = base x scale', () => {
   const area = { x: 100, y: 100, w: 800, h: 300, gap: 20 };
-  for (const ids of [['barbie', 'lula'], ['barbie', 'lula', 'milo']]) {
+  for (const ids of [['barbie', 'lula'], ['barbie', 'lula', 'milo'], ['barbie', 'lula', 'milo', 'michi']]) {
     const players = ids.map((id) => characters.get(id));
     const cards = pickLayout(players, area);
     assert.deepEqual(cards.map((c) => c.id), ids);
@@ -162,5 +164,5 @@ test('registering a renderer rejects characters of that species registered earli
 test('creature species are explicit, not copied from the id', () => {
   const species = Object.fromEntries(characters.list({ role: 'creature' }).map((c) => [c.id, c.species]));
   assert.deepEqual(species, { rufo: 'hedgehog', tina: 'turtle', lumi: 'firefly', coco: 'rabbit', olmo: 'owl' });
-  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.species), ['dog', 'dog', 'dog']);
+  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.species), ['dog', 'dog', 'dog', 'cat']);
 });

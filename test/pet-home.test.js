@@ -1135,9 +1135,9 @@ test('arcAt: a ball arcs from A to B with the peak in the middle', () => {
   assert.deepEqual(arcAt(0.5, 0, from, to, 120), to, 'a zero duration lands at once');
 });
 
-test('pick screen: three cards (Barbie, Lula, Milo) inside the canvas and hit-testable', () => {
+test('pick screen: four cards (Barbie, Lula, Milo, Michi) inside the canvas and hit-testable', () => {
   const cards = selectLayout();
-  assert.deepEqual(cards.map((c) => c.id), ['barbie', 'lula', 'milo']);
+  assert.deepEqual(cards.map((c) => c.id), ['barbie', 'lula', 'milo', 'michi']);
   for (const c of cards) {
     assert.ok(inside(c), c.id);
     assert.equal(hitCard(cards, { x: c.cx, y: c.cy }), c.id);
@@ -1486,7 +1486,7 @@ test('pickScreen: without a pet the screen is the old one; with a pet a Volver b
     assert.equal(p.cancel.id, 'cancel');
     assert.ok(p.cancel.w >= ts - 1e-9 && p.cancel.h >= ts - 1e-9, `cancel ${p.cancel.w}x${p.cancel.h} at ${tagp}`);
     assert.ok(inside(p.cancel, bottom) && p.cancel.x + p.cancel.w <= right + 1e-9, `cancel outside at ${tagp}`);
-    assert.equal(p.cards.length, 3);
+    assert.equal(p.cards.length, 4);
     for (const c of p.cards) {
       assert.ok(inside(c, bottom), `${c.id} outside at ${tagp}`);
       assert.ok(!overlap(c, p.cancel), `${c.id} overlaps Volver at ${tagp}`);
@@ -1531,9 +1531,9 @@ test('rig: the wash pose shakes the head and shimmers with drops; no other pose 
 });
 
 // ---- strings: gendered Spanish ----
-test('genderOf: Milo is a male dog, Barbie and Lula (and anything else) are female', () => {
+test('genderOf: Milo is a male dog, Barbie, Lula and Michi (and anything else) are female', () => {
   assert.equal(petStrings.genderOf('milo'), 'm');
-  for (const dog of ['barbie', 'lula', 'rufo', undefined, null, 5]) assert.equal(petStrings.genderOf(dog), 'f', String(dog));
+  for (const dog of ['barbie', 'lula', 'michi', 'rufo', undefined, null, 5]) assert.equal(petStrings.genderOf(dog), 'f', String(dog));
 });
 
 test('strings: every gendered Spanish phrase has both forms, the words of the spec are right, and English stays neutral', () => {
@@ -1546,12 +1546,13 @@ test('strings: every gendered Spanish phrase has both forms, the words of the sp
     'moods.feliz': ['feliz', 'feliz'], 'moods.contenta': ['contenta', 'contento'], 'moods.tristona': ['tristona', 'tristón'], 'moods.dormida': ['dormida', 'dormido'],
     woke: ['Se despertó gruñona', 'Se despertó gruñón'], contented: ['está contenta', 'está contento'],
     'refuse.full.wash': ['Ya está limpia', 'Ya está limpio'],
-    reset: ['Adoptar otra perrita', 'Adoptar otro perrito'],
+    kitten: ['gatita', 'gatito'],
   };
   for (const [path, [f, m]] of Object.entries(pairs)) {
     const v = path.split('.').reduce((o, k) => o[k], es);
     assert.deepEqual([v.f, v.m], [f, m], path);
   }
+  assert.deepEqual([es.reset, petStrings.en.game.reset], ['Adoptar otra mascota', 'Adopt another pet']);
   assert.match(es.wakeWarn.f, /despertarla.*gruñona/);
   assert.match(es.wakeWarn.m, /despertarlo.*gruñón/);
   // no feminine leftover in the male forms, no masculine ending in the female ones
@@ -1566,6 +1567,16 @@ test('strings: every gendered Spanish phrase has both forms, the words of the sp
   for (const [k, v] of leavesOf(petStrings.en)) assert.doesNotMatch(v, /\b(she|her|hers|he|him|his)\b/i, `en ${k}: ${v}`);
   // the page text names the pet as a "mascota" (it is shown before a dog is chosen)
   for (const key of ['howTo', 'controls', 'controlsTouch']) assert.doesNotMatch(petStrings.es[key], /perrita|tristona|cachorra|dormida/i, key);
+});
+
+test('the first stage of a cat is a kitten; dogs stay puppies', () => {
+  const word = (lang, dog, species) => petStrings.forSpecies(deepFreeze(petStrings.localize(petStrings[lang].game, petStrings.genderOf(dog))), species).stages.cachorra;
+  assert.deepEqual([word('es', 'michi', 'cat'), word('en', 'michi', 'cat')], ['gatita', 'kitten']);
+  assert.equal(petStrings.forSpecies(petStrings.localize(petStrings.es.game, 'm'), 'cat').stages.cachorra, 'gatito');
+  assert.deepEqual([word('es', 'lula', 'dog'), word('es', 'milo', 'dog'), word('en', 'lula', 'dog')], ['cachorra', 'cachorro', 'puppy']);
+  assert.equal(DEFAULT_NAMES.michi, 'Michi');
+  const main = readFileSync(new URL('../src/game/pet-home/main.js', import.meta.url), 'utf8');
+  assert.match(main, /forSpecies\(localize\(rawStrings, genderOf\(state\.dog\)\), characters\.get\(state\.dog\)\.species\)/);
 });
 
 test('localize: picks one form, leaves plain text alone, never mutates its input and handles bad genders', () => {
