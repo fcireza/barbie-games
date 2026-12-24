@@ -9,6 +9,9 @@ export function hintFor(strings, key, touch) {
   return (touch && tapped) || plain || '';
 }
 
+// The string table with the texts of `keys` for the way the player is playing now.
+export const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
+
 // Starts from the device (a coarse pointer means touch), then follows what the player does: a touch or pen press
 // switches to touch, a key press or a mouse press switches to keyboard. `doc` is the page's document.
 export function createInputMode(doc) {

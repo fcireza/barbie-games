@@ -1,24 +1,6 @@
 // Procedural WebAudio for Dream Karts: every sound and the music are
 // synthesized from oscillators and noise. No browser globals at import time.
 
-const MUTED_KEY = 'kart-racer-muted';
-
-export function readMuted(storage) {
-  try {
-    return storage?.getItem(MUTED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function writeMuted(storage, muted) {
-  try {
-    storage?.setItem(MUTED_KEY, muted ? '1' : '0');
-  } catch {
-    // storage blocked: mute simply is not remembered
-  }
-}
-
 const clamp01 = (n) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
 
 export function engineFrequency(speedFrac, boosting = false) {

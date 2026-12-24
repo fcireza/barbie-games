@@ -619,7 +619,7 @@ import {
 import {
   W, H, ROOMS, ROOM_OBJECT, PET_HOLD_S, WAKE_WINDOW_S, NIGHT_DARK, controlUnits, fill, needTier, barFill, warnPulse, PULSE_HZ,
   layout, controlsOf, hitTarget, moveRoom, petStep, offlineSummary, nightTint, soonHint, wantsRoom, refuseText, wakeTap, tapReset,
-  arcAt, wrapText, fitText, approach, stepCounter, roomTier, estimateTextWidth, selectLayout, hitCard, SHOW_AWAY_MS,
+  arcAt, wrapText, fitText, approach, stepCounter, roomTier, estimateTextWidth, SHOW_AWAY_MS,
 } from '../src/game/pet-home/view.js';
 import * as petStrings from '../src/game/pet-home/strings.js';
 import { LOOK_OPTIONS } from '../src/game/look.js';
@@ -1135,17 +1135,6 @@ test('arcAt: a ball arcs from A to B with the peak in the middle', () => {
   assert.deepEqual(arcAt(0.5, 0, from, to, 120), to, 'a zero duration lands at once');
 });
 
-test('pick screen: five cards (Barbie, Lula, Milo, Michi, Chapó) inside the canvas and hit-testable', () => {
-  const cards = selectLayout();
-  assert.deepEqual(cards.map((c) => c.id), ['barbie', 'lula', 'milo', 'michi', 'chapo']);
-  for (const c of cards) {
-    assert.ok(inside(c), c.id);
-    assert.equal(hitCard(cards, { x: c.cx, y: c.cy }), c.id);
-  }
-  assert.equal(hitCard(cards, { x: 5, y: 5 }), null);
-  assert.equal(hitCard(cards, { x: NaN, y: 5 }), null);
-});
-
 // ---- strings ----
 // A gendered es phrase is ONE leaf ({ f, m }); en has a plain string at the same path.
 const leavesOf = (o, path = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !petStrings.isGendered(v) ? leavesOf(v, `${path}${k}.`) : [[`${path}${k}`, v]]));
@@ -1475,32 +1464,29 @@ test('hitTarget: the sponge and the lamp are controls; the pet answers in the Ba
 });
 
 // ---- view: the adoption cancel ----
-test('pickScreen: without a pet the screen is the old one; with a pet a Volver button >= ts sits clear of the cards, the hint and the bottom reserve', () => {
+test('pickScreen: without a pet the screen is the old one; with a pet a Volver button >= ts sits clear of the band of the picker, the hint and the bottom reserve', () => {
   for (const ts of [44, 60, 118]) for (const right of [960, 840, 580]) for (const bottom of [0, 20, 28]) {
     const tagp = `ts ${ts} right ${right} bottom ${bottom}`;
     const first = pickScreen({ ts, right, bottom, cancel: false });
     assert.equal(first.cancel, null, 'the first visit has no cancel');
-    assert.deepEqual(first.cards, selectLayout(first.cards[0].h), 'the first visit has the same cards (shorter only when the bottom row needs the room)');
-    assert.deepEqual(first.cards.map((c) => c.h), pickScreen({ ts, right, bottom, cancel: true }).cards.map((c) => c.h), 'Volver does not move the cards');
+    const again = pickScreen({ ts, right, bottom, cancel: true });
+    assert.deepEqual([first.top, first.bottom], [again.top, again.bottom], 'Volver does not move the band');
     const p = pickScreen({ ts, right, bottom, cancel: true });
     assert.equal(p.cancel.id, 'cancel');
     assert.ok(p.cancel.w >= ts - 1e-9 && p.cancel.h >= ts - 1e-9, `cancel ${p.cancel.w}x${p.cancel.h} at ${tagp}`);
     assert.ok(inside(p.cancel, bottom) && p.cancel.x + p.cancel.w <= right + 1e-9, `cancel outside at ${tagp}`);
-    assert.equal(p.cards.length, 5);
-    for (const c of p.cards) {
-      assert.ok(inside(c, bottom), `${c.id} outside at ${tagp}`);
-      assert.ok(!overlap(c, p.cancel), `${c.id} overlaps Volver at ${tagp}`);
-      assert.ok(c.h >= 150, `cards stay usable (${c.h}) at ${tagp}`);
-    }
-    for (const x of [p, first]) { assert.ok(inside(x.hint, bottom) && x.hint.w > 100, `hint at ${tagp}`); for (const c of x.cards) assert.ok(!overlap(c, x.hint), tagp); }
+    const band = { x: 0, y: p.top, w: 960, h: p.bottom - p.top };
+    assert.ok(band.h >= 150 && p.top === 120, `the band stays usable (${band.h}) at ${tagp}`);
+    assert.ok(!overlap(band, p.cancel) && !overlap(band, p.hint), `the band is clear of the bottom row at ${tagp}`);
+    for (const x of [p, first]) assert.ok(inside(x.hint, bottom) && x.hint.w > 100, `hint at ${tagp}`);
     assert.ok(!overlap(p.hint, p.cancel), `the hint overlaps Volver at ${tagp}`);
     assert.equal(hitPick(p, { x: p.cancel.x + p.cancel.w / 2, y: p.cancel.y + p.cancel.h / 2 }), 'cancel');
-    for (const c of p.cards) assert.equal(hitPick(p, { x: c.cx, y: c.y + 20 }), c.id);
     assert.equal(hitPick(first, { x: 30, y: first.hint.y + 5 }), null, 'no cancel on the first visit');
     assert.equal(hitPick(p, { x: NaN, y: 3 }), null);
     assert.equal(hitPick(p, null), null);
   }
-  assert.deepEqual(pickScreen({ ts: 44, right: 960, bottom: 0, cancel: false }).cards, selectLayout(), 'at the usual size the first visit is exactly the old pick screen');
+  const usual = pickScreen({ ts: 44, right: 960, bottom: 0, cancel: false });
+  assert.deepEqual([usual.top, usual.bottom], [120, 460], 'the usual size');
   assert.doesNotThrow(() => pickScreen({ ts: NaN, right: NaN, bottom: NaN, cancel: true }));
   assert.doesNotThrow(() => pickScreen());
 });
@@ -2576,9 +2562,10 @@ test('strings: the shop texts exist in es and en for all twelve items, the touch
 // =====================================================================================================================
 import { readFileSync } from 'node:fs';
 import {
-  CUES, CUE_NAMES, KEY as SOUND_KEY, MAX_VOICES, MASTER_LEVEL, MAX_CUE_S, FREQ_MIN, FREQ_MAX, MAX_VOICE_DB, MAX_TREM_HZ, WAVES,
-  voicesFor, totalDuration, peakVoices, masterGain, loadMuted, saveMuted, createSound,
+  CUES, CUE_NAMES, MAX_VOICES, MASTER_LEVEL, MAX_CUE_S, FREQ_MIN, FREQ_MAX, MAX_VOICE_DB, MAX_TREM_HZ, WAVES,
+  voicesFor, totalDuration, peakVoices, masterGain, createSound,
 } from '../src/game/pet-home/sound.js';
+import { MUTED_KEY, writeMuted } from '../src/game/audio.js';
 
 // A context that counts instead of sounding: every oscillator remembers when it starts and stops.
 function fakeAudio({ state = 'suspended', failCreate = false, failOsc = false, bare = false } = {}) {
@@ -2623,7 +2610,6 @@ const maxOverlap = (spans) => Math.max(0, ...spans.map((a) => spans.filter((b) =
 
 test('sound: the cue table is data and sane: known names, finite numbers, soft waves, each cue under 1.2 s, a throttle each', () => {
   assert.deepEqual(CUE_NAMES, ['feed', 'eatDone', 'pet', 'play', 'wash', 'buy', 'cant', 'greet', 'sleep', 'wake', 'levelUp', 'goal', 'heart']);
-  assert.equal(SOUND_KEY, 'barbie-games-pet-sound');
   assert.equal(MASTER_LEVEL, 0.18);
   assert.equal(MAX_VOICES, 4);
   for (const name of CUE_NAMES) {
@@ -2705,7 +2691,7 @@ test('sound: every cue is throttled: 1000 pet calls inside one second make at mo
 
 test('sound: muted creates no oscillator at all, even for 1000 calls of every cue, and unmuting brings it back', () => {
   const storage = memoryStorage();
-  saveMuted(storage, true);
+  writeMuted(storage, true);
   const { sound, log, t } = soundWith({ storage });
   assert.equal(sound.muted, true);
   sound.unlock();
@@ -2775,26 +2761,15 @@ test('sound: a missing, throwing or broken AudioContext never throws and the gam
   assert.doesNotThrow(() => createSound());
 });
 
-test('sound: the mute is saved in its OWN key as { muted }, an unreadable value means sound ON, and the pet save is never touched', () => {
+test('sound: the mute is the one of every game, and the pet save is never touched', () => {
   const storage = memoryStorage();
   const { sound } = soundWith({ storage });
   assert.equal(sound.muted, false);
   sound.toggleMute();
-  assert.equal(storage.getItem(SOUND_KEY), '{"muted":true}');
-  assert.deepEqual([...storage.m.keys()], [SOUND_KEY], 'only the sound key was written (the pet save and its version are untouched)');
+  assert.deepEqual([...storage.m], [[MUTED_KEY, '1']], 'only the mute was written');
   assert.equal(soundWith({ storage }).sound.muted, true, 'a later visit starts muted');
   sound.toggleMute();
-  assert.equal(storage.getItem(SOUND_KEY), '{"muted":false}');
   assert.equal(soundWith({ storage }).sound.muted, false);
-  assert.equal(loadMuted(null), false);
-  for (const junk of [null, undefined, '', 'x', '{', '[]', 'null', '0', 'true', '"muted"', '{}', '{"muted":"true"}', '{"muted":1}', '{"muted":null}', '[true]', '{"muted":false}']) {
-    assert.equal(loadMuted({ getItem: () => junk }), false, `junk ${junk}`);
-  }
-  assert.equal(loadMuted({ getItem() { throw new Error('blocked'); } }), false);
-  assert.equal(saveMuted({ setItem() { throw new Error('full'); } }, true), false);
-  assert.equal(saveMuted(null, true), false);
-  assert.equal(saveMuted(storage, 'yes'), true);
-  assert.equal(storage.getItem(SOUND_KEY), '{"muted":false}', 'only a real true mutes');
 });
 
 test('layout: the speaker is a control >= ts with its own id, inside the canvas, clear of everything, in the same three places as the shop button', () => {
@@ -2844,7 +2819,7 @@ test('sound: M and the speaker are wired, named in the help text (es and en) and
     }
   }
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  assert.match(readme, /barbie-games-pet-sound/);
+  assert.match(readme, /barbie-games-muted/);
   assert.match(readme, /Casa de Patitas[\s\S]*?\bM\b[\s\S]*?speaker|speaker[\s\S]*?\bM\b/);
 });
 

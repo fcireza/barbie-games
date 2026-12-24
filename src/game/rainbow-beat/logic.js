@@ -1,6 +1,5 @@
 // Rainbow Beat rules: pure, no DOM and no audio. Songs are deterministic note charts
 // (time in seconds, lane 0-3, MIDI pitch) composed for this game; main.js plays them.
-import { MUTED_KEY } from '../sound.js';
 
 export const LANES = 4;
 export const PERFECT_WINDOW = 0.05; // seconds either side of the note
@@ -138,7 +137,7 @@ export const pausedScreen = (screen) => (screen === 'play' ? 'paused' : screen);
 export const resumedScreen = (screen) => (screen === 'paused' ? 'play' : screen);
 
 // --- Feedback rules (pure: main.js only draws and plays them) ----------------
-export const dbToGain = (db) => (Number.isFinite(db) ? 10 ** (db / 20) : 0);
+export { dbToGain } from '../audio.js';
 
 // Every 10th hit, the same steps where the score multiplier grows.
 export const comboMilestone = (combo) => (combo > 0 && combo % 10 === 0 ? combo : null);
@@ -184,18 +183,3 @@ export function submitRecords(records, songId, { score, stars }) {
   return { best: { score: a.best, stars: b.best }, isNew: a.isNew || b.isNew };
 }
 
-export const readMuted = (storage) => {
-  try {
-    return storage?.getItem(MUTED_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-
-export function writeMuted(storage, muted) {
-  try {
-    storage?.setItem(MUTED_KEY, muted ? '1' : '0');
-  } catch {
-    // the choice lasts for this visit
-  }
-}

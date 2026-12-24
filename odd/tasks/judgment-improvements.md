@@ -11,7 +11,8 @@ Load times first, then phones, then repeated code. Branch `feat/judgment-improve
   With data saving, opening the page still downloads nothing.
 - **S4 Gift page.** gift-head.webp well under 771 kB with no visible loss.
 - **S5 Pick screen while it loads.** The drawn pet shows until its 3D turn arrives; the turns weigh less.
-- **S6 Kart Racer.** The pick screen does not wait for the driver pictures; a race waits only for those of its four karts. three.js and pictures load together.
+- **S6 Kart Racer.** Neither the pick screen nor a race waits for the driver pictures: they come while the player chooses, and one that is late takes the place of the
+  drawn driver when it arrives.
 - **S7 Pick screen in small frames.** Name, pet, arrows and button are whole inside the frame at 844x390 (not fullscreen) and in a 358px frame.
 - **S8 Back to the catalog.** Search and filters live in the address (`history.replaceState`, the parameters `readParams` knows). "Volver" goes back to them.
   A search with no match says so and offers to clear search and filters.
@@ -23,10 +24,10 @@ Load times first, then phones, then repeated code. Branch `feat/judgment-improve
 
 ## Tasks
 
-- [ ] T1 (S1, S2, S3, S4, S7, S8) Site, launcher and emulators: `src/assets`, `src/catalog`. Route: worker
-- [ ] T2 (S5, S6, S11) Pick screen and Kart Racer's start. Route: inline
-- [ ] T3 (S9, S10) Sound and sizes. Route: inline
-- [ ] T4 (S12) Repeated and unused code. Route: inline
+- [x] T1 (S1, S2, S3, S4, S7, S8) Site, launcher and emulators: `src/assets`, `src/catalog`. Route: worker
+- [x] T2 (S5, S6, S11) Pick screen and Kart Racer's start. Route: inline
+- [x] T3 (S9, S10) Sound and sizes. Route: inline
+- [x] T4 (S12) Repeated and unused code. Route: inline
 - [ ] T5 Check in the browser, measure again. Route: inline
 
 ## Log

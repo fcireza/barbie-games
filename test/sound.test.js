@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSound, voicesOf, SOUNDS, MUTED_KEY, MAX_SOUND_SECONDS } from '../src/game/sound.js';
+import { createSound, voicesOf, SOUNDS, MAX_SOUND_SECONDS } from '../src/game/sound.js';
+import { MUTED_KEY } from '../src/game/audio.js';
 
 const memory = () => { const map = new Map(); return { map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)) }; };
 const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime(v) { this.value = v; } });

@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRecords } from '../src/game/records.js';
-import { MUTED_KEY } from '../src/game/sound.js';
 import { es as stringsEs, en as stringsEn } from '../src/game/rainbow-beat/strings.js';
 import {
   LANES, GOOD_WINDOW, PERFECT_WINDOW, PASS_RATIO, LANE_KEYS, SONGS,
   pausedScreen, resumedScreen, laneForKey, judgeDelta, createRun, pressLane, advance, isFinished, meter, summary,
-  dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt, recordFields, submitRecords, readMuted, writeMuted,
+  dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt, recordFields, submitRecords,
 } from '../src/game/rainbow-beat/logic.js';
 
 const mini = (times) => ({
@@ -363,20 +362,6 @@ test('a first result is stored, even a failed one, and is not a record', () => {
   const out = submitRecords(records, 'nube', { score: 0, stars: 0 });
   assert.equal(out.isNew, false);
   assert.equal(data.size, 1, 'a first result is stored, even a zero');
-});
-
-test('the mute is read and saved under the shared MUTED_KEY', () => {
-  const data = new Map();
-  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
-  assert.equal(readMuted(storage), false);
-  writeMuted(storage, true);
-  assert.equal(data.get(MUTED_KEY), '1');
-  assert.equal(readMuted(storage), true);
-  writeMuted(storage, false);
-  assert.equal(data.get(MUTED_KEY), '0');
-  assert.equal(readMuted({ getItem() { throw new Error('blocked'); } }), false);
-  assert.doesNotThrow(() => writeMuted({ setItem() { throw new Error('full'); } }, true));
-  assert.equal(readMuted(null), false);
 });
 
 test('record and extra strings exist in es and en, inside the cards', () => {

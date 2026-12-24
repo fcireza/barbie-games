@@ -1,5 +1,5 @@
 // Color Workshop: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
-import { createPetPicker, PETS } from '../pet-picker.js';
+import { createPetPicker, PETS, stepPet } from '../pet-picker.js';
 import { circle, ellipse, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
@@ -7,7 +7,7 @@ import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
-import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, drawMotes, roundRect, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, drawMotes, roundRect, DISPLAY_FONT, pointOn } from '../art.js';
 import { paintAtelier, paintEasel, paintPot, paintBowlBack, paintBowlFront, drawLiquid, drawDrop, drawStroke, splat } from './atelier.js';
 import { createInputMode, hintFor } from '../input-mode.js';
 import { createEndGuard } from '../end-guard.js';
@@ -416,10 +416,7 @@ function start() {
     g.message = '';
   };
 
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const toCanvas = (e) => pointOn(canvas, e);
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -434,8 +431,8 @@ function start() {
     if (isPaused()) return;
     let handled = true;
     if (g.screen === 'select') {
-      if (k === 'arrowleft' || k === 'a') chosen = Math.max(0, chosen - 1);
-      else if (k === 'arrowright' || k === 'd') chosen = Math.min(PETS.length - 1, chosen + 1);
+      if (k === 'arrowleft' || k === 'a') chosen = stepPet(chosen, -1);
+      else if (k === 'arrowright' || k === 'd') chosen = stepPet(chosen, 1);
       else if (k === 'enter' || k === ' ') pickDog();
       else handled = false;
     } else if (g.screen === 'play') {

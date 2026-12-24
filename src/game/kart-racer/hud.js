@@ -666,7 +666,7 @@ export function drawHud(ctx, s, { strings, touch, layout, floor, best, usable, t
 
 export function drawMute(ctx, b, muted) {
   glass(ctx, b.x, b.y, b.w, b.h, 14);
-  const x = b.x + 15;
+  const x = b.x + b.w / 2 - 7;
   const y = b.y + b.h / 2;
   polygon(ctx, [[x - 6, y - 5], [x, y - 5], [x + 8, y - 12], [x + 8, y + 12], [x, y + 5], [x - 6, y + 5]], '#ffffff');
   ctx.lineCap = 'round';

@@ -203,7 +203,7 @@ function pointCloud(T, map, max, size, additive) {
 }
 
 // `light`: start with fewer pixels and a smaller shadow (phones); slow frames lower them further.
-// `sheets` maps a pet id to the picture of its 3D model (none: the drawn art). `looks` maps a pet id to its wardrobe look (none: each pet's default look).
+// `sheets` maps a pet id to the picture of its 3D model (none: the drawn art); it may be filled in later. `looks` maps a pet id to its wardrobe look (none: each pet's default look).
 export function createWorld(T, canvas, { looks = {}, sheets = {}, light = false } = {}) {
   const doc = canvas.ownerDocument ?? document;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -241,7 +241,7 @@ export function createWorld(T, canvas, { looks = {}, sheets = {}, light = false 
 
   const driverTextures = new Map(); // driverKey -> { map, cols, rows, center } per pet and look
   const driverTexture = (id) => {
-    const key = driverKey(id, looks[id]);
+    const key = `${driverKey(id, looks[id])}|${Boolean(sheets[id])}`;
     if (!driverTextures.has(key)) {
       const { canvas: cv, ...grid } = driverAtlas(doc, id, looks[id], DRIVER_PX, sheets);
       driverTextures.set(key, { map: toTexture(T, cv), ...grid });
@@ -614,7 +614,7 @@ export function createWorld(T, canvas, { looks = {}, sheets = {}, light = false 
       applySize();
       if (r.trackId !== shownTrack) showTrack(r.trackId);
       bg.copy(scene.background);
-      const sig = r.karts.map((k) => `${k.racerId}:${k.vehicle.type}`).join();
+      const sig = r.karts.map((k) => `${k.racerId}:${k.vehicle.type}:${Boolean(sheets[k.characterId])}`).join(); // a picture that arrives late takes the place of the drawn driver
       if (sig !== state.signature) {
         for (const e of state.karts.values()) {
           state.group.remove(e.root);

@@ -1,17 +1,18 @@
 // Rainbow Beat: drawing, input and the Web Audio synthesizer. Rules live in logic.js.
 // Strings come from data-strings on #game (strings.js, `game`). All art and music are original.
-import { createPetPicker, PETS } from '../pet-picker.js';
+import { createPetPicker, PETS, stepPet } from '../pet-picker.js';
 import { mix, circle, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { pickLayout } from '../characters/pick.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
-import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt, submitRecords, recordFields, readMuted, writeMuted } from './logic.js';
+import { LANES, SONGS, createRun, pressLane, advance, isFinished, meter, summary, laneForKey, PASS_RATIO, pausedScreen, resumedScreen, dbToGain, comboMilestone, cueFor, beatPulse, missedLanes, touchSize, laneAt, submitRecords, recordFields } from './logic.js';
+import { limited, readMuted, writeMuted } from '../audio.js';
 import { createRecords } from '../records.js';
 import { createEndGuard } from '../end-guard.js';
 import { bindPause } from '../pause.js';
 import { easeOutBack, easeOutCubic, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
-import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, drawMotes, roundRect, vertical, pseudo, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawTitle, drawPanel, drawButton, drawHint, drawMotes, roundRect, vertical, pseudo, DISPLAY_FONT, pointOn, readable } from '../art.js';
 import { STAGES, NOTE_BOX, paintStage, paintSpeakers, paintBeam, paintCrowd, drawPaws, paintPodium, paintBoard, paintNote } from './stage.js';
 import { createInputMode } from '../input-mode.js';
 
@@ -393,7 +394,7 @@ function drawResults(ctx, ui, strings, looks, now) {
     const b = RESULT_BTNS[i];
     drawButton(ctx, b.x, b.y, b.w, b.h, label, { color: i === 1 ? '#e0218a' : '#5a2f9e', size: 22 });
   });
-  if (bottom + 16 <= 500) text(ctx, strings.resultsHint, W / 2, bottom + 18, 14, 'center', '#d9cdf5', 500);
+  if (bottom + 16 <= 500) text(ctx, strings.resultsHint, W / 2, bottom + 18, readable(14), 'center', '#d9cdf5', 500);
   const kind = dogKind(ui);
   dancer(ctx, ui.song, kind, 100, 360, dogRadius(kind, RESULT_CELL), fx.reduced ? 0 : now, r.passed && !fx.reduced ? Math.abs(Math.sin(now * 4)) * 18 : 0, looks[kind]);
 }
@@ -420,14 +421,7 @@ function createAudio() {
     const ctx = new Ctor();
     // music and sfx buses -> master gain (mute) -> limiter (safety net against clipping when cues pile up)
     const master = ctx.createGain();
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -6;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.15;
-    master.connect(limiter);
-    limiter.connect(ctx.destination);
+    limited(ctx, master);
     const music = ctx.createGain();
     const sfx = ctx.createGain();
     music.connect(master);
@@ -575,7 +569,7 @@ function start() {
     audio?.ctx.resume?.();
     binding?.sync();
   };
-  binding = bindPause({ container: root, isPaused: () => ui.screen === 'paused', pause, resume, restart: () => startSong(), menu: () => { stopSong(); audio?.ctx.resume?.(); ui.screen = 'songs'; } });
+  binding = bindPause({ container: root, isPaused: () => ui.screen === 'paused', sound: { muted: () => ui.muted, toggle: () => setMuted(!ui.muted) }, pause, resume, restart: () => startSong(), menu: () => { stopSong(); audio?.ctx.resume?.(); ui.screen = 'songs'; } });
   const chooseDog = (i) => { ui.dog = i; saveDog(storage, DOGS[i]); ui.screen = 'songs'; };
   const picker = createPetPicker({ root, canvas, onChange: (i) => { ui.dog = i; }, onPick: (i) => { ensureAudio(); chooseDog(i); } });
   const finishPrimary = () => {
@@ -615,10 +609,7 @@ function start() {
   };
   // Nothing is held between events (lanes are taps), so "no stuck input" means dropping the key-flash state.
   const release = () => { ui.hold = [-9, -9, -9, -9]; };
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const toCanvas = (e) => pointOn(canvas, e);
 
   const confirm = () => {
     if (ui.screen === 'dog') chooseDog(ui.dog);
@@ -646,7 +637,7 @@ function start() {
       else if (k === 'escape' && ui.screen === 'songs') ui.screen = 'dog';
       else if (k === 'escape' && ui.screen === 'results' && guard.ready()) ui.screen = 'songs';
     } else if (k === 'enter' || k === ' ') confirm();
-    else if (ui.screen === 'dog' && (k === 'arrowleft' || k === 'arrowright')) ui.dog = Math.max(0, Math.min(PETS.length - 1, ui.dog + (k === 'arrowleft' ? -1 : 1)));
+    else if (ui.screen === 'dog' && (k === 'arrowleft' || k === 'arrowright')) ui.dog = stepPet(ui.dog, k === 'arrowleft' ? -1 : 1);
     else if (ui.screen === 'songs' && (k === 'arrowleft' || k === 'arrowright')) ui.song = Math.max(0, Math.min(SONGS.length - 1, ui.song + (k === 'arrowleft' ? -1 : 1)));
     else if (ui.screen === 'play' && lane !== null) press(lane, now);
   });

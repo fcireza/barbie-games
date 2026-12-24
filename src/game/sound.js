@@ -1,7 +1,8 @@
 // Small sound effects shared by the original games that have no audio engine of their own: synthesised, no files.
 // createSound({ storage }) -> { play(name, { streak }), muted(), toggle() }. The audio context is made on the first sound,
-// which always follows a press. Mute is remembered in one key for every game that uses this module.
-export const MUTED_KEY = 'barbie-games-muted';
+// which always follows a press. The mute is the one of every game (audio.js).
+import { readMuted, writeMuted } from './audio.js';
+
 export const MAX_SOUND_SECONDS = 1.6;
 const MASTER = 0.7;
 const ATTACK_S = 0.008;
@@ -34,14 +35,6 @@ export function voicesOf(name, { streak = 0 } = {}) {
   return SOUNDS[name].map((v) => ({ ...v, freq: v.freq * k, to: v.to * k }));
 }
 
-function readMuted(storage) {
-  try {
-    return storage?.getItem(MUTED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 export function createSound({ storage, AudioCtx = globalThis.AudioContext ?? globalThis.webkitAudioContext } = {}) {
   let muted = readMuted(storage);
   let audio = null; // { ctx, master }
@@ -69,11 +62,7 @@ export function createSound({ storage, AudioCtx = globalThis.AudioContext ?? glo
     toggle() {
       muted = !muted;
       audio?.master.gain.setTargetAtTime(muted ? 0 : MASTER, audio.ctx.currentTime, 0.01);
-      try {
-        storage?.setItem(MUTED_KEY, muted ? '1' : '0');
-      } catch {
-        // the choice lasts for this visit
-      }
+      writeMuted(storage, muted);
     },
     play(name, options) {
       if (muted || !open()) return;

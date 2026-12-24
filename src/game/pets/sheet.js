@@ -15,16 +15,15 @@ import { ART as MICHI } from './michi-art.js';
 import { ART as CHAPO } from './chapo-art.js';
 
 export const SHEETS = { barbie: BARBIE, milo: MILO, lula: LULA, michi: MICHI, chapo: CHAPO };
-export const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, michi: 0.5, chapo: 0.58 };
+export const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, michi: 0.5, chapo: 0.58, coco: 0.5 };
 
 const TIE_DROP = { eat: 0.38, sad: 0.26 }; // model units: with the head down, a bow tie goes lower than the mouth
-// Paints a sprite with the look on g, over a square of `size`.
-export function paintSheet(g, dog, sheet, name, look, size) {
-  const ART = SHEETS[dog];
-  // front: how much of the face a standing view shows (the turned cells of the spin); under 0 it is seen from behind
-  const { cell, floor, head, crown, neck, back, front = 1 } = ART.poses[name];
-  const r = size / ART.units / UNIT[dog]; // the radius of the drawn dog at this size
-  const on = (m, k, draw) => { // on a flat piece of the dog: x right, y down, k model units per 1
+// Paints a picture of a pet with the look on g, over a square of `size`. `at`: where things are, { head, crown, neck, back } in the maps of the
+// *-art.js tables; `front`: how much of the face shows (under 0 it is seen from behind); `cell` and `bow`: [x, y, side] of the pet and of its bow in the
+// picture; `units`: model units across the square; `eye` and `neck`: half the distance of the eyes and half the collar, in model units;
+// `tie`: the bow goes at the neck, `drop` lower; `bowBox`: [left, bottom, side] of the bow in model units.
+export function paintDressed(g, pet, picture, { at, front, cell, bow, units, eye, neck, tie, drop = 0, bowBox }, look, size) {
+  const on = (m, k, draw) => { // on a flat piece of the pet: x right, y down, k model units per 1
     g.save();
     g.transform(m[0] * size * k, m[1] * size * k, -m[2] * size * k, -m[3] * size * k, m[4] * size, m[5] * size);
     draw();
@@ -32,22 +31,28 @@ export function paintSheet(g, dog, sheet, name, look, size) {
   };
   const wings = () => {
     g.save();
-    g.translate(back[0] * size, back[1] * size);
+    g.translate(at.back[0] * size, at.back[1] * size);
     g.scale(Math.max(0.35, Math.abs(front)), 1);
-    drawWings(g, r, look);
+    drawWings(g, size / units / UNIT[pet], look); // the radius of the drawn pet at this size
     g.restore();
   };
   if (front >= 0) wings();
-  g.drawImage(sheet, (cell % ART.cols) * ART.cell, Math.floor(cell / ART.cols) * ART.cell, ART.cell, ART.cell, 0, 0, size, size);
+  g.drawImage(picture, cell[0], cell[1], cell[2], cell[2], 0, 0, size, size);
   // drawn at 100 so that no line gets the 1 px minimum, then scaled: eyes on eyes, collar on collar
   if (front > 0.15) {
-    if (look.collar !== 'none' || look.accessory === 'scarf') on(neck, ART.neck / 31, () => { g.translate(0, -42); drawNeckWear(g, 100, look); });
-    on(head, ART.eye / 24, () => { g.translate(0, 30); drawHeadWear(g, 100, look); });
+    if (look.collar !== 'none' || look.accessory === 'scarf') on(at.neck, neck / 31, () => { g.translate(0, -42); drawNeckWear(g, 100, look); });
+    on(at.head, eye / 24, () => { g.translate(0, 30); drawHeadWear(g, 100, look); });
   }
-  const [left, bottom, side] = ART.bowBox;
-  const [bx, by, bs] = ART.bows[look.bow];
-  if (!ART.tie || front > 0.1) on(ART.tie ? neck : crown, 1, () => g.drawImage(sheet, bx, by, bs, bs, left, -bottom - side + (ART.tie ? TIE_DROP[name] ?? 0 : 0), side, side));
+  const [left, bottom, side] = bowBox;
+  if (!tie || front > 0.1) on(tie ? at.neck : at.crown, 1, () => g.drawImage(picture, bow[0], bow[1], bow[2], bow[2], left, -bottom - side + (tie ? drop : 0), side, side));
   if (front < 0) wings();
+}
+
+export function paintSheet(g, dog, sheet, name, look, size) {
+  const { poses, bows, cell: side, cols, units, eye, neck, tie, bowBox } = SHEETS[dog];
+  const at = poses[name]; // `front` only in the turned cells of the spin
+  const cell = [(at.cell % cols) * side, Math.floor(at.cell / cols) * side, side];
+  paintDressed(g, dog, sheet, { at, front: at.front ?? 1, cell, bow: bows[look.bow], units, eye, neck, tie, drop: TIE_DROP[name], bowBox }, look, size);
 }
 
 const loads = new Map(); // kind and dog -> { promise, image }

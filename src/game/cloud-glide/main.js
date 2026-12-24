@@ -1,7 +1,7 @@
 // Cloud Glide: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
-import { createPetPicker, PETS } from '../pet-picker.js';
+import { createPetPicker, PETS, stepPet } from '../pet-picker.js';
 import { sparkle, heart } from '../dog.js';
-import { createBaker, fitLabel, roundRect, drawTitle, drawHint, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, roundRect, drawTitle, drawHint, DISPLAY_FONT, pointOn } from '../art.js';
 import { drawConfetti } from '../scenes.js';
 import { drawWorld, drawPillars, drawStar, drawHalo, drawTrail, drawDizzy, drawHurt, drawPlaque, paintStar } from './sky.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
@@ -13,7 +13,7 @@ import {
 import { bindPause } from '../pause.js';
 import { easeOutCubic, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
-import { createInputMode } from '../input-mode.js';
+import { createInputMode, shownStrings } from '../input-mode.js';
 import { createEndGuard } from '../end-guard.js';
 import { createSound } from '../sound.js';
 
@@ -32,7 +32,6 @@ const SPARK_SECONDS = 0.45;
 const NO_FX = { shake: { x: 0, y: 0 }, flash: 0, popups: [], sparks: [], reduced: false, record: false };
 const HINT_KEYS = ['pickHint', 'riseHint', 'nextHint', 'againHint']; // prompts that name keys: each has a `<key>Touch` twin
 // The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
-const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 let reserve = 0; // canvas units at the top-right kept free for the page's pause and fullscreen buttons
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
@@ -213,10 +212,7 @@ function start() {
     else if (state.status === 'stageComplete') state = nextStage(state);
   };
   const picker = createPetPicker({ root, canvas, onChange: (i) => { chosen = i; }, onPick: (i) => { chosen = i; confirm(); } });
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const toCanvas = (e) => pointOn(canvas, e);
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -227,8 +223,8 @@ function start() {
     const live = state.status === 'playing' || state.status === 'paused';
     if (k === 'p' || k === 'escape') {
       if (live) pausePressed = true;
-    } else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = (chosen + PETS.length - 1) % PETS.length;
-    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = (chosen + 1) % PETS.length;
+    } else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = stepPet(chosen, -1);
+    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = stepPet(chosen, 1);
     else if (k === 'enter' || (k === ' ' && !live)) confirm();
     else if (state.status === 'paused') pausePressed = true;
     else if (RISE_KEYS.includes(k)) { keys.add(k); downAt = performance.now(); }

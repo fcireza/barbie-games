@@ -7,19 +7,17 @@
 //   loadDriver(id, look) -> a promise of the picture of a pet, or null for one without a 3D model.
 //   drawPet(ctx, id, x, y, r, { look, sheets, view, time }) -> the pet where characters.drawFitted would draw it.
 import { characters } from '../characters/index.js';
-import { drawWings, drawHeadWear, drawNeckWear } from '../dog.js';
 import { parseLook } from '../look.js';
 import { DRIVE, DRIVERS } from '../pets/drive-art.js';
-import { loadWorn } from '../pets/sheet.js';
+import { UNIT, loadWorn, paintDressed } from '../pets/sheet.js';
 
 const LOOK_FIELDS = ['bow', 'wings', 'collar', 'accessory'];
 const PAWS = 1.1; // the paws of the drawn dog sit this many radii below its centre
-const UNIT = { barbie: 0.56, milo: 0.58, lula: 0.55, coco: 0.5, michi: 0.5, chapo: 0.58 }; // radii of the drawn dog per unit of the model
 const TAU = Math.PI * 2;
 export const VIEWS = DRIVE.frames;
 export const FRONT = 1; // a little from one side, as on a portrait
 
-export const loadDriver = (id, look) => (Object.hasOwn(DRIVERS, id) ? loadWorn(id, 'drive-', look) : null);
+export const loadDriver = (id, look) => (Object.hasOwn(DRIVERS, id) ? loadWorn(id, 'drive-', look) : Promise.resolve(null));
 
 // Cache key of a drawn driver: the pet plus every look field, in a fixed order.
 export const driverKey = (characterId, look) => [characterId, ...LOOK_FIELDS.map((f) => look?.[f] ?? '')].join('|');
@@ -32,32 +30,11 @@ export function viewOf(kart, camera, face = 0) {
 
 // One view with what the pet wears, on a square of `size`: from behind, the wings cover the back and nothing shows of the face.
 function paintView(g, id, picture, k, look, size) {
-  const art = DRIVERS[id];
-  const { head, crown, neck, back } = art.views[k];
-  const front = Math.cos((k / VIEWS) * TAU);
-  const on = (m, scale, draw) => {
-    g.save();
-    g.transform(m[0] * size * scale, m[1] * size * scale, -m[2] * size * scale, -m[3] * size * scale, m[4] * size, m[5] * size);
-    draw();
-    g.restore();
-  };
-  const wings = () => {
-    g.save();
-    g.translate(back[0] * size, back[1] * size);
-    g.scale(Math.max(0.35, Math.abs(front)), 1);
-    drawWings(g, size / DRIVE.units / UNIT[id], look);
-    g.restore();
-  };
-  if (front >= 0) wings();
-  g.drawImage(picture, (k % DRIVE.cols) * DRIVE.side, Math.floor(k / DRIVE.cols) * DRIVE.side, DRIVE.side, DRIVE.side, 0, 0, size, size);
-  if (front > 0.15) {
-    if (look.collar !== 'none' || look.accessory === 'scarf') on(neck, 0.68 / 31, () => { g.translate(0, -42); drawNeckWear(g, 100, look); });
-    on(head, 0.37 / 24, () => { g.translate(0, 30); drawHeadWear(g, 100, look); });
-  }
-  const [left, bottom, side] = art.bowBox;
-  const row = DRIVE.frames / DRIVE.cols;
-  if (!art.tie || front > 0.1) on(art.tie ? neck : crown, 1, () => g.drawImage(picture, DRIVE.bows.indexOf(look.bow) * DRIVE.side, row * DRIVE.side, DRIVE.side, DRIVE.side, left, -bottom - side, side, side));
-  if (front < 0) wings();
+  const { views, tie, bowBox } = DRIVERS[id];
+  const { side, cols, frames, units, bows } = DRIVE;
+  const cell = [(k % cols) * side, Math.floor(k / cols) * side, side];
+  const bow = [bows.indexOf(look.bow) * side, (frames / cols) * side, side];
+  paintDressed(g, id, picture, { at: views[k], front: Math.cos((k / VIEWS) * TAU), cell, bow, units, eye: 0.37, neck: 0.68, tie, bowBox }, look, size);
 }
 
 export function drawPet(ctx, id, x, y, r, { look, sheets = {}, view = FRONT, time = 0 } = {}) {

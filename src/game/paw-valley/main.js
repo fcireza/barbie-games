@@ -1,5 +1,5 @@
 // Paw Valley: drawing and input. Rules live in logic.js; text comes from data-strings on #game.
-import { createPetPicker, PETS } from '../pet-picker.js';
+import { createPetPicker, PETS, stepPet } from '../pet-picker.js';
 import { circle, ellipse, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { getStorage, loadLooks, loadDog, saveDog } from '../look.js';
@@ -17,7 +17,7 @@ import { bindPause } from '../pause.js';
 import { easeOutCubic, easeOutBack, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
 import { createInputMode, hintFor } from '../input-mode.js';
-import { createBaker, fitLabel, drawTitle, drawHint, drawMotes, paintVignette, roundRect, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawTitle, drawHint, drawMotes, paintVignette, roundRect, DISPLAY_FONT, pointOn } from '../art.js';
 import { drawGround, scenery, drawWater, drawAtmosphere, drawGlow, paintParchment } from './map-art.js';
 
 const W = 960;
@@ -393,10 +393,7 @@ function start() {
     view.gs = talk(prev);
     settle(prev);
   };
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const toCanvas = (e) => pointOn(canvas, e);
   const MOVE_KEYS = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'];
 
   window.addEventListener('keydown', (e) => {
@@ -408,8 +405,8 @@ function start() {
     e.preventDefault();
     if (view.screen === 'select') {
       if (e.repeat) return;
-      if (k === 'arrowleft' || k === 'a') view.chosen = Math.max(0, view.chosen - 1);
-      else if (k === 'arrowright' || k === 'd') view.chosen = Math.min(PETS.length - 1, view.chosen + 1);
+      if (k === 'arrowleft' || k === 'a') view.chosen = stepPet(view.chosen, -1);
+      else if (k === 'arrowright' || k === 'd') view.chosen = stepPet(view.chosen, 1);
       else if (k === 'enter' || k === 'e') { sound.play('pick'); begin(view.chosen); }
       return;
     }

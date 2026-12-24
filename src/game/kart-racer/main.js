@@ -2,22 +2,24 @@
 // and copied onto it) lives in world.js, the 2D screens in hud.js and the rules in logic.js. Text comes from data-strings on #game.
 import { createGame, choose, startRace, step, canUse, isPaused, setPaused, feedbackEvents, goOn, timesOf, LEVELS, MODES } from './logic.js';
 import { TRACKS } from './tracks.js';
-import { createAudio, soundsFor, readMuted, writeMuted } from './audio.js';
+import { createAudio, soundsFor } from './audio.js';
+import { readMuted, writeMuted } from '../audio.js';
 import { racers, GUEST_LOOK } from './racers.js';
 import { setHudScale, drawSelect, drawHud, drawResults, drawMute, drawSpeedLines } from './hud.js';
-import { fitCanvas, drawHint } from '../art.js';
+import { fitCanvas, drawHint, pointOn } from '../art.js';
 import { createGameRuntime } from '../runtime.js';
 import { createWorld } from './world.js';
 import { BAND, RESULT, STEPS, TRIAL_RESULT, hitSelect, moveCard } from './select.js';
 import { RACES, keepMedal, readMedals, standingsOf } from './cups.js';
-import { createPetPicker, PETS } from '../pet-picker.js';
+import { createPetPicker, PETS, stepPet } from '../pet-picker.js';
 import { SHEETS } from '../pets/sheet.js';
 import { loadDriver } from './drivers.js';
 import { vehicles } from './vehicles.js';
 import { getStorage, loadLooks } from '../look.js';
 import { bindPause } from '../pause.js';
+import { controlUnits } from '../ui.js';
 import { addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
-import { createInputMode } from '../input-mode.js';
+import { createInputMode, shownStrings } from '../input-mode.js';
 import { createEndGuard } from '../end-guard.js';
 import { readGamepad, mergeInputs, edgePressed, readMenu, touchLayout, touchAction } from './input.js';
 
@@ -28,7 +30,6 @@ const PAUSE_SETTLE = 2; // seconds the camera and the shake take to come to rest
 const BEST_KEY = 'kart-racer-best';
 const HINT_KEYS = ['racerHint'];
 const LEVEL_KEY = 'kart-racer-level';
-const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 const lang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es');
 
 // Best times by mode and track ({race: {meadow, beach, ...}, trial: {...}}, seconds); anything unreadable counts as
@@ -58,7 +59,8 @@ export function writeBest(storage, best) {
 // Is `time` better than what is stored? Another tab may have saved a faster one meanwhile.
 export const beats = (time, stored) => time != null && (stored == null || time < stored);
 
-const MUTE_BTN = { x: W - 190, y: 16, w: 44, h: 44 }; // left of the page pause/fullscreen buttons, clear of the title
+// Left of the page pause/fullscreen buttons, clear of the title; it grows for the finger where the canvas is small.
+const muteBox = (clientWidth) => { const size = Math.min(72, controlUnits(clientWidth)); return { x: W - 146 - size, y: 16, w: size, h: size }; };
 const LAYOUT = touchLayout();
 const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
@@ -135,14 +137,13 @@ async function start() {
     resume: () => { state = setPaused(state, false); binding.sync(); },
     restart: () => { state = startRace(state); lastStatus = 'select'; lastBeep = null; }, // as from the menu: the music waits for the green light
     menu: () => { state = choose(state, {}); selectStep = STEPS.length - 1; },
+    sound: { muted: () => muted, toggle: toggleMute },
   });
   let reported = false;
   let bestAtStart = null; // best time of this mode and track when the race began, so the new-record mark can compare
   let bestCaptured = false;
 
-  // The pets of the 3D world come from their own models; a picture that does not come leaves the drawn pet.
-  const pets = [...racers.list(), ...racers.guests()].map((r) => r.characterId);
-  const sheets = Object.fromEntries((await Promise.all(pets.map((id) => loadDriver(id, looks[id])))).map((image, i) => [pets[i], image]));
+  const sheets = {}; // the pictures of the pets as drivers, as they come; a pet without its picture is the drawn one
   // Outside the try: when the download fails the import of this game fails too, and the page offers Retry.
   const T = await import('../vendor/three/three.module.js'); // loaded on Play: it is the heaviest part of the game
   try {
@@ -159,6 +160,9 @@ async function start() {
     return;
   }
 
+  // Nobody waits for the pictures of the drivers: they come while the player chooses.
+  for (const { characterId: id } of [...racers.guests(), ...racers.list()]) loadDriver(id, looks[id]).then((image) => { if (image) sheets[id] = image; });
+
   const guard = createEndGuard(); // the press that ended the race must not skip the results
   const begin = () => { state = startRace(state); };
   const toSelect = () => { state = choose(state, {}); selectStep = STEPS.length - 1; }; // the driver and the car stay, the track is asked
@@ -173,11 +177,8 @@ async function start() {
     else if (state.status === 'finished') { if (guard.ready()) proceed(); }
   };
   const cycle = (list, current, d) => list[(list.findIndex((x) => x === current) + d + list.length) % list.length];
-  const ids = { racer: racers.list().map((r) => r.id), vehicle: vehicles.list().map((v) => v.id), track: TRACKS.map((t) => t.id) };
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const ids = { vehicle: vehicles.list().map((v) => v.id), track: TRACKS.map((t) => t.id) };
+  const toCanvas = (e) => pointOn(canvas, e);
 
   // The choices of the select screen, one step at a time (select.js).
   const ARROWS = { a: 'arrowleft', d: 'arrowright', w: 'arrowup', s: 'arrowdown' };
@@ -191,8 +192,8 @@ async function start() {
   const browse = (k) => {
     if (k === 'escape') selectStep = Math.max(0, selectStep - 1);
     else if (STEPS[selectStep] === 'racer') {
-      if (k === 'arrowleft') state = choose(state, { racerId: cycle(ids.racer, state.racerId, -1) });
-      else if (k === 'arrowright') state = choose(state, { racerId: cycle(ids.racer, state.racerId, 1) });
+      if (k === 'arrowleft') state = choose(state, { racerId: PETS[stepPet(PETS.indexOf(state.racerId), -1)] });
+      else if (k === 'arrowright') state = choose(state, { racerId: PETS[stepPet(PETS.indexOf(state.racerId), 1)] });
     } else if (k === 'l') {
       if (STEPS[selectStep] !== 'track') return;
       state = choose(state, { level: cycle(Object.keys(LEVELS), state.level, 1) });
@@ -230,7 +231,7 @@ async function start() {
   canvas.addEventListener('pointerdown', (e) => {
     const p = toCanvas(e);
     audio.resume();
-    if (inside(MUTE_BTN, p)) { toggleMute(); return; }
+    if (inside(muteBox(canvas.clientWidth), p)) { toggleMute(); return; }
     if (state.status === 'select') {
       const hit = hitSelect(STEPS[selectStep], p);
       if (hit?.kind === 'card') { const cup = state.mode === 'cup' && STEPS[selectStep] === 'track'; if (cup ? Math.floor(hit.i / RACES) === Math.floor(cardNow() / RACES) : hit.i === cardNow()) confirm(); else setCard(hit.i); } // a second tap on a card goes on
@@ -331,7 +332,7 @@ async function start() {
       usable: Boolean(state.race) && canUse(state.race, state.race.karts[0]),
       best: state.race ? state.best[timesOf(state.mode)][state.race.trackId] : null,
     });
-    drawMute(ctx, MUTE_BTN, muted);
+    drawMute(ctx, muteBox(page.clientWidth), muted);
     picker.sync({ visible: state.status === 'select' && STEPS[selectStep] === 'racer', index: PETS.indexOf(state.racerId), ...BAND });
   };
   // A gamepad has no events for its buttons: with one connected the loop keeps polling, so a press can resume the race.

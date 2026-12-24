@@ -16,10 +16,11 @@
 // `ts` is the minimum control size in canvas units (controlUnits at the current scale); `right` is where the HUD
 // must stop (W minus the space the page buttons cover, see safe-area.js); `bottom` is the strip kept free at the
 // bottom (canvas units, default 0). The hint under the shelf is `hint` of chestsLayout; its text ends above H - bottom.
-import { pickLayout } from '../characters/pick.js';
-import { characters } from '../characters/index.js';
+import { controlUnits, fill, tapReset } from '../ui.js';
 import { easeOutBack } from '../feel.js';
 import { SLOTS, PIECES, PITY, STAR_THRESHOLDS, TIERS, TIER_ORDER, THEMES, SCENE_BONUS } from './data.js';
+
+export { controlUnits, fill, tapReset };
 
 export const W = 960;
 export const H = 540;
@@ -41,16 +42,11 @@ export function nameLines(name, width, measure) {
   return [name.slice(0, at), name.slice(at + 1)];
 }
 
-export const controlUnits = (clientWidth, cssPx = 44) => (clientWidth > 0 ? Math.max(cssPx, (cssPx * W) / clientWidth) : cssPx);
-
 // ms -> 'm:ss', rounded up so the line never says 0:00 before the ticket arrives.
 export const formatClock = (ms) => {
   const total = Math.max(0, Math.ceil((Number.isFinite(ms) ? ms : 0) / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
-
-// Replaces {name} with values; unknown names stay as they are.
-export const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (m, k) => (k in values ? String(values[k]) : m));
 
 // ---- Layout ----
 export function frame({ ts, right }) {
@@ -297,15 +293,11 @@ export function resultLayout({ ts, right, bottom = 0 }) {
   return { frame: f, panel, useLook, next, dog: { cx: panel.x + 150, cy: panel.y + (panel.h - ts - 32) / 2 + 10, r }, text: { x: panel.x + 490, y: panel.y + 30 } };
 }
 
-export function selectLayout() {
-  return pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h: 340, gap: 30 });
-}
-
 const rect = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
 
 // `modal` is 'reveal' or 'result' while one of those panels covers the view: only its buttons answer then.
 export function buildControls({ screen, view, ts, right, bottom = 0, modal = null, needGo = false }) {
-  if (screen === 'select') return selectLayout().map((c) => ({ id: `dog:${c.id}`, x: c.x, y: c.y, w: c.w, h: c.h }));
+  if (screen === 'select') return []; // the pick screen (../pet-picker.js) has its own buttons
   const mute = frame({ ts, right }).mute;
   if (modal === 'reveal') {
     const l = revealLayout({ ts, right, bottom });
@@ -389,12 +381,6 @@ export function approach(shown, target, dt, k) {
 export function pityLeft(state) {
   const left = Math.max(1, Math.min(PITY.rare, PITY.rare - state.pityRare));
   return { left, fraction: Math.min(1, Math.max(0, state.pityRare / PITY.rare)), next: left === 1 };
-}
-
-// Two taps to erase: the first arms for `windowMs`, a second tap while armed fires. `armedUntil` is 0 when not armed.
-export function tapReset(armedUntil, now, windowMs = 3500) {
-  if (armedUntil > now) return { fire: true, armedUntil: 0 };
-  return { fire: false, armedUntil: now + windowMs };
 }
 
 // Floating "+n brillos": fades out; rises with an overshoot unless motion is reduced.

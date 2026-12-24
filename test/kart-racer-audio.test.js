@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createAudio, engineFrequency, soundsFor, musicStep, MUSIC, readMuted, writeMuted,
+  createAudio, engineFrequency, soundsFor, musicStep, MUSIC,
 } from '../src/game/kart-racer/audio.js';
 
 function makeFake() {
@@ -205,21 +205,4 @@ test('dispose stops the timer and closes the context', () => {
   a.play('pickup'); a.engine(1, false); a.startMusic();
   assert.equal(nodeCount(log), n);
   assert.equal(timers.active.size, 0);
-});
-
-test('readMuted/writeMuted are robust', () => {
-  const store = new Map();
-  const s = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-  assert.equal(readMuted(s), false);
-  writeMuted(s, true);
-  assert.equal(store.get('kart-racer-muted'), '1');
-  assert.equal(readMuted(s), true);
-  writeMuted(s, false);
-  assert.equal(store.get('kart-racer-muted'), '0');
-  assert.equal(readMuted(s), false);
-  const bad = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
-  assert.equal(readMuted(bad), false);
-  assert.doesNotThrow(() => writeMuted(bad, true));
-  assert.equal(readMuted(null), false);
-  assert.doesNotThrow(() => writeMuted(null, true));
 });

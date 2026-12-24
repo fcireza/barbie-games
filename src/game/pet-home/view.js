@@ -60,18 +60,16 @@
 //   wakeTap(armedUntil, now) / tapReset(armedUntil, now): the two-tap guards (wake a sleeping pet at night; adopt another dog)
 //   nightTint(hour, reduced) -> 0..0.45 darkness of the room by the local hour
 //   moveRoom, arcAt, floatAt, approach, stepCounter, wrapText, fitText, fill, controlUnits: small pure helpers
-//   selectLayout(h), hitCard -> the cards of the pick screen, one per pet
-//   pickScreen({ ts, right, bottom, cancel }) -> { cards, cancel: rect | null, hint }: the pick screen; `cancel` (true when a pet
+//   pickScreen({ ts, right, bottom, cancel }) -> { top, bottom, cancel: rect | null, hint }: the pick screen; `cancel` (true when a pet
 //       already lives in the house: 'Volver', id 'cancel', >= ts) sits bottom left, the hint line beside it; hitPick(screen, point)
-//       -> 'cancel' | a dog id | null
-// Small helpers (controlUnits, fill, tapReset, approach, stepCounter) are copies of the ones in style-chests/view.js: a shared module
-// would be a refactor of another game.
-import { pickLayout } from '../characters/pick.js';
-import { characters } from '../characters/index.js';
+//       -> 'cancel' | null
+import { controlUnits, fill, tapReset } from '../ui.js';
 import { easeOutBack } from '../feel.js';
 import { NEEDS, WARN_AT, MOOD_HAPPY_AT } from './data.js';
 import { CATALOG, nextGoal, missing } from './shop.js';
 import { TRICKS } from './tricks.js';
+
+export { controlUnits, fill, tapReset };
 
 export const W = 960;
 export const H = 540;
@@ -107,11 +105,6 @@ const NEED_LEFT = 5 * 22 + 12 + 6 + HINT_H; // the least height the needs panel 
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const finite = (v, d) => (Number.isFinite(v) ? v : d);
-
-export const controlUnits = (clientWidth, cssPx = 44) => (clientWidth > 0 ? Math.max(cssPx, (cssPx * W) / clientWidth) : cssPx);
-
-// Replaces {name} with values; unknown names stay as they are.
-export const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (m, k) => (k in values ? String(values[k]) : m));
 
 // ---- Needs: tiers, bars, pulse ----
 export function needTier(value) {
@@ -553,10 +546,6 @@ export function wakeTap(armedUntil, now, windowS = WAKE_WINDOW_S) {
   if (Number.isFinite(armedUntil) && armedUntil > now) return { wake: true, armedUntil: 0 };
   return { wake: false, armedUntil: now + windowS };
 }
-export function tapReset(armedUntil, now, windowMs = 3500) {
-  if (armedUntil > now) return { fire: true, armedUntil: 0 };
-  return { fire: false, armedUntil: now + windowMs };
-}
 
 // ---- Small reducers ----
 export const approach = (shown, target, dt, k) => (Number.isFinite(target) ? shown + (target - shown) * (1 - Math.exp(-k * Math.max(0, dt))) : shown);
@@ -604,25 +593,18 @@ export function fitText(text, width, height, max = 18, min = 11) {
 }
 
 // ---- Pick screen ----
-export const selectLayout = (h = 340) => pickLayout(characters.list({ role: 'player' }), { x: 60, y: 120, w: 840, h, gap: 30 });
-export function hitCard(cards, point) {
-  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
-  return cards.find((c) => within(c, point))?.id ?? null;
-}
-// The pick screen with its bottom row: 'Volver' (only when `cancel`: a pet already lives here) and the hint line. The cards give up
-// height when the bottom row (ts tall, above the bottom reserve) would touch them; at the usual size they are exactly selectLayout().
+// The free band for the pick screen (../pet-picker.js) and the bottom row under it: 'Volver' (only when `cancel`: a pet already lives here) and the
+// hint line. The band gives up height when the bottom row (ts tall, above the bottom reserve) would touch it.
 export function pickScreen({ ts, right, bottom = 0, cancel = false } = {}) {
   const u = Math.max(44, finite(ts, 44));
   const R = clamp(finite(right, W), 480, W);
   const B = clamp(finite(bottom, 0), 0, H * 0.2);
   const rowY = H - 10 - B - u;
-  const cards = selectLayout(clamp(rowY - 8 - 120, 150, 340));
   const back = cancel ? { id: 'cancel', x: PAD, y: rowY, w: Math.min(Math.max(140, u), R - PAD), h: u } : null;
   const x0 = back ? back.x + back.w + GAP : 30;
-  return { cards, cancel: back, hint: { x: x0, y: rowY, w: W - 30 - x0, h: u } };
+  return { top: 120, bottom: 120 + clamp(rowY - 8 - 120, 150, 340), cancel: back, hint: { x: x0, y: rowY, w: W - 30 - x0, h: u } };
 }
 export function hitPick(screen, point) {
-  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
-  if (screen?.cancel && within(screen.cancel, point)) return 'cancel';
-  return hitCard(screen?.cards ?? [], point);
+  if (!screen?.cancel || !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  return within(screen.cancel, point) ? 'cancel' : null;
 }

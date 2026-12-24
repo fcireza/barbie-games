@@ -1,9 +1,10 @@
 // Style Chests: drawing and input. Rules live in logic.js, layout/timing in view.js; strings come from data-strings on #game.
 // Static art (rooms, alcoves, chests, frames, buttons, dog portraits, glows) is baked at the backing scale and blitted
 // (boutique-art.js paints it): the frame loop creates no gradients. Nothing here is exported: the page imports the module and `start()` runs.
-import { createPetPicker, PETS } from '../pet-picker.js';
+import { createPetPicker, PETS, stepPet } from '../pet-picker.js';
+import { limited, playVoice, readMuted, writeMuted } from '../audio.js';
 import { sparkle, stops } from '../dog.js';
-import { createBaker, fitCanvas, roundRect, drawTitle, drawHint, drawPanel, drawButton, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitCanvas, roundRect, drawTitle, drawHint, drawPanel, drawButton, fitLabel, drawMotes, DISPLAY_FONT, pointOn } from '../art.js';
 import {
   RARITY_LIGHT, rarityEmblem, paintBoutique, paintAlcove, paintChestBase, paintChestLid, paintChestLock, paintChestInside, paintRays,
   paintCabinet, paintShelfBoard, paintStage, paintAudience, paintPodium,
@@ -321,14 +322,7 @@ function createAudio(muted) {
     const ctx = new Ctor();
     const master = ctx.createGain();
     master.gain.value = masterGain(muted);
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -6;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.15;
-    master.connect(limiter);
-    limiter.connect(ctx.destination);
+    limited(ctx, master);
     const buses = { sfx: ctx.createGain(), ui: ctx.createGain() };
     buses.sfx.gain.value = 1;
     buses.ui.gain.value = dbToGain(-2); // small interface sounds sit a little under the rewards
@@ -338,23 +332,6 @@ function createAudio(muted) {
   } catch {
     return null;
   }
-}
-
-// One oscillator with a quick attack and an exponential release (no clicks).
-function playVoice(audio, bus, v, at) {
-  const { ctx } = audio;
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = v.wave;
-  osc.frequency.setValueAtTime(v.freq, at);
-  if (v.slideTo) osc.frequency.exponentialRampToValueAtTime(v.slideTo, at + v.dur * 0.9);
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.linearRampToValueAtTime(dbToGain(v.gainDb), at + Math.min(0.01, v.dur * 0.25));
-  g.gain.exponentialRampToValueAtTime(0.0001, at + v.dur);
-  osc.connect(g);
-  g.connect(bus);
-  osc.start(at);
-  osc.stop(at + v.dur + 0.03);
 }
 
 // Schedules every voice of an event; a voice that would be the 7th sounding at its start is dropped.
@@ -367,7 +344,7 @@ function playEvent(audio, bus, event, opts) {
     const at = base + v.start;
     if (!canStartVoice(activeAt(audio.live, at))) continue;
     audio.live.push({ start: at, dur: v.dur });
-    playVoice(audio, audio.buses[bus], v, at);
+    playVoice(ctx, audio.buses[bus], v, at);
   }
 }
 
@@ -456,7 +433,7 @@ function start() {
   const storage = getStorage();
   const save = createSave(storage);
   const looks = loadLooks(storage); // the shared look of each dog, only for the select portraits
-  let state = refill(save.load(), Date.now()); // time away counts
+  let state = { ...refill(save.load(), Date.now()), muted: readMuted(storage) }; // time away counts
   let reduced = reducedMotion();
 
   const ui = {
@@ -513,6 +490,7 @@ function start() {
     takeNewer();
     state = { ...state, muted };
     persist();
+    writeMuted(storage, muted);
     if (audio) {
       const gain = audio.master.gain;
       if (gain.setTargetAtTime) gain.setTargetAtTime(masterGain(muted), audio.ctx.currentTime, 0.015);
@@ -529,7 +507,7 @@ function start() {
   describeSound();
   const pause = () => { if (ui.screen === 'game') { ui.paused = true; ui.pressed = null; suspendAudio(); pauseBinding.sync(); } };
   const resume = () => { ui.paused = false; wakeAudio(); pauseBinding.sync(); };
-  const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
+  const pauseBinding = bindPause({ container: root, isPaused, pause, resume, sound: { muted: () => state.muted, toggle: () => setMuted(!state.muted) } });
 
   const setView = (view) => {
     if (!VIEWS.includes(view) || ui.reveal || ui.result) return;
@@ -579,22 +557,21 @@ function start() {
     if (roll.ticketsFromBrillos > 0) fx.floats.push({ x: c.x + 70, y: c.y + c.h / 2 + 18, age: 0, life: 1.4, text: `+${roll.ticketsFromBrillos}`, color: '#9dffb4' });
   };
 
+  const pickDog = (i) => {
+    takeNewer();
+    ui.chosen = i;
+    state = { ...state, dog: PETS[i] };
+    persist();
+    ui.screen = 'game';
+    ui.view = 'chests';
+    ui.focus = null;
+    ui.look = { ...DEFAULTS };
+    ui.themeId = nextTheme(state);
+    resetCounters();
+  };
   const activate = (id) => {
     if (id === 'mute') return toggleMute();
     takeNewer();
-    if (ui.screen === 'select') {
-      const dog = id.slice(4);
-      ui.chosen = DOGS.indexOf(dog);
-      state = { ...state, dog };
-      persist();
-      ui.screen = 'game';
-      ui.view = 'chests';
-      ui.focus = null;
-      ui.look = { ...DEFAULTS };
-      ui.themeId = nextTheme(state);
-      resetCounters();
-      return;
-    }
     if (id.startsWith('tab:')) return setView(id.slice(4));
     if (id.startsWith('chest:')) return openChest(Number(id.slice(6)));
     if (id === 'goRunway') return setView('runway');
@@ -648,12 +625,9 @@ function start() {
     if (id === 'nextTheme') { ui.themeId = nextTheme(state, ui.themeId); ui.result = null; ui.focus = null; }
   };
 
-  const picker = createPetPicker({ root, canvas, onChange: (i) => { ui.focus = `dog:${PETS[i]}`; ui.chosen = i; }, onPick: (i) => { unlockAudio(); tapSound(); activate(`dog:${PETS[i]}`); } });
+  const picker = createPetPicker({ root, canvas, onChange: (i) => { ui.chosen = i; }, onPick: (i) => { unlockAudio(); tapSound(); pickDog(i); } });
   const defaultFocus = () => (controls.find((c) => !c.id.startsWith('tab:')) ?? controls[0])?.id ?? null;
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const toCanvas = (e) => pointOn(canvas, e);
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -676,6 +650,11 @@ function start() {
     if (isPaused()) { resume(); return; }
     if (locked()) return;
     ui.showFocus = true;
+    if (ui.screen === 'select') {
+      if (k === 'arrowleft' || k === 'arrowright') ui.chosen = stepPet(ui.chosen, k === 'arrowleft' ? -1 : 1);
+      else if (k === 'enter' || k === ' ') { unlockAudio(); tapSound(); pickDog(ui.chosen); }
+      return;
+    }
     if (numberView) { setView(numberView); return; }
     if (!controls.some((c) => c.id === ui.focus)) ui.focus = defaultFocus();
     if (k in dirs) ui.focus = moveFocus(controls, ui.focus, dirs[k]);
@@ -1275,8 +1254,7 @@ function start() {
     if (!isPaused()) step(dt);
     if (refill(state, Date.now()) !== state) { takeNewer(); state = refill(state, Date.now()); persist(); } // a free ticket arrived, or the timer started
     controls = buildControls({ screen: ui.screen, view: ui.view, ts: ui.ts, right: W - Math.max(20, ui.reserve), bottom: ui.reserveBottom, modal: modal(), needGo: !canOpen(state) });
-    if (!controls.some((c) => c.id === ui.focus)) ui.focus = ui.screen === 'select' ? `dog:${DOGS[ui.chosen]}` : defaultFocus();
-    if (ui.screen === 'select' && ui.focus?.startsWith('dog:')) ui.chosen = Math.max(0, DOGS.indexOf(ui.focus.slice(4)));
+    if (!controls.some((c) => c.id === ui.focus)) ui.focus = ui.screen === 'select' ? null : defaultFocus();
   };
   const fit = (c, context, dpr) => {
     setArtScale(fitCanvas(c, context, dpr));

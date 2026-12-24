@@ -38,7 +38,8 @@ export const inside = (b, p) => Boolean(b) && p.x >= b.x && p.x <= b.x + b.w && 
 export function hitSelect(step, p) {
   const boxes = boxesOf(step);
   for (const kind of ['back', 'next', 'mode', 'level']) if (inside(boxes[kind], p)) return { kind, i: 0 };
-  for (const [kind, list] of [['card', boxes.cards ?? []], ['step', boxes.steps]]) {
+  const tabs = boxes.steps.map((b) => ({ ...b, y: b.y - 26, h: b.h + 34 })); // the finger gets more than what is drawn: 74 units, 50 px on a phone
+  for (const [kind, list] of [['card', boxes.cards ?? []], ['step', tabs]]) {
     const i = list.findIndex((b) => inside(b, p));
     if (i >= 0) return { kind, i };
   }

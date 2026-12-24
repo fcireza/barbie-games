@@ -1,16 +1,16 @@
 // Crystal Memory: drawing and input. Rules live in logic.js; strings come from data-strings on #game.
-import { createPetPicker, PETS } from '../pet-picker.js';
+import { createPetPicker, stepPet, PETS } from '../pet-picker.js';
 import { mix, circle, stops, glow, sparkle, heart } from '../dog.js';
 import { characters } from '../characters/index.js';
 import { bindPause } from '../pause.js';
 import { getStorage, loadLooks, loadDog, saveDog, DOGS } from '../look.js';
 import { easeInOutQuad, easeOutBack, addTrauma, decayTrauma, shakeOffset, reducedMotion } from '../feel.js';
 import { createGameRuntime } from '../runtime.js';
-import { createInputMode } from '../input-mode.js';
+import { createInputMode, shownStrings } from '../input-mode.js';
 import { createEndGuard } from '../end-guard.js';
 import { createRecords } from '../records.js';
 import { createSound } from '../sound.js';
-import { createBaker, fitLabel, drawHint, drawTitle, drawPanel, drawMotes, vertical, DISPLAY_FONT } from '../art.js';
+import { createBaker, fitLabel, drawHint, drawTitle, drawPanel, drawMotes, vertical, DISPLAY_FONT, pointOn, readable, roundRect } from '../art.js';
 import { paintCave, paintBack } from './cave.js';
 import { BOARDS, STREAK_MIN, createGame, flip, tick, nextBoard, moveCursor, pauseGame, resumeGame, flipResult, nextStreak, fitCard, burst, hitCard, cueOf, totalMoves, totalStars } from './logic.js';
 
@@ -24,16 +24,6 @@ const GEM_COLORS = {
 const PINK = '#e0218a';
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 const FONT = 'system-ui, sans-serif';
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
 
 function text(ctx, str, x, y, size, fill, align = 'center', maxWidth) {
   ctx.font = `bold ${size}px ${FONT}`;
@@ -110,7 +100,6 @@ export function drawFace(ctx, face, x, y, s) {
 const CARD_GAP = 12;
 const HINT_KEYS = ['pickHint', 'next', 'again', 'resume']; // prompts that name keys: each has a `<key>Touch` twin
 // The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
-const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 
 // Board layout: card rectangles for a board of cols x rows.
 // With half the gap around them the cards are at least 44 CSS px tall at phone scale (358 px canvas): see hitCard.
@@ -193,7 +182,7 @@ function drawCard(ctx, rect, card, t, strings, time, looks, fx = {}) {
       const box = s * 1.9;
       baker.draw(ctx, `face:${card.face}:${s}`, cx - box / 2, cy - rect.h * 0.1 - box / 2, box, box, (g) => drawFace(g, card.face, box / 2, box / 2, s));
     }
-    text(ctx, label, cx, rect.y + rect.h - 15, 13, '#3a1a5a', 'center', rect.w - 8);
+    text(ctx, label, cx, rect.y + rect.h - 15, readable(13), '#3a1a5a', 'center', rect.w - 8);
   }
   ctx.restore();
   if (fx.ring > 0) {
@@ -425,10 +414,7 @@ function start() {
     pauseBinding.sync();
   };
   const pauseBinding = bindPause({ container: root, isPaused, pause, resume, restart: () => begin(), menu: () => { screen = 'select'; }, sound });
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const toCanvas = (e) => pointOn(canvas, e);
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -443,8 +429,8 @@ function start() {
     if (!(k in dirs) && k !== 'enter' && k !== ' ') return;
     e.preventDefault();
     if (screen === 'select') {
-      if (k === 'arrowleft') chosen = Math.max(0, chosen - 1);
-      else if (k === 'arrowright') chosen = Math.min(PETS.length - 1, chosen + 1);
+      if (k === 'arrowleft') chosen = stepPet(chosen, -1);
+      else if (k === 'arrowright') chosen = stepPet(chosen, 1);
       else if (k === 'enter' || k === ' ') begin();
     } else if (state.status !== 'playing') {
       if ((k === 'enter' || k === ' ') && guard.ready()) advance();

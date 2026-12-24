@@ -31,6 +31,13 @@ test('every box is on the canvas, none covers another and the taps find them', (
   assert.equal(hitSelect('racer', middle(boxesOf('track').next)), null, 'a hidden button answers nothing');
 });
 
+test('a step answers to a finger around it, and never over a card', () => {
+  for (const step of ['vehicle', 'track']) for (const [i, box] of boxesOf(step).steps.entries()) {
+    assert.deepEqual(hitSelect(step, { x: box.x + 20, y: box.y - 20 }), { kind: 'step', i });
+    assert.equal(hitSelect(step, { x: box.x + 20, y: BAND.top + 1 })?.kind, 'card');
+  }
+});
+
 test('the arrows go through the cards and wrap in both grids', () => {
   for (const [from, key, count, to] of [[0, 'arrowright', 6, 1], [0, 'arrowleft', 6, 5], [5, 'arrowright', 6, 0], [1, 'arrowdown', 6, 4], [4, 'arrowup', 6, 1], [2, 'm', 6, 2],
     [0, 'arrowleft', 9, 8], [1, 'arrowdown', 9, 4], [7, 'arrowdown', 9, 1], [1, 'arrowup', 9, 7]]) assert.equal(moveCard(from, key, count), to, `${from} ${key} of ${count}`);

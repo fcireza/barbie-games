@@ -1,17 +1,17 @@
 // Browser side of Rainbow Paws: canvas rendering and input. The rules live in logic.js.
 // UI text comes from the data-strings attribute of #game (filled by the page, no inline script).
 // All art is original canvas code: no image files, no web fonts, no network.
-import { createPetPicker, PETS } from './pet-picker.js';
+import { createPetPicker, PETS, stepPet } from './pet-picker.js';
 import { createGame, step, selectCharacter, nextLevel, isPaused, setPaused, feedbackEvents, isEndScreen, soundCues, addPopups, stepPopups, COLORS, MAX_HEARTS, LEVELS } from './logic.js';
 import { easeOutCubic, easeOutBack, addTrauma, decayTrauma, shakeOffset, createHitStop, reducedMotion } from './feel.js';
 import { bindPause } from './pause.js';
 import { drawDog, mix, ellipse, stops, sparkle } from './dog.js';
-import { createBaker, fitLabel, drawTitle, drawHint } from './art.js';
+import { createBaker, fitLabel, drawTitle, drawHint, pointOn } from './art.js';
 import { GEM_HEX, drawWorld, drawHalo, drawGem, drawThunderhead, drawJewelBar, drawScreen } from './scenes.js';
 import { getStorage, loadLooks } from './look.js';
 import { characters } from './characters/index.js';
 import { createGameRuntime } from './runtime.js';
-import { createInputMode } from './input-mode.js';
+import { createInputMode, shownStrings } from './input-mode.js';
 import { createEndGuard } from './end-guard.js';
 import { createRecords } from './records.js';
 import { createSound } from './sound.js';
@@ -203,7 +203,6 @@ export function render(ctx, s, strings, time, fx = NO_FX) {
 // ---- Boot ----
 const HINT_KEYS = ['next', 'restart']; // prompts that name keys: each has a `<key>Touch` twin
 // The string table as the player should read it right now: touch wording on touch, the plain text otherwise.
-const shownStrings = (strings, input, keys) => ({ ...strings, ...Object.fromEntries(keys.map((k) => [k, input.hint(strings, k)])) });
 
 function start() {
   const root = document.getElementById('game');
@@ -246,10 +245,7 @@ function start() {
     else if (state.status === 'won' || state.status === 'gameover') state = selectCharacter(state, state.character);
   };
   const picker = createPetPicker({ root, canvas, onChange: (i) => { chosen = i; }, onPick: (i) => { chosen = i; confirm(); } });
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const toCanvas = (e) => pointOn(canvas, e);
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -258,8 +254,8 @@ function start() {
     if (['arrowleft', 'arrowright', 'a', 'd', 'p', 'escape', 'enter', ' '].includes(k)) e.preventDefault();
     if (k === 'p' || k === 'escape') pausePressed = true;
     else if (k === 'enter') confirm();
-    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = mod(chosen - 1, PETS.length);
-    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = mod(chosen + 1, PETS.length);
+    else if (state.status === 'select' && (k === 'arrowleft' || k === 'a')) chosen = stepPet(chosen, -1);
+    else if (state.status === 'select' && (k === 'arrowright' || k === 'd')) chosen = stepPet(chosen, 1);
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));

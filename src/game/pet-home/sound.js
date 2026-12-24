@@ -1,6 +1,6 @@
 // Casa de Patitas sound (game-loop pass 3). Small synthesized cues (Web Audio, no files, no dependencies), quiet and soft: it is a calm
 // pet game for a child. Same pattern as Style Chests (voices as DATA here, the graph built on the first gesture, a mute that is a master
-// gain of 0), but the mute lives in its OWN storage key so the pet save and its VERSION are untouched. Nothing runs at import.
+// gain of 0), and the mute is the one of every game (../audio.js), outside the pet save. Nothing runs at import.
 //
 //   CUES                          { name: { throttle (s), voices: [voice] } }; a voice is { wave: 'sine' | 'triangle', freq | freqs, start, dur,
 //                                 gainDb, step?, slideTo?, trem?: { hz, depth } }. `freqs` is an arpeggio (note i starts at start + i * step);
@@ -8,7 +8,6 @@
 //   CUE_NAMES                     the names: feed eatDone pet play wash buy cant greet sleep wake levelUp goal heart
 //   voicesFor(cue, { variant })   -> flat voices (one frequency each, absolute start), pitch shifted by variant 0..2 (0, 2, 4 semitones)
 //   totalDuration(cue), peakVoices(cue), masterGain(muted), dbToGain, pitchOf, activeAt   (the last three are Style Chests' helpers, reused)
-//   KEY, loadMuted(storage) -> boolean (an unreadable or foreign value is false: the sound is ON), saveMuted(storage, muted) -> boolean
 //   createSound({ createContext, storage, clock, isPaused, isHidden }) -> the controller. All injected, so Node tests run it with a fake:
 //       createContext() -> an AudioContext (may throw or return nothing: the game then plays silent, nothing here ever throws)
 //       storage { getItem, setItem } | null; clock () -> seconds (the throttles); isPaused () / isHidden () -> boolean
@@ -17,13 +16,13 @@
 //     .play(cue, { variant, delay }) -> boolean: whether it was scheduled. False (and no node created) when muted, paused, hidden, before
 //                    the first gesture, inside the cue's throttle window, or for an unknown name. At most MAX_VOICES voices sound at once: a
 //                    voice that would be the 5th at its start is dropped (the newest loses).
-//     .toggleMute() / .setMuted(m) -> the muted state, saved in KEY ({ muted: boolean }); .muted
+//     .toggleMute() / .setMuted(m) -> the muted state, kept for every game (../audio.js); .muted
 //     .sync()        call when the pause or the tab visibility changes: suspends the graph while frozen, resumes it afterwards
 //   Reduced motion does NOT silence the game: only the mute does.
+import { TAIL_S, limited, playVoice, readMuted, writeMuted } from '../audio.js';
 import { dbToGain, pitchOf, activeAt } from '../style-chests/sound.js';
 
 export { dbToGain, pitchOf, activeAt };
-export const KEY = 'barbie-games-pet-sound';
 export const MAX_VOICES = 4;
 export const MASTER_LEVEL = 0.18; // linear gain of the master when sound is on; the limiter after it is only a safety net
 export const MAX_CUE_S = 1.2;
@@ -33,7 +32,6 @@ export const MAX_VOICE_DB = -4; // no single voice is louder than this (before t
 export const MAX_TREM_HZ = 40;
 export const WAVES = ['sine', 'triangle'];
 export const VARIANT_SEMITONES = [0, 2, 4];
-const TAIL_S = 0.03; // the oscillator stops this long after its envelope ends
 
 export const masterGain = (muted) => (muted ? 0 : MASTER_LEVEL);
 
@@ -117,65 +115,12 @@ export function peakVoices(cue, opts) {
   return voices.reduce((m, v) => Math.max(m, activeAt(voices, v.start)), 0);
 }
 
-// ---- The mute, in its own key ----
-export function loadMuted(storage) {
-  try {
-    const data = JSON.parse(storage?.getItem(KEY));
-    return Boolean(data) && typeof data === 'object' && !Array.isArray(data) && data.muted === true;
-  } catch {
-    return false;
-  }
-}
-export function saveMuted(storage, muted) {
-  try {
-    storage.setItem(KEY, JSON.stringify({ muted: muted === true }));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // ---- The Web Audio graph ----
 function buildGraph(ctx, muted) {
   const master = ctx.createGain();
   master.gain.value = masterGain(muted);
-  let out = master;
-  if (typeof ctx.createDynamicsCompressor === 'function') { // a safety net at -6 dB, like Style Chests
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -6;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.15;
-    master.connect(limiter);
-    out = limiter;
-  }
-  out.connect(ctx.destination);
+  limited(ctx, master);
   return { ctx, master, live: [] };
-}
-
-// One oscillator: a quick attack, an exponential release (no clicks), an optional soft tremolo as scheduled ripples of its own gain.
-function playVoice(graph, v, at) {
-  const { ctx, master } = graph;
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  const peak = dbToGain(v.gainDb);
-  osc.type = v.wave;
-  osc.frequency.setValueAtTime(v.freq, at);
-  if (v.slideTo) osc.frequency.exponentialRampToValueAtTime(v.slideTo, at + v.dur * 0.9);
-  const attack = Math.min(0.012, v.dur * 0.25);
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.linearRampToValueAtTime(peak, at + attack);
-  if (v.trem) {
-    const half = 1 / (2 * v.trem.hz);
-    for (let i = 1, t = at + attack + half; t < at + v.dur - 0.06; i += 1, t += half) g.gain.linearRampToValueAtTime(peak * (i % 2 ? 1 - v.trem.depth : 1), t);
-  }
-  g.gain.exponentialRampToValueAtTime(0.0001, at + v.dur);
-  osc.connect(g);
-  g.connect(master);
-  osc.onended = () => { try { g.disconnect(); } catch { /* already gone */ } };
-  osc.start(at);
-  osc.stop(at + v.dur + TAIL_S);
 }
 
 // Whether one more voice over [from, to] keeps every instant of it at MAX_VOICES or fewer (voices that start inside it count too).
@@ -183,7 +128,7 @@ const roomFor = (live, from, to) => [from, ...live.filter((v) => v.start > from 
 
 export function createSound({ createContext, storage = null, clock, isPaused = () => false, isHidden = () => false } = {}) {
   const now = typeof clock === 'function' ? clock : () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
-  let muted = loadMuted(storage);
+  let muted = readMuted(storage);
   let graph = null;
   let failed = false; // a context that could not be made is never retried: the game plays silent
   const last = new Map(); // cue -> the clock time it last played
@@ -222,7 +167,7 @@ export function createSound({ createContext, storage = null, clock, isPaused = (
         const at = base + v.start;
         if (!roomFor(graph.live, at, at + v.dur + TAIL_S)) continue; // the newest voice is the one dropped
         graph.live.push({ start: at, dur: v.dur + TAIL_S });
-        playVoice(graph, v, at);
+        playVoice(ctx, graph.master, v, at);
         any = true;
       }
       if (any) last.set(cue, t);
@@ -234,7 +179,7 @@ export function createSound({ createContext, storage = null, clock, isPaused = (
 
   const setMuted = (value) => {
     muted = value === true;
-    saveMuted(storage, muted);
+    writeMuted(storage, muted);
     if (graph) {
       try {
         const gain = graph.master.gain;

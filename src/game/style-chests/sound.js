@@ -22,7 +22,7 @@ export const FREQ_MAX = 4000;
 export const MAX_VOICE_DB = -9; // no single voice is louder than this
 export const VARIANT_SEMITONES = [0, 2, 4]; // a major second and a major third up: repeats stay consonant
 
-export const dbToGain = (db) => (Number.isFinite(db) ? 10 ** (db / 20) : 0);
+export { dbToGain } from '../audio.js';
 export const pitchOf = (semitones, base = 440) => base * 2 ** (semitones / 12);
 export const masterGain = (muted) => (muted ? 0 : MASTER_LEVEL);
 export const canStartVoice = (active) => Number.isFinite(active) && active < MAX_VOICES;

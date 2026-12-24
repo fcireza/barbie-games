@@ -26,6 +26,7 @@ export function backingScale(clientW, dpr = 1, logicalW = LOGICAL_W) {
 // Writing canvas.width clears the canvas, so it only happens when the size changes.
 export function fitCanvas(canvas, ctx, dpr = globalThis.devicePixelRatio || 1, w = LOGICAL_W, h = LOGICAL_H) {
   const scale = backingScale(canvas.clientWidth, dpr, w);
+  if (canvas.clientWidth > 0) cssPerUnit = canvas.clientWidth / w;
   canvas.logicalWidth = w; // safe-area.js measures in these units
   canvas.logicalHeight = h;
   const bw = Math.round(w * scale);
@@ -35,6 +36,16 @@ export function fitCanvas(canvas, ctx, dpr = globalThis.devicePixelRatio || 1, w
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   return scale;
 }
+
+// Where a pointer event falls on the canvas, in logical units.
+export function pointOn(canvas, e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: ((e.clientX - rect.left) / rect.width) * LOGICAL_W, y: ((e.clientY - rect.top) / rect.height) * LOGICAL_H };
+}
+
+// A text size that can be read where the canvas is small: it grows, by a third at most, up to 11 CSS px.
+let cssPerUnit = 1;
+export const readable = (size) => (size * cssPerUnit < 11 ? Math.min(size * 1.35, 11 / cssPerUnit) : size);
 
 const domCanvas = () => (typeof document === 'undefined' ? null : document.createElement('canvas'));
 
@@ -124,12 +135,12 @@ export function withShadow(ctx, { color = 'rgba(30,10,50,0.35)', blur = 14, dy =
 
 // Plain text, shrunk (never squashed) to maxWidth. Returns the size used.
 export function fitLabel(ctx, str, x, y, size, fill, { align = 'center', maxWidth = 0, weight = 700, font = BODY_FONT, outline = '', outlineWidth = 4 } = {}) {
-  let px = size;
+  let px = readable(size);
   ctx.font = `${weight} ${px}px ${font}`;
   if (maxWidth > 0) {
     const w = ctx.measureText(str)?.width || 0;
     if (w > maxWidth) {
-      px = Math.floor((size * maxWidth) / w);
+      px = Math.floor((px * maxWidth) / w);
       ctx.font = `${weight} ${px}px ${font}`;
     }
   }

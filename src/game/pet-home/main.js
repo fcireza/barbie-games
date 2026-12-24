@@ -11,15 +11,14 @@
 // calls `sound.play(cue)` at the existing success and refusal points and `sound.unlock()` on every key and pointer gesture; M and the
 // speaker button toggle the mute. THE DAILY GIFT (gift.js, pure): once per local day a gift button shows next to the hearts (and G
 // opens it); it is never claimed by itself: the player taps it, and `openGift` is the one place that calls `claimGift`. Nothing here is exported: the page imports the module.
-import { createPetPicker, PETS } from '../pet-picker.js';
+import { createPetPicker, PETS, stepPet } from '../pet-picker.js';
 import { SHEETS } from '../pets/sheet.js';
 import { heart, sparkle } from '../dog.js';
-import { createBaker, fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawHint, fitLabel, drawMotes, DISPLAY_FONT } from '../art.js';
+import { fitCanvas, roundRect, vertical, drawPanel, drawTitle, drawHint, fitLabel, drawMotes, DISPLAY_FONT, pointOn } from '../art.js';
 import {
-  FLOOR_Y, paintRoom, paintNightLights, paintBowl, paintBall, paintBallShine, paintSponge, paintShelf, paintLamp, paintPiece, paintJar,
-  BED, paintBed, paintCan,
+  FLOOR_Y, paintRoom, paintNightLights, paintJar, BED,
 } from './rooms.js';
-import { APART, ROMP_S, bedOf, water, visitorOf, skyOf, butterflyAt, apart, romp } from './garden.js';
+import { APART, ROMP_S, bedOf, water, visitorOf, butterflyAt, apart, romp } from './garden.js';
 import { TRICKS, PRACTICES, LEARN_HEARTS, tricksOf, practise, trickShow } from './tricks.js';
 import { flingOf, throwBall, stepFetch } from './ball.js';
 import { characters } from '../characters/index.js';
@@ -32,23 +31,26 @@ import { createSound } from './sound.js';
 import { NEEDS, DEFAULT_NAMES } from './data.js';
 import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, isNight, localHour } from './logic.js';
 import { genderOf, localize, forSpecies } from './strings.js';
-import { CATALOG, buy, canBuy, ownedIds, decorOf, missing as missingFor, nextGoal, drawItem } from './shop.js';
+import { CATALOG, buy, canBuy, ownedIds, decorOf, nextGoal, drawItem } from './shop.js';
 import { createSave, parseSave, KEY } from './save.js';
 import { giftStatus, claimGift } from './gift.js';
 import { drawPet, prewarmPet, artReady, poseFor, stageScale, mouthOffset } from './rig.js';
+import {
+  PINK, INK, text, textBox, baker, plate, candy, roomArt, drawPiece, warmed, warmSprites, drawBowl, drawBall,
+  drawSponge, drawShelf, drawLamp, drawCan, drawBed, pawMark, roomIcon, needIcon, bagIcon, giftIcon, drawSpeaker,
+  artScale, setArtScale,
+} from './draw.js';
 import { createBehavior, stepBehavior, callTo, placeAt, enterRoom, poseHint, isSettled } from './behavior.js';
 import {
-  W, H, ROOMS, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget, moveRoom, petStep,
-  scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary, soonHint, roomTier, refuseText, floorRect, floorSpots, toFloor, fromFloor,
-  wakeTap, tapReset, arcAt, floatAt, approach, stepCounter, fitText, pickScreen, hitPick,
-  shopLayout, shopControlsOf, hitShop, trickLayout, hitTricks, decorRects, goalHint, dropCounter, petRect,
+  W, H, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget,
+  moveRoom, petStep, scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary,
+  soonHint, roomTier, refuseText, floorRect, floorSpots, toFloor, fromFloor, wakeTap, tapReset, floatAt,
+  approach, stepCounter, pickScreen, hitPick, shopLayout, shopControlsOf, hitShop, trickLayout, hitTricks,
+  decorRects, goalHint, dropCounter, petRect,
 } from './view.js';
 
 const MAX_DT = 0.05;
 const SAVE_EVERY_MS = 5000;
-const PINK = '#e0218a';
-const INK = '#5a2a6a';
-const FONT = 'system-ui, sans-serif';
 const TIER_COLOR = { ok: '#3bb273', pronto: '#f2c230', warn: '#f28b30' };
 const WATER = '#3aa8e8';
 const HINT_KEY = { sala: 'hintSala', cocina: 'hintCocina', bano: 'hintBano', dormitorio: 'hintDormitorio', jardin: 'hintJardin' };
@@ -58,293 +60,6 @@ const NEAR_SPOT = 0.05; // floor widths: she counts as 'at' the bowl inside this
 const TUB_LIFT = 0.74; // pet radii: how much a lying sheet dog goes up in the tub
 const lang = typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'es';
 
-function text(ctx, str, x, y, size, color, align = 'center', maxWidth) {
-  ctx.font = `bold ${size}px ${FONT}`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  if (maxWidth) ctx.fillText(str, x, y, maxWidth);
-  else ctx.fillText(str, x, y);
-}
-function textBox(ctx, str, r, color, max = 18) {
-  const f = fitText(str, r.w - 8, r.h, max);
-  const lh = f.size * 1.2;
-  const y0 = r.y + r.h / 2 - (f.lines.length * lh) / 2 + lh / 2;
-  f.lines.forEach((line, i) => text(ctx, line, r.x + r.w / 2, y0 + i * lh, f.size, color, 'center', r.w - 8));
-}
-// ---- Baked art: painted once per backing scale, then blitted (art.js createBaker). Keys hold sizes and states only. ----
-const baker = createBaker();
-let artScale = 1;
-// A rounded card with depth, a gold rim and a soft shadow, behind everything that carries text.
-function plate(ctx, r, alpha = 0.94, radius = 14) {
-  const rad = Math.min(radius, r.h / 2);
-  baker.draw(ctx, `plate:${Math.round(r.w)}x${Math.round(r.h)}:${alpha}:${radius}`, r.x, r.y, r.w, r.h, (g) => {
-    drawPanel(g, 0, 0, r.w, r.h, { r: rad, top: `rgba(255,252,248,${alpha})`, bottom: `rgba(252,230,240,${alpha})`, stroke: '#c9822f', line: 2 });
-  }, 24);
-}
-// A button with a lip. `kind`: cream, on (selected), alarm (armed or muted), gift.
-const BUTTON = {
-  cream: { top: '#ffffff', bottom: '#fbdcec', lip: '#b8588c', stroke: '#c4337a' },
-  on: { top: '#e8388f', bottom: '#b50f6c', lip: '#6e0a44', stroke: '#ffd566' },
-  alarm: { top: '#fff0ee', bottom: '#ffd0ca', lip: '#a63a30', stroke: '#b3261e' },
-  gift: { top: '#fff8c8', bottom: '#ffdc6a', lip: '#b98a1c', stroke: '#c4337a' },
-};
-function candy(ctx, r, kind, radius = 18) {
-  const c = BUTTON[kind];
-  baker.draw(ctx, `candy:${Math.round(r.w)}x${Math.round(r.h)}:${kind}`, r.x, r.y, r.w, r.h, (g) => {
-    const k = Math.min(radius, r.h / 2);
-    roundRect(g, 0, 3, r.w, r.h - 1, k);
-    g.fillStyle = c.lip;
-    g.fill();
-    drawPanel(g, 0, 0, r.w, r.h - 2, { r: k, top: c.top, bottom: c.bottom, stroke: c.stroke, line: 2.5, shadow: false, sheen: 'rgba(255,255,255,0.55)' });
-  }, 6);
-}
-const skyKey = (room, hour) => (room === 'jardin' ? skyOf(hour) : '');
-function roomArt(ctx, room, hour) {
-  const sky = skyKey(room, hour);
-  baker.draw(ctx, `room:${room}:${sky}`, 0, 0, W, H, (g) => paintRoom(g, room, W, H, sky));
-}
-
-// The tub and the bed are two pieces each, baked per pet size: the BACK is drawn before the pet and the FRONT after it, so the pet
-// stands in the water and lies under the blanket. Every piece is anchored the same way: its floor line is `ch - 0.1 rr` from the top.
-const PIECES = ['tubBack', 'tubFront', 'bedBack', 'bedFront'];
-const pieceRadius = (r) => Math.max(8, Math.round(r / 4) * 4);
-function drawPiece(ctx, kind, r, x, floorY) {
-  const rr = pieceRadius(r);
-  const cw = Math.ceil(rr * 2.6);
-  const ch = Math.ceil(rr * 1.7);
-  const k = r / rr;
-  ctx.save();
-  ctx.translate(x, floorY);
-  ctx.scale(k, k);
-  baker.draw(ctx, `piece:${kind}:${rr}`, -cw / 2, -(ch - 0.1 * rr), cw, ch, (g) => paintPiece(kind, g, cw, ch, rr));
-  ctx.restore();
-}
-// One sprite per call, drawn off the canvas so it is only baked (rooms first, then the pieces of the current pet size).
-// True when it baked one: there may be more.
-const warmed = new Set();
-function warmSprites(ctx, r, hour) {
-  const jobs = [...ROOMS.map((room) => [`room:${room}:${skyKey(room, hour)}`, () => roomArt(ctx, room, hour)]), ...PIECES.map((kind) => [`piece:${kind}:${pieceRadius(r)}`, () => drawPiece(ctx, kind, r, 0, 0)])];
-  const missing = jobs.find(([key]) => !warmed.has(key));
-  if (!missing) return false;
-  warmed.add(missing[0]);
-  ctx.save();
-  ctx.translate(-4000, -4000);
-  missing[1]();
-  ctx.restore();
-  return true;
-}
-
-// ---- Objects and need icons ----
-function drawBowl(ctx, r, kibble) {
-  const n = Math.max(0, Math.min(8, kibble));
-  baker.draw(ctx, `bowl:${Math.round(r.w)}:${n}`, r.x, r.y, r.w, r.h, (g) => paintBowl(g, r.w, n), 8);
-}
-function drawBall(ctx, cx, cy, rad, spin) {
-  const k = Math.round(rad);
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.save();
-  ctx.rotate(spin);
-  baker.draw(ctx, `ball:${k}`, -rad, -rad, rad * 2, rad * 2, (g) => paintBall(g, rad), 2);
-  ctx.restore();
-  baker.draw(ctx, `ball-shine:${k}`, -rad, -rad, rad * 2, rad * 2, (g) => paintBallShine(g, rad), 3);
-  ctx.restore();
-}
-function drawSponge(ctx, cx, cy, s, foam) {
-  baker.draw(ctx, `sponge:${Math.round(s)}:${foam}`, cx - s, cy - s, s * 2, s * 1.7, (g) => paintSponge(g, s, s, s, foam), 6);
-}
-// The shelf of the Baño: a plank with a soap bar and the sponge (an empty plank while the sponge is in the player's hand).
-function drawShelf(ctx, r, withSponge) {
-  const y = r.y + r.h - 26;
-  baker.draw(ctx, `shelf:${Math.round(r.w)}x${Math.round(r.h)}`, r.x, r.y, r.w, r.h, (g) => paintShelf(g, r.w, r.h), 8);
-  if (withSponge) drawSponge(ctx, r.x + r.w * 0.38, y - r.h * 0.17, r.h * 0.28, false);
-  else { ctx.setLineDash([6, 5]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; roundRect(ctx, r.x + r.w * 0.38 - r.h * 0.22, y - r.h * 0.17 - r.h * 0.14, r.h * 0.44, r.h * 0.28, 8); ctx.stroke(); ctx.setLineDash([]); }
-}
-// The bedside table and lamp of the Dormitorio; it glows unless she sleeps.
-function drawLamp(ctx, r, on) {
-  baker.draw(ctx, `lamp:${Math.round(r.w)}:${on}`, r.x, r.y, r.w, r.h, (g) => paintLamp(g, r.w, on), 34);
-}
-// The watering can and the flower bed of the garden.
-function drawCan(ctx, r) {
-  baker.draw(ctx, `can:${Math.round(r.w)}`, r.x, r.y, r.w, r.h, (g) => paintCan(g, r.w), 10);
-}
-function drawBed(ctx, { flowers, growing }) {
-  baker.draw(ctx, `bed:${flowers}:${growing}`, BED.x, BED.y, BED.w, BED.h, (g) => paintBed(g, flowers, growing), 10);
-}
-// The paw of the garden button while there is a visitor.
-function pawMark(ctx, x, y, r) {
-  ctx.beginPath();
-  ctx.arc(x, y, r * 1.9, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#8a4fc0';
-  ctx.stroke();
-  ctx.fillStyle = '#8a4fc0';
-  ctx.beginPath();
-  ctx.ellipse(x, y + r * 0.45, r * 0.8, r * 0.65, 0, 0, Math.PI * 2);
-  ctx.fill();
-  for (const [dx, dy] of [[-0.95, -0.35], [-0.35, -0.95], [0.35, -0.95], [0.95, -0.35]]) {
-    ctx.beginPath();
-    ctx.arc(x + dx * r, y + dy * r, r * 0.3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-// Room button icons: a house, a bowl, soap bubbles, a bed, a flower.
-function roomIcon(ctx, room, cx, cy, s, color) {
-  ctx.fillStyle = color;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(2, s * 0.16);
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  if (room === 'sala') {
-    ctx.moveTo(cx - s, cy - s * 0.05);
-    ctx.lineTo(cx, cy - s * 0.95);
-    ctx.lineTo(cx + s, cy - s * 0.05);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillRect(cx - s * 0.7, cy - s * 0.05, s * 1.4, s * 0.95);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillRect(cx - s * 0.18, cy + s * 0.25, s * 0.36, s * 0.65);
-  } else if (room === 'cocina') {
-    ctx.moveTo(cx - s, cy - s * 0.1);
-    ctx.quadraticCurveTo(cx - s * 0.8, cy + s * 0.9, cx, cy + s * 0.9);
-    ctx.quadraticCurveTo(cx + s * 0.8, cy + s * 0.9, cx + s, cy - s * 0.1);
-    ctx.closePath();
-    ctx.fill();
-    for (const dx of [-0.45, 0, 0.45]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy - s * 0.35, s * 0.22, 0, Math.PI * 2); ctx.fill(); }
-  } else if (room === 'bano') {
-    for (const [dx, dy, k] of [[-0.4, 0.35, 0.5], [0.45, 0.5, 0.38], [0.05, -0.45, 0.55]]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy + dy * s, s * k, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.beginPath();
-    ctx.arc(cx - s * 0.05, cy - s * 0.55, s * 0.12, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (room === 'jardin') {
-    for (let i = 0; i < 5; i += 1) {
-      const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * s * 0.55, cy + Math.sin(a) * s * 0.55, s * 0.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.beginPath();
-    ctx.arc(cx, cy, s * 0.3, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffd23f';
-    ctx.fill();
-  } else {
-    ctx.fillRect(cx - s, cy - s * 0.75, s * 0.28, s * 1.65);
-    ctx.fillRect(cx - s, cy + s * 0.1, s * 2, s * 0.32);
-    ctx.fillRect(cx + s * 0.78, cy - s * 0.05, s * 0.22, s * 0.95);
-    roundRect(ctx, cx - s * 0.6, cy - s * 0.3, s * 0.7, s * 0.34, s * 0.14);
-    ctx.fill();
-  }
-}
-function needIcon(ctx, need, r, color) {
-  const cx = r.x + r.w / 2;
-  const cy = r.y + r.h / 2;
-  const s = r.w / 2;
-  ctx.fillStyle = color;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  if (need === 'food') {
-    ctx.moveTo(cx - s, cy - s * 0.1);
-    ctx.quadraticCurveTo(cx - s * 0.8, cy + s * 0.9, cx, cy + s * 0.9);
-    ctx.quadraticCurveTo(cx + s * 0.8, cy + s * 0.9, cx + s, cy - s * 0.1);
-    ctx.closePath();
-    ctx.fill();
-    for (const dx of [-0.4, 0, 0.4]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy - s * 0.35, s * 0.2, 0, Math.PI * 2); ctx.fill(); }
-  } else if (need === 'play') {
-    ctx.arc(cx, cy, s * 0.9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, cy, s * 0.5, -0.9, 0.9);
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
-  } else if (need === 'sleep') {
-    ctx.arc(cx, cy, s * 0.9, 0, Math.PI * 2);
-    ctx.arc(cx + s * 0.45, cy - s * 0.25, s * 0.75, 0, Math.PI * 2, true);
-    ctx.fill('evenodd');
-  } else if (need === 'clean') {
-    for (const [dx, dy, k] of [[-0.35, 0.3, 0.5], [0.35, 0.45, 0.4], [0.05, -0.4, 0.55]]) { ctx.beginPath(); ctx.arc(cx + dx * s, cy + dy * s, s * k, 0, Math.PI * 2); ctx.stroke(); }
-  } else heart(ctx, cx, cy, s * 0.95, color);
-}
-
-// The shop button's bag: a handle and a body with a heart.
-function bagIcon(ctx, cx, cy, s, color) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(2, s * 0.16);
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.arc(cx, cy - s * 0.35, s * 0.42, Math.PI, 0);
-  ctx.stroke();
-  roundRect(ctx, cx - s * 0.85, cy - s * 0.35, s * 1.7, s * 1.3, s * 0.2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  heart(ctx, cx, cy + s * 0.3, s * 0.34, color === '#ffffff' ? PINK : '#ffffff');
-}
-
-// The gift button's icon: a wrapped present (box, lid, ribbon and a bow), flat fills.
-function giftIcon(ctx, cx, cy, s) {
-  roundRect(ctx, cx - s * 0.85, cy - s * 0.1, s * 1.7, s * 1.05, s * 0.12);
-  ctx.fillStyle = '#ff7eb6';
-  ctx.fill();
-  ctx.lineWidth = Math.max(2, s * 0.12);
-  ctx.strokeStyle = '#b2276f';
-  ctx.stroke();
-  roundRect(ctx, cx - s * 0.95, cy - s * 0.5, s * 1.9, s * 0.45, s * 0.1);
-  ctx.fillStyle = '#ffa8d0';
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#ffd23f';
-  ctx.fillRect(cx - s * 0.14, cy - s * 0.5, s * 0.28, s * 1.45);
-  for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(cx + side * s * 0.34, cy - s * 0.7, s * 0.34, s * 0.2, side * -0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = Math.max(1.5, s * 0.08);
-    ctx.strokeStyle = '#d99a00';
-    ctx.stroke();
-  }
-}
-
-// The speaker button's icon: a speaker with sound waves, or struck through when muted (drawn, no emoji fonts).
-function drawSpeaker(ctx, r, muted) {
-  const u = Math.min(r.w, r.h) / 44;
-  ctx.save();
-  ctx.translate(r.x + r.w / 2 - 3 * u, r.y + r.h / 2);
-  ctx.scale(u, u);
-  ctx.beginPath();
-  ctx.moveTo(-11, -5);
-  ctx.lineTo(-5, -5);
-  ctx.lineTo(3, -12);
-  ctx.lineTo(3, 12);
-  ctx.lineTo(-5, 5);
-  ctx.lineTo(-11, 5);
-  ctx.closePath();
-  ctx.fillStyle = INK;
-  ctx.fill();
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = INK;
-  if (!muted) {
-    for (const rad of [7, 13]) {
-      ctx.beginPath();
-      ctx.arc(3, 0, rad, -0.85, 0.85);
-      ctx.stroke();
-    }
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(-14, -14);
-    ctx.lineTo(16, 14);
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = '#b3261e';
-    ctx.stroke();
-  }
-  ctx.restore();
-}
 
 // ---- The game ----
 function start() {
@@ -358,7 +73,7 @@ function start() {
   // The backing store follows the CSS size and the screen; drawing stays in logical 960 x 540.
   const fit = (c, context, dpr) => {
     const scale = fitCanvas(c, context, dpr);
-    if (scale !== artScale) { artScale = scale; baker.setScale(scale); warmed.clear(); warming = true; }
+    if (scale !== artScale) { setArtScale(scale); warmed.clear(); warming = true; }
     return scale;
   };
   const storage = getStorage();
@@ -526,7 +241,7 @@ function start() {
   const releaseKeys = () => { keyHeld = false; pressAcc = null; };
   const pause = () => { if (ui.screen === 'game') { ui.paused = true; ui.ball = null; releasePointer(); releaseKeys(); sound.sync(); pauseBinding.sync(); } };
   const resume = () => { ui.paused = false; sound.sync(); pauseBinding.sync(); };
-  const pauseBinding = bindPause({ container: root, isPaused, pause, resume });
+  const pauseBinding = bindPause({ container: root, isPaused, pause, resume, sound: { muted: () => sound.muted, toggle: () => toggleSound() } });
 
   const popHearts = (x, y, n) => {
     for (let i = 0; i < n && fx.parts.length < 60; i += 1) fx.parts.push({ kind: 'heart', x: x + (i - n / 2) * 14, y, vx: (i - n / 2) * 8, vy: -50 - i * 6, g: -10, age: 0, life: 1.3, size: 9 });
@@ -843,7 +558,7 @@ function start() {
   };
 
   const activate = (id) => {
-    if (ui.screen === 'pick') { if (id === 'cancel') cancelPick(); else if (id) adoptDog(id); return; }
+    if (ui.screen === 'pick') { if (id === 'cancel') cancelPick(); return; }
     if (id.startsWith('trick:')) { askTrick(id.slice(6)); return; }
     if (id === 'panel') return;
     if (id === 'jar') {
@@ -885,10 +600,7 @@ function start() {
     if (r.fire) { keyHeld = false; doAction('wash'); }
   };
 
-  const toCanvas = (e) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
-  };
+  const toCanvas = (e) => pointOn(canvas, e);
   // With the shop open the panel is modal: its controls and the panel itself answer first; of the rest only the room bar and the shop button
   // stay live (the pet, the room object and the reset button sit under the panel).
   const targetAt = (p) => {
@@ -919,9 +631,9 @@ function start() {
     if (k === 'g') { if (ui.screen === 'game') openGift(); return; } // G: the daily gift (nothing on the pick screen)
     if (k === 'c') { if (ui.screen === 'game') activate('reset'); return; } // C: another pet, twice to confirm like the button
     if (ui.screen === 'pick') {
-      if (k === 'arrowleft') ui.chosen = Math.max(0, ui.chosen - 1);
-      else if (k === 'arrowright') ui.chosen = Math.min(DOGS.length - 1, ui.chosen + 1);
-      else if (k === 'enter' || k === ' ') activate(DOGS[ui.chosen]);
+      if (k === 'arrowleft') ui.chosen = stepPet(ui.chosen, -1);
+      else if (k === 'arrowright') ui.chosen = stepPet(ui.chosen, 1);
+      else if (k === 'enter' || k === ' ') adoptDog(DOGS[ui.chosen]);
       return;
     }
     if (k === 's') { if (ui.shopOpen) closeShop(); else openShop(); return; }
@@ -1726,12 +1438,12 @@ function start() {
     }
   };
 
-  const picker = createPetPicker({ root, canvas, turns: Object.keys(SHEETS), verb: 'adopt', onChange: (i) => { ui.chosen = i; }, onPick: (i) => { sound.unlock(); activate(PETS[i]); } });
+  const picker = createPetPicker({ root, canvas, turns: Object.keys(SHEETS), verb: 'adopt', onChange: (i) => { ui.chosen = i; }, onPick: (i) => { sound.unlock(); adoptDog(PETS[i]); } });
   const render = () => {
     if (ui.screen === 'pick') drawPick();
     else drawGame();
-    const [c] = ui.screen === 'pick' ? currentPick().cards : [{ y: 0, h: 0 }];
-    picker.sync({ visible: ui.screen === 'pick', index: ui.chosen, top: c.y, bottom: c.y + c.h });
+    const { top, bottom } = currentPick();
+    picker.sync({ visible: ui.screen === 'pick', index: ui.chosen, top, bottom });
   };
 
   const update = (dt, now, page) => {
