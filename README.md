@@ -59,6 +59,15 @@ layouts through `min-width` breakpoints. The filter rules live
 in `src/assets/filters.js` and the favorites rules in `src/assets/favorites.js`, both pure modules tested with
 `node:test`.
 
+## The gift page
+
+`/regalo/` (Spanish only, `src/catalog/gift.js`) is the way into the site: a wrapped gift that opens by itself when the right key is
+typed, and then goes to the games. The home pages (`/` and `/en/`) load `src/assets/gift-gate.js`, which sends there whoever has not
+opened it in that browser (`localStorage`, `patitas-pixel-gift`); if the browser blocks storage, the home pages stay open.
+`GIFT_KEY_HASH` holds the SHA-256 of the key in lower case, never the key; while it is empty nothing opens the gift. To get it:
+`node -e "import('./src/assets/gift-key.js').then(async (m) => console.log(await m.keyHash(process.argv[1])))" "the key"`.
+It is a surprise, not a lock: the site is static and public, so every other page (each game, for example) opens without the key.
+
 ## Rainbow Paws
 
 An original browser game ("Patitas del Arcoíris" in Spanish) lives at `/play/` and `/en/play/`.

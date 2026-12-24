@@ -115,5 +115,33 @@ window.drive = async ({ dog = 'barbie', sweater = false, density = 1.5 } = {}) =
   }
   return { image: sheet.toDataURL('image/webp', 0.82), art: { tie: dog === 'milo', bowBox: box, views } };
 };
+// Barbie on the gift page (src/assets/gift.js), sitting and from the front. window.gift() resolves to { head, body, sad, happy }: the
+// files src/assets/pets/gift-<name>.webp, all with the same camera. head is a grid of heads alone, 15 from her right to her left by 7
+// from up to down; each cell is the part of the picture from 20% to 80% across and from 0 to 60% down. body is the rest of her.
+window.gift = async ({ density = 1.8 } = {}) => {
+  const FULL = 600, HEAD = 272, YAWS = 15, PITCHES = 7, SEEN = 4.6, away = 15, SHOT = 1200;
+  const sheetOf = (width, height) => { const c = Object.assign(document.createElement('canvas'), { width, height }); c.getContext('2d').imageSmoothingQuality = 'high'; return c; };
+  const whole = () => { const c = sheetOf(FULL, FULL); c.getContext('2d').drawImage(stage.renderer.domElement, 0, 0, FULL, FULL); return c.toDataURL('image/webp', 0.82); };
+  stage.size(SHOT, SHOT, 1);
+  stage.camera.fov = (2 * Math.atan(SEEN / 2 / away) * 180) / Math.PI; stage.camera.updateProjectionMatrix();
+  stage.look({ turn: 0, rise: 0.09, far: away, y: SEEN * 0.45 });
+  const out = {};
+  for (const [name, dog] of Object.entries({ sad: SPRITES.sad, happy: SPRITES.happy })) {
+    stage.show({ dog: 'barbie', ...dog, density }); stage.draw(0);
+    out[name] = whole();
+  }
+  const d = stage.show({ dog: 'barbie', pose: 'sit', density });
+  d.head.visible = false; stage.draw(0);
+  out.body = whole();
+  for (const o of d.group.children) o.visible = o === d.head;
+  const heads = sheetOf(YAWS * HEAD, PITCHES * HEAD); // under 4096px a side, what the graphics of older phones can hold
+  for (let row = 0; row < PITCHES; row += 1) for (let col = 0; col < YAWS; col += 1) {
+    d.head.rotation.set(-0.3 + (row / (PITCHES - 1)) * 0.8, (col / (YAWS - 1) - 0.5) * 1.5, 0);
+    stage.renderer.render(stage.scene, stage.camera);
+    heads.getContext('2d').drawImage(stage.renderer.domElement, SHOT * 0.2, 0, SHOT * 0.6, SHOT * 0.6, col * HEAD, row * HEAD, HEAD, HEAD);
+  }
+  out.head = heads.toDataURL('image/webp', 0.8);
+  return out;
+};
 window.ready = true;
 </script>

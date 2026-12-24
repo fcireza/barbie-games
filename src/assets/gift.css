@@ -1,0 +1,98 @@
+/* The gift page, loaded after style.css: it uses its tokens, so it follows the theme. */
+.gift-page { max-width: none; min-height: 100dvh; box-sizing: border-box; padding-top: 4.5rem; display: grid; place-items: center; background: var(--tint); }
+.gift { width: min(100%, 18.5rem); }
+.gift h1 { position: relative; z-index: 1; margin: 0; text-align: center; font-size: 1.6rem; line-height: 1.1; text-wrap: balance; color: var(--accent); }
+
+@media (min-width: 641px) {
+  .gift { width: 27rem; }
+  .gift h1 { font-size: 2.5rem; }
+}
+
+/* The lights: the wire and the sockets follow the theme, the bulbs have the colours of the pets' bows. */
+.gift-lights { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: center; overflow: hidden; pointer-events: none; }
+.gift-lights svg { flex: none; }
+.gift-wire { fill: none; stroke: var(--ink); stroke-width: 2; }
+.gift-bulb rect { fill: var(--ink); }
+.gift-pink { --bulb: #e01f68; }
+.gift-gold { --bulb: #f0a400; }
+.gift-mint { --bulb: #17a673; }
+.gift-sky { --bulb: #1f7fe0; }
+.gift-violet { --bulb: #8a35c4; }
+.gift-glass { fill: color-mix(in srgb, var(--bulb) 80%, white); }
+.gift-glow { fill: var(--bulb); opacity: 0.3; }
+
+/* Barbie sits behind the box: the lid hides her paws, and she comes up when it opens. */
+.gift-pet { position: relative; width: 62%; aspect-ratio: 1; margin: 0 auto; transform: translateY(12%); }
+.gift-pet > * { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; }
+.gift[data-state='closed'] .gift-look, .gift[data-state='opening'] .gift-look, .gift[data-state='wrong'] .gift-sad, .gift[data-state='open'] .gift-happy { opacity: 1; }
+.gift[data-state='open'] .gift-pet { transform: none; }
+/* The rays of light that come out of the open box, behind her. */
+@property --gift-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.gift-pet::before { content: ''; position: absolute; inset: -42%; border-radius: 50%; opacity: 0; background: repeating-conic-gradient(from var(--gift-turn), color-mix(in srgb, #f0a400 55%, transparent) 0 12deg, transparent 12deg 24deg); -webkit-mask: radial-gradient(closest-side, black 25%, transparent); mask: radial-gradient(closest-side, black 25%, transparent); }
+.gift[data-state='open'] .gift-pet::before { opacity: 1; }
+
+/* Over everything: the confetti, and the pink circle that closes the page before going in. */
+.gift-confetti { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.gift-page[data-closing]::after { content: ''; position: fixed; inset: 0; z-index: 3; background: var(--accent); }
+
+/* The box: wrapping paper in the accent colour, the ribbon crossing behind the tag. */
+.gift-box { position: relative; margin: 0 0.75rem; padding: 4.5rem 1.25rem 1.25rem; border-radius: 0 0 16px 16px; background:
+  linear-gradient(var(--tint-2), var(--tint-2)) center / 2.25rem 100% no-repeat,
+  linear-gradient(var(--tint-2), var(--tint-2)) center 65% / 100% 2.25rem no-repeat,
+  var(--accent); }
+.gift-lid { position: absolute; top: 0; left: -0.75rem; right: -0.75rem; height: 3.25rem; border-radius: 8px; background:
+  linear-gradient(var(--tint-2), var(--tint-2)) center / 2.25rem 100% no-repeat,
+  color-mix(in srgb, var(--accent) 85%, var(--ink)); }
+.gift-bow { position: absolute; left: 50%; top: 0.75rem; width: 7rem; transform: translateX(-50%); fill: var(--tint-2); stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.gift[data-state='open'] .gift-lid { visibility: hidden; opacity: 0; transform: translateY(-16rem) rotate(-12deg); }
+.gift[data-state='open'] .gift-box { padding-top: 1.25rem; }
+
+.gift-tag { position: relative; padding: 1rem; border-radius: 16px; background: var(--surface); text-align: center; }
+.gift-tag label { display: block; font-size: 0.9rem; font-weight: 600; }
+.gift-tag input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; font-size: 1.25rem; text-align: center; }
+.gift-hint { margin: 0.2rem 0 0.5rem; font-size: 0.9rem; line-height: 1.3; }
+.gift-error { min-height: 1.4em; margin: 0.4rem 0; line-height: 1.4; }
+.gift-tag div p { margin: 0 0 1rem; font-size: 1.1rem; line-height: 1.4; text-wrap: balance; }
+.gift-button { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; min-height: 48px; padding: 0.4rem 1rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.gift-tag input:focus-visible, .gift-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* A short window, above all a phone with the keyboard open (the page asks for the keyboard to shrink it): all of it still fits. */
+@media (max-height: 35rem) {
+  .gift-page { padding-top: 3.25rem; padding-bottom: 0.5rem; }
+  .gift-lights svg { width: 120px; height: 48px; }
+  .gift { width: min(100%, 18.5rem); }
+  .gift h1 { font-size: 1.4rem; }
+  .gift-pet { width: 44%; }
+  .gift-box { padding: 3.25rem 1.25rem 0.75rem; }
+  .gift-lid { height: 2.5rem; }
+  .gift-bow { top: 0.5rem; width: 5.25rem; }
+  .gift-tag { padding: 0.75rem 1rem; }
+  .gift-tag input, .gift-button { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gift-glow { animation: gift-twinkle 1.4s ease-in-out infinite alternate; }
+  .gift-glass { animation: gift-dim 1.4s ease-in-out infinite alternate; }
+  .gift-gold > *, .gift-sky > * { animation-delay: -1.4s; }
+  .gift-lid { transition: transform 0.6s ease-in, opacity 0.25s 0.35s, visibility 0s 0.6s; }
+  .gift-pet { transition: transform 0.45s 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .gift[data-state='opening'] .gift-box { animation: gift-tremble 0.16s linear 5; }
+  .gift[data-state='opening'] .gift-lid { animation: gift-rattle 0.2s ease-in-out 4; }
+  .gift[data-state='open'] h1, .gift[data-state='open'] .gift-tag { animation: gift-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .gift[data-state='open'] .gift-happy { animation: gift-leap 0.7s ease-out, gift-hop 0.45s 0.8s ease-in-out 4; }
+  .gift-pet::before { transition: opacity 0.6s 0.2s; }
+  .gift[data-state='open'] .gift-pet::before { animation: gift-turn 14s linear infinite; }
+  .gift-page:has([data-state='open']) .gift-bulb > * { animation-duration: 0.45s; }
+  .gift-page[data-closing]::after { animation: gift-close 0.6s ease-in; }
+  .gift[data-state='wrong'] .gift-tag { animation: gift-no 0.3s ease-in-out; }
+}
+@keyframes gift-twinkle { to { opacity: 0; } }
+@keyframes gift-dim { to { opacity: 0.55; } }
+@keyframes gift-tremble { 25% { transform: translateX(-3px) rotate(-0.8deg); } 75% { transform: translateX(3px) rotate(0.8deg); } }
+@keyframes gift-rattle { 50% { transform: translateY(-9px) rotate(1.5deg); } }
+@keyframes gift-pop { from { transform: scale(0.6); } }
+@keyframes gift-leap { from { transform: translateY(35%); } 45% { transform: translateY(-16%); } }
+@keyframes gift-turn { to { --gift-turn: 360deg; } }
+@keyframes gift-close { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }
+@keyframes gift-hop { 40% { transform: translateY(-9%); } }
+@keyframes gift-no { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }

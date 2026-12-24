@@ -116,7 +116,7 @@ ${facets ? filterControls(t, facets) : ''}<div class="theme-group" role="group" 
 }
 
 // `path` is the page's path in Spanish, seen from the site root ('' for the home page); the English one is the same under en/.
-export function page({ t, title, description, path, root, switchHref, body, script, module, facets }) {
+export function page({ t, title, description, path, root, switchHref, body, script, module, facets, gate = '' }) {
   return `<!doctype html>
 <html lang="${t.lang}">
 <head>
@@ -127,7 +127,7 @@ export function page({ t, title, description, path, root, switchHref, body, scri
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="alternate" hreflang="es" href="${SITE_URL}${escapeHtml(path)}">
 <link rel="alternate" hreflang="en" href="${SITE_URL}en/${escapeHtml(path)}">
-<script src="${root}theme-init.js"></script>
+${gate}<script src="${root}theme-init.js"></script>
 <link rel="icon" href="${root}favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${root}style.css">
 </head>

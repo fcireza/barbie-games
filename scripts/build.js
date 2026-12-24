@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { renderSite } from '../src/site.js';
 import { flashPage } from '../src/catalog/flash.js';
+import { giftPage } from '../src/catalog/gift.js';
 import { SYSTEMS, retroPage } from '../src/catalog/retro.js';
 import { validateGame } from '../src/schema.js';
 import { publishable } from '../src/review.js';
@@ -21,6 +22,9 @@ const PAGE_BUNDLES = {
   'flash.js': 'src/assets/flash.js',
   'retro.js': 'src/assets/retro.js',
   'own-player.css': 'src/assets/own-player.css',
+  'gift-gate.js': 'src/assets/gift-gate.js',
+  'gift.js': 'src/assets/gift.js',
+  'gift.css': 'src/assets/gift.css',
 };
 const GAME_BUNDLES = Object.fromEntries(['game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`)].map((name) => [name, `src/${name}`]));
 const IMAGES = ['favicon.svg', 'logo-mark.svg']; // copied with their own names, like the covers
@@ -125,7 +129,7 @@ export async function build(dist) {
 
   bundles.set('emulatorjs/loader.js', { file: `${await buildEmulatorJs(dist)}loader.js`, preload: [] });
 
-  const pages = [...renderSite(publishable(games, review)), flashPage(), retroPage()];
+  const pages = [...renderSite(publishable(games, review)), flashPage(), retroPage(), giftPage()];
   const files = new Set([...copies.keys(), ...pages.map(({ path }) => path)]);
   for (const { path, html } of pages) {
     const file = new URL(path, dist);

@@ -207,7 +207,7 @@ test('game pages embed the Internet Archive emulator in each language', () => {
 
 test('game pages link archived copies and sources, and every link is relative or https', () => {
   const pages = site();
-  const assets = new Set(['style.css', 'favicon.svg', 'app.js', 'favorites.js', 'theme-init.js', 'game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`), ...ORIGINAL_SLUGS.flatMap((slug) => [`covers/${slug}.webp`, `covers/${slug}-poster.webp`])]);
+  const assets = new Set(['style.css', 'favicon.svg', 'app.js', 'favorites.js', 'theme-init.js', 'gift-gate.js', 'game/main.js', ...GAMES.map((slug) => `game/${slug}/main.js`), ...ORIGINAL_SLUGS.flatMap((slug) => [`covers/${slug}.webp`, `covers/${slug}-poster.webp`])]);
   for (const [path, html] of pages) {
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if (url.startsWith('https://')) continue;
