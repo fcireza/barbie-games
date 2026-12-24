@@ -7,7 +7,7 @@ import { CSP } from '../src/catalog/shell.js';
 import { GIFT_KEY_HASH } from '../src/catalog/gate.js';
 import { giftPage } from '../src/catalog/gift.js';
 import { blend, headAt, lookCell } from '../src/assets/gift-look.js';
-import { keyHash, opens } from '../src/assets/gift-key.js';
+import { keyHash, opens, stars } from '../src/assets/gift-key.js';
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
@@ -22,6 +22,12 @@ test('every head of the gift page has its own place in the sheet', () => {
   assert.deepEqual(headAt(10, 0), { x: 2720, y: 0, w: 272, h: 204 });
   assert.deepEqual(headAt(11, 0), { x: 0, y: 204, w: 272, h: 204 }, 'a line holds 11');
   assert.deepEqual(headAt(14, 6), { x: 5 * 272, y: 9 * 204, w: 272, h: 204 }, 'the last one');
+});
+
+test('the key is never seen: what is typed is transparent and an asterisk per character lies over it', async () => {
+  const css = await readFile(new URL('../src/assets/gift.css', import.meta.url), 'utf8');
+  assert.match(css, /\.gift-tag input \{[^}]*color: transparent; caret-color: var\(--ink\)/);
+  assert.deepEqual(['', '1', '24 12', 'ñ🎁'].map(stars), ['', '*', '*****', '**']);
 });
 
 test('while no key is set, nothing opens the gift', async () => {
@@ -39,6 +45,7 @@ test('the gift page asks for the key, keeps the strict CSP and stays out of sear
   assert.match(html, /<input id="gift-key"[^>]* inputmode="numeric"/);
   assert.match(html, /<meta name="viewport" content="[^"]*interactive-widget=resizes-content"/, 'the keyboard shrinks the page instead of covering it');
   assert.match(html, /<p id="gift-hint"[^>]*>Pista: Una gran fecha<\/p>/);
+  assert.match(html, /<span class="gift-key"><input id="gift-key"[^>]*><span id="gift-stars" aria-hidden="true"><\/span><\/span>/, 'the key is shown as asterisks');
   assert.match(html, /<label for="gift-key">/);
   assert.doesNotMatch(html, /<input[^>]* name=/, 'a form sent without the script must not put the key in the address');
   assert.match(html, /<div id="gift-inside" hidden>[^]*<a [^>]*href="\.\.\/"/);

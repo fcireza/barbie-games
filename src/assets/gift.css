@@ -49,7 +49,10 @@
 
 .gift-tag { position: relative; padding: 1rem; border-radius: 16px; background: var(--surface); text-align: center; }
 .gift-tag label { display: block; font-size: 0.9rem; font-weight: 600; }
-.gift-tag input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; font-size: 1.25rem; text-align: center; }
+/* What is typed is transparent and #gift-stars writes the asterisks over it: the same fixed-width letters, so the caret is always after the last one. */
+.gift-key { position: relative; display: block; width: 100%; }
+.gift-tag input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0.4rem 0.7rem; border: 2px solid var(--accent); border-radius: 5px; background: var(--surface); color: transparent; caret-color: var(--ink); font: 1.25rem/1.2 ui-monospace, Menlo, Consolas, monospace; text-align: center; }
+#gift-stars { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; color: var(--ink); font: 1.25rem/1.2 ui-monospace, Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }
 .gift-hint { margin: 0.2rem 0 0.5rem; font-size: 0.9rem; line-height: 1.3; }
 .gift-error { min-height: 1.4em; margin: 0.4rem 0; line-height: 1.4; }
 .gift-tag div p { margin: 0 0 1rem; font-size: 1.1rem; line-height: 1.4; text-wrap: balance; }

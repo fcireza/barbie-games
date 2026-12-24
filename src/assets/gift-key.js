@@ -7,3 +7,6 @@ export async function keyHash(text) {
 
 // An empty hash (no key chosen yet) opens with nothing.
 export const opens = async (text, hash) => (await keyHash(text)) === hash;
+
+// What shows in its place while it is typed: an asterisk per character.
+export const stars = (text) => '*'.repeat([...text].length);

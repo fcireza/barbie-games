@@ -1,13 +1,16 @@
 // The gift page: the box opens by itself as soon as the right key is typed, has its party and goes into the site. The button is for
 // a try: a wrong key makes Barbie sad until the next one. Meanwhile she looks at the pointer, or at the letters while the key is typed.
 import { throwConfetti } from './gift-confetti.js';
-import { opens } from './gift-key.js';
+import { opens, stars } from './gift-key.js';
 import { createPainter, lookCell } from './gift-look.js';
 
 const gift = document.getElementById('gift');
 const form = document.getElementById('gift-form');
 const input = document.getElementById('gift-key');
 const error = document.getElementById('gift-error');
+const cover = document.getElementById('gift-stars');
+const hideKey = () => { cover.textContent = stars(input.value); };
+hideKey(); // the browser may bring back what was typed
 
 const enter = document.getElementById('gift-enter');
 
@@ -65,6 +68,7 @@ form.addEventListener('submit', async (event) => {
 });
 
 input.addEventListener('input', () => {
+  hideKey();
   if (opened) return;
   tryToOpen();
   gift.dataset.state = 'closed';

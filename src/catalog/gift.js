@@ -33,7 +33,7 @@ ${LIGHTS}
 <form id="gift-form" data-hash="${GIFT_KEY_HASH}">
 <label for="gift-key">Escribí la clave para abrirlo</label>
 <p id="gift-hint" class="gift-hint">Pista: Una gran fecha</p>
-<input id="gift-key" type="text" inputmode="numeric" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="gift-hint gift-error">
+<span class="gift-key"><input id="gift-key" type="text" inputmode="numeric" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="gift-hint gift-error"><span id="gift-stars" aria-hidden="true"></span></span>
 <p id="gift-error" class="gift-error" role="alert"></p>
 <button type="submit" class="gift-button">Abrir el regalo</button>
 </form>
