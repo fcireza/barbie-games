@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { characterBuilder } from '../src/game/characters/builder.js';
 import { createCharacterFactory } from '../src/game/characters/factory.js';
 import { characters } from '../src/game/characters/index.js';
+import { WINK_EVERY, WINK_FOR } from '../src/game/dog.js';
 import { pickLayout, FIT } from '../src/game/characters/pick.js';
 
 const base = (id = 'milo') => characterBuilder(id).role('player').species('dog').name({ es: 'Milo', en: 'Milo' });
@@ -86,10 +87,10 @@ test('factory drawFitted passes r unchanged while draw passes r * scale', () => 
   assert.throws(() => f.drawFitted(ctx, 'nope', 0, 0, 1, 0), { message: 'unknown character "nope"' });
 });
 
-test('default characters: four players then five creatures with the S4 data', () => {
-  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.id), ['barbie', 'lula', 'milo', 'michi']);
+test('default characters: five players then five creatures with the S4 data', () => {
+  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.id), ['barbie', 'lula', 'milo', 'michi', 'chapo']);
   assert.deepEqual(characters.list({ role: 'creature' }).map((c) => c.id), ['rufo', 'tina', 'lumi', 'coco', 'olmo']);
-  assert.deepEqual(characters.list().map((c) => c.id), ['barbie', 'lula', 'milo', 'michi', 'rufo', 'tina', 'lumi', 'coco', 'olmo']);
+  assert.deepEqual(characters.list().map((c) => c.id), ['barbie', 'lula', 'milo', 'michi', 'chapo', 'rufo', 'tina', 'lumi', 'coco', 'olmo']);
   const milo = characters.get('milo');
   assert.equal(milo.scale, 2);
   assert.equal(milo.parts.bow, 'tie');
@@ -97,8 +98,11 @@ test('default characters: four players then five creatures with the S4 data', ()
   assert.deepEqual(milo.description, { es: 'Rubio, el doble de grande', en: 'Big blond pup, twice the size' });
   assert.deepEqual(characters.get('barbie').description, { es: 'Maltés blanca y esponjosa', en: 'White, fluffy Maltese' });
   assert.deepEqual(characters.get('lula').description, { es: 'Casi maltés, de pelo negro', en: 'Maltese-like, with black hair' });
-  assert.deepEqual(characters.get('michi').description, { es: 'Gatita gris atigrada', en: 'Gray tabby cat' });
+  assert.deepEqual(characters.get('michi').description, { es: 'Gatita atigrada, de pelo largo', en: 'Long-haired tabby cat' });
   assert.equal(characters.get('michi').scale, 1);
+  assert.deepEqual(characters.get('chapo').name, { es: 'Chapó', en: 'Chapó' });
+  assert.deepEqual(characters.get('chapo').description, { es: 'Pastor alemán, grandote', en: 'Big German Shepherd' });
+  assert.equal(characters.get('chapo').scale, 2);
   assert.equal(characters.get('barbie').parts.bow, 'topknot');
   assert.equal(characters.get('lula').defaultLook.bow, 'violet');
   assert.deepEqual(characters.get('rufo').name, { es: 'Rufo', en: 'Rufo' });
@@ -112,9 +116,24 @@ test('every default character draws through its registered renderer', () => {
   for (const c of characters.list()) assert.doesNotThrow(() => characters.draw(ctx, c.id, 100, 100, 40, 0.3));
 });
 
+test('Barbie winks her left eye for a moment every few seconds, and nobody else does', () => {
+  const eyes = (id, time) => { // the dark balls of the open eyes: [x], in the order they are drawn
+    const seen = [];
+    const ctx = new Proxy({}, {
+      get: (t, k) => (k in t ? t[k] : k === 'ellipse' ? (...a) => { t.last = a; } : k === 'fill' ? () => { if (t.fillStyle === '#100c16' && Math.abs(t.last[2] - 4.4) < 1e-9) seen.push(Math.sign(t.last[0])); } : () => ({ addColorStop() {} })),
+      set: (t, k, v) => ((t[k] = v), true),
+    });
+    characters.drawFitted(ctx, id, 0, 0, 40, time);
+    return seen;
+  };
+  for (const time of [0, 1, WINK_EVERY - WINK_FOR - 0.01, WINK_EVERY]) assert.deepEqual(eyes('barbie', time), [-1, 1], `open at ${time}`);
+  assert.deepEqual(eyes('barbie', WINK_EVERY - WINK_FOR / 2), [-1], 'her left eye is on the right of the picture');
+  for (const id of ['lula', 'milo', 'michi', 'chapo']) assert.deepEqual(eyes(id, WINK_EVERY - WINK_FOR / 2), [-1, 1], id);
+});
+
 test('pickLayout gives one card per player inside the area, radius = base x scale', () => {
   const area = { x: 100, y: 100, w: 800, h: 300, gap: 20 };
-  for (const ids of [['barbie', 'lula'], ['barbie', 'lula', 'milo'], ['barbie', 'lula', 'milo', 'michi']]) {
+  for (const ids of [['barbie', 'lula'], ['barbie', 'lula', 'milo'], ['barbie', 'lula', 'milo', 'michi', 'chapo']]) {
     const players = ids.map((id) => characters.get(id));
     const cards = pickLayout(players, area);
     assert.deepEqual(cards.map((c) => c.id), ids);
@@ -164,5 +183,5 @@ test('registering a renderer rejects characters of that species registered earli
 test('creature species are explicit, not copied from the id', () => {
   const species = Object.fromEntries(characters.list({ role: 'creature' }).map((c) => [c.id, c.species]));
   assert.deepEqual(species, { rufo: 'hedgehog', tina: 'turtle', lumi: 'firefly', coco: 'rabbit', olmo: 'owl' });
-  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.species), ['dog', 'dog', 'dog', 'cat']);
+  assert.deepEqual(characters.list({ role: 'player' }).map((c) => c.species), ['dog', 'dog', 'dog', 'cat', 'dog']);
 });

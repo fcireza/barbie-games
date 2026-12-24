@@ -390,7 +390,7 @@ test('the win text names the chosen dog from its definition', () => {
 
 test('the title of the pick screen names no dog (the picker names them)', () => {
   const players = characters.list({ role: 'player' });
-  assert.deepEqual(players.map((c) => c.id), ['barbie', 'lula', 'milo', 'michi']);
+  assert.deepEqual(players.map((c) => c.id), ['barbie', 'lula', 'milo', 'michi', 'chapo']);
   for (const [lang, strings, title] of [['es', es.game, 'Elegí con quién jugar'], ['en', en.game, 'Choose who to play']]) {
     assert.equal(strings.pickTitle, title, lang);
     const texts = [];

@@ -1135,9 +1135,9 @@ test('arcAt: a ball arcs from A to B with the peak in the middle', () => {
   assert.deepEqual(arcAt(0.5, 0, from, to, 120), to, 'a zero duration lands at once');
 });
 
-test('pick screen: four cards (Barbie, Lula, Milo, Michi) inside the canvas and hit-testable', () => {
+test('pick screen: five cards (Barbie, Lula, Milo, Michi, Chapó) inside the canvas and hit-testable', () => {
   const cards = selectLayout();
-  assert.deepEqual(cards.map((c) => c.id), ['barbie', 'lula', 'milo', 'michi']);
+  assert.deepEqual(cards.map((c) => c.id), ['barbie', 'lula', 'milo', 'michi', 'chapo']);
   for (const c of cards) {
     assert.ok(inside(c), c.id);
     assert.equal(hitCard(cards, { x: c.cx, y: c.cy }), c.id);
@@ -1486,7 +1486,7 @@ test('pickScreen: without a pet the screen is the old one; with a pet a Volver b
     assert.equal(p.cancel.id, 'cancel');
     assert.ok(p.cancel.w >= ts - 1e-9 && p.cancel.h >= ts - 1e-9, `cancel ${p.cancel.w}x${p.cancel.h} at ${tagp}`);
     assert.ok(inside(p.cancel, bottom) && p.cancel.x + p.cancel.w <= right + 1e-9, `cancel outside at ${tagp}`);
-    assert.equal(p.cards.length, 4);
+    assert.equal(p.cards.length, 5);
     for (const c of p.cards) {
       assert.ok(inside(c, bottom), `${c.id} outside at ${tagp}`);
       assert.ok(!overlap(c, p.cancel), `${c.id} overlaps Volver at ${tagp}`);
@@ -1531,8 +1531,8 @@ test('rig: the wash pose shakes the head and shimmers with drops; no other pose 
 });
 
 // ---- strings: gendered Spanish ----
-test('genderOf: Milo is a male dog, Barbie, Lula and Michi (and anything else) are female', () => {
-  assert.equal(petStrings.genderOf('milo'), 'm');
+test('genderOf: Milo and Chapó are male dogs, Barbie, Lula and Michi (and anything else) are female', () => {
+  for (const dog of ['milo', 'chapo']) assert.equal(petStrings.genderOf(dog), 'm', dog);
   for (const dog of ['barbie', 'lula', 'michi', 'rufo', undefined, null, 5]) assert.equal(petStrings.genderOf(dog), 'f', String(dog));
 });
 
@@ -1575,6 +1575,7 @@ test('the first stage of a cat is a kitten; dogs stay puppies', () => {
   assert.equal(petStrings.forSpecies(petStrings.localize(petStrings.es.game, 'm'), 'cat').stages.cachorra, 'gatito');
   assert.deepEqual([word('es', 'lula', 'dog'), word('es', 'milo', 'dog'), word('en', 'lula', 'dog')], ['cachorra', 'cachorro', 'puppy']);
   assert.equal(DEFAULT_NAMES.michi, 'Michi');
+  assert.equal(DEFAULT_NAMES.chapo, 'Chapó');
   const main = readFileSync(new URL('../src/game/pet-home/main.js', import.meta.url), 'utf8');
   assert.match(main, /forSpecies\(localize\(rawStrings, genderOf\(state\.dog\)\), characters\.get\(state\.dog\)\.species\)/);
 });

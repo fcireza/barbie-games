@@ -13,8 +13,8 @@ const DEFINITIONS = [
   dog('barbie')
     .name({ es: 'Barbie', en: 'Barbie' })
     .description({ es: 'Maltés blanca y esponjosa', en: 'White, fluffy Maltese' })
-    .palette({ fur: '#fffaf3', hi: '#ffffff', shade: '#e3d9e6', ear: '#fbf4ea', earShade: '#e6d2b4', paw: '#f7ecdd', nose: '#4a2f2e', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' })
-    .parts({ bow: 'topknot', ears: 'silky', tail: 'tuft', face: 'stained', collar: '#f0609c' })
+    .palette({ fur: '#fffaf3', hi: '#ffffff', shade: '#e3d9e6', ear: '#fffaf3', earShade: '#efe0cc', earInner: '#eba9a4', paw: '#f7ecdd', nose: '#4a2f2e', bow: '#ff5fa8', eye: '#6a4a3a', blush: '255,130,175', glow: '255,190,230', rim: 'rgba(210,195,235,0.7)' })
+    .parts({ bow: 'topknot', ears: 'windy', tail: 'tuft', face: 'stained', collar: '#f0609c', wink: true })
     .defaultLook(lookOf('pink')),
   dog('lula')
     .name({ es: 'Lula', en: 'Lula' })
@@ -31,10 +31,17 @@ const DEFINITIONS = [
     .defaultLook(lookOf('sky')),
   characterBuilder('michi').role('player').species('cat')
     .name({ es: 'Michi', en: 'Michi' })
-    .description({ es: 'Gatita gris atigrada', en: 'Gray tabby cat' })
-    .palette({ fur: '#a3a4ae', hi: '#cfd0d8', shade: '#777985', ear: '#94959f', earShade: '#7b7d89', earInner: '#f0b7c0', paw: '#eceaf0', chest: '#eceaf0', face: '#dcdbe3', faceHi: '#f4f2f6', stripe: '#565864', nose: '#d9808c', bow: '#ffc83a', eye: '#7ed07a', blush: '255,140,170', glow: '205,215,255', rim: 'rgba(110,114,135,0.6)' })
+    .description({ es: 'Gatita atigrada, de pelo largo', en: 'Long-haired tabby cat' })
+    .palette({ fur: '#b0936c', hi: '#dcc49c', shade: '#7f6646', ear: '#a08258', earShade: '#6b5338', earInner: '#e3bfae', paw: '#c9b08a', chest: '#dfcdae', face: '#e2d2b6', faceHi: '#f6ecda', stripe: '#3b2e22', nose: '#b5675a', bow: '#ffc83a', eye: '#c2b04a', blush: '255,140,120', glow: '255,225,170', rim: 'rgba(80,60,38,0.55)' })
     .parts({ bow: 'tie', ears: 'pointed', tail: 'long', face: 'tabby' })
     .defaultLook(lookOf('gold')),
+  dog('chapo')
+    .name({ es: 'Chapó', en: 'Chapó' })
+    .description({ es: 'Pastor alemán, grandote', en: 'Big German Shepherd' })
+    .palette({ fur: '#c07a3c', hi: '#e2a765', shade: '#8a5122', ear: '#3a302c', earShade: '#231d1b', earInner: '#6d564b', paw: '#d3a26c', saddle: '#38302d', saddleHi: '#5d514b', saddleShade: '#1e1918', lid: '#2c2523', bow: '#ff6a4a', eye: '#8a5426', blush: '255,140,110', glow: '255,205,140', rim: 'rgba(80,46,22,0.55)' })
+    .parts({ bow: 'tie', ears: 'pointed', tail: 'plume', face: 'masked' })
+    .scale(2)
+    .defaultLook(lookOf('mint')),
   creature('rufo', 'hedgehog', 'Rufo', 'erizo panadero', 'hedgehog baker'),
   creature('tina', 'turtle', 'Tina', 'tortuga cartera', 'mail turtle'),
   creature('lumi', 'firefly', 'Lumi', 'luciérnaga', 'firefly'),

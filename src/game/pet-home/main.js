@@ -379,7 +379,7 @@ function start() {
   try { saved = parseSave(storage?.getItem(KEY), t0); } catch { saved = null; }
   let state = saved ? advance(save.load(t0), t0).state : newPet({ now: t0 });
   const firstSummary = saved ? advance(save.load(t0), t0).summary : null;
-  // Milo is a male dog: the Spanish text is picked per dog (see strings.js); English is neutral and passes through unchanged.
+  // Milo and Chapó are male dogs: the Spanish text is picked per dog (see strings.js); English is neutral and passes through unchanged.
   const dressStrings = () => { strings = forSpecies(localize(rawStrings, genderOf(state.dog)), characters.get(state.dog).species); };
   dressStrings();
 

@@ -586,7 +586,7 @@ test('view: with a 28 unit bottom reserve no control and no hint reaches into th
 
 test('view: which controls exist in each state', () => {
   const ids = (s) => buildControls({ ts: 44, right: 850, ...s }).map((c) => c.id);
-  assert.deepEqual(ids({ screen: 'select' }), ['dog:barbie', 'dog:lula', 'dog:milo', 'dog:michi']);
+  assert.deepEqual(ids({ screen: 'select' }), ['dog:barbie', 'dog:lula', 'dog:milo', 'dog:michi', 'dog:chapo']);
   assert.deepEqual(ids({ screen: 'game', view: 'chests' }), ['tab:chests', 'tab:collection', 'tab:runway', 'chest:0', 'chest:1', 'chest:2', 'mute']);
   assert.ok(ids({ screen: 'game', view: 'chests', needGo: true }).includes('goRunway'));
   assert.ok(!ids({ screen: 'game', view: 'chests' }).includes('goRunway'));

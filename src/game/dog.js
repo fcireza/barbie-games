@@ -103,7 +103,7 @@ function furry(ctx, x, y, rx, ry, n, depth, c, hairs = true) {
   ctx.stroke();
 }
 
-// The tails: 'tuft' (short), 'plume' (long, thin-haired) and 'curl' (thin, over the back, with a tuft at the end) and 'long' (a cat's, ringed).
+// The tails: 'tuft' (short), 'plume' (long, thin-haired) and 'curl' (thin, over the back, with a tuft at the end) and 'long' (a cat's, ringed and bushy).
 function drawTail(ctx, r, time, kind, c) {
   if (kind === 'long') { drawCatTail(ctx, r, time, c); return; }
   ctx.save();
@@ -131,7 +131,7 @@ function drawTail(ctx, r, time, kind, c) {
     }
     const [x, y] = at(1);
     if (curl) furry(ctx, x - r * 0.05, y + r * 0.05, r * 0.13, r * 0.15, 9, 0.14, c);
-    else furry(ctx, x, y - r * 0.02, r * 0.12, r * 0.14, 9, 0.13, c);
+    else furry(ctx, x, y - r * 0.02, r * 0.12, r * 0.14, 9, 0.13, c.saddle ? { ...c, hi: c.saddleHi, fur: c.saddle, shade: c.saddleShade } : c);
   }
   ctx.restore();
 }
@@ -148,25 +148,35 @@ function drawCatTail(ctx, r, time, c) {
   ctx.rotate(Math.sin(time * 2.5) * 0.1);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  for (const [color, width] of [[c.shade, 0.2], [c.fur, 0.16]]) {
+  for (const [color, width] of [[c.shade, 0.24], [c.fur, 0.2]]) {
     ctx.strokeStyle = color;
     ctx.lineWidth = r * width;
-    along(0, 1);
+    along(0, 0.9);
   }
-  ctx.strokeStyle = c.stripe;
-  ctx.lineWidth = r * 0.17;
-  along(0.93, 1);
   ctx.lineCap = 'butt';
-  for (const t of [0.45, 0.61, 0.77]) along(t, t + 0.05);
+  ctx.strokeStyle = c.stripe;
+  ctx.lineWidth = r * 0.21;
+  for (const t of [0.42, 0.55, 0.68]) along(t, t + 0.05);
+  const dark = { ...c, hi: mix(c.stripe, 0.18), fur: c.stripe, shade: mix(c.stripe, -0.2) };
+  for (const [t, k] of [[0.8, 0.15], [0.9, 0.17], [1, 0.14]]) furry(ctx, ...at(t), r * k, r * k * 1.1, 9, 0.13, dark, false); // bushy, with a dark tip
   ctx.restore();
 }
 
-// The ears: 'silky' (to the jaw), 'long' (past it, wavy), 'folded' (small, they stand up and the tip falls) and 'pointed' (a cat's).
+// The ears: 'windy' (short and fluffy, lifted by the wind, pink inside), 'silky' (to the jaw), 'long' (past it, wavy), 'folded' (small, they stand up and the tip falls) and 'pointed' (a cat's).
 function drawEar(ctx, r, side, time, kind, c) {
   const sway = Math.sin(time * 3 + side) * r * 0.03;
   ctx.save();
   ctx.scale(side, 1);
   const w = sway * side;
+  if (kind === 'windy') {
+    ctx.translate(r * 0.4, -r * 0.58);
+    ctx.rotate(-0.5 + w / r * 2.5);
+    furry(ctx, r * 0.24, r * 0.12, r * 0.31, r * 0.21, 13, 0.09, { ...c, hi: c.ear, fur: c.ear, shade: c.earShade });
+    ellipse(ctx, r * 0.24, r * 0.22, r * 0.19, r * 0.075, c.earInner, 0.12);
+    furry(ctx, r * 0.23, r * 0.1, r * 0.25, r * 0.12, 11, 0.1, { ...c, hi: c.ear, fur: c.ear, shade: c.ear }, false); // the hair over the opening
+    ctx.restore();
+    return;
+  }
   if (kind === 'pointed') {
     const ear = (k, fill) => { // k shrinks it towards its base
       const at = (x, y) => [r * (0.36 + (x - 0.36) * k), -r * (0.6 + (y - 0.6) * k)];
@@ -262,6 +272,13 @@ function drawFace(ctx, r, kind, c, lw) {
       ctx.quadraticCurveTo(side * r * 0.24, -r * 0.535, side * r * 0.34, -r * 0.47);
     }
     ctx.stroke();
+    return;
+  }
+  if (kind === 'masked') { // a black mask over the muzzle and the eyes, with a line up the forehead
+    const mask = { ...c, hi: c.saddleHi, fur: c.saddle, shade: c.saddle };
+    for (const side of [-1, 1]) furry(ctx, side * r * 0.22, -r * 0.3, r * 0.19, r * 0.2, 11, 0.06, mask, false);
+    furry(ctx, 0, -r * 0.55, r * 0.07, r * 0.17, 9, 0.08, mask, false);
+    furry(ctx, 0, -r * 0.12, r * 0.29, r * 0.25, 13, 0.07, mask, false);
     return;
   }
   if (kind === 'tabby') { // the M of the forehead and the stripes of the cheeks
@@ -378,6 +395,10 @@ export function drawNeckWear(ctx, r, look) {
   if (look?.accessory === 'scarf') drawScarf(ctx, r, 0);
 }
 
+// A pet with the part `wink` winks its left eye now and then.
+export const WINK_EVERY = 5; // seconds
+export const WINK_FOR = 0.5;
+
 // Draws the dog `character` (palette and parts come from its definition) at radius r.
 export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   const c = character.palette;
@@ -397,10 +418,12 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
       drawWing(ctx, side * r * 0.2, -r * 0.02, r * 1.15, r * 0.5, side, -0.75 + flap * 0.3, lw, wings);
     }
   }
+  const back = c.saddle ? { ...c, hi: c.saddleHi, fur: c.saddle, shade: c.saddleShade } : c; // a shepherd's black back
   drawTail(ctx, r, time, character.parts.tail, c);
   // sitting: haunches, trunk, front legs and paws
   for (const side of [-1, 1]) furry(ctx, side * r * 0.32, r * 0.84, r * 0.24, r * 0.25, 11, 0.09, c);
-  furry(ctx, 0, r * 0.6, r * 0.41, r * 0.46, 17, 0.07, c);
+  if (c.saddle) furry(ctx, 0, r * 0.6, r * 0.45, r * 0.44, 17, 0.07, back); // it shows behind the chest
+  furry(ctx, 0, r * 0.6, r * (c.saddle ? 0.33 : 0.41), r * 0.46, 17, 0.07, c);
   const sweater = look?.accessory === 'sweater';
   if (sweater) drawFleece(ctx, r);
   for (const side of [-1, 1]) {
@@ -416,6 +439,8 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
     ctx.stroke();
     if (sweater) drawSleeve(ctx, r, side);
   }
+  if (c.saddle && !sweater) furry(ctx, 0, r * 0.62, r * 0.07, r * 0.09, 7, 0.16, { ...c, hi: '#fff6e8', fur: '#f3dfc4', shade: '#e2bd90' }, false); // the white spot of the chest
+  if (c.stripe) strokes(ctx, c.stripe, r * 0.04, bothSides(r, [0.8, 0.9].map((y) => [0.29, y, 0.18, y + 0.05, 0.09, y]))); // bars across the front legs
   if (c.stripe && !sweater) strokes(ctx, c.stripe, r * 0.045, bothSides(r, [0.5, 0.63, 0.76].map((y) => [0.35 + (y - 0.5) * 0.4, y, 0.33, y + 0.05, 0.28, y + 0.03])));
   if (c.chest && !sweater) furry(ctx, 0, r * 0.44, r * 0.25, r * 0.22, 11, 0.12, { ...c, hi: c.chest, fur: c.chest, shade: c.fur });
   const folded = character.parts.ears === 'folded';
@@ -434,6 +459,10 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   for (const side of [-1, 1]) {
     const ex = side * r * 0.24;
     const ey = -r * 0.3;
+    if (side > 0 && character.parts.wink && time % WINK_EVERY > WINK_EVERY - WINK_FOR) { // her left eye
+      strokes(ctx, '#2a1a24', r * 0.045, [[ex - r * 0.11, ey + r * 0.03, ex, ey - r * 0.1, ex + r * 0.11, ey + r * 0.03]]);
+      continue;
+    }
     ellipse(ctx, ex, ey, r * 0.11, r * 0.13, '#100c16');
     if (tabby) { // a coloured iris and an upright pupil
       ellipse(ctx, ex, ey, r * 0.093, r * 0.113, c.eye);
@@ -457,7 +486,7 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   ctx.fillStyle = nose;
   ctx.fill();
   ellipse(ctx, -r * 0.02, -r * 0.19, r * 0.045, r * 0.018, mix(nose, 0.62, 0.85));
-  ctx.strokeStyle = character.parts.face === 'bearded' ? '#0d0a0c' : '#2a1a24';
+  ctx.strokeStyle = { bearded: '#0d0a0c', masked: '#c08a6a' }[character.parts.face] ?? '#2a1a24'; // the mouth of a black muzzle is light
   ctx.lineWidth = Math.max(1, r * 0.026);
   ctx.lineCap = 'round';
   ctx.beginPath();

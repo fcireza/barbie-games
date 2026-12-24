@@ -30,7 +30,7 @@ export const CARD_LINES = {
   'rainbow-beat': { es: 'Tocá las notas al ritmo', en: 'Hit the notes on the beat' },
   'crystal-memory': { es: 'Encontrá los pares de gemas', en: 'Find the matching gems' },
   'paw-valley': { es: 'Devolvele el color al valle', en: 'Bring color back to the valley' },
-  'paw-wardrobe': { es: 'Vestí a Barbie, Lula, Milo y Michi', en: 'Dress Barbie, Lula, Milo and Michi' },
+  'paw-wardrobe': { es: 'Vestí a tus cinco mascotas', en: 'Dress up your five pets' },
   'style-chests': { es: 'Abrí cofres y armá tu look', en: 'Open chests and build your look' },
   'pet-home': { es: 'Una mascota para cuidar cada día', en: 'A pet to look after every day' },
   'kart-racer': { es: 'Carreras de karts en 3D', en: '3D kart races' },
@@ -40,7 +40,7 @@ export const STRINGS = {
   es: {
     lang: 'es', langEs: 'ESP', langEn: 'ENG', language: 'Idioma', filters: 'Filtros', groupOriginal: 'Propios', groupFairytopia: 'Fairytopia', groupCatalog: 'Juegos de Barbie', siteTitle: 'Patitas Pixel',
     summary: '{n} juegos para jugar en el navegador.',
-    homeDescription: '{n} juegos para jugar en el navegador: originales con Barbie, Lula, Milo y Michi, y clásicos de Barbie en el Internet Archive.',
+    homeDescription: '{n} juegos para jugar en el navegador: originales con Barbie, Lula, Milo, Michi y Chapó, y clásicos de Barbie en el Internet Archive.',
     playDescription: '{title}. {line}. Un juego original de Patitas Pixel para jugar en el navegador.',
     catalogDescription: 'Jugá a {title}{facts} en el navegador, sin instalar nada.',
     decade: 'Década de {d}', count: '{shown} de {total} juegos',
@@ -83,7 +83,7 @@ export const STRINGS = {
   en: {
     lang: 'en', langEs: 'ESP', langEn: 'ENG', language: 'Language', filters: 'Filters', groupOriginal: 'Originals', groupFairytopia: 'Fairytopia', groupCatalog: 'Barbie games', siteTitle: 'Patitas Pixel',
     summary: '{n} games playable in the browser.',
-    homeDescription: '{n} games to play in the browser: originals with Barbie, Lula, Milo and Michi, and Barbie classics on the Internet Archive.',
+    homeDescription: '{n} games to play in the browser: originals with Barbie, Lula, Milo, Michi and Chapó, and Barbie classics on the Internet Archive.',
     playDescription: '{title}. {line}. An original Patitas Pixel game to play in the browser.',
     catalogDescription: 'Play {title}{facts} in the browser, with nothing to install.',
     decade: '{d}s', count: '{shown} of {total} games',

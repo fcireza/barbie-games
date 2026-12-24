@@ -46,7 +46,7 @@ test('a cup is three races with the same rivals in the same cars, then its table
 test('a cup keeps its rivals whatever the draw of each race says, and a new cup draws again', () => {
   const idsOf = (s) => s.race.karts.map((k) => k.racerId).join();
   const first = new Set();
-  for (let seed = 1; seed <= 20; seed += 1) {
+  for (let seed = 1; seed <= 60; seed += 1) {
     let s = start({ mode: 'cup', trackId: 'meadow' }, seed);
     const ids = idsOf(s);
     first.add(ids);
@@ -56,7 +56,7 @@ test('a cup keeps its rivals whatever the draw of each race says, and a new cup 
       assert.equal(idsOf(s), ids);
     }
   }
-  assert.equal(first.size, 3);
+  assert.equal(first.size, 6);
 });
 
 test('after a race the main button races again on the same track with everything chosen', () => {

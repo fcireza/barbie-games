@@ -351,7 +351,7 @@ test('the playable characters come from the factory: selectCharacter accepts eve
   const { characters } = await import('../src/game/characters/index.js');
   assert.equal('CHARACTERS' in logic, false);
   const ids = characters.list({ role: 'player' }).map((c) => c.id);
-  assert.deepEqual(ids, ['barbie', 'lula', 'milo', 'michi']);
+  assert.deepEqual(ids, ['barbie', 'lula', 'milo', 'michi', 'chapo']);
   for (const id of ids) assert.equal(selectCharacter(createGame({ random: () => 0.5, width: W, height: H }), id).character, id);
   assert.throws(() => selectCharacter(createGame({ random: () => 0.5, width: W, height: H }), 'rufo'), /unknown character: rufo/);
 });

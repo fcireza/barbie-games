@@ -11,6 +11,8 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - **S4 Texts.** Lists of the pets name Michi. Words that call every pet a dog ("perrita", "pup", "Dog", "perro") become neutral ("mascota", "pet"),
   because a second animal follows. In Paw Home the first stage of a cat reads "gatita"/"gatito", in English "kitten"; dogs keep "cachorra"/"puppy".
 - **S5 No sheets yet.** Until the 3D pictures exist the cat uses the drawn art everywhere, and no page asks for a missing picture.
+- **S7 Chapó** (L5, L7). Same as S2 for the German Shepherd, id `chapo`, male.
+- **S8 Barbie** (L6). She winks her left eye now and then; her ears follow the photos. In 2D and in 3D.
 - **S6 Privacy.** The photos never enter the repository or the site.
 
 ## Tasks
@@ -18,8 +20,9 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - [x] T1 (S2) Cat definition and drawn art (`dog.js` parts), with a page to look at it. Route: inline
 - [x] T2 (S3, S5) Kart Racer rivals and vehicle; pick screen and sheets without pictures. Route: inline
 - [x] T3 (S2, S4) Paw Home name, gender and stage; texts and README. Route: worker
-- [ ] T4 (S1, S6) Michi's 3D model, sheets, turns and drivers; adjust the drawn art. Blocked: photos
-- [ ] T5 (S1) The second animal. Blocked: which animal, and photos
+- [x] T4 (S7, S8, L7) Drawn art: Chapó, Michi from her photos, Barbie's ears and wink. Route: inline
+- [ ] T5 (L8) 3D models of Michi and Chapó, Barbie's ears and wink. Route: inline
+- [ ] T6 (L8) Sheets, turns, drivers and sweaters of the three; the gift page of Barbie. Route: inline
 
 ## Log
 
@@ -28,3 +31,9 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - L3 (evidence, T1-T3): `pnpm test` 1119 pass, `pnpm build` 315 pages. Seen in the built site: picker, Paw Home ("Michi · gatita · contenta"), a kart race and
   the wardrobe; no request for a missing picture. The eight earlier characters issue the same canvas calls as at 7e6a535.
 - L4 (found, not fixed): on a narrow portrait screen (467px, WebKit) the pick screen overlaps its card, arrows and button, for every pet. It was there before.
+- L5 (user, verbatim): "El segundo animas es Chapó un perro Pastor Aleman". Id `chapo`, male, as big as Milo.
+- L6 (user, verbatim, two photos): "te paso imágenes de Barbie para ayudar, quiero que le agregues un guiño en el ojo izquierdo de ella. Y las imágenes son de sus orejas".
+  Read as: her own left eye (the right one on the screen), and short fluffy white ears lifted by the wind, pink inside.
+- L7 (user, three photos of "mishi", three of "Chapo"). Michi is a brown tabby, not grey: long hair, almost black stripes, olive amber eyes, a pale
+  muzzle, a bushy tail with a dark tip. Chapó: rusty coat, black mask that takes in the eyes, black upright ears, black back, a white spot on the chest, a dark tail tip.
+- L8 (user, verbatim): "Hazlo de forma automática todo, 2d y 3d y esas mejoras a Barbie. Avisame cuando termines todos"

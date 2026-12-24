@@ -2,8 +2,8 @@
 // `game` is serialised to the data-strings attribute of #game and read by main.js.
 export const es = {
   title: 'Vestidor de Patitas',
-  card: 'Juego original · vestí a Barbie, Lula, Milo y Michi · en el navegador',
-  howTo: 'Elegí a Barbie, Lula, Milo o Michi y probale moños, alas, collares y accesorios mientras mirás cómo le quedan. Cada cambio se guarda solo y lo vas a ver en todos los juegos originales de este sitio.',
+  card: 'Juego original · vestí a Barbie, Lula, Milo, Michi y Chapó · en el navegador',
+  howTo: 'Elegí a Barbie, Lula, Milo, Michi o Chapó y probale moños, alas, collares y accesorios mientras mirás cómo le quedan. Cada cambio se guarda solo y lo vas a ver en todos los juegos originales de este sitio.',
   controls: 'Controles: elegí cada opción con el mouse, un toque o las flechas y el teclado. Cada cambio se guarda solo; Guardar lo confirma y Restablecer vuelve al original.',
   controlsTouch: 'Controles: tocá cada opción; cada cambio se guarda solo, Guardar lo confirma y Restablecer vuelve al original.',
   canvasLabel: 'Juego Vestidor de Patitas',
@@ -30,8 +30,8 @@ export const es = {
 
 export const en = {
   title: 'Paw Wardrobe',
-  card: 'Original game · dress up Barbie, Lula, Milo and Michi · in the browser',
-  howTo: 'Pick Barbie, Lula, Milo or Michi and try bows, wings, collars and accessories while you watch how they look. Every change is saved automatically and you will see it in every original game on this site.',
+  card: 'Original game · dress up Barbie, Lula, Milo, Michi and Chapó · in the browser',
+  howTo: 'Pick Barbie, Lula, Milo, Michi or Chapó and try bows, wings, collars and accessories while you watch how they look. Every change is saved automatically and you will see it in every original game on this site.',
   controls: 'Controls: choose each option with the mouse, a tap, or the arrows and keyboard. Every change is saved automatically; Save confirms it and Reset goes back to the original.',
   controlsTouch: 'Controls: tap each option; every change is saved automatically, Save confirms it and Reset goes back to the original.',
   canvasLabel: 'Paw Wardrobe game',

@@ -2,12 +2,12 @@
 // `game` is serialised to the data-strings attribute of #game and read by main.js.
 // Texts that name keys have a `<key>Touch` twin that names none (shown through src/game/input-mode.js).
 //
-// GENDER. Barbie and Lula are female dogs, Michi is a female cat, Milo is a male dog. A Spanish phrase that changes with the pet is `{ f, m }` (both forms
+// GENDER. Barbie and Lula are female dogs, Michi is a female cat, Milo and Chapó are male dogs. A Spanish phrase that changes with the pet is `{ f, m }` (both forms
 // are always written); `genderOf(dog)` answers 'f' | 'm' and `localize(game, gender)` returns a copy with every `{ f, m }` replaced
 // by the chosen form, which is what main.js hands to the view. English is written neutral on purpose (no she/he, "your pet", "it"):
 // it has no `{ f, m }`. The page text (shown before a pet is chosen) calls the pet "mascota" and avoids gendered words.
 export const GENDERS = ['f', 'm'];
-export const genderOf = (dog) => (dog === 'milo' ? 'm' : 'f');
+export const genderOf = (dog) => (dog === 'milo' || dog === 'chapo' ? 'm' : 'f');
 export const isGendered = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v) && typeof v.f === 'string' && typeof v.m === 'string';
 export function localize(node, gender) {
   const g = gender === 'm' ? 'm' : 'f';

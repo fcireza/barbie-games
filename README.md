@@ -71,7 +71,7 @@ It keeps visitors out, not someone determined: the site is static, so the check 
 ## Rainbow Paws
 
 An original browser game ("Patitas del Arcoíris" in Spanish) lives at `/play/` and `/en/play/`.
-You fly a fairy dog, Barbie (white Maltese), Lula (black-haired Maltese-like), Milo (big blond pup, twice their size) or Michi (gray tabby cat), left and right
+You fly a fairy dog, Barbie (white Maltese), Lula (black-haired Maltese-like), Milo (big blond pup, twice their size), Michi (long-haired brown tabby cat) or Chapó (German Shepherd, as big as Milo), left and right
 to catch rainbow crystals falling from the sky and dodge storm clouds. Collect one crystal of each of the
 7 colors to finish a level; there are 5 levels and 3 hearts. Each level has its own theme: Clover Meadow,
 Sea of Clouds, Candy Sunset, Starry Night and Aurora Sky. Later levels add wind that pushes the dog
@@ -86,7 +86,7 @@ into minified files with hashed names, and the start page requests them only whe
 
 ## Original games
 
-Nine original games star Barbie, Lula, Milo and Michi (in Dream Karts they are the racers, drawn in 3D as sprites with their wardrobe look). Eight are drawn with canvas code (logical 960x540, no images, no network); Dream Karts renders 3D with a vendored copy of three.js (`src/game/vendor/three/`). Each has a
+Nine original games star Barbie, Lula, Milo, Michi and Chapó (in Dream Karts they are the racers, drawn in 3D as sprites with their wardrobe look). Eight are drawn with canvas code (logical 960x540, no images, no network); Dream Karts renders 3D with a vendored copy of three.js (`src/game/vendor/three/`). Each has a
 Spanish page and an English page under `en/`.
 
 | Game | Page |
@@ -104,12 +104,12 @@ Spanish page and an English page under `en/`.
 
 ### Dream Karts (`src/game/kart-racer/`)
 
-A three-lap kart race against three rivals, a cup of three races or a solo time trial, in Easy (the first time), Normal or Hard, driven by the four pets Barbie, Lula, Milo and Michi, and
+A three-lap kart race against three rivals, a cup of three races or a solo time trial, in Easy (the first time), Normal or Hard, driven by the five pets Barbie, Lula, Milo, Michi and Chapó, and
 six vehicle types, on nine tracks (Meadow, Beach, Night, Snow, Candy, Rainbow, Desert, Volcano, Under the sea). Two small factories keep what is chosen apart from how it is built:
 
 - `vehicles.js`: `createVehicleFactory()` registers vehicles made with `vehicleBuilder(id)` (kart, bike, float, buggy, unicorn, rocket, each
   with `topSpeed`, `accel`, `grip`, `weight` and an optional `offroad`); `create(id)` returns a fresh instance, so a boost never edits the type.
-- `racers.js`: `createRacerFactory({ vehicles })` registers racers made with `racerBuilder(id)` (the shared pets Barbie, Lula, Milo and Michi, each with a `characterId`);
+- `racers.js`: `createRacerFactory({ vehicles })` registers racers made with `racerBuilder(id)` (the shared pets Barbie, Lula, Milo, Michi and Chapó, each with a `characterId`);
   `create(racerId, vehicleId)` pairs a racer with a vehicle from the vehicle factory. It mirrors, and deliberately does
   not extend, the shared canvas-2D character factory above.
 - `logic.js` holds the pure rules (track, physics, laps, rival AI, items, time trial; seeded, no DOM). `world.js` builds
@@ -213,7 +213,7 @@ dog('milo')
 
 Pick screens, looks and names follow from the definition with no game change. A new **species** also needs a renderer,
 registered in `index.js` with `characters.registerRenderer(species, fn, { requires })` (dogs draw in `dog.js`, creatures
-in `creatures.js`). Species `cat` (Michi) is drawn by `dog.js` with its own parts (ears `pointed`, tail `long`, face `tabby`).
+in `creatures.js`). Species `cat` (Michi) is drawn by `dog.js` with its own parts (ears `pointed`, tail `long`, face `tabby`). Chapó is a dog with ears `pointed`, face `masked` and a black `saddle` in his palette.
 
 **Scale rule.** `scale` is the size of the character both on screen and in play. Hitboxes scale with it: Rainbow Paws
 uses `DOG_RADIUS × scale` and the edge margin `DOG_EDGE_MARGIN × scale`; Cloud Glide uses `DOG_R × scale` and widens the
@@ -230,7 +230,7 @@ and Kart Racer draw them with it (`src/game/pets/sheet.js`), with the wardrobe o
 art. With the sweater worn they use `<dog>-sweater.webp` and `drive-<dog>-sweater.webp` (same cells and numbers, from
 `window.atlas` and `window.drive` with `sweater: true`), downloaded only then; until one arrives the plain picture shows. The drawn dogs of the 2D games (`src/game/dog.js`, `parts` and `palette` in `characters/definitions.js`) follow the same traits: ears, tail,
 face and collar of each one; `design/pets-3d/drawn.html` shows them side by side.
-Michi has no 3D sheets yet, so she uses the drawn art everywhere.
+Michi and Chapó have no 3D sheets yet, so they use the drawn art everywhere.
 
 `window.turn({ dog })` renders a whole turn in 36 pictures (`src/assets/pets/turn-<dog>.webp`) for the pick screen of Paw Home.
 

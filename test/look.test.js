@@ -25,7 +25,7 @@ test('defaultLook gives each dog its own bow', () => {
 });
 
 test('DOGS and defaultLook come from the character definitions', () => {
-  assert.deepEqual(DOGS, ['barbie', 'lula', 'milo', 'michi']);
+  assert.deepEqual(DOGS, ['barbie', 'lula', 'milo', 'michi', 'chapo']);
   assert.deepEqual(DOGS, characters.list({ role: 'player' }).map((c) => c.id));
   for (const id of DOGS) assert.deepEqual(defaultLook(id), characters.get(id).defaultLook);
   assert.equal(defaultLook('milo').bow, 'sky');
@@ -36,14 +36,14 @@ test('DOGS and defaultLook come from the character definitions', () => {
 
 test('loadLooks returns the validated look of every player, and Milo is saved like the others', () => {
   const s = fakeStorage();
-  assert.deepEqual(loadLooks(s), { barbie: defaultLook('barbie'), lula: defaultLook('lula'), milo: defaultLook('milo'), michi: defaultLook('michi') });
+  assert.deepEqual(loadLooks(s), { barbie: defaultLook('barbie'), lula: defaultLook('lula'), milo: defaultLook('milo'), michi: defaultLook('michi'), chapo: defaultLook('chapo') });
   const look = { bow: 'gold', wings: 'rose', collar: 'hearts', accessory: 'scarf' };
   assert.equal(saveLook(s, 'milo', look), true);
   assert.deepEqual([...s.data.keys()], ['rainbow-paws-look-milo']);
   assert.deepEqual(loadLooks(s).milo, look);
   assert.equal(saveDog(s, 'milo'), true);
   assert.equal(loadDog(s), 'milo');
-  assert.deepEqual(loadLooks(throwing), { barbie: defaultLook('barbie'), lula: defaultLook('lula'), milo: defaultLook('milo'), michi: defaultLook('michi') });
+  assert.deepEqual(loadLooks(throwing), { barbie: defaultLook('barbie'), lula: defaultLook('lula'), milo: defaultLook('milo'), michi: defaultLook('michi'), chapo: defaultLook('chapo') });
 });
 
 test('parseLook keeps a valid look, from an object or from JSON', () => {

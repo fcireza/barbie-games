@@ -53,7 +53,7 @@ test('a race has the player and three rivals: two of the other pets, drawn per r
     pairs.add(ids.slice(1, 3).join());
     for (const k of karts.slice(1)) seen.add(k.vehicle.type);
   }
-  assert.deepEqual([...pairs].sort(), ['lula,michi', 'lula,milo', 'milo,michi'], 'every pair of the others comes up');
+  assert.deepEqual([...pairs].sort(), ['lula,chapo', 'lula,michi', 'lula,milo', 'michi,chapo', 'milo,chapo', 'milo,michi'], 'every pair of the others comes up');
   assert.equal(seen.size, 6, 'every vehicle shows up among the rivals');
   const again = () => start({ racerId: 'michi' }, 7).race.karts.map((k) => k.racerId);
   assert.deepEqual(again(), again(), 'the same seed draws the same rivals');
