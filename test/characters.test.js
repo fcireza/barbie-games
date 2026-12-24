@@ -128,6 +128,13 @@ test('Barbie winks her left eye for a moment every few seconds, and nobody else 
   };
   for (const time of [0, 1, WINK_EVERY - WINK_FOR - 0.01, WINK_EVERY]) assert.deepEqual(eyes('barbie', time), [-1, 1], `open at ${time}`);
   assert.deepEqual(eyes('barbie', WINK_EVERY - WINK_FOR / 2), [-1], 'her left eye is on the right of the picture');
+  const { matchMedia } = globalThis;
+  globalThis.matchMedia = (query) => ({ matches: query.includes('reduce') });
+  try {
+    assert.deepEqual(eyes('barbie', WINK_EVERY - WINK_FOR / 2), [-1, 1], 'not under reduced motion');
+  } finally {
+    globalThis.matchMedia = matchMedia;
+  }
   for (const id of ['lula', 'milo', 'michi', 'chapo']) assert.deepEqual(eyes(id, WINK_EVERY - WINK_FOR / 2), [-1, 1], id);
 });
 

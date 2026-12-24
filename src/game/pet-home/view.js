@@ -60,7 +60,7 @@
 //   wakeTap(armedUntil, now) / tapReset(armedUntil, now): the two-tap guards (wake a sleeping pet at night; adopt another dog)
 //   nightTint(hour, reduced) -> 0..0.45 darkness of the room by the local hour
 //   moveRoom, arcAt, floatAt, approach, stepCounter, wrapText, fitText, fill, controlUnits: small pure helpers
-//   selectLayout(h), hitCard -> the three cards of the pick screen (Barbie, Lula, Milo)
+//   selectLayout(h), hitCard -> the cards of the pick screen, one per pet
 //   pickScreen({ ts, right, bottom, cancel }) -> { cards, cancel: rect | null, hint }: the pick screen; `cancel` (true when a pet
 //       already lives in the house: 'Volver', id 'cancel', >= ts) sits bottom left, the hint line beside it; hitPick(screen, point)
 //       -> 'cancel' | a dog id | null

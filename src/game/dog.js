@@ -4,6 +4,7 @@
 // `look` is a look.js look ({ bow, wings, collar, accessory } ids).
 
 import { characters } from './characters/definitions.js';
+import { reducedMotion } from './feel.js';
 
 // Lighten (t > 0) or darken (t < 0) a #rrggbb colour; returns an rgba() string.
 export function mix(hex, t, a = 1) {
@@ -395,7 +396,7 @@ export function drawNeckWear(ctx, r, look) {
   if (look?.accessory === 'scarf') drawScarf(ctx, r, 0);
 }
 
-// A pet with the part `wink` winks its left eye now and then.
+// A pet with the part `wink` winks its left eye now and then, never under reduced motion.
 export const WINK_EVERY = 5; // seconds
 export const WINK_FOR = 0.5;
 
@@ -459,7 +460,7 @@ export function drawDogCharacter(ctx, character, x, y, r, time = 0, look) {
   for (const side of [-1, 1]) {
     const ex = side * r * 0.24;
     const ey = -r * 0.3;
-    if (side > 0 && character.parts.wink && time % WINK_EVERY > WINK_EVERY - WINK_FOR) { // her left eye
+    if (side > 0 && character.parts.wink && time % WINK_EVERY > WINK_EVERY - WINK_FOR && !reducedMotion()) { // her left eye
       strokes(ctx, '#2a1a24', r * 0.045, [[ex - r * 0.11, ey + r * 0.03, ex, ey - r * 0.1, ex + r * 0.11, ey + r * 0.03]]);
       continue;
     }

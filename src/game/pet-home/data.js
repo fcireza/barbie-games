@@ -17,7 +17,7 @@
 //   WAKE_COST_LOVE 10, CARE_DAY_ACTIONS 4
 //   STAGES                [{ id, below }] in order; the last has below Infinity
 //   MOOD_SAD_AT 30, MOOD_HAPPY_AT 60
-//   DEFAULT_NAMES         { barbie, lula, milo }: the pet name when none is given
+//   DEFAULT_NAMES         { barbie, lula, milo, michi, chapo }: the pet name when none is given
 //   ARRIVAL_NEEDS         the needs of a pet that was just adopted: under REFUSE_ABOVE, so every care works in the first session, and
 //                         above WARN_AT, so she is not suffering. Sleep stays full.
 //   NAME_MAX 16, CARE_DAYS_KEEP 400, HEARTS_MAX 99999
