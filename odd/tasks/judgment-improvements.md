@@ -43,3 +43,4 @@ Load times first, then phones, then repeated code. Branch `feat/judgment-improve
 - L5 (check that failed and what it changed): splitting pet-home/main.js lost three imports (`ROOMS`, `arcAt`, `missingFor`); the import test did not see `...NAME`
   nor draw.js, now it does. 753 dressed 3D pets drawn with the same canvas calls as before.
 - L6 (not done): a real phone. The rule of 11 CSS px yields to at most a third more than the designed size, so in an upright frame of 358px small text stays near 6-7 px.
+- L7 (user, verbatim): "publicalo", knowing that it goes straight to `main` past its protection rule.
