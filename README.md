@@ -3,6 +3,10 @@
 A catalog of every Barbie video game, from the 1984 Commodore 64 game to today's mobile
 apps, plus a static site where you can play the ones that run in the browser.
 
+Play it at **<https://fcireza.github.io/patitas-pixel/>**, or scan the code:
+
+<img src="design/site-identity/qr-patitas-pixel.png" alt="QR code that opens https://fcireza.github.io/patitas-pixel/" width="200">
+
 ## How it works
 
 1. **Collect** (`pnpm collect`): fetches public sources and writes `data/games.json`.
@@ -63,7 +67,7 @@ in `src/assets/filters.js` and the favorites rules in `src/assets/favorites.js`,
 ## The gift page
 
 `/regalo/` (Spanish only, `src/catalog/gift.js`) is the way into the site: a wrapped gift that opens by itself when the right key is
-typed, and then goes to the games. Every other page, the players included, loads `src/assets/gift-gate.js`, which sends there whoever does not carry the session cookie
+typed (it shows as asterisks), and then goes to the games. Every other page, the players included, loads `src/assets/gift-gate.js`, which sends there whoever does not carry the session cookie
 `patitas-pixel-gift`; the gift leaves it when it opens, and it goes when the browser closes.
 `GIFT_KEY_HASH` (`src/catalog/gate.js`) holds the SHA-256 of the key in lower case, never the key; while it is empty nothing opens the gift. To get it:
 `node -e "import('./src/assets/gift-key.js').then(async (m) => console.log(await m.keyHash(process.argv[1])))" "the key"`.
