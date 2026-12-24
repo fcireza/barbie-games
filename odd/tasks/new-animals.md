@@ -61,3 +61,5 @@ Branch `feat/new-animals` from `main` (7e6a535).
   ears: rendered again with more room.
 - L17 (user, verbatim): "a mishi hacela con mas pelo y un poco mas chica". A ruff at the cheeks and the chest, longer coat and tail, tufts in the drawn art; 0.88 of Barbie to be
   chosen and 0.5 radii per unit (was 0.55) in Paw Home and Kart Racer. Her size in play stays. Covers: the smallest pet goes in the middle of the front row.
+- L18 (user, verbatim): "publicalo". The project publishes from `main` (pages.yml, release.yml), with no pull requests so far. Native review of a68162c..64f743d:
+  review-90b19a436af20c40, approved; fixed from its advice: the sparks of the Wardrobe follow the height of the pet.

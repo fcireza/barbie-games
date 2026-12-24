@@ -14,10 +14,9 @@ import { createWardrobe, wardrobeSound, effectProgress, popScale, swapAlpha, bur
 const W = 960;
 const H = 540;
 const PREVIEW_R = 134; // radius of the preview frame: the tallest pet fills it, the others stand as tall as they are next to it
-const DOG_Y = PODIUM_Y - PREVIEW_R * 1.1;
+const centreOf = (dog) => PODIUM_Y - PREVIEW_R * standing(dog) * 1.1; // the paws rest 1.1 radii below the centre
 const drawPreview = (ctx, dog, look, time) => {
-  const r = PREVIEW_R * standing(dog);
-  characters.drawFitted(ctx, dog, W / 2, PODIUM_Y - r * 1.1, r, time, look); // the paws rest 1.1 radii below the centre
+  characters.drawFitted(ctx, dog, W / 2, centreOf(dog), PREVIEW_R * standing(dog), time, look);
 };
 const baker = createBaker(); // the boutique and the caption plates at the current backing scale
 const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
@@ -192,13 +191,13 @@ function start() {
     ctx.translate(-W / 2, -PODIUM_Y);
     drawPreview(ctx, wardrobe.dog, look, time);
     ctx.restore();
-    drawPopSparks(ctx, W / 2, DOG_Y, pop ?? swap);
+    drawPopSparks(ctx, W / 2, centreOf(wardrobe.dog), pop ?? swap);
     if (burst !== null) {
       ctx.save();
       for (let i = 0; i < BURST_COUNT; i++) {
         const p = burstParticle(i, burst);
         ctx.globalAlpha = p.alpha;
-        sparkle(ctx, W / 2 + p.x, DOG_Y - 30 + p.y, p.size, i % 2 ? '#ffd84a' : '#ffffff');
+        sparkle(ctx, W / 2 + p.x, centreOf(wardrobe.dog) - 30 + p.y, p.size, i % 2 ? '#ffd84a' : '#ffffff');
       }
       ctx.restore();
     }
