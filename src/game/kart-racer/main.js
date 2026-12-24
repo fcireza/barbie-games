@@ -59,8 +59,10 @@ export function writeBest(storage, best) {
 // Is `time` better than what is stored? Another tab may have saved a faster one meanwhile.
 export const beats = (time, stored) => time != null && (stored == null || time < stored);
 
-// Left of the page pause/fullscreen buttons, clear of the title; it grows for the finger where the canvas is small.
-const muteBox = (clientWidth) => { const size = Math.min(72, controlUnits(clientWidth)); return { x: W - 146 - size, y: 16, w: size, h: size }; };
+// Left of the page pause/fullscreen buttons, clear of the title. Where the canvas is small it grows for the finger in a race; on the select screen,
+// over the steps, only the place that answers grows.
+const muteBox = (clientWidth, racing) => { const size = racing ? Math.min(72, controlUnits(clientWidth)) : 44; return { x: W - 146 - size, y: 16, w: size, h: size }; };
+const MUTE_REACH = { x: W - 214, y: 0, w: 92, h: 66 };
 const LAYOUT = touchLayout();
 const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 
@@ -231,7 +233,7 @@ async function start() {
   canvas.addEventListener('pointerdown', (e) => {
     const p = toCanvas(e);
     audio.resume();
-    if (inside(muteBox(canvas.clientWidth), p)) { toggleMute(); return; }
+    if (inside(state.status === 'select' ? MUTE_REACH : muteBox(canvas.clientWidth, true), p)) { toggleMute(); return; }
     if (state.status === 'select') {
       const hit = hitSelect(STEPS[selectStep], p);
       if (hit?.kind === 'card') { const cup = state.mode === 'cup' && STEPS[selectStep] === 'track'; if (cup ? Math.floor(hit.i / RACES) === Math.floor(cardNow() / RACES) : hit.i === cardNow()) confirm(); else setCard(hit.i); } // a second tap on a card goes on
@@ -332,7 +334,7 @@ async function start() {
       usable: Boolean(state.race) && canUse(state.race, state.race.karts[0]),
       best: state.race ? state.best[timesOf(state.mode)][state.race.trackId] : null,
     });
-    drawMute(ctx, muteBox(page.clientWidth), muted);
+    drawMute(ctx, muteBox(page.clientWidth, state.status !== 'select'), muted);
     picker.sync({ visible: state.status === 'select' && STEPS[selectStep] === 'racer', index: PETS.indexOf(state.racerId), ...BAND });
   };
   // A gamepad has no events for its buttons: with one connected the loop keeps polling, so a press can resume the race.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backingScale, fitCanvas, createBaker, wrapHue, pseudo, drawTitle } from '../src/game/art.js';
+import { backingScale, fitCanvas, createBaker, wrapHue, pseudo, drawTitle, drawHint, readable } from '../src/game/art.js';
 import { measureReserve, measureReserveBottom } from '../src/game/safe-area.js';
 import { characters } from '../src/game/characters/index.js';
 
@@ -69,6 +69,18 @@ test('createBaker: without a DOM it paints straight into the context', () => {
   const ctx = { save: () => log.push('save'), translate: (x, y) => log.push([x, y]), restore: () => log.push('restore') };
   baker.draw(ctx, 'k', 3, 4, 10, 10, () => log.push('paint'));
   assert.deepEqual(log, ['save', [3, 4], 'paint', 'restore']);
+});
+
+test('small text grows where the canvas is small, by a third at most, and its pill with it', () => {
+  const at = (clientWidth) => { fitCanvas({ clientWidth, width: 0, height: 0 }, { setTransform() {} }, 1); return [13, 14, 18, 30].map((n) => Math.round(readable(n) * 10) / 10); };
+  assert.deepEqual(at(960), [13, 14, 18, 30], 'full size: as asked');
+  assert.deepEqual(at(693), [15.2, 15.2, 18, 30], '11 px on a phone on its side');
+  assert.deepEqual(at(358), [17.6, 18.9, 24.3, 30], 'at most a third more');
+  const fonts = [];
+  const ctx = { measureText: () => ({ width: 100 }), beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, fill() {}, fillText() {}, set font(v) { fonts.push(Number(v.match(/([\d.]+)px/)[1])); } };
+  drawHint(ctx, 'x', 0, 0, { size: 14 });
+  assert.equal(new Set(fonts).size, 1, 'measured and drawn at the same size');
+  at(960);
 });
 
 test('pseudo and wrapHue are deterministic and in range', () => {

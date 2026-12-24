@@ -42,6 +42,7 @@ async function gameFolders() {
       // Every sibling module of the game (logic, strings, view, data, save, sound, scenes...), not a fixed list.
       const siblings = (await readdir(new URL(`${d.name}/`, GAME_DIR))).filter((f) => f.endsWith('.js') && f !== 'main.js');
       out.push({ main: `${d.name}/main.js`, dir: `${d.name}/`, siblings });
+      if (siblings.includes('draw.js')) out.push({ main: `${d.name}/draw.js`, dir: `${d.name}/`, siblings: siblings.filter((f) => f !== 'draw.js') });
     }
   }
   return out;
@@ -53,7 +54,7 @@ test('every name a game main.js uses from a sibling or shared module is imported
     const raw = await read(new URL(g.main, GAME_DIR));
     if (!raw) continue;
     games++;
-    const code = stripNoise(raw);
+    const code = stripNoise(raw.replace(/^import [\s\S]*?;\n/gm, ''));
     const imported = importedNames(raw);
     const candidates = new Map();
     for (const file of [...g.siblings.map((f) => g.dir + f), ...SHARED]) {
@@ -63,7 +64,7 @@ test('every name a game main.js uses from a sibling or shared module is imported
     const missing = [];
     for (const [name, file] of candidates) {
       if (imported.has(name)) continue;
-      if (!new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(code)) continue;       // not used in main.js
+      if (!new RegExp(`(?<![\\w$]|(?<!\\.\\.)\\.)${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(code)) continue;       // not used in main.js
       if (new RegExp(`(?:const|let|var|function\\*?|class)\\s+${name.replace(/\$/g, '\\$')}\\b`).test(code)) continue; // declared locally
       if (new RegExp(`[(,{]\\s*${name.replace(/\$/g, '\\$')}\\s*[,)}=]`).test(code) && new RegExp(`\\(([^)]*\\b${name.replace(/\$/g, '\\$')}\\b[^)]*)\\)\\s*=>`).test(code)) continue; // arrow parameter of the same name
       if (new RegExp(`function\\s*\\w*\\s*\\([^)]*\\b${name.replace(/\$/g, '\\$')}\\b`).test(code)) continue;            // function parameter

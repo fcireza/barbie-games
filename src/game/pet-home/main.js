@@ -31,7 +31,7 @@ import { createSound } from './sound.js';
 import { NEEDS, DEFAULT_NAMES } from './data.js';
 import { newPet, adopt, advance, act, canAct, canNap, wakesIn, toBed, wake, mood, stage, isNight, localHour } from './logic.js';
 import { genderOf, localize, forSpecies } from './strings.js';
-import { CATALOG, buy, canBuy, ownedIds, decorOf, nextGoal, drawItem } from './shop.js';
+import { CATALOG, buy, canBuy, ownedIds, decorOf, nextGoal, drawItem, missing as missingFor } from './shop.js';
 import { createSave, parseSave, KEY } from './save.js';
 import { giftStatus, claimGift } from './gift.js';
 import { drawPet, prewarmPet, artReady, poseFor, stageScale, mouthOffset } from './rig.js';
@@ -42,7 +42,7 @@ import {
 } from './draw.js';
 import { createBehavior, stepBehavior, callTo, placeAt, enterRoom, poseHint, isSettled } from './behavior.js';
 import {
-  W, H, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget,
+  W, H, arcAt, WAKE_WINDOW_S, SHOW_AWAY_MS, controlUnits, fill, needTier, barFill, warnPulse, layout, hitTarget,
   moveRoom, petStep, scrubStep, pressStep, stepBubbles, staticBubbles, sleepLine, roomDark, offlineSummary,
   soonHint, roomTier, refuseText, floorRect, floorSpots, toFloor, fromFloor, wakeTap, tapReset, floatAt,
   approach, stepCounter, pickScreen, hitPick, shopLayout, shopControlsOf, hitShop, trickLayout, hitTricks,

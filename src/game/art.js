@@ -218,13 +218,14 @@ export function drawButton(ctx, x, y, w, h, str, { color = '#e0218a', ink = '#ff
 }
 
 // A prompt on a dark pill, readable over any scene.
-export function drawHint(ctx, str, x, y, { size = 18, maxWidth = LOGICAL_W - 80, fill = 'rgba(24,8,48,0.72)', ink = '#ffffff' } = {}) {
+export function drawHint(ctx, str, x, y, { size: wanted = 18, maxWidth = LOGICAL_W - 80, fill = 'rgba(24,8,48,0.72)', ink = '#ffffff' } = {}) {
+  const size = readable(wanted); // as fitLabel will draw it
   ctx.font = `700 ${size}px ${BODY_FONT}`;
   const w = Math.min(maxWidth, ctx.measureText(str)?.width || 0) + size * 2;
   roundRect(ctx, x - w / 2, y - size, w, size * 2, size);
   ctx.fillStyle = fill;
   ctx.fill();
-  fitLabel(ctx, str, x, y + 1, size, ink, { maxWidth });
+  fitLabel(ctx, str, x, y + 1, wanted, ink, { maxWidth });
 }
 
 // ---- Scene pieces: paint these inside a baker ----

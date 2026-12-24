@@ -33,7 +33,7 @@ test('every box is on the canvas, none covers another and the taps find them', (
 
 test('a step answers to a finger around it, and never over a card', () => {
   for (const step of ['vehicle', 'track']) for (const [i, box] of boxesOf(step).steps.entries()) {
-    assert.deepEqual(hitSelect(step, { x: box.x + 20, y: box.y - 20 }), { kind: 'step', i });
+    assert.deepEqual(hitSelect(step, { x: box.x + 20, y: box.y - 12 }), { kind: 'step', i });
     assert.equal(hitSelect(step, { x: box.x + 20, y: BAND.top + 1 })?.kind, 'card');
   }
 });

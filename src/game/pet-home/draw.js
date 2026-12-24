@@ -3,7 +3,7 @@ import { heart } from '../dog.js';
 import { createBaker, roundRect, drawPanel } from '../art.js';
 import { paintRoom, paintBowl, paintBall, paintBallShine, paintSponge, paintShelf, paintLamp, paintPiece, BED, paintBed, paintCan } from './rooms.js';
 import { skyOf } from './garden.js';
-import { W, H, fitText } from './view.js';
+import { W, H, ROOMS, fitText } from './view.js';
 
 export const PINK = '#e0218a';
 export const INK = '#5a2a6a';
