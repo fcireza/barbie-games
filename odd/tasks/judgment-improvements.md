@@ -1,0 +1,37 @@
+# Improvements from the project judgment
+
+Load times first, then phones, then repeated code. Branch `feat/judgment-improvements` from `main` (1c62c1c, v0.26.0).
+
+## Specs
+
+- **S1 Console games.** EmulatorJS 4.2.3 loads `cores/<core>-legacy-wasm.data` and `cores/reports/<core>.json` with our options; prefetch those, never the
+  unused `<core>-wasm.data`. The unused files do not ship.
+- **S2 Flash games.** The movie starts to download before ruffle.js has run. Pages with our own players preconnect to https://cors.archive.org.
+- **S3 Start of our games.** With no data saving and no slow connection (`shouldPreload`), the files of the game are requested when the page is idle, also on touch.
+  With data saving, opening the page still downloads nothing.
+- **S4 Gift page.** gift-head.webp well under 771 kB with no visible loss.
+- **S5 Pick screen while it loads.** The drawn pet shows until its 3D turn arrives; the turns weigh less.
+- **S6 Kart Racer.** The pick screen does not wait for the driver pictures; a race waits only for those of its four karts. three.js and pictures load together.
+- **S7 Pick screen in small frames.** Name, pet, arrows and button are whole inside the frame at 844x390 (not fullscreen) and in a 358px frame.
+- **S8 Back to the catalog.** Search and filters live in the address (`history.replaceState`, the parameters `readParams` knows). "Volver" goes back to them.
+  A search with no match says so and offers to clear search and filters.
+- **S9 Sound.** One mute for every game, kept once (the old choices are read once), and the switch is on every pause card.
+- **S10 Phones.** Kart Racer's mute button and step tabs reach 44 CSS px to the finger. No canvas text that matters under about 11 CSS px on touch.
+- **S11 Keyboard on the pick screen.** Left and right wrap around in every game, like the arrows on the screen.
+- **S12 Repeated code.** One `toCanvas`, one `shownStrings`, one audio graph, one painter of a dressed 3D pet, one table of units; the card layouts of the old pick
+  screens go; the pure drawing of pet-home/main.js moves to its own module. Nothing changes for the player.
+
+## Tasks
+
+- [ ] T1 (S1, S2, S3, S4, S7, S8) Site, launcher and emulators: `src/assets`, `src/catalog`. Route: worker
+- [ ] T2 (S5, S6, S11) Pick screen and Kart Racer's start. Route: inline
+- [ ] T3 (S9, S10) Sound and sizes. Route: inline
+- [ ] T4 (S12) Repeated and unused code. Route: inline
+- [ ] T5 Check in the browser, measure again. Route: inline
+
+## Log
+
+- L1 (user, verbatim): "Aplica un juicio al proyecto, para ver puntos de mejora: Arquitectura (evitar codigo inecesario, repetitivo), Performance (mejora los tiempos de los
+  juegos propios como en la carga de los emulados), ux/ui". Two blind judges: APPROVED, 14 improvements each.
+- L2 (user, verbatim, to the list of improvements): "soluciona todos". Left out, as said in the list: the factories of characters and vehicles stay.
+- L3 (measured before): Kart Racer 2166 kB and Paw Home 895 kB until the game runs; every game 60 fps with 0 to 3 ms of script a frame on a Mac.
