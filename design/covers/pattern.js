@@ -1,5 +1,5 @@
 // The covers of the original games follow one pattern: the scene of the game, painted with its own art, and every playable pet lined up in
-// it. The pets come from the character definitions, so a new one is in every cover the next time they are made (index.html).
+// it. The pets come from the character definitions, so a new one is in every cover the next time they are made (make.js).
 //
 //   SIZE: the drawing, in the units of the games. CARD: the part of it that the card shows (the poster shows it all).
 //   lineUp(players, { floor, size, x, width }) -> [{ id, x, y, r }], back row first: y is where the paws are and r the radius of the drawn pet.
@@ -25,11 +25,14 @@ export const CARD = { x: 48, y: 0, w: 864, h: 540 }; // 16:10
 const SMALLER = 0.4; // a pet twice as big is drawn 1.3 times as big, so that all of them fit
 
 export function lineUp(players, { floor = 500, size = 82, x = SIZE.w / 2, width = 680 } = {}) {
-  const row = (list, y, wide) => list.map((p, i) => ({ id: p.id, x: x + (list.length > 1 ? (i / (list.length - 1) - 0.5) * wide : 0), y, r: size * p.scale ** SMALLER }));
   const big = players.filter((p) => p.scale > 1);
   const small = players.filter((p) => p.scale <= 1);
-  // the big ones stand behind, in the gaps of the front row
-  return [...row(big, floor - size * 0.45, (width * Math.max(1, big.length - 1)) / Math.max(1, small.length - 1)), ...row(small, floor, width)];
+  // Everybody has a place of its own from left to right, the big ones spread among the small ones and a step behind.
+  const n = players.length;
+  const taken = big.map((_, i) => Math.round(((i + 0.5) * n) / big.length - 0.5));
+  const free = players.map((_, i) => i).filter((i) => !taken.includes(i));
+  const at = (p, place, y) => ({ id: p.id, x: x + (n > 1 ? (place / (n - 1) - 0.5) * width : 0), y, r: size * p.scale ** SMALLER });
+  return [...big.map((p, i) => at(p, taken[i], floor - size * 0.45)), ...small.map((p, i) => at(p, free[i], floor))];
 }
 
 const ALL_COLOURED = Object.fromEntries(QUEST_IDS.map((id) => [id, 1]));

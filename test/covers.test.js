@@ -1,6 +1,8 @@
-// The covers follow one pattern (design/covers/pattern.js): every game has one and every pet is whole in it.
+// The covers follow one pattern (design/covers/pattern.js): every game has one and every pet is whole in it. The race cover is drawn by the
+// game itself, so only the eye can check where its pets are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { CARD, COVERS, SIZE, lineUp } from '../design/covers/pattern.js';
 import { GAMES } from '../src/game/registry.js';
@@ -14,9 +16,15 @@ test('every original game has its cover in the pattern', () => {
 });
 
 test('the covers on the site were made with the pets there are now', () => {
-  assert.deepEqual(made.pets, PLAYERS.map((p) => p.id), 'a pet was added or removed: make the covers again (design/covers/index.html)');
-  assert.deepEqual([...made.covers].sort(), Object.keys(COVERS).sort());
+  assert.deepEqual(made.pets, PLAYERS.map((p) => p.id), 'a pet was added or removed: run node design/covers/make.js');
+  assert.deepEqual(Object.keys(made.files).sort(), Object.keys(COVERS).flatMap((slug) => [slug, `${slug}-poster`]).sort());
+  for (const [name, hash] of Object.entries(made.files)) {
+    const file = readFileSync(new URL(`../src/assets/covers/${name}.webp`, import.meta.url));
+    assert.equal(createHash('sha256').update(file).digest('hex').slice(0, 16), hash, `${name}.webp is not the one that was made`);
+  }
 });
+
+const faceOf = (p, q) => Math.min(p.r, q.r) * 0.6; // this far apart, the face of the one behind shows
 
 test('every pet fits in the part that the card shows, with the big ones behind', () => {
   for (const [slug, { line, make }] of Object.entries(COVERS)) {
@@ -27,11 +35,10 @@ test('every pet fits in the part that the card shows, with the big ones behind',
       assert.ok(x - r >= CARD.x && x + r <= CARD.x + CARD.w, `${slug}: ${id} is cut at a side`);
       assert.ok(y - r * 2.3 >= 0 && y + r * 0.13 <= SIZE.h, `${slug}: ${id} is cut above or below`);
     }
-    row.forEach((p, i) => { for (const q of row.slice(i + 1)) assert.ok(Math.abs(p.x - q.x) > r0(p, q), `${slug}: ${p.id} hides ${q.id}`); });
+    row.forEach((p, i) => { for (const q of row.slice(i + 1)) assert.ok(Math.abs(p.x - q.x) > faceOf(p, q), `${slug}: ${p.id} hides ${q.id}`); });
     assert.ok(row.every((p, i) => i === 0 || p.y >= row[i - 1].y), `${slug}: drawn from back to front`);
   }
 });
-const r0 = (p, q) => Math.min(p.r, q.r) * 0.6; // the face of the one behind shows
 
 test('lineUp takes any number of pets', () => {
   const pet = (id, scale) => ({ id, scale });
@@ -40,4 +47,9 @@ test('lineUp takes any number of pets', () => {
   assert.equal(lineUp([pet('a', 2)])[0].x, SIZE.w / 2);
   const six = lineUp([pet('a', 1), pet('b', 2), pet('c', 1), pet('d', 2), pet('e', 1), pet('f', 1)]);
   assert.deepEqual(six.map((p) => p.id), ['b', 'd', 'a', 'c', 'e', 'f']);
+  for (let small = 0; small <= 6; small += 1) for (let big = 0; big <= 6 - small; big += 1) {
+    const row = lineUp([...Array(small).fill(pet('s', 1)), ...Array(big).fill(pet('b', 2))]);
+    const xs = row.map((p) => Math.round(p.x));
+    assert.equal(new Set(xs).size, small + big, `${small} small and ${big} big: nobody stands right behind another`);
+  }
 });

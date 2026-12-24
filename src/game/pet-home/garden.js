@@ -6,7 +6,7 @@
 //   bedOf(state) -> { flowers: 0..BLOOMS, growing: waterings of the next flower, 0..PER_BLOOM - 1 }
 //   water(state, now, { tzMin }) -> { state, ok, reason: null|'today', flowers, growing, bloomed }: once per local day (the day key
 //       of logic.js); a day already watered, or one before it (a clock set back), answers 'today' with the SAME state
-//   visitorOf(now, dog, tzMin) -> the dog that visits now, or null: from VISIT_FROM to VISIT_TO local, one of the others,
+//   visitorOf(now, dog, tzMin) -> the pet that visits now, or null: from VISIT_FROM to VISIT_TO local, one of the others,
 //       in turn by the local day
 //   skyOf(hour) -> 'day' | 'sunset' (dusk and dawn) | 'night'
 //   butterflyAt(t, box, reduced) -> { x, y } inside `box`; one still place under reduced motion

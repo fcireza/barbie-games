@@ -180,7 +180,7 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
     const cy = size / 2 + rr * 0.05;
     characters.drawFitted(g, dog, cx, cy, rr, 0, look);
     if (eyes === 'closed') {
-      const { fur, lid = fur } = characters.get(dog).palette;
+      const { fur, lid = fur, lidLine = '#2a1a24' } = characters.get(dog).palette;
       for (const side of [-1, 1]) {
         const ex = cx + side * rr * EYE.x;
         const ey = cy + rr * EYE.y;
@@ -192,7 +192,7 @@ export function createRig({ makeCanvas = () => document.createElement('canvas'),
         g.arc(ex, ey - rr * 0.03, rr * 0.085, Math.PI * 0.12, Math.PI * 0.88);
         g.lineWidth = Math.max(1.5, rr * 0.035);
         g.lineCap = 'round';
-        g.strokeStyle = lid === fur ? '#2a1a24' : '#c08a6a'; // light on a black mask
+        g.strokeStyle = lidLine;
         g.stroke();
       }
     }

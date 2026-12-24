@@ -1,4 +1,31 @@
 {
-  "pets": ["barbie","lula","milo","michi","chapo"],
-  "covers": ["rainbow-paws","cloud-glide","color-workshop","rainbow-beat","crystal-memory","paw-valley","paw-wardrobe","style-chests","pet-home","kart-racer"]
+  "pets": [
+    "barbie",
+    "lula",
+    "milo",
+    "michi",
+    "chapo"
+  ],
+  "files": {
+    "rainbow-paws-poster": "4b7e6a86d4352ecc",
+    "rainbow-paws": "7b3c80f98be94034",
+    "cloud-glide-poster": "52d8186dcfb9cc5c",
+    "cloud-glide": "64507373f37b53cb",
+    "color-workshop-poster": "45db93e592e36c63",
+    "color-workshop": "4012ca50a6d6f192",
+    "rainbow-beat-poster": "8d657943947b1c09",
+    "rainbow-beat": "b2bdf317425eeb9a",
+    "crystal-memory-poster": "1a357cacc9f431ea",
+    "crystal-memory": "00386012c686cc5c",
+    "paw-valley-poster": "8b36ad8c797ca3e9",
+    "paw-valley": "9917fac098825d90",
+    "paw-wardrobe-poster": "26d855bea3142817",
+    "paw-wardrobe": "f5206ab7408e4b00",
+    "style-chests-poster": "96e62047afbc1d5c",
+    "style-chests": "00e7f45867374685",
+    "pet-home-poster": "b77ae52ad5cb0ddf",
+    "pet-home": "743ac5a4d27beac4",
+    "kart-racer-poster": "6861a8789afb955d",
+    "kart-racer": "ac938050019e5acf"
+  }
 }

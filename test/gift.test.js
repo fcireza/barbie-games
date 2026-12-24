@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { CSP } from '../src/catalog/shell.js';
 import { GIFT_KEY_HASH } from '../src/catalog/gate.js';
 import { giftPage } from '../src/catalog/gift.js';
-import { blend, lookCell } from '../src/assets/gift-look.js';
+import { blend, headAt, lookCell } from '../src/assets/gift-look.js';
 import { keyHash, opens } from '../src/assets/gift-key.js';
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
@@ -15,6 +15,13 @@ test('the key is compared by its SHA-256, ignoring capitals and spaces around it
   assert.equal(await keyHash('  Clave Ñandú '), sha256('clave ñandú'));
   assert.equal(await opens(' CLAVE ', sha256('clave')), true);
   assert.equal(await opens('otra', sha256('clave')), false);
+});
+
+test('every head of the gift page has its own place in the sheet', () => {
+  assert.deepEqual(headAt(0, 0), { x: 0, y: 0, w: 363, h: 272 });
+  assert.deepEqual(headAt(10, 0), { x: 3630, y: 0, w: 363, h: 272 });
+  assert.deepEqual(headAt(11, 0), { x: 0, y: 272, w: 363, h: 272 }, 'a line holds 11');
+  assert.deepEqual(headAt(14, 6), { x: 5 * 363, y: 9 * 272, w: 363, h: 272 }, 'the last one');
 });
 
 test('while no key is set, nothing opens the gift', async () => {

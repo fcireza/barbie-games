@@ -3251,6 +3251,20 @@ test('a tab knows when another one saved the pet, and nothing else counts as a c
   assert.equal(createSave(null).changed(now), false);
 });
 
+test('rig: closed eyes have the colour of the fur around them: Chapó a dark lid with a light line, the others their fur and a dark line', async () => {
+  const { characters } = await import('../src/game/characters/index.js');
+  const inks = (dog) => { // every plain colour the sleeping drawing uses
+    const seen = new Set();
+    const g = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; if (typeof v === 'string') seen.add(`${k} ${v}`); return true; } });
+    createRig({ makeCanvas: () => ({ getContext: () => g }) }).drawPet(g, { dog, look: {}, pose: 'sleep', t: 1, stage: 'adulta', reduced: true }, 300, 400, 90);
+    return seen;
+  };
+  const chapo = characters.get('chapo').palette;
+  assert.ok(inks('chapo').has(`fillStyle ${chapo.lid}`) && inks('chapo').has(`strokeStyle ${chapo.lidLine}`));
+  assert.ok(!inks('chapo').has(`fillStyle ${chapo.fur}`), 'no tan patch on the mask');
+  assert.ok(inks('michi').has(`fillStyle ${characters.get('michi').palette.fur}`) && inks('michi').has('strokeStyle #2a1a24'));
+});
+
 test('rig: Barbie winks for a moment while she idles or begs, never under reduced motion; the others do not', async () => {
   const { SHEETS } = await import('../src/game/pets/sheet.js');
   const { WINK_EVERY, WINK_FOR } = await import('../src/game/dog.js');

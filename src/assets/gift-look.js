@@ -25,6 +25,12 @@ export function blend({ col, row }) {
   return cells;
 }
 
+// Where a head is in the sheet, in px.
+export function headAt(col, row) {
+  const i = row * COLS + col;
+  return { x: (i % PER_LINE) * CELL.w, y: Math.floor(i / PER_LINE) * CELL.h, ...CELL };
+}
+
 function load(src) {
   const image = new Image();
   image.src = src;
@@ -47,8 +53,8 @@ export function createPainter(canvas) {
     mix.clearRect(0, 0, side, side);
     for (const { col, row, weight } of blend(at)) {
       mix.globalAlpha = weight;
-      const i = row * COLS + col;
-      mix.drawImage(heads, (i % PER_LINE) * CELL.w, Math.floor(i / PER_LINE) * CELL.h, CELL.w, CELL.h, side * 0.1 + (at.col - col) * STEP.x, (at.row - row) * STEP.y, side * 0.8, side * 0.6);
+      const { x, y, w, h } = headAt(col, row);
+      mix.drawImage(heads, x, y, w, h, side * 0.1 + (at.col - col) * STEP.x, (at.row - row) * STEP.y, side * 0.8, side * 0.6);
     }
     out.clearRect(0, 0, side, side);
     out.drawImage(body, 0, 0, side, side);

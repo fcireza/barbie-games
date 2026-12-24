@@ -24,7 +24,7 @@ Branch `feat/new-animals` from `main` (7e6a535).
 - [x] T5 (L8) 3D models of Michi and Chapó, Barbie's ears and wink. Route: inline
 - [x] T6 (L8) Sheets, turns, drivers and sweaters of the three; the gift page of Barbie. Route: inline
 - [x] T7 (L12) Covers by one pattern with every pet, and a test that asks for them again when a pet is added. Route: inline
-- [ ] T8 (L13) Native review, then judgment day. Route: review
+- [ ] T8 (L13, L14) Native review, then judgment day. Route: review
 
 ## Log
 
@@ -47,3 +47,7 @@ Branch `feat/new-animals` from `main` (7e6a535).
   behind in a race, the gift page with whole ears, and Barbie winking at home; no page errors. Not checked: a real phone; covers still show the old ears.
 - L12 (user, verbatim, to "do I redo the covers first?"): "Reace y válida para aplicar un patrón en eso, así es más simple"
 - L13 (user, verbatim): "Luego aplica rdd y un juicio"
+- L14 (review): the whole branch is over the context budget of the native reviewers, so each commit was reviewed alone, all approved with advice only:
+  358ce69 review-03cc8b1ee6725995, afcaa13 review-faa433dc06bd4a35, cb75282 review-045ccc0f05f8aa11, a68162c review-2e77a5f46613b5a1. Fixed from the advice:
+  the line-up of any number of pets, one command for the covers with a hash of each file, tests of the eyelids and of the gift heads, stale comments.
+  Not done: a DOM test of the turn hint in the picker (seen in the browser).

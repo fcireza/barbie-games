@@ -224,9 +224,8 @@ Rainbow Beat, Crystal Memory, Paw Wardrobe and Style Chests have no hitbox, only
 ### The covers
 
 The covers of the original games follow one pattern (`design/covers/pattern.js`): the scene of the game painted with its own art, every playable pet lined up
-in it and something of the game in front. Open `design/covers/index.html` through a local server from the root of the repository; `window.covers()` resolves to every
-picture and to the content of `made.json`. Turn them into `src/assets/covers/<name>.webp` with `cwebp -m 6 -q 82` (74 for a card over 58 kB).
-`test/covers.test.js` fails when a pet is added and the covers were not made again.
+in it and something of the game in front. To make them again run `node design/covers/make.js` (it needs `cwebp`) and open the address it prints: the page
+draws them all and the command saves them, with `made.json` as the record. `test/covers.test.js` fails when a pet is added and the covers were not made again.
 
 ### The pets from their photos
 

@@ -162,7 +162,7 @@ function drawCatTail(ctx, r, time, c) {
   ctx.restore();
 }
 
-// The ears: 'windy' (short and fluffy, lifted by the wind, pink inside), 'silky' (to the jaw), 'long' (past it, wavy), 'folded' (small, they stand up and the tip falls) and 'pointed' (a cat's).
+// The ears: 'windy' (short and fluffy, lifted by the wind, pink inside), 'silky' (to the jaw), 'long' (past it, wavy), 'folded' (small, they stand up and the tip falls) and 'pointed' (Michi's and Chapó's, they stand).
 function drawEar(ctx, r, side, time, kind, c) {
   const sway = Math.sin(time * 3 + side) * r * 0.03;
   ctx.save();

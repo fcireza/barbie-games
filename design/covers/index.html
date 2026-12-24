@@ -1,9 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>Covers of the original games</title>
 <style>body { margin: 0; background: #1d1220; display: grid; grid-template-columns: repeat(2, 1fr); } canvas { width: 100%; }</style><body>
 <script type="module">
-// Every cover of the original games, by the pattern of pattern.js. window.covers() resolves to { made, files }: files are the pictures
-// { '<slug>-poster': PNG data URL of 1280x720, '<slug>': of 672x420 }, to turn into src/assets/covers/<name>.webp with
-// `cwebp -m 6 -q 82`; made is the content of made.json, which test/covers.test.js compares with the pets there are.
+// Every cover of the original games, by the pattern of pattern.js. window.covers() resolves to { pets, files }: the pets in them and the pictures
+// { '<slug>-poster': PNG data URL of 1280x720, '<slug>': of 672x420 }. With ?save it sends them to make.js, which keeps them.
 import { CARD, COVERS, SIZE, lineUp, shadow } from './pattern.js';
 import { characters } from '../../src/game/characters/index.js';
 import { createBaker } from '../../src/game/art.js';
@@ -23,6 +22,7 @@ const picture = async (name) => { const image = new Image(); image.src = `../../
 const pictures = async (kind) => Object.fromEntries(await Promise.all(PLAYERS.map(async ({ id }) => [id, await picture(kind + id)])));
 
 // The start of a race seen from behind the first pet, with the others around it; before the lights turn green the drivers look at the camera.
+// The places are for five pets: with another number, look at this cover (no test does).
 async function race(g) {
   const off = canvasOf(SIZE.w, SIZE.h);
   const looks = Object.fromEntries(PLAYERS.map((p) => [p.id, defaultLook(p.id)]));
@@ -80,7 +80,10 @@ window.covers = async () => {
     files[`${slug}-poster`] = shrink(canvas, { x: 0, y: 0, ...SIZE }, POSTER.w, POSTER.h);
     files[slug] = shrink(canvas, CARD, 672, 420);
   }
-  return { made: { pets: PLAYERS.map((p) => p.id), covers: Object.keys(COVERS) }, files };
+  return { pets: PLAYERS.map((p) => p.id), files };
 };
-window.ready = true;
+if (new URLSearchParams(location.search).has('save')) {
+  const answer = await fetch('/', { method: 'POST', body: JSON.stringify(await window.covers()) });
+  document.title = answer.ok ? 'Covers saved' : `Not saved: ${await answer.text()}`;
+}
 </script>
