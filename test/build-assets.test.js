@@ -73,6 +73,11 @@ test('the theme script stays classic, in the head and before the stylesheet', as
   assert.doesNotMatch(await script(files.find((f) => f.startsWith('theme-init-'))), /\b(import|export)\b/);
 });
 
+test('every page but the gift is locked: the gate is its first script, and it points at the gift page', () => {
+  assert.deepEqual(pages.filter(({ html }) => !/^[^]*?<script src="[^"]*gift-gate-\w+\.js" data-hash="[0-9a-f]{64}" data-gift="/.test(html.slice(0, html.indexOf('</script>')))).map(({ path }) => path), ['regalo/index.html']);
+  for (const page of pages.filter(({ path }) => path !== 'regalo/index.html')) assert.equal(siteFile(page, values(page.html, 'data-gift')[0]), 'regalo/', page.path);
+});
+
 test('Ruffle is published with its wasm files and licences, and only the Flash page loads it', () => {
   const own = files.filter((f) => f.startsWith('ruffle/'));
   for (const kind of [/ruffle\.js$/, /\.wasm$/, /LICENSE_MIT$/, /LICENSE_APACHE$/]) assert.ok(own.some((f) => kind.test(f)), String(kind));

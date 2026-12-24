@@ -20,11 +20,8 @@ let opened = false;
 
 async function openGift() {
   opened = true;
-  try {
-    window.localStorage.setItem('patitas-pixel-gift', form.dataset.hash); // read by gift-gate.js
-  } catch {
-    // blocked storage: gift-gate.js lets these visitors in
-  }
+  // A session cookie for the whole site, read by gift-gate.js: it goes when the browser closes.
+  document.cookie = `patitas-pixel-gift=${form.dataset.hash}; path=${new URL('../', window.location.href).pathname}; SameSite=Lax`;
   input.blur(); // puts the keyboard away while the box trembles
   input.readOnly = true;
   const box = document.querySelector('.gift-box');

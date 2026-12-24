@@ -1,6 +1,8 @@
 // The page shell shared by every page: CSP, header (title, burger, search) and menu panel (language switcher and close in its header, filters, theme), favorites notice, stylesheet
 // and scripts. Only Internet Archive embeds may load in frames and only its covers may load as images.
 
+import { giftGate } from './gate.js';
+
 export const CSP = "default-src 'self'; frame-src 'self' https://archive.org; img-src 'self' https://archive.org";
 
 // Where the site is published. The language alternates in the head need absolute URLs; every other link is relative.
@@ -116,7 +118,7 @@ ${facets ? filterControls(t, facets) : ''}<div class="theme-group" role="group" 
 }
 
 // `path` is the page's path in Spanish, seen from the site root ('' for the home page); the English one is the same under en/.
-export function page({ t, title, description, path, root, switchHref, body, script, module, facets, gate = '' }) {
+export function page({ t, title, description, path, root, switchHref, body, script, module, facets }) {
   return `<!doctype html>
 <html lang="${t.lang}">
 <head>
@@ -127,7 +129,7 @@ export function page({ t, title, description, path, root, switchHref, body, scri
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="alternate" hreflang="es" href="${SITE_URL}${escapeHtml(path)}">
 <link rel="alternate" hreflang="en" href="${SITE_URL}en/${escapeHtml(path)}">
-${gate}<script src="${root}theme-init.js"></script>
+${giftGate(root)}<script src="${root}theme-init.js"></script>
 <link rel="icon" href="${root}favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${root}style.css">
 </head>

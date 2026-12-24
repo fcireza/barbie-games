@@ -4,6 +4,7 @@ import { escapeHtml, renderSite } from '../src/site.js';
 import { LEAD, createCatalog } from '../src/catalog/facade.js';
 import { filterCards } from '../src/assets/filters.js';
 import { GAMES } from '../src/game/registry.js';
+import { GIFT_KEY_HASH } from '../src/catalog/gate.js';
 import { es as cloudEs, en as cloudEn } from '../src/game/cloud-glide/strings.js';
 
 const playable = {
@@ -214,7 +215,7 @@ test('game pages link archived copies and sources, and every link is relative or
       assert.ok(!/^([a-z]+:|\/)/i.test(url), `${path}: unexpected link ${url}`);
       const target = new URL(url, `https://site.test/${path}`).pathname.slice(1);
       const file = target === '' || target.endsWith('/') ? `${target}index.html` : target;
-      if (file === 'flash/index.html' || file === 'retro/index.html') continue; // added by the build (test/flash.test.js, test/retro.test.js)
+      if (file === 'regalo/index.html' || file === 'flash/index.html' || file === 'retro/index.html') continue; // added by the build (test/flash.test.js, test/retro.test.js)
       assert.ok(pages.has(file) || assets.has(file), `${path}: broken link ${url}`);
     }
   }
@@ -306,7 +307,7 @@ test('every original game has a Spanish and an English page with the shared shel
       const root = prefix ? '../../../' : '../../';
       assert.match(html, new RegExp(`<html lang="${lang}">`));
       assert.match(html, /Content-Security-Policy" content="default-src 'self'; frame-src 'self' https:\/\/archive\.org; img-src 'self' https:\/\/archive\.org"/);
-      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script src="${root}theme-init.js">`, `<script type="module" src="${root}app.js">`]);
+      assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), [`<script src="${root}gift-gate.js" data-hash="${GIFT_KEY_HASH}" data-gift="${root}regalo/">`, `<script src="${root}theme-init.js">`, `<script type="module" src="${root}app.js">`]);
       assert.match(html, new RegExp(`<div class="game-frame" id="game" data-strings="[^"]*" data-game-module="${root}game/${slug}/main.js"${['pet-home', 'kart-racer'].includes(slug) ? ` data-art="${root}pets/barbie.webp"` : ''}>`));
       assert.match(html, /<canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="[^"]+"><\/canvas>/);
       assert.match(html, new RegExp(`<title>${TITLES[slug][i]} — `));

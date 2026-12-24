@@ -62,11 +62,11 @@ in `src/assets/filters.js` and the favorites rules in `src/assets/favorites.js`,
 ## The gift page
 
 `/regalo/` (Spanish only, `src/catalog/gift.js`) is the way into the site: a wrapped gift that opens by itself when the right key is
-typed, and then goes to the games. The home pages (`/` and `/en/`) load `src/assets/gift-gate.js`, which sends there whoever has not
-opened it in that browser (`localStorage`, `patitas-pixel-gift`); if the browser blocks storage, the home pages stay open.
-`GIFT_KEY_HASH` holds the SHA-256 of the key in lower case, never the key; while it is empty nothing opens the gift. To get it:
+typed, and then goes to the games. Every other page, the players included, loads `src/assets/gift-gate.js`, which sends there whoever does not carry the session cookie
+`patitas-pixel-gift`; the gift leaves it when it opens, and it goes when the browser closes.
+`GIFT_KEY_HASH` (`src/catalog/gate.js`) holds the SHA-256 of the key in lower case, never the key; while it is empty nothing opens the gift. To get it:
 `node -e "import('./src/assets/gift-key.js').then(async (m) => console.log(await m.keyHash(process.argv[1])))" "the key"`.
-It is a surprise, not a lock: the site is static and public, so every other page (each game, for example) opens without the key.
+It keeps visitors out, not someone determined: the site is static, so the check runs in their browser and the files are public.
 
 ## Rainbow Paws
 

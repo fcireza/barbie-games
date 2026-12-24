@@ -3,7 +3,6 @@
 import { GAMES } from '../game/registry.js';
 import { CONSOLES } from './consoles.js';
 import { createEntryFactory } from './entries.js';
-import { giftGate } from './gift.js';
 import { escapeHtml, fill, page } from './shell.js';
 import { STRINGS } from './strings.js';
 
@@ -48,7 +47,7 @@ ${cards.join('\n')}
 ${groups}
 </main>
 <footer><p>${t.footer}</p></footer>`;
-  return page({ t, title: t.siteTitle, description: fill(t.homeDescription, { n: entries.length }), path: '', root: prefix ? '../' : '', gate: giftGate(prefix ? '../' : ''), switchHref: prefix ? '../' : 'en/', body, facets: { platforms, consoles, decades } });
+  return page({ t, title: t.siteTitle, description: fill(t.homeDescription, { n: entries.length }), path: '', root: prefix ? '../' : '', switchHref: prefix ? '../' : 'en/', body, facets: { platforms, consoles, decades } });
 }
 
 // The sources of the site today: Rainbow Paws, each registry game, then the playable catalog games (S8).

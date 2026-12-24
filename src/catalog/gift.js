@@ -1,11 +1,6 @@
 // The gift page (/regalo/, Spanish only): a wrapped box whose tag asks for a key; inside is the way into the site.
+import { GIFT_KEY_HASH } from './gate.js';
 import { CSP } from './shell.js';
-
-// SHA-256 of the key in lower case, never the key itself. While empty, no key opens the gift.
-export const GIFT_KEY_HASH = 'f6148f1169cc726ca2d6bd9989038537e92bfe744ce8411b790eb87b2ffa468b';
-
-// Goes in the head of the home pages, which send whoever has not opened the gift to it.
-export const giftGate = (root) => `<script src="${root}gift-gate.js" data-hash="${GIFT_KEY_HASH}" data-gift="${root}regalo/"></script>\n`;
 
 // The Christmas lights along the top: loops of wire with five bulbs each, enough of them for a very wide screen.
 const BULBS = [['pink', 16, 16, 24], ['gold', 48, 26, 12], ['mint', 80, 30, 0], ['sky', 112, 26, -12], ['violet', 144, 16, -24]];

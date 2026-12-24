@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
-import { renderSite } from '../src/site.js';
 import { CSP } from '../src/catalog/shell.js';
-import { GIFT_KEY_HASH, giftPage } from '../src/catalog/gift.js';
+import { GIFT_KEY_HASH } from '../src/catalog/gate.js';
+import { giftPage } from '../src/catalog/gift.js';
 import { blend, lookCell } from '../src/assets/gift-look.js';
 import { keyHash, opens } from '../src/assets/gift-key.js';
 
@@ -53,25 +53,16 @@ test('at rest one head shows; between cells the ones around are blended and add 
   assert.deepEqual(cells.map(({ weight }) => weight), [0.375, 0.125, 0.375, 0.125]);
 });
 
-test('only the two home pages load the gate, and it points at the gift page', () => {
-  const gated = renderSite([]).filter(({ html }) => html.includes('gift-gate.js'));
-  assert.deepEqual(gated.map(({ path }) => path).sort(), ['en/index.html', 'index.html']);
-  for (const { path, html } of gated) {
-    const root = path === 'index.html' ? '' : '../';
-    assert.ok(html.includes(`<script src="${root}gift-gate.js" data-hash="${GIFT_KEY_HASH}" data-gift="${root}regalo/"></script>`));
-  }
-});
-
-test('the gate sends to the gift unless this key opened it; with blocked storage it lets the visitor in', async () => {
+test('the gate sends to the gift unless the cookie of this key is there', async () => {
   const code = await readFile(new URL('../src/assets/gift-gate.js', import.meta.url), 'utf8');
-  const visit = (getItem) => {
+  const visit = (cookie) => {
     let to = null;
-    const document = { currentScript: { dataset: { hash: 'new', gift: 'regalo/' } }, documentElement: {} };
-    runInNewContext(code, { document, window: { localStorage: { getItem }, location: { replace: (url) => { to = url; } } } });
+    const document = { cookie, currentScript: { dataset: { hash: 'new', gift: 'regalo/' } }, documentElement: {} };
+    runInNewContext(code, { document, window: { location: { replace: (url) => { to = url; } } } });
     return to;
   };
-  assert.equal(visit(() => null), 'regalo/');
-  assert.equal(visit(() => 'old'), 'regalo/');
-  assert.equal(visit((name) => (name === 'patitas-pixel-gift' ? 'new' : null)), null);
-  assert.equal(visit(() => { throw new Error('blocked'); }), null);
+  assert.equal(visit(''), 'regalo/');
+  assert.equal(visit('patitas-pixel-gift=old'), 'regalo/');
+  assert.equal(visit('other=1; patitas-pixel-gift=newer'), 'regalo/');
+  assert.equal(visit('other=1; patitas-pixel-gift=new'), null);
 });
